@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>The Long Race</title>
+<meta name="description" content="The Long Race: a family board-game race around the world on Christmas Eve. The TV is the board; everyone plays on their phone.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0E1A33">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, cosy, a little magical; short words a 6-year-old can follow and a grandparent can read from the sofa.
+   IDEA: Christmas Eve launch night: a vintage travel poster lit like a toy diorama.
+   COLOUR: midnight #0E1A33, deep slate #1C2A4A panels, ember gold #F2B441 for highlights, aurora teal #2FD6C3 always means AI,
+           snow #F4F1EA text; teams holly red, spruce green, tangerine, plum. TYPE: Fredoka for display, Nunito for text. */
+:root{color-scheme:dark;--bg:#0E1A33;--panel:#1C2A4A;--gold:#F2B441;--ai:#2FD6C3;--snow:#F4F1EA;--dim:#a9b3c9;--line:rgba(244,241,234,.14);
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--team:#F2B441}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--snow);font:600 17px/1.35 Nunito,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3,.disp{font-family:Fredoka,Nunito,system-ui,sans-serif;font-weight:600;margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+input{font:inherit}
+
+/* ---------- TV (host) ---------- */
+body.host{overflow:hidden}
+#cv{position:fixed;inset:0;display:block;width:100vw;height:100vh}
+#hostui{position:fixed;inset:0;pointer-events:none}
+#hostui .lobbyctl{position:absolute;left:50%;bottom:3.5vh;transform:translateX(-50%);display:flex;gap:1vw;align-items:center;pointer-events:auto}
+.tvbtn{white-space:nowrap;background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:.55em 1.2em;font-size:clamp(14px,1.25vw,26px);font-family:Fredoka,Nunito,sans-serif}
+.tvbtn:hover,.tvbtn:focus-visible{border-color:var(--gold);outline:none}
+.tvbtn.on{background:var(--gold);color:#2a1a00;border-color:var(--gold)}
+.tvbtn.go{background:var(--gold);color:#2a1a00;font-size:clamp(18px,1.7vw,34px);padding:.5em 1.6em}
+.tvbtn[disabled]{opacity:.45;cursor:default}
+#hostui .corner{position:absolute;right:1vw;bottom:1vh;display:flex;gap:.5vw;pointer-events:auto;opacity:.35;transition:opacity .2s}
+#hostui .corner:hover{opacity:1}
+#hostui .corner .tvbtn{font-size:clamp(11px,.9vw,18px);padding:.35em .8em}
+#resume{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--gold);border-radius:24px;padding:2vw 3vw;text-align:center;pointer-events:auto;font-size:clamp(16px,1.4vw,28px)}
+#resume p{margin:.4em 0 1em}
+#resume .row{display:flex;gap:1vw;justify-content:center}
+
+/* ---------- phone (controller) ---------- */
+body.phone{min-height:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overscroll-behavior:none;
+  background:radial-gradient(120% 70% at 50% 0%,#1c2f5c 0%,var(--bg) 60%)}
+#app{max-width:520px;margin:0 auto;padding:calc(12px + var(--sat)) calc(14px + var(--sar)) calc(18px + var(--sab)) calc(14px + var(--sal));min-height:100vh;display:flex;flex-direction:column;gap:12px}
+.card{background:rgba(28,42,74,.92);border:1px solid var(--line);border-radius:20px;padding:14px 16px}
+.title{text-align:center;padding-top:10px}
+.title h1{font-size:34px;color:var(--gold);letter-spacing:.01em}
+.title p{margin:4px 0 0;color:var(--dim)}
+label.fld{display:block;color:var(--dim);font-size:15px;margin-bottom:6px}
+.inp{width:100%;background:#0b1428;border:2px solid var(--line);border-radius:14px;color:var(--snow);padding:14px;font-size:22px;outline:none}
+.inp:focus{border-color:var(--gold)}
+.inp.code{text-transform:uppercase;letter-spacing:.4em;text-align:center;font-family:Fredoka,sans-serif;font-size:32px}
+.big{display:block;width:100%;border-radius:22px;padding:20px 16px;font:600 26px Fredoka,Nunito,sans-serif;background:var(--gold);color:#2a1a00;box-shadow:0 6px 0 #a5741a;transition:transform .06s}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #a5741a}
+.big.alt{background:var(--panel);color:var(--snow);box-shadow:0 6px 0 #0a1224;border:2px solid var(--line)}
+.big.ai{background:#0d3b3d;color:var(--ai);border:2px solid var(--ai);box-shadow:0 6px 0 #06201f}
+.big[disabled]{opacity:.4}
+.big small{display:block;font:700 14px Nunito,sans-serif;opacity:.8;margin-top:2px}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.teambtn{border-radius:20px;padding:16px 10px 12px;text-align:center;background:var(--c);color:#fff;border:4px solid transparent;min-height:120px;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 5px 0 var(--d)}
+.teambtn.mine{border-color:var(--snow)}
+.teambtn b{font:600 22px Fredoka,sans-serif}
+.teambtn span{font-size:13px;opacity:.9}
+.teambtn i{font-style:normal;font-size:13px;opacity:.9}
+.bar{display:flex;align-items:center;gap:10px;background:var(--team);color:#fff;border-radius:18px;padding:10px 14px}
+.bar b{font:600 22px Fredoka,sans-serif;flex:1}
+.bar .me{font-size:14px;opacity:.9}
+.dests{display:flex;gap:8px;flex-wrap:wrap}
+.dest{flex:1 1 30%;text-align:center;border-radius:14px;padding:8px 6px;background:#0b1428;border:2px dashed var(--line);font-size:15px}
+.dest.done{background:var(--gold);color:#2a1a00;border:2px solid var(--gold)}
+.dest.next{border-color:var(--ai);border-style:solid}
+.stats{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--dim);flex-wrap:wrap}
+.pips{display:inline-flex;gap:4px}.pips i{width:14px;height:14px;border-radius:4px;background:#0b1428;border:2px solid var(--ai);transform:rotate(45deg)}.pips i.on{background:var(--ai)}
+.meter{flex:1;height:10px;background:#0b1428;border-radius:6px;overflow:hidden;min-width:80px}.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--ai),#a78bfa)}
+.act{display:flex;flex-direction:column;gap:12px}
+.prompt{text-align:center;font:600 24px Fredoka,sans-serif}
+.sub{text-align:center;color:var(--dim)}
+.ai-says{border:2px solid var(--ai);background:rgba(47,214,195,.08);border-radius:16px;padding:10px 12px;color:#c9fff7}
+.ai-says b{color:var(--ai)}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{border-radius:18px;padding:16px;font:600 22px Fredoka,sans-serif;background:var(--panel);border:3px solid var(--line);text-align:left;display:flex;align-items:center;gap:10px}
+.opt.adv{border-color:var(--ai);box-shadow:0 0 18px rgba(47,214,195,.45)}
+.opt .tag{margin-left:auto;font:700 13px Nunito,sans-serif;color:var(--ai)}
+.opt.right{background:#1f5a2a;border-color:#7ee08a}.opt.wrong{opacity:.45}
+.gifts{display:flex;gap:8px;flex-wrap:wrap}
+.gift{flex:1 1 30%;border-radius:14px;padding:10px 8px;background:#3a2a0a;border:2px solid var(--gold);color:var(--gold);font-weight:800;font-size:14px;text-align:center}
+.gift small{display:block;color:var(--snow);font-weight:600;opacity:.85}
+.tap{width:min(78vw,340px);height:min(78vw,340px);border-radius:50%;margin:8px auto 0;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  background:radial-gradient(circle at 40% 35%,#ffd37a,var(--gold) 60%,#b07a14);color:#2a1a00;font:700 48px Fredoka,sans-serif;box-shadow:0 10px 0 #8a5c0c;touch-action:none}
+.tap:active,.tap.hit{transform:translateY(6px) scale(.98);box-shadow:0 4px 0 #8a5c0c}
+.tap small{font-size:22px}
+.watch{text-align:center;color:var(--dim);padding:22px 8px}
+.watch .tv{font-size:44px}
+.status{position:fixed;left:50%;top:calc(6px + var(--sat));transform:translateX(-50%);background:#5a1220;color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;z-index:5}
+.status[hidden]{display:none}
+.err{color:#ff9aa8;text-align:center}
+.foot{margin-top:auto;text-align:center;color:var(--dim);font-size:13px}
+.foot button{background:none;color:var(--dim);text-decoration:underline}
+.big.toggle{font-size:18px;padding:12px}
+</style>
+</head>
+<body>
+<script>/*BUNDLE*/</script>
+</body>
+</html>
