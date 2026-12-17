@@ -1,11 +1,12 @@
 // The phone: a controller with big buttons. The TV does the talking; the phone shows your team's secrets
 // and the one or two choices you have right now. Built for iPhone Safari first.
 
-import { RelayClient, relayUrl, newRid, cleanCode, cleanName, CODE_LEN } from '../net/relay';
+import { RelayClient, relayUrl, newRid, cleanCode, cleanName, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone } from '../net/proto';
 import type { State, Action, Team } from '../game/engine';
 import { board, stormOdds, cityName, T, target, teamPlayers } from '../game/engine';
 import { TEAMS, EVENTS, GIFTS, QUESTIONS, LINES } from '../game/content';
+import { PhoneFriends } from './friends-ui';
 
 const RID = 'longrace.rid', NAME = 'longrace.name';
 
@@ -15,7 +16,8 @@ export function startPhone(codeFromUrl: string) {
   const status = document.createElement('div'); status.className = 'status'; status.hidden = true; document.body.appendChild(status);
 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
-  let name = localStorage.getItem(NAME) || '';
+  // same web address as Brinkline, so a name typed there is offered here too
+  let name = localStorage.getItem(NAME) || localStorage.getItem('brinkline.name') || '';
   let code = cleanCode(codeFromUrl);
   let s: State | null = null, offset = 0;
   let client: RelayClient | null = null;
@@ -24,6 +26,14 @@ export function startPhone(codeFromUrl: string) {
   let lastKey = '';
   let taps = 0, tapSent = 0, tapRound = '';
   const url = relayUrl(location.search);
+  // friends, like Brinkline's: friend codes, who is online, invites into a race
+  const fr: PhoneFriends | null = url ? new PhoneFriends(url, {
+    name: () => name,
+    room: () => (joined && client ? code : ''),
+    inLobby: () => joined && !!s && s.phase.k === 'lobby',
+    join: room => { code = cleanCode(room); if (!name) name = 'Player'; localStorage.setItem(NAME, name); joined = false; s = null; error = ''; join(); },
+    redraw: () => render(),
+  }) : null;
 
   const hostNow = () => Date.now() + offset;
   const me = () => (s ? s.players[rid] : undefined);
@@ -62,10 +72,16 @@ export function startPhone(codeFromUrl: string) {
 
   // ---------- screens ----------
   function render(force = false) {
-    const html = screen();
-    if (!force && html.key === lastKey) { tick(); return; }
-    lastKey = html.key;
-    app.innerHTML = html.body;
+    // keep what is being typed in the name box
+    const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
+    if (fr) fr.syncName(name);
+    if (fr) fr.setStatus(!joined || !s ? 'menu' : s.phase.k === 'lobby' ? 'lobby' : 'match', !!s && s.phase.k === 'lobby');
+    const html = fr && fr.view ? { key: 'fr', body: fr.screen() } : screen();
+    const key = html.key + (fr ? fr.key() : '');
+    if (!force && key === lastKey) { tick(); return; }
+    if (!force && document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; } // don't redraw under someone's typing
+    lastKey = key;
+    app.innerHTML = (fr ? fr.popupHtml() + (fr.view ? '' : fr.notesHtml()) : '') + html.body;
     tick();
   }
 
@@ -73,15 +89,19 @@ export function startPhone(codeFromUrl: string) {
     if (!joined || !s) {
       const needCode = !codeFromUrl || !!error;
       return {
-        key: 'join' + error + joined,
+        key: 'join' + error + joined + (needCode ? code : ''),
         body: `<div class="title"><h1>The Long Race</h1><p>Christmas Eve · a race around the world</p></div>
         <div class="card">
-          ${needCode ? `<label class="fld" for="code">Room code (on the TV)</label><input id="code" class="inp code" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${code}">` : ''}
+          ${needCode ? `<label class="fld">Room code: type it, or tap the letters shown on the TV</label>
+            <div class="codebox" id="codebox">${Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i === code.length ? 'cur' : ''}">${code[i] || ''}</i>`).join('')}</div>
+            <input id="code" class="hidden-inp" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${code}" aria-label="Room code">
+            <div class="letters">${CODE_ALPHABET.split('').map(ch => `<button class="lt" data-a="letter" data-l="${ch}">${ch}</button>`).join('')}<button class="lt del" data-a="del">⌫</button></div>` : ''}
           <label class="fld" for="name" style="margin-top:12px">Your name</label>
           <input id="name" class="inp" maxlength="16" autocomplete="off" value="${esc(name)}" placeholder="e.g. Grandma">
         </div>
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         <button class="big" data-a="join" ${client && !error ? 'disabled' : ''}>${client && !error ? 'Joining…' : 'Join the race'}</button>
+        ${fr ? '<button class="big alt toggle" data-a="friends">Friends</button>' : ''}
         <p class="foot">Keep this page open. Your phone is your controller; the TV shows the board.</p>`,
       };
     }
@@ -108,6 +128,7 @@ export function startPhone(codeFromUrl: string) {
           <b>${d.name}</b><span>with ${d.companion}</span><i>${ps.length ? ps.map(x => esc(x.name)).join(', ') : t.bot ? 'Computer' : 'nobody yet'}</i></button>`;
       }).join('')}</div>
       ${!inRace ? `<button class="big" data-a="start" ${why ? 'disabled' : ''}>Start the race<small>${why ? esc(why) : 'Everyone in? Off we go!'}</small></button>` : ''}
+      <button class="big alt toggle" data-a="share">Share the room link</button>
       ${p.team >= 0 && !inRace ? `<div class="ai-says"><b>${TEAMS[p.team].companion}:</b> ${esc(LINES[TEAMS[p.team].companion].greeting)}</div>` : ''}
       ${foot()}`;
     return { key: 'lobby' + st.v, body };
@@ -227,8 +248,23 @@ export function startPhone(codeFromUrl: string) {
   }
 
   function foot() {
-    return `<p class="foot">${s && s.phase.k === 'lobby' ? '<button data-a="rename">Change name</button> · ' : ''}Room ${esc(code)}</p>`;
+    return `<p class="foot">${fr ? '<button data-a="friends">Friends</button> · ' : ''}${s && s.phase.k === 'lobby' ? '<button data-a="rename">Change name</button> · ' : ''}Room ${esc(code)}</p>`;
   }
+
+  // the name box keeps what was typed while letters are picked
+  function keepName() { const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = cleanName(ni.value); }
+  let shareNote = 0;
+  function shareRoom() {
+    const link = roomLink(code), text = `Join our race in The Long Race: room ${code}`;
+    if ((navigator as any).share) { (navigator as any).share({ title: 'The Long Race', text, url: link }).catch(() => {}); return; }
+    navigator.clipboard?.writeText(link).then(() => { shareNote = Date.now(); const b = app.querySelector('[data-a=share]'); if (b) b.textContent = 'Link copied!'; }).catch(() => {});
+  }
+  // typing a code with the keyboard works too: tapping the boxes opens it
+  app.addEventListener('click', e => { if ((e.target as HTMLElement).closest('#codebox')) (document.getElementById('code') as HTMLInputElement | null)?.focus(); });
+  app.addEventListener('input', e => {
+    const el = e.target as HTMLInputElement;
+    if (el.id === 'code') { keepName(); code = cleanCode(el.value); render(true); const ci = document.getElementById('code') as HTMLInputElement | null; ci?.focus(); }
+  });
 
   // countdowns
   function tick() {
@@ -237,13 +273,14 @@ export function startPhone(codeFromUrl: string) {
       el.textContent = el.dataset.fmt!.replace('{s}', String(left));
     }
   }
-  setInterval(() => { if (s) render(); }, 250);
+  setInterval(() => render(), 250);
 
   // ---------- input ----------
   app.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     keepAwake();
+    if (fr && b.dataset.a && fr.click(b.dataset.a, b)) return;
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
       case 'join': {
@@ -254,6 +291,9 @@ export function startPhone(codeFromUrl: string) {
         if (!name) { error = 'Type your name first'; render(true); return; }
         localStorage.setItem(NAME, name); error = ''; join(); return;
       }
+      case 'letter': keepName(); if (code.length < CODE_LEN) code += b.dataset.l; error = ''; render(true); return;
+      case 'del': keepName(); code = code.slice(0, -1); render(true); return;
+      case 'share': shareRoom(); return;
       case 'team': send({ t: 'team', team: n }); break;
       case 'start': send({ t: 'start' }); break;
       case 'rename': joined = false; client?.close(); client = null; s = null; codeFromUrl = code; render(true); break;
@@ -283,6 +323,13 @@ export function startPhone(codeFromUrl: string) {
 
   // start: straight in if we know the code and the name
   if (code.length === CODE_LEN && name) join(); else render(true);
+}
+
+function roomLink(code: string) {
+  const u = new URL(location.href); u.search = ''; u.hash = '';
+  u.searchParams.set('join', code);
+  const r = new URLSearchParams(location.search).get('relay'); if (r) u.searchParams.set('relay', r);
+  return u.toString();
 }
 
 function esc(s: string) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!)); }

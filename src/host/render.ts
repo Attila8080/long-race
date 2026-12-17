@@ -219,7 +219,7 @@ export class Renderer {
       const size = 380; g.imageSmoothingEnabled = false;
       roundRect(g, px + pw / 2 - size / 2 - 18, py + 90, size + 36, size + 36, 20); g.fillStyle = '#fff'; g.fill();
       g.drawImage(qr, px + pw / 2 - size / 2, py + 108, size, size); g.imageSmoothingEnabled = true;
-      g.fillStyle = C.dim; g.font = `600 24px ${TEXT}`; g.fillText('Scan with the camera, or go to', px + pw / 2, py + 545);
+      g.fillStyle = C.dim; g.font = `600 24px ${TEXT}`; g.fillText('Scan with the camera, or open this and tap the code:', px + pw / 2, py + 545);
       g.fillStyle = C.snow; g.font = `600 22px ${TEXT}`; g.fillText(shortUrl(v.joinUrl), px + pw / 2, py + 578);
       g.fillStyle = C.gold; g.font = `700 44px ${DISP}`; g.fillText('code ' + v.code, px + pw / 2, py + 625);
     } else {
@@ -557,7 +557,7 @@ function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, m
   }
   if (line && n < maxLines) g.fillText(line, x, y + n * lh);
 }
-function shortUrl(u: string) { return u.replace(/^https?:\/\//, '').replace(/&relay=.*$/, ''); }
+function shortUrl(u: string) { return u.replace(/^https?:\/\//, '').replace(/\?.*$/, '').replace(/index\.html$/, ''); }
 
 function drawDie(g: CanvasRenderingContext2D, x: number, y: number, size: number, face: number, rot: number) {
   g.save(); g.translate(x, y); g.rotate(rot);

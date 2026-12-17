@@ -17,7 +17,7 @@ and sometimes goes its own way.
 | `src/game/` | The game: board data pack (`board.ts`), words, cards and questions (`content.ts`), turn engine (`engine.ts`, no DOM, tested in Node) |
 | `src/host/` | The TV: networking and saving (`main.ts`), drawing (`render.ts`), music, effects and voices (`audio.ts`) |
 | `src/play/` | The phone controller |
-| `server/` | The relay: Cloudflare Worker + Durable Object, plus a Node copy for tests |
+| `server/` | The relay: Cloudflare Worker + Durable Objects (rooms, and the friends hub copied from Brinkline), plus a Node copy for tests |
 | `art/`, `audio/` | Drop folders for the Leonardo and Suno assets, named by the asset plan's IDs |
 
 ## Develop
@@ -28,6 +28,7 @@ npm test            # type check, engine games with bots, relay checks
 npm run relay       # local relay on ws://localhost:8787
 npm run build       # dist/index.html
 npm run e2e         # a TV and three phones in headless Chromium play a few rounds (screenshots in test/shots/)
+npm run friendstest # three phones add each other, ask to join and invite into a race
 ```
 
 Open `dist/index.html?relay=ws://localhost:8787` (served from any local web server) for the TV; the QR code then points phones at the same relay.
