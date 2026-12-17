@@ -29,6 +29,15 @@ jobs:
       - run: npm ci
       - run: npm test
 
+      # Says which Cloudflare secret GitHub can see (never the values), so a skipped relay deploy is easy to explain.
+      - name: Check Cloudflare secrets
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$T" ] && echo "CLOUDFLARE_API_TOKEN: found" || echo "::warning::CLOUDFLARE_API_TOKEN is missing. Add it under Settings > Secrets and variables > Actions > Repository secrets (see SETUP.md)."
+          [ -n "$A" ] && echo "CLOUDFLARE_ACCOUNT_ID: found" || echo "::warning::CLOUDFLARE_ACCOUNT_ID is missing. Add it under Settings > Secrets and variables > Actions > Repository secrets (see SETUP.md)."
+
       # Online game server (relay). Skipped until the Cloudflare secrets are added.
       - name: Deploy online relay to Cloudflare
         id: relay
