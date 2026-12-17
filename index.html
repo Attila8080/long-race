@@ -98,6 +98,29 @@ label.fld{display:block;color:var(--dim);font-size:15px;margin-bottom:6px}
 .foot{margin-top:auto;text-align:center;color:var(--dim);font-size:13px}
 .foot button{background:none;color:var(--dim);text-decoration:underline}
 .big.toggle{font-size:18px;padding:12px}
+/* Brinkline-style code picker: boxes for the code, a grid of the only letters codes use */
+.codebox{display:flex;gap:10px;justify-content:center;margin:2px 0 12px}
+.codebox i{width:58px;height:68px;border:2px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;font:700 38px Fredoka,sans-serif;font-style:normal;background:#0b1428;color:var(--gold)}
+.codebox i.cur{border-color:var(--gold)}
+.hidden-inp{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.letters{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.lt{min-height:46px;border-radius:10px;background:var(--panel);border:2px solid var(--line);font:700 22px Fredoka,sans-serif}
+.lt:active{background:var(--gold);color:#2a1a00}
+.lt.del{grid-column:span 1;color:var(--dim)}
+.codebox.long i{width:46px;height:58px;font-size:30px}
+/* friends (as in Brinkline) */
+.pop{border:2px solid var(--ai);box-shadow:0 0 24px rgba(47,214,195,.35)}
+.pop b{font:600 22px Fredoka,sans-serif;display:block;text-align:center}
+.row2{display:flex;gap:10px;margin-top:10px}.row2>*{flex:1}
+.note{text-align:center;background:rgba(47,214,195,.12);border:1px solid var(--ai);color:#c9fff7;border-radius:12px;padding:8px;margin:0}
+.fc{font:700 40px Fredoka,sans-serif;color:var(--gold);text-align:center;letter-spacing:.08em}
+.flist{display:flex;flex-direction:column;gap:8px}
+.frow{display:flex;align-items:center;gap:10px;background:rgba(28,42,74,.92);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.frow .dot{width:12px;height:12px;border-radius:50%;background:#4a5f8e;flex:none}.frow .dot.on{background:#7ee08a;box-shadow:0 0 8px #7ee08a}
+.frow .fn{flex:1;display:flex;flex-direction:column}.frow .fn small{color:var(--dim)}
+.frow .fa{display:flex;gap:6px;align-items:center}.frow em{color:var(--ai);font-size:14px}
+.fbtn{border-radius:12px;padding:8px 10px;background:var(--panel);border:2px solid var(--line);font-weight:800;font-size:14px}
+.fbtn.go{background:#0d3b3d;color:var(--ai);border-color:var(--ai)}
 </style>
 </head>
 <body>

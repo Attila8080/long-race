@@ -3,9 +3,11 @@
 // Deploys from GitHub Actions (see .github/workflows/pages.yml); no secrets live in this repository.
 
 import { Room, ConnLimiter, randomCode, validCode } from './room';
+import { Hub, HubConn, Att, initSchema, Sql } from './friends';
 
 declare const WebSocketPair: any;
-interface Env { ROOMS: any; ALLOWED_ORIGINS?: string }
+declare const WebSocketRequestResponsePair: any;
+interface Env { ROOMS: any; FRIENDS: any; ALLOWED_ORIGINS?: string }
 
 const limiter = new ConnLimiter(60);
 
@@ -20,11 +22,12 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/') return new Response('The Long Race relay is running.\n', { headers: { 'content-type': 'text/plain' } });
-    if (url.pathname !== '/ws') return new Response('Not found', { status: 404 });
+    if (url.pathname !== '/ws' && url.pathname !== '/friends') return new Response('Not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     if (!originOk(req, env)) return new Response('Forbidden', { status: 403 });
     const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
     if (!limiter.allow(ip)) return new Response('Slow down', { status: 429 });
+    if (url.pathname === '/friends') return env.FRIENDS.get(env.FRIENDS.idFromName('hub')).fetch(new Request('https://hub/friends', { headers: req.headers }));
 
     const name = url.searchParams.get('name') || '';
     const rid = url.searchParams.get('rid') || '';
@@ -81,4 +84,35 @@ export class RoomDO {
     }
     return new Response(null, { status: 101, webSocket: client } as any);
   }
+}
+
+// The friends hub (copied from Brinkline). Uses WebSocket hibernation: between messages it sleeps and is
+// not billed, even with every player's connection open. Heartbeats ("ping" -> "pong") are answered by
+// Cloudflare without waking it.
+export class FriendsDO {
+  hub: Hub;
+  constructor(public ctx: any, public env: Env) {
+    const sql: Sql = (q, ...a) => ctx.storage.sql.exec(q, ...a).toArray();
+    initSchema(sql);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    this.hub = new Hub(sql, () => ctx.getWebSockets().map((ws: any) => this.wrap(ws)));
+  }
+  wrap(ws: any): HubConn {
+    return {
+      raw: ws,
+      send: s => ws.send(s),
+      close: (c, r) => ws.close(c, r),
+      att: () => (ws.deserializeAttachment() as Att) || null,
+      setAtt: a => ws.serializeAttachment(a),
+      seen: () => { const d = this.ctx.getWebSocketAutoResponseTimestamp(ws); return d ? d.getTime() : 0; },
+    };
+  }
+  async fetch(_req: Request): Promise<Response> {
+    const pair = new WebSocketPair(); const [client, server] = Object.values(pair) as any[];
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client } as any);
+  }
+  async webSocketMessage(ws: any, msg: string | ArrayBuffer) { await this.hub.message(this.wrap(ws), msg); }
+  async webSocketClose(ws: any) { this.hub.closed(this.wrap(ws)); try { ws.close(1000); } catch { /* already closed */ } }
+  async webSocketError(ws: any) { this.hub.closed(this.wrap(ws)); }
 }

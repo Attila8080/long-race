@@ -51,6 +51,10 @@ If it goes red, open the run, click the red step, and paste the last lines into 
 1. On the TV (laptop on HDMI, a Mac or iPad on AirPlay, or Edge on the Xbox) open
    https://attila8080.github.io/long-race/ and press **Full screen** in the bottom-right corner.
 2. Everyone scans the QR code with their iPhone camera, types their name and picks a team.
+   No camera? Open the game address on the phone, tap **Join a game**, then tap the room code letters shown on the TV
+   (the same letter picker as Brinkline). Anyone already in can tap **Share the room link**.
+   **Friends** (same as Brinkline): each phone has a 6-letter friend code. Add each other once, and after that you
+   see who is online, can **Invite** friends into your race from the lobby, or **Ask to join** theirs.
    Mix the ages: a grandparent and a child on one team works best.
 3. Press **Start the race** on the TV or on any phone.
 

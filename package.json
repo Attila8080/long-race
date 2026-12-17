@@ -9,8 +9,9 @@
     "relay": "esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node test/.relay.mjs",
     "enginetest": "esbuild test/engine.ts --bundle --platform=node --outfile=test/.engine.mjs --format=esm --log-level=warning && node test/.engine.mjs",
     "relaytest": "esbuild test/relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relaytest.mjs --log-level=warning && node test/.relaytest.mjs",
-    "e2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node test/e2e.mjs",
-    "test": "npm run typecheck && npm run enginetest && npm run relaytest"
+    "e2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/e2e.mjs",
+    "test": "npm run typecheck && npm run enginetest && npm run relaytest",
+    "friendstest": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/friends.mjs"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",

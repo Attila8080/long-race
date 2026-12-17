@@ -36,7 +36,14 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     const p = await ctx.newPage();
     p.on('pageerror', e => errors.push(names[i] + ': ' + e.message));
-    await p.goto(`http://localhost:8788/?join=${code}&relay=ws://localhost:8787`);
+    if (i < 2) await p.goto(`http://localhost:8788/?join=${code}&relay=ws://localhost:8787`);
+    else {
+      // the third phone opens the plain address, picks "Join a game" and taps the code letters, like Brinkline's picker
+      await p.goto(`http://localhost:8788/?relay=ws://localhost:8787`);
+      await p.click('#c-join');
+      for (const ch of code) await p.click(`[data-a=letter][data-l="${ch}"]`);
+      await p.screenshot({ path: SHOTS + '/2-phone-picker.png' });
+    }
     await p.fill('#name', names[i]);
     await p.click('[data-a=join]');
     await p.waitForSelector('[data-a=team]');
