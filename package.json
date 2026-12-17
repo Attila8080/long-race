@@ -1,0 +1,25 @@
+{
+  "name": "long-race",
+  "version": "0.1.0",
+  "description": "The Long Race: a family board-game race around the world. The TV is the board, phones are the controllers.",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p .",
+    "relay": "esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node test/.relay.mjs",
+    "enginetest": "esbuild test/engine.ts --bundle --platform=node --outfile=test/.engine.mjs --format=esm --log-level=warning && node test/.engine.mjs",
+    "relaytest": "esbuild test/relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relaytest.mjs --log-level=warning && node test/.relaytest.mjs",
+    "e2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node test/e2e.mjs",
+    "test": "npm run typecheck && npm run enginetest && npm run relaytest"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2",
+    "ws": "^8.23.1"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  }
+}
