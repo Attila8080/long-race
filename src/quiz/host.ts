@@ -16,7 +16,7 @@ const BOT_SEED = new URLSearchParams(location.search).get('bots'); // ?bots=3: c
 
 /** What a phone that hosts the game can do with it (see startQuizHost's headless mode). */
 export interface HostApi {
-  readonly s: State; readonly code: string; readonly netError: string;
+  readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
   act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'familyOff', n?: number): void;
   family(password: string): Promise<string>; // '' when unlocked, else what went wrong
   onChange: () => void;
@@ -195,8 +195,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   });
 
   // ---------- the phone host's controls ----------
+  let resumed = false;
   const api: HostApi = {
-    get s() { return s; }, get code() { return code; }, get netError() { return netError; },
+    get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
     act(a, n) {
       switch (a) {
         case 'len': setRounds(s, n || 12); break;
@@ -219,7 +220,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   saved = loadSaved();
   unlockSaved().then(ok => { if (ok && s.phase.k === 'lobby') { s.family = true; s.v++; after(); } lobbyKey = ''; renderLobby(); });
   if (BOT_SEED) { const n = Math.max(1, Math.min(MAX_PLAYERS, +BOT_SEED || 2)); for (let i = 0; i < n; i++) addBot(s); }
-  if (headless) { if (saved) { s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
+  if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
   else if (saved && !BOT_SEED) { resumeOpen = true; renderLobby(); }
   else { connect(); renderLobby(); }
 

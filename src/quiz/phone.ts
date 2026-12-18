@@ -237,13 +237,13 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const st = s!;
     const others = racers(st).filter(x => x.rid !== rid);
     const body = `${bar}
+      ${host ? hostPanel() + '<button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>' : ''}
       <div class="card"><label class="fld">How long do you want to answer each question?</label>
         <div class="paces">${PACES.map((x, i) => `<button class="pace ${p.pace === i ? 'on' : ''}" data-a="pace" data-n="${i}"><b>${x.name}</b><span>${x.s} seconds</span></button>`).join('')}</div>
         <p class="hint">No points for speed, so pick whatever feels comfy.</p></div>
       <button class="big alt toggle" data-a="color"><span class="swatch" style="background:${RACERS[p.color].color}"></span>Change my colour</button>
       <div class="card"><label class="fld">In the race (${racers(st).length} of ${MAX_PLAYERS})</label><div class="who">${[p, ...others].map(x => `<span style="--c:${RACERS[x.color].color}">${esc(x.name)}</span>`).join('')}</div></div>
-      ${host ? hostPanel() : ''}
-      <button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>
+      ${host ? '' : '<button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>'}
       <button class="big alt toggle" data-a="share">Share the room link</button>
       ${foot()}`;
     return { key: 'lobby' + st.v + famMsg + code, body };
@@ -387,7 +387,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   });
   app.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') (app.querySelector('[data-a=join]') as HTMLButtonElement)?.click(); });
 
-  if (host) { if (name) wantJoin = true; render(true); } // a reloaded host phone rejoins its own race
+  if (host) { if (name && host.resumed) wantJoin = true; render(true); } // only a reloaded race rejoins by itself; a new one waits for the name
   else if (code.length === CODE_LEN && name) join(); else render(true);
 }
 
