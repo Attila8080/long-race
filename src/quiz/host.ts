@@ -11,16 +11,27 @@ import { xUnlock, xVolumes } from './xmas-audio';
 const unlock = () => { xUnlock(); };
 void boardUnlock;
 
-const SAVE = 'longrace.quiz.save.v1';
-const RID = 'longrace.host.rid';
+const SAVE_TV = 'longrace.quiz.save.v1', SAVE_PHONE = 'longrace.quiz.phonehost.v1';
 const BOT_SEED = new URLSearchParams(location.search).get('bots'); // ?bots=3: computer players, for testing and demos
 
-export function startQuizHost() {
-  document.body.className = 'host';
-  const cv = document.createElement('canvas'); cv.id = 'cv'; document.body.appendChild(cv);
-  const ui = document.createElement('div'); ui.id = 'hostui'; document.body.appendChild(ui);
+/** What a phone that hosts the game can do with it (see startQuizHost's headless mode). */
+export interface HostApi {
+  readonly s: State; readonly code: string; readonly netError: string;
+  act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'familyOff', n?: number): void;
+  family(password: string): Promise<string>; // '' when unlocked, else what went wrong
+  onChange: () => void;
+}
+
+/** The game's host. Normally the TV; with headless, a phone runs it quietly in the background of its own page. */
+export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
+  const headless = !!opts.headless;
+  if (!headless) document.body.className = 'host';
+  const cv = document.createElement('canvas'); cv.id = 'cv'; if (!headless) document.body.appendChild(cv);
+  const ui = document.createElement('div'); ui.id = 'hostui'; if (!headless) document.body.appendChild(ui);
+  const SAVE = headless ? SAVE_PHONE : SAVE_TV;
 
   let s: State = newGame();
+  const RID = headless ? 'longrace.phonehost.rid' : 'longrace.host.rid';
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>(); // relay connection id -> player rid
   let code = '';
@@ -28,7 +39,7 @@ export function startQuizHost() {
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
 
-  const r = new QuizRenderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError }));
+  const r: QuizRenderer | null = headless ? null : new QuizRenderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError }));
 
   function joinUrl() {
     if (!code) return '';
@@ -46,9 +57,9 @@ export function startQuizHost() {
     if (resumeCode) c.code = resumeCode;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': code = e.code; netError = ''; save(); renderLobby(); break;
+        case 'welcome': code = e.code; netError = ''; save(); renderLobby(); api.onChange(); break;
         case 'gone': { const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
-        case 'down': netError = 'Reconnecting…'; break;
+        case 'down': netError = 'Reconnecting…'; api.onChange(); break;
         case 'error':
           if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); }
           else netError = e.msg;
@@ -62,11 +73,12 @@ export function startQuizHost() {
   function onMsg(from: number, m: ToHost) {
     const now = Date.now();
     if (!m || typeof m !== 'object') return;
+    if (m.t === 'watch') { sendState(from); return; } // a TV that only shows the race
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
       if (!addPlayer(s, prid, String(m.name || '').slice(0, 16))) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
       peers.set(from, prid);
-      if (isNew) r.event('join');
+      if (isNew) r?.event('join');
       sendState(from); after();
       return;
     }
@@ -89,7 +101,7 @@ export function startQuizHost() {
   }
   function after() {
     if (s.v === lastSent || sendTimer) return;
-    sendTimer = setTimeout(() => { sendTimer = null; lastSent = s.v; sendState(); save(); renderLobby(); }, 60);
+    sendTimer = setTimeout(() => { sendTimer = null; lastSent = s.v; sendState(); save(); renderLobby(); api.onChange(); }, 60);
   }
 
   // ---------- saving: a reloaded TV picks the race up again ----------
@@ -105,7 +117,7 @@ export function startQuizHost() {
 
   function begin() {
     if (canStart(s)) return;
-    start(s, Date.now()); r.event('start'); after();
+    start(s, Date.now()); r?.event('start'); after();
   }
 
   // ---------- lobby controls (DOM over the canvas; mouse, touch, or Xbox cursor) ----------
@@ -143,7 +155,7 @@ export function startQuizHost() {
   }
   async function tryFamily() {
     const v = (document.getElementById('fampass') as HTMLInputElement | null)?.value || '';
-    if (await unlockFamily(v)) { s.family = true; famOpen = false; famMsg = ''; r.toast('Family questions unlocked!'); }
+    if (await unlockFamily(v)) { s.family = true; famOpen = false; famMsg = ''; r?.toast('Family questions unlocked!'); }
     else famMsg = packPresent() ? 'Not quite. Try again.' : 'No family pack has been added to the game yet.';
     lobbyKey = ''; renderLobby(); (document.getElementById('fampass') as HTMLInputElement | null)?.focus();
   }
@@ -175,21 +187,44 @@ export function startQuizHost() {
     lobbyKey = ''; after(); renderLobby();
   });
   let newArmed = 0;
-  function confirmNew() { const now = Date.now(); if (now - newArmed < 3000) return true; newArmed = now; r.toast('Press New game again to end this race'); return false; }
-  for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => unlock(), { passive: true });
-  window.addEventListener('keydown', e => {
+  function confirmNew() { const now = Date.now(); if (now - newArmed < 3000) return true; newArmed = now; r?.toast('Press New game again to end this race'); return false; }
+  if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => unlock(), { passive: true });
+  if (!headless) window.addEventListener('keydown', e => {
     if (e.key === 'Enter' && famOpen) { tryFamily(); return; }
     if (e.key === 'Enter' && s.phase.k === 'lobby' && !(e.target as HTMLElement).closest?.('input')) begin();
   });
 
+  // ---------- the phone host's controls ----------
+  const api: HostApi = {
+    get s() { return s; }, get code() { return code; }, get netError() { return netError; },
+    act(a, n) {
+      switch (a) {
+        case 'len': setRounds(s, n || 12); break;
+        case 'bot': addBot(s); break;
+        case 'nobot': removeBot(s); break;
+        case 'start': begin(); break;
+        case 'again': if (s.phase.k === 'over') s = rematch(s); break;
+        case 'familyOff': s.family = false; s.v++; break;
+      }
+      after();
+    },
+    async family(pw) {
+      if (familyLoaded() || await unlockFamily(pw)) { s.family = true; s.v++; after(); return ''; }
+      return packPresent() ? 'Not quite. Try again.' : 'No family pack has been added to the game yet.';
+    },
+    onChange: () => {},
+  };
+
   // ---------- start up ----------
   saved = loadSaved();
-  unlockSaved().then(ok => { if (ok && s.phase.k === 'lobby') s.family = true; lobbyKey = ''; renderLobby(); });
+  unlockSaved().then(ok => { if (ok && s.phase.k === 'lobby') { s.family = true; s.v++; after(); } lobbyKey = ''; renderLobby(); });
   if (BOT_SEED) { const n = Math.max(1, Math.min(MAX_PLAYERS, +BOT_SEED || 2)); for (let i = 0; i < n; i++) addBot(s); }
-  if (saved && !BOT_SEED) { resumeOpen = true; renderLobby(); }
+  if (headless) { if (saved) { s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
+  else if (saved && !BOT_SEED) { resumeOpen = true; renderLobby(); }
   else { connect(); renderLobby(); }
 
   setInterval(() => { if (advance(s, Date.now())) { after(); renderLobby(); } }, 100);
-  r.start();
+  r?.start();
   (window as any).__lr = { get s() { return s; }, get code() { return code; } }; // for automated tests
+  return api;
 }

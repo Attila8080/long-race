@@ -3,6 +3,7 @@ import type { State } from './engine';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
+  | { t: 'watch' }
   | { t: 'pace'; p: number }
   | { t: 'color' }
   | { t: 'start' }
