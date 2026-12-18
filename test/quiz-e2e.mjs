@@ -21,6 +21,7 @@ let fails = 0;
 const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fails++; };
 const errors = [];
 const R = 'relay=ws://localhost:8787';
+let hasPack = false;
 try {
   const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   tv.on('pageerror', e => errors.push('tv: ' + e.message));
@@ -51,6 +52,19 @@ try {
   await phones[1].click('[data-a=color]');
   await tv.click('[data-a=len][data-n="8"]');
   await tv.click('[data-a=bot]'); await tv.click('[data-a=bot]');
+  // the family pack: a wrong password is refused, the right one unlocks it
+  await tv.click('[data-a=family]');
+  await tv.fill('#fampass', 'sunderland');
+  await tv.click('[data-a=famok]');
+  await tv.waitForSelector('.fammsg', { timeout: 15000 });
+  hasPack = !/No family pack/.test(await tv.textContent('.fammsg'));
+  if (hasPack) {
+    await tv.fill('#fampass', 'Fog on the Tyne');
+    await tv.screenshot({ path: SHOTS + '/quiz-1-family-password.png' });
+    await tv.click('[data-a=famok]');
+    await tv.waitForFunction(() => window.__lr.s.family === true, null, { timeout: 15000 });
+    check(true, 'family pack unlocked with the password');
+  } else { console.log('(no family pack sealed in yet)'); await tv.click('[data-a=famcancel]'); }
   await tv.waitForTimeout(600);
   const st = await tv.evaluate(() => window.__lr.s);
   check(Object.keys(st.players).length === 6, 'six racers in the lobby');
@@ -63,12 +77,14 @@ try {
 
   const shot = new Set();
   const kinds = new Set();
+  let famSeen = 0, famRound = -1;
   const t0 = Date.now();
   while (Date.now() - t0 < 400000) {
-    const s = await tv.evaluate(() => ({ k: window.__lr.s.phase.k, r: window.__lr.s.cur && { n: window.__lr.s.cur.n, kind: window.__lr.s.cur.kind } }));
+    const s = await tv.evaluate(() => ({ k: window.__lr.s.phase.k, r: window.__lr.s.cur && { n: window.__lr.s.cur.n, kind: window.__lr.s.cur.kind, fam: window.__lr.s.cur.idx < 0 } }));
     if (s.k === 'over') break;
     const tag = s.r ? `${s.k}-${s.r.kind}` : s.k;
     if (s.r) kinds.add(s.r.kind);
+    if (s.r && s.r.fam && famRound !== s.r.n) { famRound = s.r.n; famSeen++; if (famSeen === 1 && s.k === 'ask') { await tv.waitForTimeout(400); await tv.screenshot({ path: SHOTS + '/quiz-2-family.png' }); await phones[2].screenshot({ path: SHOTS + '/quiz-2-phone-family.png' }); } }
     if (s.k === 'ask') {
       await tv.waitForTimeout(400);
       if (!shot.has(tag)) { shot.add(tag); await tv.screenshot({ path: `${SHOTS}/quiz-2-${tag}.png` }); await phones[0].screenshot({ path: `${SHOTS}/quiz-2-phone-${tag}.png` }); }
@@ -91,6 +107,7 @@ try {
   }
   const end = await tv.evaluate(() => window.__lr.s);
   check(end.phase.k === 'over', 'race finished (' + end.phase.k + ') in ' + Math.round((Date.now() - t0) / 1000) + 's');
+  if (hasPack) check(famSeen > 0, 'family questions came up (' + famSeen + ')');
   check(kinds.size === 5, 'all five round types played: ' + [...kinds].join(', '));
   check(Object.values(end.players).some(p => p.score > 0), 'sleighs moved');
   await tv.waitForTimeout(1500);

@@ -2,6 +2,8 @@
 // Run: npm run quiztest
 import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, State, standings, places, PACES, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
 import { QUIZ, GUESS, ORDER, CROWD } from '../src/quiz/content';
+import { setFamilyPack } from '../src/quiz/engine';
+import { openPack, packPresent } from '../src/quiz/family';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) { fails++; console.log('FAIL', msg); } };
@@ -33,7 +35,7 @@ function play(rounds: number, bots: number, people: number, paces: number[], see
         const rid = 'p' + i; if (rid in r.answers) continue;
         const wait = i === 0 ? 3000 : r.ends[rid] - 2000;
         if ((i === 0 && now - askStart >= wait) || (i > 0 && now >= wait)) {
-          const v = r.kind === 'quiz' ? QUIZ[r.idx].ok : r.kind === 'guess' ? GUESS[r.idx].ans + i : r.kind === 'order' ? [0, 1, 2, 3] : r.kind === 'lucky' ? i % 6 : 1;
+          const v = r.kind === 'quiz' ? r.item.ok : r.kind === 'guess' ? r.item.ans + i : r.kind === 'order' ? [0, 1, 2, 3] : r.kind === 'lucky' ? i % 6 : 1;
           check(answer(s, rid, r.n, v, now), 'answer accepted ' + r.kind);
           check(!answer(s, rid, r.n, v, now), 'second answer refused');
         }
@@ -96,13 +98,30 @@ for (const [rounds, bots, people, paces] of [[8, 3, 0, [0]], [12, 2, 3, [0, 1, 2
   while (s.phase.k !== 'over') {
     now += 100; advance(s, now);
     if (s.phase.k === 'ask' && s.cur && !('a' in s.cur.answers)) {
-      const r = s.cur, good = r.kind === 'quiz' ? QUIZ[r.idx].ok : r.kind === 'guess' ? GUESS[r.idx].ans : r.kind === 'order' ? [0, 1, 2, 3] : 0;
+      const r = s.cur, good = r.kind === 'quiz' ? r.item.ok : r.kind === 'guess' ? r.item.ans : r.kind === 'order' ? [0, 1, 2, 3] : 0;
       answer(s, 'a', r.n, good, now); answer(s, 'b', r.n, good, now);
     }
     if (s.phase.k === 'reveal' && s.cur && s.cur.tail.length && s.cur.gains[s.cur.tail[0]] > 0) sawTail = true;
   }
   check(!sawTail, 'no tailwind while everyone is level');
   check(s.players.a.score === s.players.b.score, 'same answers, same score');
+}
+
+// the family pack: locked without the password, opens with it (any capitals or spaces), and gets asked
+{
+  check(await openPack('wrong password') === null, 'family pack stays locked with a wrong password');
+  const pack = await openPack('Fog On The Tyne');
+  if (!packPresent()) console.log('(no family pack sealed in yet: skipping its checks)');
+  else check(!!pack && pack.quiz.length > 5 && pack.crowd.length > 2, 'family pack opens with the password');
+  if (pack) {
+    for (const q of pack.quiz) check(q.a.length === 4 && q.ok >= 0 && q.ok < 4, 'family quiz ' + q.q);
+    setFamilyPack(pack);
+    let now = 0, fam = 0, quiz = 0;
+    const t = newGame(22); t.family = true; addBot(t); addBot(t); start(t, now); let seen = -1;
+    while (t.phase.k !== 'over') { now += 100; advance(t, now); if (t.cur && t.cur.n !== seen) { seen = t.cur.n; if (t.cur.kind === 'quiz') { quiz++; if (t.cur.item.cat === 'Family') fam++; } } }
+    check(fam >= 2 && fam < quiz, `family questions mixed in (${fam} of ${quiz} quiz rounds)`);
+    setFamilyPack(null);
+  }
 }
 
 console.log(fails ? `${fails} FAILED` : 'all quiz checks passed');

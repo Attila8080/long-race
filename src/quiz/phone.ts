@@ -160,18 +160,18 @@ export function startQuizPhone(codeFromUrl: string) {
     if (hostNow() > end) return { key: 'timeup' + r.n, body: bar + `<div class="prompt huge">Time's up</div>${watch()}` };
     switch (r.kind) {
       case 'quiz': case 'crowd': {
-        const q = r.kind === 'quiz' ? QUIZ[r.idx] : CROWD[r.idx];
+        const q = r.kind === 'quiz' ? r.item : r.item;
         return { key: 'q' + r.n, body: bar + `<div class="q">${esc(q.q)}</div>
           <div class="opts">${q.a.map((a, i) => `<button class="opt" data-a="ans" data-n="${i}"><i>${LETTERS[i]}</i>${esc(a)}</button>`).join('')}</div>${timer}` };
       }
       case 'guess': {
-        const q = GUESS[r.idx];
+        const q = r.item;
         return { key: 'g' + r.n + digits, body: bar + `<div class="q">${esc(q.q)}</div>
           <div class="numbox">${digits ? (q.unit ? Number(digits).toLocaleString('en-GB') : digits) : '<span>type a number</span>'}${q.unit && digits ? `<small>${esc(q.unit)}</small>` : ''}</div>
           <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-a="digit" data-n="${d}">${d}</button>`).join('')}<button data-a="undigit" class="k-del">⌫</button><button data-a="digit" data-n="0">0</button><button data-a="sendguess" class="k-ok" ${digits ? '' : 'disabled'}>Send</button></div>${timer}` };
       }
       case 'order': {
-        const q = ORDER[r.idx];
+        const q = r.item;
         return { key: 'o' + r.n + orderPick.join(), body: bar + `<div class="q">${esc(q.q)}</div><p class="sub lg">Tap <b>${esc(q.first.toLowerCase())}</b> first, <b>${esc(q.last.toLowerCase())}</b> last</p>
           <div class="opts">${r.shown.map(it => { const k = orderPick.indexOf(it); return `<button class="opt ${k >= 0 ? 'picked' : ''}" data-a="orderpick" data-n="${it}" ${k >= 0 ? 'disabled' : ''}><i>${k >= 0 ? k + 1 : ''}</i>${esc(q.items[it])}</button>`; }).join('')}</div>
           ${orderPick.length ? `<div class="row2"><button class="big alt toggle" data-a="orderreset">Start again</button>${orderPick.length === 4 ? '<button class="big" data-a="ordersend">Lock it in</button>' : ''}</div>` : ''}${timer}` };
@@ -183,10 +183,10 @@ export function startQuizPhone(codeFromUrl: string) {
 
   function answerText(r: NonNullable<State['cur']>, v: any): string {
     switch (r.kind) {
-      case 'quiz': return 'You said: ' + QUIZ[r.idx].a[v];
-      case 'crowd': return 'You picked: ' + CROWD[r.idx].a[v];
+      case 'quiz': return 'You said: ' + r.item.a[v];
+      case 'crowd': return 'You picked: ' + r.item.a[v];
       case 'guess': return 'Your guess: ' + Number(v).toLocaleString('en-GB');
-      case 'order': return (v as number[]).map((i, k) => `${k + 1}. ${ORDER[r.idx].items[i]}`).join('  ');
+      case 'order': return (v as number[]).map((i, k) => `${k + 1}. ${r.item.items[i]}`).join('  ');
       case 'lucky': return 'Present ' + (v + 1);
     }
   }
@@ -195,10 +195,10 @@ export function startQuizPhone(codeFromUrl: string) {
     const r = s!.cur!, gain = r.gains[rid] ?? 0, had = rid in r.answers, v = r.answers[rid];
     let head = '', sub = '';
     switch (r.kind) {
-      case 'quiz': head = !had ? '⏰ No answer' : v === QUIZ[r.idx].ok ? '✅ Right!' : '❌ Not this time'; sub = 'The answer: ' + correctAnswerText(r); break;
-      case 'crowd': head = !had ? '⏰ No answer' : gain >= 3 ? '🙌 With the crowd!' : '🤔 Out on your own'; sub = 'Most picked: ' + CROWD[r.idx].a[r.counts.indexOf(Math.max(...r.counts))]; break;
+      case 'quiz': head = !had ? '⏰ No answer' : v === r.item.ok ? '✅ Right!' : '❌ Not this time'; sub = 'The answer: ' + correctAnswerText(r); break;
+      case 'crowd': head = !had ? '⏰ No answer' : gain >= 3 ? '🙌 With the crowd!' : '🤔 Out on your own'; sub = 'Most picked: ' + r.item.a[r.counts.indexOf(Math.max(...r.counts))]; break;
       case 'guess': head = !had ? '⏰ No guess' : r.exact.includes(rid) ? '🎯 Spot on!' : `You guessed ${Number(v).toLocaleString('en-GB')}`; sub = 'The answer: ' + correctAnswerText(r); break;
-      case 'order': head = !had ? '⏰ No answer' : `${(v as number[]).filter((x, i) => x === i).length} of 4 in the right place`; sub = ORDER[r.idx].items.map((t, i) => `${i + 1}. ${t}`).join('  '); break;
+      case 'order': head = !had ? '⏰ No answer' : `${(v as number[]).filter((x, i) => x === i).length} of 4 in the right place`; sub = r.item.items.map((t, i) => `${i + 1}. ${t}`).join('  '); break;
       case 'lucky': head = !had ? '⏰ No present' : `Your present had +${r.lucky[v]}`; break;
     }
     const tail = r.tail.includes(rid) && gain > 0 ? '<p class="sub">Includes a +1 tailwind for catching up</p>' : '';

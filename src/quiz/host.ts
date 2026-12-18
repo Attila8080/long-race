@@ -4,6 +4,8 @@ import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
 import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
 import { QuizRenderer } from './render';
+import { unlockFamily, unlockSaved, packPresent } from './family';
+import { familyLoaded } from './engine';
 import { unlock as boardUnlock, AudioSettings, saveAudio } from '../host/audio';
 import { xUnlock, xVolumes } from './xmas-audio';
 const unlock = () => { xUnlock(); };
@@ -112,7 +114,7 @@ export function startQuizHost() {
     const ph = s.phase.k;
     const inLobby = ph === 'lobby';
     const n = Object.keys(s.players).length, bots = racers(s).filter(p => p.bot).length;
-    const key = [ph, s.rounds, n, bots, canStart(s), AudioSettings.muted, AudioSettings.voice, resumeOpen].join('|');
+    const key = [ph, s.rounds, n, bots, canStart(s), AudioSettings.muted, AudioSettings.voice, resumeOpen, s.family, famOpen, famMsg].join('|');
     if (key === lobbyKey) return; lobbyKey = key;
     const corner = `<div class="corner">
       <button class="tvbtn" data-a="sound">${AudioSettings.muted ? 'Sound off' : 'Sound on'}</button>
@@ -126,8 +128,24 @@ export function startQuizHost() {
       ${LENGTHS.map(l => `<button class="tvbtn ${s.rounds === l.n ? 'on' : ''}" data-a="len" data-n="${l.n}">${l.name} · ${l.n} rounds</button>`).join('')}
       ${n < MAX_PLAYERS ? `<button class="tvbtn" data-a="bot">+ Computer player</button>` : ''}
       ${bots ? `<button class="tvbtn" data-a="nobot">− Computer player</button>` : ''}
+      <button class="tvbtn ${s.family ? 'on' : ''}" data-a="family">${s.family ? 'Family questions on ✓' : 'Family questions'}</button>
       <button class="tvbtn go" data-a="start" ${why ? 'disabled title="' + why + '"' : ''}>Start the race</button>
-    </div>` + corner + resumeHtml();
+    </div>` + corner + resumeHtml() + familyHtml();
+  }
+  // the family pack: type the password once on this TV
+  let famOpen = false, famMsg = '';
+  function familyHtml() {
+    if (!famOpen) return '';
+    return `<div id="resume" class="fam"><h2>Family questions</h2><p>Type the family password to add the in-joke questions.</p>
+      <input id="fampass" class="faminp" autocomplete="off" placeholder="password">
+      ${famMsg ? `<p class="fammsg">${famMsg}</p>` : ''}
+      <div class="row"><button class="tvbtn go" data-a="famok">Unlock</button><button class="tvbtn" data-a="famcancel">Cancel</button></div></div>`;
+  }
+  async function tryFamily() {
+    const v = (document.getElementById('fampass') as HTMLInputElement | null)?.value || '';
+    if (await unlockFamily(v)) { s.family = true; famOpen = false; famMsg = ''; r.toast('Family questions unlocked!'); }
+    else famMsg = packPresent() ? 'Not quite. Try again.' : 'No family pack has been added to the game yet.';
+    lobbyKey = ''; renderLobby(); (document.getElementById('fampass') as HTMLInputElement | null)?.focus();
   }
   let resumeOpen = false, saved: ReturnType<typeof loadSaved> = null;
   function resumeHtml() {
@@ -143,6 +161,9 @@ export function startQuizHost() {
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
       case 'start': begin(); break;
+      case 'family': if (s.family) s.family = false; else if (familyLoaded()) s.family = true; else { famOpen = true; famMsg = ''; lobbyKey = ''; renderLobby(); (document.getElementById('fampass') as HTMLInputElement | null)?.focus(); return; } break;
+      case 'famok': tryFamily(); return;
+      case 'famcancel': famOpen = false; break;
       case 'again': s = rematch(s); break;
       case 'sound': AudioSettings.muted = !AudioSettings.muted; saveAudio(); xVolumes(); break;
       case 'voice': AudioSettings.voice = !AudioSettings.voice; saveAudio(); xVolumes(); break;
@@ -156,10 +177,14 @@ export function startQuizHost() {
   let newArmed = 0;
   function confirmNew() { const now = Date.now(); if (now - newArmed < 3000) return true; newArmed = now; r.toast('Press New game again to end this race'); return false; }
   for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => unlock(), { passive: true });
-  window.addEventListener('keydown', e => { if (e.key === 'Enter' && s.phase.k === 'lobby') begin(); });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && famOpen) { tryFamily(); return; }
+    if (e.key === 'Enter' && s.phase.k === 'lobby' && !(e.target as HTMLElement).closest?.('input')) begin();
+  });
 
   // ---------- start up ----------
   saved = loadSaved();
+  unlockSaved().then(ok => { if (ok && s.phase.k === 'lobby') s.family = true; lobbyKey = ''; renderLobby(); });
   if (BOT_SEED) { const n = Math.max(1, Math.min(MAX_PLAYERS, +BOT_SEED || 2)); for (let i = 0; i < n; i++) addBot(s); }
   if (saved && !BOT_SEED) { resumeOpen = true; renderLobby(); }
   else { connect(); renderLobby(); }
