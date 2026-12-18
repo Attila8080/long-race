@@ -247,17 +247,17 @@ function slide(t: number, f0: number, f1: number, len: number, vol: number, type
 
 // ---------- Dad's voice clips ----------
 let voiceSrc: AudioBufferSourceNode | null = null;
-/** play a recorded clip (id without extension) after a short delay, ducking the music; false if it isn't loaded */
-export function xVoice(id: string, delay = 0): boolean {
+/** play a recorded clip (id without extension) after a short delay, ducking the music; its length in seconds, or 0 if it isn't loaded */
+export function xVoice(id: string, delay = 0): number {
   const buf = buffers.get(id);
-  if (!ac || !buf || AudioSettings.muted) return false;
+  if (!ac || !buf || AudioSettings.muted) return 0;
   try { voiceSrc?.stop(); } catch { /* */ }
   const src = ac.createBufferSource(); src.buffer = buf; src.connect(voiceBus);
   const t = ac.currentTime + delay; src.start(t); voiceSrc = src;
   duckUntil = t + buf.duration + 0.3;
   musicBus.gain.setTargetAtTime(AudioSettings.music * 0.9 * 0.3, t - 0.1, 0.1);
   musicBus.gain.setTargetAtTime(AudioSettings.music * 0.9, duckUntil, 0.4);
-  return true;
+  return buf.duration;
 }
 
 // ---------- reading aloud: slow and clear, for every age ----------

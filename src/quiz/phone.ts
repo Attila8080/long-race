@@ -64,7 +64,21 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     xUnlock();
     if (!soundReady) { soundReady = true; xPreload(allVoiceIds().filter(hasAudio)); }
   }
-  function say(rx: Reaction, delay: number) { xVoice(rx.voice, delay); }
+  // Dad's head: zooms in from small in chunky steps (old Amiga/C64 sprite scaling), wobbles while he talks, then shrinks away
+  let faceCls = '', faceTimers: ReturnType<typeof setTimeout>[] = [];
+  function setFace(c: string, live = c) {
+    faceCls = c;
+    const f = app.querySelector('.dad .face'); if (!f) return;
+    f.classList.remove('talk', 'away', 'gone'); if (live) f.classList.add(live);
+  }
+  function say(rx: Reaction, delay: number) {
+    const len = xVoice(rx.voice, delay) || 1.8 + rx.text.length * 0.045; // no clip: still mime the line
+    faceTimers.forEach(clearTimeout); setFace('');
+    faceTimers = [
+      setTimeout(() => setFace('talk'), Math.max(delay, 0.7) * 1000),
+      setTimeout(() => setFace('gone', 'away'), (delay + len) * 1000 + 250),
+    ];
+  }
   /** Dad's reaction for this player right now, or null */
   function reaction(): Reaction | null {
     const p = me(); if (!s || !p) return null;
@@ -101,7 +115,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   /** Dad's face and speech bubble */
   function dadCard(): string {
     const rx = reaction(); if (!rx) return '';
-    const face = rx.face ? `<img class="face" src="${rx.face}" alt="">` : `<span class="face">${rx.emoji}</span>`;
+    const cls = 'face' + (faceCls ? ' ' + faceCls : '');
+    const face = rx.face ? `<img class="${cls}" src="${rx.face}" alt="">` : `<span class="${cls}">${rx.emoji}</span>`;
     return `<div class="dad ${rx.mood}">${face}<div class="bubble">${esc(rx.text)}</div></div>`;
   }
 
