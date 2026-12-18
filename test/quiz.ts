@@ -124,5 +124,31 @@ for (const [rounds, bots, people, paces] of [[8, 3, 0, [0]], [12, 2, 3, [0, 1, 2
   }
 }
 
+// joke answers: some quiz rounds swap a wrong answer for a joke; it never replaces the right one and scores nothing
+{
+  let jokes = 0, quizzes = 0, now = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const t = newGame(seed); setRounds(t, 16); addPlayer(t, 'j', 'Joker'); addBot(t); start(t, now); let seen = -1;
+    while (t.phase.k !== 'over') {
+      now += 100; advance(t, now);
+      const r = t.cur;
+      if (r && t.phase.k === 'ask' && r.n !== seen) {
+        seen = r.n;
+        if (r.kind === 'quiz') {
+          quizzes++;
+          if (r.joke !== undefined) {
+            jokes++;
+            check(r.joke !== r.item.ok && r.item.a.length === 4 && new Set(r.item.a).size === 4, 'joke answer replaces a wrong one');
+            check(QUIZ.every(q => q.a !== r.item.a), 'joke answer does not change the question pool');
+            answer(t, 'j', r.n, r.joke, now);
+          }
+        }
+      }
+      if (r && t.phase.k === 'reveal' && r.joke !== undefined && r.answers.j === r.joke) check(r.gains.j === 0, 'joke answer scores nothing');
+    }
+  }
+  check(jokes > quizzes * 0.2 && jokes < quizzes * 0.5, `about a third of quiz rounds have a joke (${jokes} of ${quizzes})`);
+}
+
 console.log(fails ? `${fails} FAILED` : 'all quiz checks passed');
 process.exit(fails ? 1 : 0);

@@ -342,3 +342,12 @@ CROWD.push(
   { q: 'The best Christmas TV is…', a: ['The King\'s speech', 'A big film', 'The soaps', 'Off: games instead'] },
   { q: 'What time should Christmas dinner be?', a: ['Midday', '2 o\'clock', '4 o\'clock', 'Whenever it\'s ready'] },
 );
+
+// Joke answers: in about one quiz question in three, one wrong answer is swapped for one of these.
+// Picking it scores nothing and sets off Dad's meltdown on that phone. They have to fit any question.
+export const JOKES: string[] = [
+  'Ask your mother', 'Brussels sprouts', 'A small goat', 'Whatever Grandad said', 'All of the above, probably',
+  'The dog ate it', 'A banana', 'Is this a trick question?', 'Pass the gravy', 'Somewhere near Sunderland',
+  'A hedgehog in a hat', 'Me, obviously', "Sorry, I wasn't listening", 'Cheese', 'Elvis', 'Seven mince pies',
+  "Nobody knows, and that's the beauty of it", "Dad's dancing",
+];

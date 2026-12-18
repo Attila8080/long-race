@@ -10,6 +10,9 @@ import type { HostApi } from './host';
 import { LENGTHS, courseLength } from './engine';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
+import { xUnlock, xVolumes, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
+import { AudioSettings, saveAudio } from '../host/audio';
+import { Reaction, lineFor, revealMood, verdict, allVoiceIds } from './dad';
 
 const RID = 'longrace.rid', NAME = 'longrace.name';
 const LETTERS = 'ABCD';
@@ -54,13 +57,61 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   const me = (): Racer | undefined => (s ? s.players[rid] : undefined);
   const send = (m: ToHost) => client?.send(m);
 
+  // ---------- sound on this phone: its own jingle, effects, and Dad's voice ----------
+  let soundReady = false, heard = '', tickHeard = -1;
+  const bad: Record<number, boolean> = {}; // rounds that went badly for this player, for Dad's despair
+  function soundOn() {
+    xUnlock();
+    if (!soundReady) { soundReady = true; xPreload(allVoiceIds().filter(hasAudio)); }
+  }
+  function say(rx: Reaction, delay: number) { xVoice(rx.voice, delay); }
+  /** Dad's reaction for this player right now, or null */
+  function reaction(): Reaction | null {
+    const p = me(); if (!s || !p) return null;
+    const r = s.cur, ph = s.phase.k;
+    if (ph === 'intro') return lineFor('hello', rid + s.rnd, hasAudio);
+    if (ph === 'over') { const pl = places(s)[rid]; return lineFor(pl === 1 ? 'winner' : 'rest', rid + 'over' + s.rnd, hasAudio); }
+    if ((ph === 'reveal' || ph === 'move') && r) return lineFor(revealMood(s, p, !!bad[r.n - 1]), rid + r.n + s.rnd, hasAudio);
+    return null;
+  }
+  function sounds() {
+    const p = me(); if (!s || !p) return;
+    xJingle(p.color);
+    const r = s.cur, ph = s.phase.k, key = ph + (r ? r.n : '');
+    if (key !== heard) {
+      heard = key;
+      switch (ph) {
+        case 'intro': { xSfx('start'); const rx = reaction(); if (rx) say(rx, 1.2); break; }
+        case 'title': xSfx('round'); break;
+        case 'reveal': {
+          if (!r) break;
+          const v = verdict(s, p); bad[r.n] = v !== 'good';
+          xSfx(v === 'joke' ? 'silly' : v === 'good' ? 'right' : 'wrong');
+          const rx = reaction(); if (rx) say(rx, v === 'joke' ? 2.4 : 0.7);
+          break;
+        }
+        case 'over': { if (places(s)[rid] === 1) xSfx('win'); const rx = reaction(); if (rx) say(rx, 1.5); break; }
+      }
+    }
+    if (ph === 'ask' && r && !(rid in r.answers) && sent === undefined && r.ends[rid]) {
+      const left = Math.ceil((r.ends[rid] - hostNow()) / 1000);
+      if (left <= 5 && left > 0 && left !== tickHeard) { tickHeard = left; xSfx(left === 1 ? 'lastTick' : 'tick'); }
+    }
+  }
+  /** Dad's face and speech bubble */
+  function dadCard(): string {
+    const rx = reaction(); if (!rx) return '';
+    const face = rx.face ? `<img class="face" src="${rx.face}" alt="">` : `<span class="face">${rx.emoji}</span>`;
+    return `<div class="dad ${rx.mood}">${face}<div class="bubble">${esc(rx.text)}</div></div>`;
+  }
+
   function join() {
     if (!url) { error = 'This game has no server address yet. Ask whoever set it up to check SETUP.md.'; render(true); return; }
     client?.close();
     const c = new RelayClient(url); client = c;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); break;
+        case 'welcome': xSfx('join'); joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); break;
         case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
         case 'gone': if (e.id === c.host) { status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
@@ -96,6 +147,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     if (fr) fr.syncName(name);
     if (fr) fr.setStatus(!joined || !s ? 'menu' : s.phase.k === 'lobby' ? 'lobby' : 'match', !!s && s.phase.k === 'lobby');
+    sounds();
     const html = fr && fr.view ? { key: 'fr', body: fr.screen() } : screen();
     const key = html.key + (fr ? fr.key() : '');
     if (!force && key === lastKey) { tick(); return; }
@@ -130,10 +182,10 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const p = me();
     if (!p) return { key: 'wait', body: `<div class="watch"><div class="tv">📺</div><p>Saying hello to the TV…</p></div>` };
     const ph = s.phase, r = s.cur;
-    const bar = `<div class="bar" style="--team:${RACERS[p.color].color};color:${dark(p.color) ? '#1a1300' : '#fff'}"><b>${esc(p.name)}</b><span class="me">${ph.k === 'lobby' ? '' : `${p.score} steps · ${ordinal(places(s)[rid])}`}</span></div>`;
+    const bar = `<div class="bar" style="--team:${RACERS[p.color].color};color:${dark(p.color) ? '#1a1300' : '#fff'}"><b>${esc(p.name)}</b><span class="me">${ph.k === 'lobby' ? '' : `${p.score} steps · ${ordinal(places(s)[rid])}`}</span><button class="mute" data-a="mute" aria-label="${AudioSettings.muted ? 'Sound off' : 'Sound on'}">${AudioSettings.muted ? '🔇' : '🔊'}</button></div>`;
     switch (ph.k) {
       case 'lobby': return lobby(p, bar);
-      case 'intro': return { key: 'intro', body: bar + `<div class="prompt huge">Get ready!</div><p class="sub lg">Answer on this phone. Fast or slow, the points are the same.</p>${watch()}` };
+      case 'intro': return { key: 'intro', body: bar + `<div class="prompt huge">Get ready!</div><p class="sub lg">Answer on this phone. Fast or slow, the points are the same.</p>${dadCard()}` };
       case 'title': {
         const info = KIND_INFO[r!.kind];
         return { key: 'title' + r!.n, body: bar + `<p class="sub lg">Round ${r!.n + 1} of ${s.rounds}</p><div class="prompt huge">${info.title}</div><p class="sub lg">${esc(info.how)}</p>${r!.double ? '<div class="double">Double points!</div>' : ''}${r!.n > 0 ? raceStrip() : ''}` };
@@ -146,7 +198,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       }
       case 'over': {
         const pl = places(s)[rid];
-        return { key: 'over' + pl, body: bar + `<div class="prompt huge">${pl === 1 ? '🏆 You won!' : 'You came ' + ordinal(pl)}</div><p class="sub lg">${p.score} steps</p>${raceStrip()}
+        return { key: 'over' + pl, body: bar + `<div class="prompt huge">${pl === 1 ? '🏆 You won!' : 'You came ' + ordinal(pl)}</div><p class="sub lg">${p.score} steps</p>${dadCard()}${raceStrip()}
           <button class="big" data-a="again">Race again</button>${foot()}` };
       }
     }
@@ -250,7 +302,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'lucky': head = !had ? '⏰ No present' : `Your present had +${r.lucky[v]}`; break;
     }
     const tail = r.tail.includes(rid) && gain > 0 ? '<p class="sub">Includes a +1 tailwind for catching up</p>' : '';
-    return { key: 'rev' + r.n, body: bar + `<div class="prompt huge">${head}</div>${sub ? `<p class="sub lg">${esc(sub)}</p>` : ''}<div class="gain">+${gain}<small>steps</small></div>${tail}${r.double ? '<p class="sub">Double points!</p>' : ''}` };
+    if (r.kind === 'quiz' && had && r.joke !== undefined && v === r.joke) head = '🤦 Really?';
+    return { key: 'rev' + r.n, body: bar + `<div class="prompt huge">${head}</div>${dadCard()}${sub ? `<p class="sub lg">${esc(sub)}</p>` : ''}<div class="gain">+${gain}<small>steps</small></div>${tail}${r.double ? '<p class="sub">Double points!</p>' : ''}` };
   }
 
   function watch(t = 'Watch the TV') { return `<div class="watch"><div class="tv">📺</div><p>${esc(t)}</p></div>`; }
@@ -279,13 +332,14 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }
   setInterval(() => render(), 250);
 
-  function submit(v: any) { const r = s?.cur; if (!r) return; sent = v; send({ t: 'ans', r: r.n, v }); render(true); }
+  function submit(v: any) { const r = s?.cur; if (!r) return; sent = v; xSfx('tap'); send({ t: 'ans', r: r.n, v }); render(true); }
 
   // ---------- input ----------
   app.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
-    keepAwake();
+    keepAwake(); soundOn();
+    if (b.dataset.a === 'mute') { AudioSettings.muted = !AudioSettings.muted; saveAudio(); xVolumes(); render(true); return; }
     if (fr && b.dataset.a && fr.click(b.dataset.a, b)) return;
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
