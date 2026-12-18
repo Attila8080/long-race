@@ -58,16 +58,16 @@ export function xPreload(ids: string[]) { for (const id of ids) load(id); }
 export const hasAudio = (id: string) => !!fileFor(id);
 
 // ---------- music ----------
-export type XMode = 'off' | 'lobby' | 'think' | 'results' | 'victory' | 'j0' | 'j1' | 'j2' | 'j3';
+export type XMode = 'off' | 'lobby' | 'think' | 'results' | 'victory' | 'j0' | 'j1' | 'j2' | 'j3' | 'j4' | 'j5' | 'j6' | 'j7';
 const FILE_FOR: Record<string, string> = { lobby: 'Q1_lobby', think: 'Q2_think', results: 'Q3_results', victory: 'Q4_victory' };
 // phone jingles: each phone plays one, picked by the player's colour. Missing files fall back to the ones that exist.
-const JINGLES = ['J1_musicbox', 'J2_lofi', 'J3_jazz', 'J4_folk'];
+const JINGLES = ['J1_musicbox', 'J2_lofi', 'J3_jazz', 'J4_folk', 'J5_brass', 'J6_harp', 'J7_bells', 'J8_swing'];
 function fileId(m: XMode): string {
-  if (m[0] === 'j') { const have = JINGLES.filter(fileFor); return have.length ? have[+m[1] % have.length] : ''; }
+  if (m[0] === 'j') { const have = JINGLES.filter(fileFor); return have.length ? have[+m.slice(1) % have.length] : ''; }
   return FILE_FOR[m] || '';
 }
 /** the phone's own jingle, quiet and looping; -1 stops it */
-export function xJingle(i: number) { xMusic(i < 0 ? 'off' : (('j' + (i % 4)) as XMode)); }
+export function xJingle(i: number) { xMusic(i < 0 ? 'off' : (('j' + (i % 8)) as XMode)); }
 type Song = { bpm: number; notes: [number, number][]; key: number; bells: boolean; vol: number; loop: boolean };
 // [midi note, beats]; 0 = rest
 const JINGLE: [number, number][] = [
@@ -90,6 +90,10 @@ const SONGS: Record<Exclude<XMode, 'off'>, Song> = {
   j1: { bpm: 108, notes: DECK, key: 67, bells: false, vol: 0.07, loop: true },
   j2: { bpm: 104, notes: WISH, key: 67, bells: true, vol: 0.07, loop: true },
   j3: { bpm: 70, notes: SILENT, key: 60, bells: false, vol: 0.06, loop: true },
+  j4: { bpm: 112, notes: DECK, key: 67, bells: true, vol: 0.07, loop: true },
+  j5: { bpm: 96, notes: WISH, key: 67, bells: false, vol: 0.07, loop: true },
+  j6: { bpm: 132, notes: JINGLE, key: 67, bells: false, vol: 0.06, loop: true },
+  j7: { bpm: 62, notes: SILENT, key: 60, bells: true, vol: 0.06, loop: true },
   lobby: { bpm: 132, notes: JINGLE, key: 67, bells: true, vol: 0.12, loop: true },
   think: { bpm: 66, notes: SILENT, key: 60, bells: false, vol: 0.07, loop: true },
   results: { bpm: 120, notes: DECK, key: 67, bells: true, vol: 0.11, loop: true },
