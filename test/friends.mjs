@@ -27,7 +27,7 @@ const fcOf = async p => (await p.textContent('.fc')).replace(/[^A-Z]/g, '');
 try {
   const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   tv.on('pageerror', e => errors.push('tv: ' + e.message));
-  await tv.goto(`${BASE}?${R}`);
+  await tv.goto(`${BASE}?tv&${R}`);
   await tv.waitForFunction(() => window.__lr && window.__lr.code, null, { timeout: 8000 });
   const room = await tv.evaluate(() => window.__lr.code);
 

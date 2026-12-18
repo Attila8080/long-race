@@ -13,7 +13,8 @@
     "test": "npm run typecheck && npm run enginetest && npm run quiztest && npm run relaytest",
     "friendstest": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/friends.mjs",
     "quiztest": "esbuild test/quiz.ts --bundle --platform=node --outfile=test/.quiz.mjs --format=esm --log-level=warning && node test/.quiz.mjs",
-    "quize2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/quiz-e2e.mjs"
+    "quize2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/quiz-e2e.mjs",
+    "phonehoste2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/phonehost-e2e.mjs"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",

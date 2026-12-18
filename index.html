@@ -127,6 +127,26 @@ label.fld{display:block;color:var(--dim);font-size:15px;margin-bottom:6px}
 #hostui .lobbyctl.quiz .tvbtn.go{font-size:clamp(14px,1.35vw,28px)}
 .faminp{font:600 clamp(18px,1.6vw,32px) Nunito,sans-serif;padding:.4em .8em;border-radius:14px;border:2px solid var(--gold);background:#0b1428;color:var(--snow);width:100%;margin-bottom:1em;text-align:center}
 .fammsg{color:#ff9aa8}
+.strip{background:rgba(28,42,74,.92);border:1px solid var(--line);border-radius:18px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.lane{display:grid;grid-template-columns:7.5em 1fr 2em;align-items:center;gap:8px;font-size:17px}
+.lane.me{font-weight:800;color:var(--gold)}
+.lane .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane .track{position:relative;height:30px;background:linear-gradient(#dfe8f5,#b9c9e2);border-radius:8px;border-right:6px solid #0E1A33}
+.lane .track i{position:absolute;top:50%;transform:translate(-30%,-50%);font-style:normal;font-size:22px;transition:left 2.5s ease-out;filter:drop-shadow(0 0 0 var(--c));background:var(--c);border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center}
+.lane b{text-align:right;color:var(--gold)}
+.strip .pole{text-align:right;color:var(--dim);font-size:14px}
+.hostcard{border:2px solid var(--gold);display:flex;flex-direction:column;gap:6px}
+.hostjoin{display:flex;align-items:center;gap:14px;justify-content:center}
+.hostjoin img{width:150px;height:150px;border-radius:10px;background:#fff;image-rendering:pixelated}
+.hcode{font:700 44px Fredoka,sans-serif;color:var(--gold);letter-spacing:.12em}
+.seg{display:flex;gap:8px;align-items:center}
+.seg button{flex:1;min-height:56px;border-radius:14px;background:#24375f;border:2px solid rgba(244,241,234,.3);font:600 20px Fredoka,sans-serif}
+.seg button small{display:block;font:700 13px Nunito,sans-serif;opacity:.8}
+.seg button.on{background:var(--gold);color:#2a1a00;border-color:var(--gold)}
+.seg button[disabled]{opacity:.35}
+.seg .cnt{min-width:2.4em;text-align:center;font:700 26px Fredoka,sans-serif}
+.seg .cnt.on{color:#7ee08a;flex:1}
+.seg .inp{flex:2}
 /* ---------- Quiz Race phone: big, high-contrast, nothing small to aim at ---------- */
 body.quizphone{font-size:20px}
 .quizphone .bar b{font-size:26px}

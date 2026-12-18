@@ -17,7 +17,7 @@ const LETTERS = 'ABCD';
 const TRACK = { top: 650, bottom: 1050, start: 360, finish: 1720 };
 const PW = 1660; // panels stop short of the North Pole tree on the right
 
-interface View { s: State; code: string; joinUrl: string; netError: string }
+interface View { s: State; code: string; joinUrl: string; netError: string; offset?: number }
 
 export class QuizRenderer {
   ctx: CanvasRenderingContext2D;
@@ -86,7 +86,7 @@ export class QuizRenderer {
   // ---------- each frame ----------
   frame() {
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-    const v = this.view(), s = v.s, g = this.ctx, wall = Date.now();
+    const v = this.view(), s = v.s, g = this.ctx, wall = Date.now() + (v.offset || 0);
     this.react(s, wall);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = C.bg; g.fillRect(0, 0, this.cv.width, this.cv.height);

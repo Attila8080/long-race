@@ -25,7 +25,7 @@ let hasPack = false;
 try {
   const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   tv.on('pageerror', e => errors.push('tv: ' + e.message));
-  await tv.goto(`http://localhost:8788/?${R}`);
+  await tv.goto(`http://localhost:8788/?tv&${R}`);
   await tv.waitForFunction(() => window.__lr && window.__lr.code, null, { timeout: 8000 });
   const code = await tv.evaluate(() => window.__lr.code);
   check(/^[A-Z]{4}$/.test(code), 'TV opened room ' + code);
@@ -57,9 +57,9 @@ try {
   await tv.fill('#fampass', 'sunderland');
   await tv.click('[data-a=famok]');
   await tv.waitForSelector('.fammsg', { timeout: 15000 });
-  hasPack = !/No family pack/.test(await tv.textContent('.fammsg'));
+  hasPack = !!process.env.FAMILY_PASS && !/No family pack/.test(await tv.textContent('.fammsg'));
   if (hasPack) {
-    await tv.fill('#fampass', 'Fog on the Tyne');
+    await tv.fill('#fampass', process.env.FAMILY_PASS || '');
     await tv.screenshot({ path: SHOTS + '/quiz-1-family-password.png' });
     await tv.click('[data-a=famok]');
     await tv.waitForFunction(() => window.__lr.s.family === true, null, { timeout: 15000 });
