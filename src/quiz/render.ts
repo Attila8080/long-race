@@ -279,24 +279,24 @@ export class QuizRenderer {
     timerRing(g, PW - 50, 120, 58, left, now);
     const a = active(s), done = a.filter(p => p.rid in r.answers).length;
     g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 28px ${DISP}`;
-    g.fillText(`${KIND_INFO[r.kind].title}${r.kind === 'quiz' ? ' · ' + QUIZ[r.idx].cat : ''}${r.double ? ' · double points' : ''}   ${done} of ${a.length} answered`, 90, 90);
+    g.fillText(`${KIND_INFO[r.kind].title}${r.kind === 'quiz' ? ' · ' + r.item.cat : ''}${r.double ? ' · double points' : ''}   ${done} of ${a.length} answered`, 90, 90);
     g.fillStyle = C.snow;
     switch (r.kind) {
       case 'quiz': case 'crowd': {
-        const q = r.kind === 'quiz' ? QUIZ[r.idx] : CROWD[r.idx];
+        const q = r.kind === 'quiz' ? r.item : r.item;
         g.font = `700 60px ${DISP}`; wrap(g, q.q, 90, 175, PW - 200, 70, 2);
         options(g, q.a, -1, null);
         break;
       }
       case 'guess': {
-        const q = GUESS[r.idx];
+        const q = r.item;
         g.font = `700 64px ${DISP}`; wrap(g, q.q, 90, 190, PW - 200, 76, 2);
         g.fillStyle = C.gold; g.font = `700 46px ${DISP}`; g.textAlign = 'center'; g.fillText('Type your guess on your phone', 40 + PW / 2, 440);
         g.fillStyle = C.dim; g.font = `600 32px ${TEXT}`; g.fillText('Closest gets 4 steps, then 3, then 2. Everyone else 1. Spot on = +1 bonus!', 40 + PW / 2, 510);
         break;
       }
       case 'order': {
-        const q = ORDER[r.idx];
+        const q = r.item;
         g.font = `700 60px ${DISP}`; g.fillText(`${q.q}`, 90, 180);
         g.fillStyle = C.dim; g.font = `600 34px ${TEXT}`; g.fillText(`Tap them on your phone: ${q.first.toLowerCase()} first, ${q.last.toLowerCase()} last.`, 90, 240);
         r.shown.forEach((it, i) => { chip(g, 90 + i * 392, 320, 370, 150, q.items[it], '#2a3d66'); });
@@ -318,13 +318,13 @@ export class QuizRenderer {
     g.textAlign = 'left'; g.fillStyle = C.snow;
     switch (r.kind) {
       case 'quiz': {
-        const q = QUIZ[r.idx];
+        const q = r.item;
         g.font = `700 52px ${DISP}`; wrap(g, q.q, 90, 120, PW - 120, 62, 2);
         options(g, q.a, q.ok, i => who(v => v === i));
         break;
       }
       case 'crowd': {
-        const q = CROWD[r.idx], top = Math.max(...r.counts);
+        const q = r.item, top = Math.max(...r.counts);
         g.font = `700 52px ${DISP}`; wrap(g, q.q, 90, 120, PW - 120, 62, 2);
         const tot = Math.max(1, r.counts.reduce((a, b) => a + b, 0));
         q.a.forEach((t, i) => {
@@ -338,7 +338,7 @@ export class QuizRenderer {
         break;
       }
       case 'guess': {
-        const q = GUESS[r.idx];
+        const q = r.item;
         g.font = `700 46px ${DISP}`; wrap(g, q.q, 90, 110, PW - 120, 56, 2);
         g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `700 100px ${DISP}`; g.fillText(num(q.ans, q.unit) + (q.unit ? ' ' + q.unit : ''), 40 + PW / 2, 270);
         const rows = active(s).filter(p => p.rid in r.answers).sort((a, b) => Math.abs(r.answers[a.rid] - q.ans) - Math.abs(r.answers[b.rid] - q.ans)).slice(0, 8);
@@ -352,7 +352,7 @@ export class QuizRenderer {
         break;
       }
       case 'order': {
-        const q = ORDER[r.idx];
+        const q = r.item;
         g.font = `700 52px ${DISP}`; g.fillText(q.q, 90, 120);
         g.fillStyle = C.dim; g.font = `600 30px ${TEXT}`; g.fillText(`${q.first} → ${q.last}`, 90, 170);
         q.items.forEach((t, i) => {
@@ -424,10 +424,10 @@ export class QuizRenderer {
 
 function askText(r: NonNullable<State['cur']>): string {
   switch (r.kind) {
-    case 'quiz': { const q = QUIZ[r.idx]; return `${q.q} ${q.a.map((a, i) => LETTERS[i] + ', ' + a).join('. ')}.`; }
-    case 'crowd': { const q = CROWD[r.idx]; return `${q.q} ${q.a.join(', ')}?`; }
-    case 'guess': return GUESS[r.idx].q;
-    case 'order': { const q = ORDER[r.idx]; return `${q.q}: ${q.first.toLowerCase()} first. ${r.shown.map(i => q.items[i]).join(', ')}.`; }
+    case 'quiz': { const q = r.item; return `${q.q} ${q.a.map((a, i) => LETTERS[i] + ', ' + a).join('. ')}.`; }
+    case 'crowd': { const q = r.item; return `${q.q} ${q.a.join(', ')}?`; }
+    case 'guess': return r.item.q;
+    case 'order': { const q = r.item; return `${q.q}: ${q.first.toLowerCase()} first. ${r.shown.map(i => q.items[i]).join(', ')}.`; }
     case 'lucky': return 'Pick a present!';
   }
 }

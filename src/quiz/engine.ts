@@ -3,7 +3,16 @@
 // Fair for ages 17 to 80: speed never scores, each player picks their own answer time (pace),
 // questions take turns between "then", "now" and timeless, and whoever is last gets a tailwind.
 
-import { QUIZ, GUESS, ORDER, CROWD, RACERS, Era } from './content';
+import { QUIZ, GUESS, ORDER, CROWD, RACERS, Era, Quiz, Guess, Order, Crowd } from './content';
+/** a round's question: one of the four shapes, read according to the round's kind */
+export type Item = Quiz & Guess & Order & Crowd;
+
+// The family pack: in-joke questions, kept locked in the public repo and unlocked on the TV with a password.
+// Once unlocked they join the pools, and the race leans towards them.
+export interface FamilyPack { quiz: typeof QUIZ; guess: typeof GUESS; order: typeof ORDER; crowd: typeof CROWD }
+let family: FamilyPack | null = null;
+export function setFamilyPack(p: FamilyPack | null) { family = p; }
+export const familyLoaded = () => !!family;
 
 export type Kind = 'quiz' | 'guess' | 'order' | 'crowd' | 'lucky';
 export const MAX_PLAYERS = 8;
@@ -31,6 +40,7 @@ export interface Racer {
 }
 export interface Round {
   n: number; kind: Kind; idx: number; double: boolean;
+  item: Item;        // the question itself, so phones never need the family pack
   opened: number; ends: Record<string, number>;
   answers: Record<string, any>;
   gains: Record<string, number>; tail: string[]; exact: string[];
@@ -52,12 +62,14 @@ export interface State {
   rounds: number; schedule: Kind[]; round: number; cur: Round | null;
   phase: Phase; players: Record<string, Racer>; joinCount: number;
   used: { quiz: number[]; guess: number[]; order: number[]; crowd: number[] };
+  famUsed: { quiz: number[]; guess: number[]; order: number[]; crowd: number[] };
+  family: boolean; famTurn: number;
   eraTurn: number;
 }
 
 export function newGame(seed = (Date.now() ^ (Math.random() * 1e9)) | 0): State {
   return { quiz: true, v: 1, rnd: (Math.abs(seed) % 2147483646) + 1, rounds: 12, schedule: [], round: 0, cur: null,
-    phase: { k: 'lobby' }, players: {}, joinCount: 0, used: { quiz: [], guess: [], order: [], crowd: [] }, eraTurn: 0 };
+    phase: { k: 'lobby' }, players: {}, joinCount: 0, used: { quiz: [], guess: [], order: [], crowd: [] }, famUsed: { quiz: [], guess: [], order: [], crowd: [] }, family: false, famTurn: 0, eraTurn: 0 };
 }
 const bump = (s: State) => { s.v++; };
 function rand(s: State) { s.rnd = (s.rnd * 16807) % 2147483647; return (s.rnd - 1) / 2147483646; }
@@ -123,7 +135,7 @@ export function canStart(s: State) {
 }
 /** back to the lobby with the same people, scores cleared */
 export function rematch(s: State): State {
-  const n = newGame(); n.rounds = s.rounds; n.joinCount = s.joinCount;
+  const n = newGame(); n.rounds = s.rounds; n.joinCount = s.joinCount; n.family = s.family;
   for (const p of racers(s)) if (p.online || p.bot) n.players[p.rid] = { ...p, score: 0, prev: 0, right: 0 };
   n.v = s.v + 1; return n;
 }
@@ -137,7 +149,14 @@ export function start(s: State, now: number) {
   s.phase = { k: 'intro', until: now + T.intro }; bump(s);
 }
 
-function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): number {
+function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): { idx: number; item: Item } {
+  // family questions: every other quiz, most crowd polls, and now and then a guess or an order
+  if (s.family && family) {
+    const fp = family[kind] as any[];
+    const want = kind === 'quiz' ? s.famTurn++ % 2 === 0 : kind === 'crowd' ? true : rand(s) < 0.5;
+    const free = fp.map((_, i) => i).filter(i => !s.famUsed[kind].includes(i));
+    if (want && free.length) { const i = free[ri(s, free.length)]; s.famUsed[kind].push(i); return { idx: -1 - i, item: fp[i] as Item }; }
+  }
   const pool: { era?: Era; q: string }[] = kind === 'quiz' ? QUIZ : kind === 'guess' ? GUESS : kind === 'order' ? ORDER : CROWD;
   if (s.used[kind].length >= pool.length) s.used[kind] = [];
   let free = pool.map((_, i) => i).filter(i => !s.used[kind].includes(i));
@@ -146,17 +165,17 @@ function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): number {
     const fit = free.filter(i => pool[i].era === era);
     if (fit.length) free = fit;
   }
-  const i = free[ri(s, free.length)]; s.used[kind].push(i); return i;
+  const i = free[ri(s, free.length)]; s.used[kind].push(i); return { idx: i, item: pool[i] as Item };
 }
 
 export function deadline(s: State, p: Racer, kind: Kind) { return Math.round(PACES[p.pace].s * KIND_TIME[kind] * 1000); }
 
 function openRound(s: State, now: number) {
   const kind = s.schedule[s.round];
-  const idx = kind === 'lucky' ? 0 : pick(s, kind);
+  const got = kind === 'lucky' ? { idx: 0, item: null as unknown as Item } : pick(s, kind);
   const a = active(s), low = Math.min(...a.map(p => p.score));
   const tail = a.every(p => p.score === low) ? [] : a.filter(p => p.score === low).map(p => p.rid);
-  const r: Round = { n: s.round, kind, idx, double: s.round === s.schedule.length - 1, opened: now, ends: {}, answers: {}, gains: {}, tail, exact: [],
+  const r: Round = { n: s.round, kind, idx: got.idx, item: got.item, double: s.round === s.schedule.length - 1, opened: now, ends: {}, answers: {}, gains: {}, tail, exact: [],
     shown: kind === 'order' ? shuffle(s, [0, 1, 2, 3]) : [], lucky: kind === 'lucky' ? shuffle(s, [0, 1, 2, 2, 3, 4]) : [], counts: [] };
   // never show an order round already in the right order
   if (kind === 'order' && r.shown.every((v, i) => v === i)) r.shown.reverse();
@@ -166,10 +185,10 @@ function openRound(s: State, now: number) {
 
 function botAnswer(s: State, r: Round): any {
   switch (r.kind) {
-    case 'quiz': { const q = QUIZ[r.idx]; return rand(s) < 0.6 ? q.ok : ri(s, 4); }
+    case 'quiz': { const q = r.item; return rand(s) < 0.6 ? q.ok : ri(s, 4); }
     case 'crowd': return ri(s, 4);
     case 'lucky': return ri(s, 6);
-    case 'guess': { const g = GUESS[r.idx]; return Math.max(0, Math.round(g.ans * (0.7 + rand(s) * 0.6))); }
+    case 'guess': { const g = r.item; return Math.max(0, Math.round(g.ans * (0.7 + rand(s) * 0.6))); }
     case 'order': { const o = [0, 1, 2, 3]; if (rand(s) < 0.5) { const i = ri(s, 3); [o[i], o[i + 1]] = [o[i + 1], o[i]]; } return o; }
   }
 }
@@ -237,9 +256,9 @@ export function answer(s: State, rid: string, round: number, v: any, now: number
 
 export function correctAnswerText(r: Round): string {
   switch (r.kind) {
-    case 'quiz': { const q = QUIZ[r.idx]; return q.a[q.ok]; }
-    case 'guess': { const g = GUESS[r.idx]; return g.ans + (g.unit ? ' ' + g.unit : ''); }
-    case 'order': return ORDER[r.idx].items.join(', ');
+    case 'quiz': { const q = r.item; return q.a[q.ok]; }
+    case 'guess': { const g = r.item; return g.ans + (g.unit ? ' ' + g.unit : ''); }
+    case 'order': return r.item.items.join(', ');
     default: return '';
   }
 }
@@ -248,7 +267,7 @@ function score(s: State, r: Round) {
   const a = active(s);
   const base: Record<string, number> = {};
   switch (r.kind) {
-    case 'quiz': { const ok = QUIZ[r.idx].ok; for (const p of a) { const right = r.answers[p.rid] === ok; base[p.rid] = right ? 3 : 0; if (right) p.right++; } break; }
+    case 'quiz': { const ok = r.item.ok; for (const p of a) { const right = r.answers[p.rid] === ok; base[p.rid] = right ? 3 : 0; if (right) p.right++; } break; }
     case 'crowd': {
       const counts = [0, 0, 0, 0]; for (const p of a) if (p.rid in r.answers) counts[r.answers[p.rid]]++;
       const top = Math.max(...counts); r.counts = counts;
@@ -257,7 +276,7 @@ function score(s: State, r: Round) {
     }
     case 'lucky': for (const p of a) base[p.rid] = p.rid in r.answers ? r.lucky[r.answers[p.rid]] : 0; break;
     case 'guess': {
-      const ans = GUESS[r.idx].ans;
+      const ans = r.item.ans;
       const ds = [...new Set(a.filter(p => p.rid in r.answers).map(p => Math.abs(r.answers[p.rid] - ans)))].sort((x, y) => x - y);
       for (const p of a) {
         if (!(p.rid in r.answers)) { base[p.rid] = 0; continue; }
