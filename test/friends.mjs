@@ -32,7 +32,7 @@ try {
   const room = await tv.evaluate(() => window.__lr.code);
 
   const A = await phone('Ann', `${BASE}?join=${room}&${R}`);
-  await A.fill('#name', 'Ann'); await A.click('[data-a=join]'); await A.waitForSelector('[data-a=team]');
+  await A.fill('#name', 'Ann'); await A.click('[data-a=join]'); await A.waitForSelector('[data-a=pace]');
   const B = await phone('Ben', `${BASE}?play&${R}`);
   await B.fill('#name', 'Ben');
   const C = await phone('Cat', `${BASE}?play&${R}`);
@@ -61,7 +61,7 @@ try {
   await A.waitForSelector('[data-a=fr-yes]', { timeout: 5000 });
   await A.screenshot({ path: SHOTS + '/6-friends-ask.png' });
   await A.click('[data-a=fr-yes]');
-  await B.waitForSelector('[data-a=team]', { timeout: 8000 });
+  await B.waitForSelector('[data-a=pace]', { timeout: 8000 });
   check(true, 'Ben asked to join and was let in');
 
   // Ann invites Cat from her friends list; Cat accepts the invite
@@ -71,7 +71,7 @@ try {
   await C.waitForSelector('[data-a=fr-yes]', { timeout: 5000 });
   await C.screenshot({ path: SHOTS + '/6-friends-invite.png' });
   await C.click('[data-a=fr-yes]');
-  await C.waitForSelector('[data-a=team]', { timeout: 8000 });
+  await C.waitForSelector('[data-a=pace]', { timeout: 8000 });
   check(true, 'Cat was invited and joined');
   const n = await tv.evaluate(() => Object.keys(window.__lr.s.players).length);
   check(n === 3, 'the TV sees all three phones (' + n + ')');

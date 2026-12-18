@@ -121,6 +121,50 @@ label.fld{display:block;color:var(--dim);font-size:15px;margin-bottom:6px}
 .frow .fa{display:flex;gap:6px;align-items:center}.frow em{color:var(--ai);font-size:14px}
 .fbtn{border-radius:12px;padding:8px 10px;background:var(--panel);border:2px solid var(--line);font-weight:800;font-size:14px}
 .fbtn.go{background:#0d3b3d;color:var(--ai);border-color:var(--ai)}
+
+#hostui .lobbyctl.quiz{bottom:auto;top:46vh;left:5vw;transform:none;justify-content:flex-start;max-width:52vw;gap:.6vw}
+#hostui .lobbyctl.quiz .tvbtn{font-size:clamp(12px,1.05vw,22px)}
+#hostui .lobbyctl.quiz .tvbtn.go{font-size:clamp(14px,1.35vw,28px)}
+/* ---------- Quiz Race phone: big, high-contrast, nothing small to aim at ---------- */
+body.quizphone{font-size:20px}
+.quizphone .bar b{font-size:26px}
+.quizphone .bar .me{font-size:18px;font-weight:800;opacity:1}
+.quizphone .fld{font-size:18px;color:#d5dcea}
+.prompt.huge{font-size:40px;line-height:1.15;margin-top:8px}
+.sub.lg{font-size:21px;color:#d5dcea}
+.q{font:600 28px/1.25 Fredoka,Nunito,sans-serif;text-align:center;padding:6px 2px}
+.quizphone .opt{font-size:26px;padding:18px 16px;min-height:76px;background:#24375f;border-color:rgba(244,241,234,.3)}
+.quizphone .opt:active{background:var(--gold);color:#2a1a00}
+.quizphone .opt i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--gold);color:#2a1a00;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:24px}
+.quizphone .opt.picked{background:#1f5a2a;border-color:#7ee08a;opacity:1}
+.quizphone .opt.picked i{background:#7ee08a}
+.timer{text-align:center;font:600 24px Fredoka,sans-serif;color:#d5dcea;margin:4px 0 0}
+.timer.low{color:#ff9aa8}
+.locked{text-align:center;font:600 44px Fredoka,sans-serif;color:#7ee08a;margin-top:18px}
+.gain{text-align:center;font:700 72px Fredoka,sans-serif;color:var(--gold)}
+.gain small{display:block;font-size:20px;color:var(--dim)}
+.double{text-align:center;background:#E0343F;color:#fff;border-radius:999px;padding:10px;font:600 26px Fredoka,sans-serif}
+.paces{display:flex;flex-direction:column;gap:10px}
+.pace{display:flex;justify-content:space-between;align-items:center;border-radius:16px;padding:16px;background:#0b1428;border:3px solid var(--line);font-size:22px}
+.pace b{font:600 24px Fredoka,sans-serif}
+.pace span{color:var(--dim)}
+.pace.on{border-color:var(--gold);background:#3a2a0a}.pace.on span{color:var(--gold)}
+.hint{margin:10px 0 0;color:var(--dim);font-size:17px}
+.swatch{display:inline-block;width:26px;height:26px;border-radius:50%;vertical-align:-5px;margin-right:10px;border:3px solid #fff}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.who span{background:var(--c);color:#fff;border-radius:999px;padding:6px 14px;font:600 20px Fredoka,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.numbox{text-align:center;background:#0b1428;border:3px solid var(--gold);border-radius:18px;padding:14px;font:700 46px Fredoka,sans-serif;color:var(--gold);min-height:84px}
+.numbox span{font-size:22px;color:var(--dim);font-weight:600}
+.numbox small{font-size:22px;margin-left:8px;color:var(--snow)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.keypad button{min-height:68px;border-radius:16px;background:#24375f;border:2px solid rgba(244,241,234,.3);font:700 32px Fredoka,sans-serif}
+.keypad button:active{background:var(--gold);color:#2a1a00}
+.keypad .k-ok{background:var(--gold);color:#2a1a00;font-size:26px}
+.keypad .k-ok[disabled]{opacity:.35}
+.keypad .k-del{color:var(--dim)}
+.presents{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.presents button{aspect-ratio:1;border-radius:20px;background:var(--c);font-size:52px;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+.presents button:active{transform:translateY(4px)}
 </style>
 </head>
 <body>

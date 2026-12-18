@@ -29,6 +29,7 @@ export function startHost() {
     const u = new URL(location.href); u.search = '';
     u.searchParams.set('join', code);
     const rq = new URLSearchParams(location.search).get('relay'); if (rq) u.searchParams.set('relay', rq);
+    if (new URLSearchParams(location.search).get('game') === 'board') u.searchParams.set('game', 'board');
     return u.toString();
   }
 

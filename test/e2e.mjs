@@ -23,7 +23,7 @@ const errors = [];
 try {
   const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   tv.on('pageerror', e => errors.push('tv: ' + e.message));
-  await tv.goto('http://localhost:8788/?relay=ws://localhost:8787');
+  await tv.goto('http://localhost:8788/?game=board&relay=ws://localhost:8787');
   await tv.waitForFunction(() => window.__lr && window.__lr.code, null, { timeout: 8000 });
   const code = await tv.evaluate(() => window.__lr.code);
   check(/^[A-Z]{4}$/.test(code), 'TV opened room ' + code);

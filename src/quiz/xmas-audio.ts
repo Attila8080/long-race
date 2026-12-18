@@ -1,0 +1,225 @@
+// Quiz Race sound: Christmas through and through, all made right here in Web Audio, so it works with no files.
+// Music is a celesta/music-box playing public-domain carols (Jingle Bells, Silent Night, Deck the Halls,
+// We Wish You a Merry Christmas) over a soft bass and sleigh bells. Effects are bells, chimes and jingles.
+// Real music can replace any carol: drop Q1_lobby, Q2_think, Q3_results or Q4_victory (.m4a/.mp3) into audio/.
+// Volume, mute and read-aloud settings are shared with the board game (AudioSettings).
+
+import { AudioSettings } from '../host/audio';
+
+declare const __AUDIO__: string[];
+const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
+const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id);
+
+let ac: AudioContext | null = null;
+let master: GainNode, musicBus: GainNode, sfxBus: GainNode, verb: ConvolverNode;
+const buffers = new Map<string, AudioBuffer | null>();
+
+export function xUnlock() {
+  if (!ac) {
+    const C = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!C) return;
+    ac = new C() as AudioContext;
+    master = ac.createGain(); master.connect(ac.destination);
+    // a little hall reverb makes bells sparkle
+    verb = ac.createConvolver(); verb.buffer = impulse(ac, 2.2); const wet = ac.createGain(); wet.gain.value = 0.28; verb.connect(wet); wet.connect(master);
+    musicBus = ac.createGain(); musicBus.connect(master); musicBus.connect(verb);
+    sfxBus = ac.createGain(); sfxBus.connect(master); sfxBus.connect(verb);
+    xVolumes();
+    for (const id of Object.values(FILE_FOR)) if (id) load(id);
+    if (pending) { const m = pending; pending = null; mode = 'off'; xMusic(m); }
+  }
+  if (ac.state === 'suspended') ac.resume().catch(() => {});
+}
+export function xVolumes() {
+  if (!ac) return;
+  master.gain.value = AudioSettings.muted ? 0 : 1;
+  musicBus.gain.value = AudioSettings.music * 0.9;
+  sfxBus.gain.value = AudioSettings.sfx;
+}
+function impulse(c: AudioContext, len: number) {
+  const n = Math.floor(c.sampleRate * len), b = c.createBuffer(2, n, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; }
+  return b;
+}
+function load(id: string) {
+  const f = fileFor(id); if (!f || buffers.has(id) || !ac) return;
+  buffers.set(id, null);
+  fetch('audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => ac!.decodeAudioData(b)).then(buf => { buffers.set(id, buf); if (FILE_FOR[mode] === id) { const m = mode; mode = 'off'; xMusic(m); } }).catch(() => {});
+}
+
+// ---------- music ----------
+export type XMode = 'off' | 'lobby' | 'think' | 'results' | 'victory';
+const FILE_FOR: Record<XMode, string> = { off: '', lobby: 'Q1_lobby', think: 'Q2_think', results: 'Q3_results', victory: 'Q4_victory' };
+type Song = { bpm: number; notes: [number, number][]; key: number; bells: boolean; vol: number; loop: boolean };
+// [midi note, beats]; 0 = rest
+const JINGLE: [number, number][] = [
+  [71, 1], [71, 1], [71, 2], [71, 1], [71, 1], [71, 2], [71, 1], [74, 1], [67, 1.5], [69, .5], [71, 4],
+  [72, 1], [72, 1], [72, 1.5], [72, .5], [72, 1], [71, 1], [71, 1], [71, .5], [71, .5], [71, 1], [69, 1], [69, 1], [71, 1], [69, 2], [74, 2],
+  [71, 1], [71, 1], [71, 2], [71, 1], [71, 1], [71, 2], [71, 1], [74, 1], [67, 1.5], [69, .5], [71, 4],
+  [72, 1], [72, 1], [72, 1.5], [72, .5], [72, 1], [71, 1], [71, 1], [71, .5], [71, .5], [74, 1], [74, 1], [72, 1], [69, 1], [67, 4]];
+const SILENT: [number, number][] = [
+  [67, 1.5], [69, .5], [67, 1], [64, 3], [67, 1.5], [69, .5], [67, 1], [64, 3], [74, 2], [74, 1], [71, 3], [72, 2], [72, 1], [67, 3],
+  [69, 2], [69, 1], [72, 1.5], [71, .5], [69, 1], [67, 1.5], [69, .5], [67, 1], [64, 3], [69, 2], [69, 1], [72, 1.5], [71, .5], [69, 1], [67, 1.5], [69, .5], [67, 1], [64, 3],
+  [74, 2], [74, 1], [77, 1.5], [74, .5], [71, 1], [72, 3], [76, 3], [72, 1.5], [67, .5], [64, 1], [67, 1.5], [65, .5], [62, 1], [60, 6]];
+const DECK: [number, number][] = [
+  [74, 1.5], [72, .5], [71, 1], [69, 1], [67, 1], [69, 1], [71, 1], [67, 1], [69, .5], [71, .5], [72, .5], [69, .5], [71, 1.5], [69, .5], [67, 1], [66, 1], [67, 2],
+  [74, 1.5], [72, .5], [71, 1], [69, 1], [67, 1], [69, 1], [71, 1], [67, 1], [69, .5], [71, .5], [72, .5], [69, .5], [71, 1.5], [69, .5], [67, 1], [66, 1], [67, 2]];
+const WISH: [number, number][] = [
+  [62, 1], [67, 1], [67, .5], [69, .5], [67, .5], [66, .5], [64, 1], [64, 1], [64, 1], [69, 1], [69, .5], [71, .5], [69, .5], [67, .5], [66, 1], [62, 1], [62, 1],
+  [71, 1], [71, .5], [72, .5], [71, .5], [69, .5], [67, 1], [64, 1], [62, .5], [62, .5], [64, 1], [69, 1], [66, 1], [67, 3]];
+const SONGS: Record<Exclude<XMode, 'off'>, Song> = {
+  lobby: { bpm: 132, notes: JINGLE, key: 67, bells: true, vol: 0.12, loop: true },
+  think: { bpm: 66, notes: SILENT, key: 60, bells: false, vol: 0.07, loop: true },
+  results: { bpm: 120, notes: DECK, key: 67, bells: true, vol: 0.11, loop: true },
+  victory: { bpm: 112, notes: WISH, key: 67, bells: true, vol: 0.14, loop: false },
+};
+let mode: XMode = 'off', pending: XMode | null = null;
+let timer: any = null, step = 0, beatAt = 0, next = 0, fileSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+
+export function xMusic(m: XMode) {
+  if (m === mode) return;
+  if (!ac) { pending = m; return; }
+  mode = m;
+  if (fileSrc) { const v = fileSrc; v.gain.gain.setTargetAtTime(0, ac.currentTime, 0.4); setTimeout(() => { try { v.src.stop(); } catch { /* */ } }, 2000); fileSrc = null; }
+  stopSong();
+  if (m === 'off') return;
+  const buf = buffers.get(FILE_FOR[m]);
+  if (buf) {
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = m !== 'victory';
+    const gain = ac.createGain(); gain.gain.value = 0; gain.connect(musicBus); src.connect(gain); src.start();
+    gain.gain.setTargetAtTime(m === 'think' ? 0.6 : 1, ac.currentTime, 0.5);
+    fileSrc = { src, gain }; return;
+  }
+  const song = SONGS[m];
+  step = 0; beatAt = 0; next = ac.currentTime + 0.15;
+  timer = setInterval(() => {
+    if (!ac || mode !== m) return;
+    const beat = 60 / song.bpm;
+    while (next < ac.currentTime + 0.35) {
+      if (step >= song.notes.length) { if (!song.loop) { stopSong(); return; } step = 0; next += beat * 2; beatAt = 0; continue; }
+      const [n, len] = song.notes[step];
+      if (n) celesta(midi(n + 12), next, song.vol, Math.max(0.6, len * beat * 1.6));
+      // bass and chords on the beat
+      const b0 = Math.floor(beatAt), b1 = Math.floor(beatAt + len - 1e-6);
+      for (let b = Math.ceil(beatAt - 1e-6); b <= b1; b++) {
+        const t = next + (b - beatAt) * beat;
+        if (b % 2 === 0) pluck(midi(chordRoot(song, n) - 12), t, song.vol * 0.9, beat * 1.8);
+        else pad(midi(chordRoot(song, n)), t, song.vol * 0.35, beat * 1.2);
+        if (song.bells) jingle(t + (b % 2 ? beat * 0.5 : 0), song.vol * 0.35, musicBus);
+      }
+      void b0;
+      beatAt += len; next += len * beat; step++;
+    }
+  }, 90);
+}
+function stopSong() { clearInterval(timer); timer = null; }
+// a simple I-IV-V harmony: pick the chord whose triad contains the melody note
+function chordRoot(song: Song, n: number) {
+  const k = song.key, pc = ((n - k) % 12 + 12) % 12;
+  if (!n) return k - 12;
+  if ([0, 4, 7].includes(pc)) return k - 12;
+  if ([5, 9].includes(pc)) return k - 7;
+  return k - 5;
+}
+const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
+
+// ---------- instruments ----------
+function celesta(f: number, t: number, vol: number, len: number, bus: GainNode = musicBus) {
+  if (!ac) return;
+  const g = ac.createGain(); g.connect(bus);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  for (const [m, a] of [[1, 1], [2.0, 0.35], [3.01, 0.12], [4.2, 0.08]] as const) {
+    const o = ac.createOscillator(), og = ac.createGain(); o.frequency.value = f * m; og.gain.value = a;
+    if (m > 2) { og.gain.setValueAtTime(a, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); }
+    o.connect(og); og.connect(g); o.start(t); o.stop(t + len + 0.05);
+  }
+}
+function pluck(f: number, t: number, vol: number, len: number) {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+  o.type = 'triangle'; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = 900;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(lp); lp.connect(g); g.connect(musicBus); o.start(t); o.stop(t + len + 0.05);
+}
+function pad(root: number, t: number, vol: number, len: number) {
+  if (!ac) return;
+  for (const iv of [0, 4, 7]) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = root * 2 ** (iv / 12);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 0.5, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(musicBus); o.start(t); o.stop(t + len + 0.05);
+  }
+}
+/** one shake of sleigh bells: a cluster of bright metallic partials and a breath of hiss */
+function jingle(t: number, vol: number, bus: GainNode = sfxBus) {
+  if (!ac) return;
+  for (let i = 0; i < 4; i++) {
+    const tt = t + Math.random() * 0.03, base = 2600 + Math.random() * 2400;
+    const g = ac.createGain(); g.connect(bus);
+    g.gain.setValueAtTime(0, tt); g.gain.linearRampToValueAtTime(vol * 0.25, tt + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.18 + Math.random() * 0.1);
+    for (const m of [1, 1.47, 2.09]) { const o = ac.createOscillator(); o.frequency.value = base * m; o.connect(g); o.start(tt); o.stop(tt + 0.35); }
+  }
+  hiss(t, 0.09, vol * 0.5, 7000, bus);
+}
+function hiss(t: number, len: number, vol: number, hp: number, bus: GainNode = sfxBus) {
+  if (!ac) return;
+  const n = Math.floor(ac.sampleRate * len), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(); src.buffer = b;
+  const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(f); f.connect(g); g.connect(bus); src.start(t);
+}
+function block(t: number, f: number, vol: number) {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), bp = ac.createBiquadFilter();
+  o.type = 'square'; o.frequency.value = f; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 6;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  o.connect(bp); bp.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.1);
+}
+
+// ---------- effects ----------
+export type XSfx = 'join' | 'start' | 'round' | 'answer' | 'tick' | 'lastTick' | 'reveal' | 'sleighs' | 'win' | 'present';
+let answers = 0;
+export function xSfx(k: XSfx, n = 0) {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime;
+  switch (k) {
+    case 'join': jingle(t, 0.9); jingle(t + 0.12, 0.7); celesta(midi(84), t + 0.05, 0.22, 1.2, sfxBus); celesta(midi(91), t + 0.17, 0.2, 1.4, sfxBus); break;
+    case 'start': for (let i = 0; i < 10; i++) jingle(t + i * 0.09, 0.8); [79, 83, 86, 91].forEach((m, i) => celesta(midi(m), t + 0.3 + i * 0.11, 0.22, 1.6, sfxBus)); break;
+    case 'round': [67, 71, 74, 79, 83, 86, 91].forEach((m, i) => celesta(midi(m), t + i * 0.055, 0.14, 1.2, sfxBus)); jingle(t + 0.4, 0.6); break; // harp-like run up
+    case 'answer': answers = n; celesta(midi([79, 81, 83, 84, 86, 88, 91, 93][Math.min(7, answers)]), t, 0.16, 0.9, sfxBus); break;
+    case 'tick': block(t, 1100, 0.35); break;
+    case 'lastTick': block(t, 1400, 0.4); celesta(midi(96), t, 0.08, 0.5, sfxBus); break;
+    case 'reveal': [72, 76, 79, 84].forEach((m, i) => celesta(midi(m), t + i * 0.09, 0.2, 1.8, sfxBus)); jingle(t + 0.35, 0.8); break;
+    case 'sleighs': for (let i = 0; i < 26; i++) jingle(t + i * 0.12 + Math.random() * 0.02, 0.55 * (1 - i / 30)); break;
+    case 'present': hiss(t, 0.35, 0.25, 2500); celesta(midi(88), t + 0.2, 0.2, 1.2, sfxBus); break;
+    case 'win': {
+      const fan = [[67, 0], [72, .18], [76, .36], [79, .54], [84, .9]] as const;
+      for (const [m, d] of fan) { celesta(midi(m), t + d, 0.25, 2.2, sfxBus); celesta(midi(m + 12), t + d, 0.1, 1.6, sfxBus); }
+      for (let i = 0; i < 20; i++) jingle(t + i * 0.1, 0.7);
+      break;
+    }
+  }
+}
+
+// ---------- reading aloud: slow and clear, for every age ----------
+let voices: SpeechSynthesisVoice[] = [];
+function pickVoices() {
+  try {
+    const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    // prefer natural-sounding British or US voices when the device has them
+    voices = all.sort((a, b) => score(b) - score(a));
+  } catch { voices = []; }
+}
+const score = (v: SpeechSynthesisVoice) => (/natural|enhanced|premium|neural/i.test(v.name) ? 4 : 0) + (/en-GB/i.test(v.lang) ? 2 : 0) + (/Daniel|Serena|Kate|Google UK|Samantha/i.test(v.name) ? 1 : 0);
+try { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; } catch { /* no speech */ }
+export function xSay(text: string) {
+  if (!AudioSettings.voice || AudioSettings.muted) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.92; u.pitch = 1; u.volume = 1;
+    if (voices[0]) u.voice = voices[0];
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch { /* no speech here */ }
+}

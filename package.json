@@ -1,7 +1,7 @@
 {
   "name": "long-race",
   "version": "0.1.0",
-  "description": "The Long Race: a family board-game race around the world. The TV is the board, phones are the controllers.",
+  "description": "The Long Race: a family Quiz Race to the North Pole (plus the original board game). The TV shows the race, phones are the controllers.",
   "private": true,
   "scripts": {
     "build": "node build.mjs",
@@ -10,8 +10,10 @@
     "enginetest": "esbuild test/engine.ts --bundle --platform=node --outfile=test/.engine.mjs --format=esm --log-level=warning && node test/.engine.mjs",
     "relaytest": "esbuild test/relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relaytest.mjs --log-level=warning && node test/.relaytest.mjs",
     "e2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/e2e.mjs",
-    "test": "npm run typecheck && npm run enginetest && npm run relaytest",
-    "friendstest": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/friends.mjs"
+    "test": "npm run typecheck && npm run enginetest && npm run quiztest && npm run relaytest",
+    "friendstest": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/friends.mjs",
+    "quiztest": "esbuild test/quiz.ts --bundle --platform=node --outfile=test/.quiz.mjs --format=esm --log-level=warning && node test/.quiz.mjs",
+    "quize2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/quiz-e2e.mjs"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",
