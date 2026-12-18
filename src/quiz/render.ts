@@ -5,8 +5,8 @@
 import qrcode from 'qrcode-generator';
 import { State, Racer, racers, active, standings, places, courseLength, KIND_INFO, PACES, correctAnswerText } from './engine';
 import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
-import { setMusic, sfx, speak } from '../host/audio';
-import { drawSleigh } from '../host/render';
+import { xMusic, xSfx, xSay } from './xmas-audio';
+import { drawReindeerSleigh, fairyLights, christmasTree, snowCap, holly } from './xmas-art';
 
 const W = 1920, H = 1080;
 const C = { bg: '#0E1A33', panel: 'rgba(28,42,74,.94)', gold: '#F2B441', snow: '#F4F1EA', dim: '#a9b3c9', good: '#7ee08a', line: 'rgba(244,241,234,.16)' };
@@ -14,7 +14,8 @@ const DISP = 'Fredoka, Nunito, system-ui, sans-serif';
 const TEXT = 'Nunito, system-ui, sans-serif';
 const LETTERS = 'ABCD';
 // the course
-const TRACK = { top: 650, bottom: 1050, start: 330, finish: 1740 };
+const TRACK = { top: 650, bottom: 1050, start: 360, finish: 1720 };
+const PW = 1660; // panels stop short of the North Pole tree on the right
 
 interface View { s: State; code: string; joinUrl: string; netError: string }
 
@@ -25,7 +26,7 @@ export class QuizRenderer {
   snow = Array.from({ length: 160 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2.6, v: 14 + Math.random() * 34, w: Math.random() * 6.28 }));
   last = performance.now();
   qr: { text: string; canvas: HTMLCanvasElement } | null = null;
-  seen = ''; tickSeen = -1;
+  seen = ''; tickSeen = -1; answered = 0;
   toastText = ''; toastUntil = 0;
   shown = new Map<string, number>(); // where each sleigh is drawn, eased towards its score
   confetti: { x: number; y: number; vx: number; vy: number; c: string; r: number }[] = [];
@@ -42,7 +43,7 @@ export class QuizRenderer {
   }
   start() { const loop = () => { this.frame(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
   toast(t: string) { this.toastText = t; this.toastUntil = performance.now() + 3000; }
-  event(k: 'join' | 'start') { sfx(k === 'join' ? 'join' : 'whoosh'); }
+  event(k: 'join' | 'start') { xSfx(k); }
 
   // ---------- the scenery, drawn once ----------
   buildLayer() {
@@ -70,13 +71,15 @@ export class QuizRenderer {
     g.fillStyle = sf; g.beginPath(); g.moveTo(0, 640); g.bezierCurveTo(500, 600, 1300, 660, W, 615); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
     // a row of pines behind the course
     for (let x = 10; x < W; x += 34 + rnd() * 40) tree(g, x, 642 + rnd() * 6 - (x > 1300 ? (x - 1300) * 0.04 : 0), 26 + rnd() * 26, rnd() < 0.5 ? '#1f5a3a' : '#2a6a44');
-    // the North Pole: striped pole, gold star, a cosy cabin
-    const px = TRACK.finish + 90;
-    g.fillStyle = '#7a4a24'; g.fillRect(px + 20, 560, 120, 70);
-    g.fillStyle = '#f4f1ea'; g.beginPath(); g.moveTo(px + 8, 566); g.lineTo(px + 80, 520); g.lineTo(px + 152, 566); g.closePath(); g.fill();
-    g.fillStyle = '#ffd98a'; g.fillRect(px + 40, 585, 26, 22); g.fillRect(px + 96, 585, 26, 22);
-    for (let y = 470; y < 650; y += 18) { g.fillStyle = (y / 18) % 2 < 1 ? '#E0343F' : '#F4F1EA'; g.fillRect(px - 10, y, 16, 18); }
-    star(g, px - 2, 456, 26, C.gold);
+    // cottages with warm windows among the pines
+    for (const [hx, hy, sc] of [[520, 628, 0.8], [1180, 622, 0.65], [1500, 616, 0.55]] as const) {
+      g.save(); g.translate(hx, hy); g.scale(sc, sc);
+      g.fillStyle = '#5a3a24'; g.fillRect(-40, -46, 80, 46);
+      g.fillStyle = '#f4f7fb'; g.beginPath(); g.moveTo(-52, -42); g.lineTo(0, -82); g.lineTo(52, -42); g.closePath(); g.fill();
+      g.fillStyle = '#3a2618'; g.fillRect(18, -86, 12, 26);
+      g.save(); g.shadowColor = '#ffcf6a'; g.shadowBlur = 24; g.fillStyle = '#ffd98a'; g.fillRect(-28, -34, 18, 16); g.fillRect(10, -34, 18, 16); g.restore();
+      g.restore();
+    }
     this.layer = c;
   }
 
@@ -91,6 +94,7 @@ export class QuizRenderer {
     g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     this.buildLayer(); g.drawImage(this.layer!, 0, 0);
     this.aurora(g, now);
+    christmasTree(g, 1800, 652, 470, now);
     this.course(g, s, wall, now, dt);
     switch (s.phase.k) {
       case 'lobby': this.lobby(g, v, now); break;
@@ -114,16 +118,17 @@ export class QuizRenderer {
     if (key !== this.seen) {
       this.seen = key;
       switch (ph.k) {
-        case 'lobby': setMusic('title'); break;
-        case 'intro': setMusic('calm'); speak('MERIDIAN', `Welcome to the race to the North Pole! ${s.rounds} rounds. Take your time: speed never scores.`); break;
-        case 'title': if (r) { sfx('whoosh'); speak('MERIDIAN', `Round ${r.n + 1}. ${KIND_INFO[r.kind].title}.${r.double ? ' Final round, double points!' : ''}`); } break;
-        case 'ask': if (r) { setMusic('trivia'); speak('MERIDIAN', askText(r)); } break;
-        case 'reveal': if (r) { setMusic('calm'); sfx('cheer'); const t = correctAnswerText(r); if (t && r.kind !== 'order') speak('MERIDIAN', 'The answer is ' + t); } break;
-        case 'move': sfx('hop'); break;
-        case 'over': setMusic('victory'); sfx('win'); { const w = standings(s)[0]; if (w) speak('MERIDIAN', `${w.name} wins the race!`); } this.burst(); break;
+        case 'lobby': xMusic('lobby'); break;
+        case 'intro': xMusic('lobby'); xSay(`Ho ho ho! Welcome to the race to the North Pole! ${s.rounds} rounds. Take your time: speed never scores.`); break;
+        case 'title': if (r) { xSfx('round'); xSay(`Round ${r.n + 1}. ${KIND_INFO[r.kind].title}.${r.double ? ' Final round, double points!' : ''}`); } break;
+        case 'ask': if (r) { this.answered = 0; xMusic('think'); xSay(askText(r)); } break;
+        case 'reveal': if (r) { xMusic('results'); xSfx(r.kind === 'lucky' ? 'present' : 'reveal'); const t = correctAnswerText(r); if (t && r.kind !== 'order') xSay('The answer is ' + t); } break;
+        case 'move': xSfx('sleighs'); break;
+        case 'over': xMusic('victory'); xSfx('win'); { const w = standings(s)[0]; if (w) xSay(`${w.name} wins the race! Merry Christmas!`); } this.burst(); break;
       }
     }
-    if (ph.k === 'ask') { const left = Math.ceil((ph.until - wall) / 1000); if (left !== this.tickSeen && left <= 5 && left > 0) { this.tickSeen = left; sfx('tick'); } }
+    if (ph.k === 'ask' && r) { const n = Object.keys(r.answers).length; if (n > this.answered) { this.answered = n; xSfx('answer', n); } }
+    if (ph.k === 'ask') { const left = Math.ceil((ph.until - wall) / 1000); if (left !== this.tickSeen && left <= 5 && left > 0) { this.tickSeen = left; xSfx(left <= 3 ? 'lastTick' : 'tick'); } }
   }
 
   aurora(g: CanvasRenderingContext2D, now: number) {
@@ -188,22 +193,24 @@ export class QuizRenderer {
       g.textAlign = 'right'; g.fillText(String(p.score > p.prev && !moving && ph.k !== 'over' ? p.prev : p.score), 280, y + tagH * 0.19);
       if (!p.online && !p.bot) { g.globalAlpha = 0.6; }
       // trail
-      if (at > 0.2) { const tg = g.createLinearGradient(x - 160, 0, x, 0); tg.addColorStop(0, 'rgba(255,255,255,0)'); tg.addColorStop(1, 'rgba(255,255,255,.75)'); g.fillStyle = tg; g.fillRect(Math.max(TRACK.start, x - 160), y + laneH * 0.12, Math.min(160, x - TRACK.start), 5); }
-      const bob = moving && Math.abs(target - at) > 0.05 ? Math.sin(now / 90 + i) * 4 : Math.sin(now / 600 + i) * 2;
-      drawSleigh(g, x, y + bob - 4, col, Math.min(1.9, laneH / 44), 1, now, '#F2B441');
+      if (at > 0.2) { const tg = g.createLinearGradient(x - 160, 0, x, 0); tg.addColorStop(0, 'rgba(255,255,255,0)'); tg.addColorStop(1, 'rgba(255,255,255,.75)'); g.fillStyle = tg; g.fillRect(Math.max(TRACK.start, x - 160), y + laneH * 0.3, Math.min(160, x - TRACK.start), 4); }
+      const run = moving && Math.abs(target - at) > 0.05 ? 1 : 0, sc = Math.min(1.35, laneH / 64);
+      const lead = ph.k !== 'lobby' && p.score > 0 && p.score === Math.max(...list.map(q => q.score));
+      drawReindeerSleigh(g, x, y + laneH * 0.36, col, sc, now + i * 137, run, lead);
       g.globalAlpha = 1;
       // points just won
       if (r && (ph.k === 'reveal' || ph.k === 'move') && r.gains[p.rid] !== undefined) {
         const gain = r.gains[p.rid];
         const txt = gain > 0 ? '+' + gain : '+0';
         g.font = `700 ${Math.min(34, laneH * 0.5)}px ${DISP}`; g.textAlign = 'left';
-        g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0E1A33'; g.strokeText(txt, x + 54, y + 10);
-        g.fillStyle = gain > 0 ? C.gold : '#c7d0e2'; g.fillText(txt, x + 54, y + 10);
-        if (r.tail.includes(p.rid) && gain > 0) { g.font = `700 ${Math.min(20, laneH * 0.3)}px ${TEXT}`; g.fillStyle = '#0E1A33'; g.fillText('incl. tailwind +1', x + 54 + 70, y + 6); }
+        const gx = x + 104 * sc;
+        g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#0E1A33'; g.strokeText(txt, gx, y + 10);
+        g.fillStyle = gain > 0 ? C.gold : '#c7d0e2'; g.fillText(txt, gx, y + 10);
+        if (r.tail.includes(p.rid) && gain > 0) { g.font = `700 ${Math.min(20, laneH * 0.3)}px ${TEXT}`; g.fillStyle = '#0E1A33'; g.fillText('incl. tailwind +1', gx + 70, y + 6); }
       }
       // ticks for who has answered
-      if (ph.k === 'ask' && r && p.rid in r.answers) { g.fillStyle = C.good; g.beginPath(); g.arc(x - 60, y - 4, 15, 0, 7); g.fill(); g.strokeStyle = '#0E1A33'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 67, y - 4); g.lineTo(x - 61, y + 3); g.lineTo(x - 52, y - 11); g.stroke(); }
-      if (pl && ph.k === 'over') { g.fillStyle = C.gold; g.font = `700 28px ${DISP}`; g.textAlign = 'center'; g.fillText(ordinal(pl[p.rid]), x - 70, y + 10); }
+      if (ph.k === 'ask' && r && p.rid in r.answers) { g.fillStyle = C.good; g.beginPath(); g.arc(x - 70, y - 4, 15, 0, 7); g.fill(); g.strokeStyle = '#0E1A33'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 77, y - 4); g.lineTo(x - 71, y + 3); g.lineTo(x - 62, y - 11); g.stroke(); }
+      if (pl && ph.k === 'over') { g.fillStyle = C.gold; g.font = `700 28px ${DISP}`; g.textAlign = 'center'; g.fillText(ordinal(pl[p.rid]), x - 80, y + 10); }
     });
   }
 
@@ -211,27 +218,30 @@ export class QuizRenderer {
   panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
     g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 30; g.fillStyle = C.panel; roundRect(g, x, y, w, h, 30); g.fill(); g.restore();
     g.strokeStyle = C.line; g.lineWidth = 2; roundRect(g, x, y, w, h, 30); g.stroke();
+    snowCap(g, x, y, w);
+    fairyLights(g, x + 40, y + 8, x + w - 40, y + 8, 12, 64, performance.now(), 6);
   }
 
   lobby(g: CanvasRenderingContext2D, v: View, now: number) {
     const s = v.s;
     g.textAlign = 'left';
     g.fillStyle = C.gold; g.font = `700 104px ${DISP}`; g.fillText('The Long Race', 90, 150);
+    holly(g, 830, 82, 1.4);
     g.fillStyle = C.snow; g.font = `600 44px ${DISP}`; g.fillText('Quiz Race to the North Pole', 96, 215);
     g.font = `600 30px ${TEXT}`; g.fillStyle = '#d5dcea';
     const lines = ['Up to 8 players. Answer on your own phone.', 'Quizzes, guesses and games move your sleigh.', 'Speed never scores: pick your own answer time.'];
     lines.forEach((l, i) => { g.fillStyle = C.gold; g.beginPath(); g.arc(112, 270 + i * 46, 7, 0, 7); g.fill(); g.fillStyle = '#d5dcea'; g.fillText(l, 132, 281 + i * 46); });
     // join panel
-    this.panel(g, 1180, 40, 680, 520);
-    g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `600 36px ${DISP}`; g.fillText('Scan to join', 1520, 100);
+    this.panel(g, 1090, 40, 590, 520);
+    g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `600 36px ${DISP}`; g.fillText('Scan to join', 1385, 100);
     if (v.joinUrl) {
       const q = this.qrFor(v.joinUrl); const sz = 300;
-      g.fillStyle = '#fff'; roundRect(g, 1520 - sz / 2 - 16, 124, sz + 32, sz + 32, 18); g.fill();
-      g.imageSmoothingEnabled = false; g.drawImage(q, 1520 - sz / 2, 140, sz, sz); g.imageSmoothingEnabled = true;
-      g.fillStyle = C.dim; g.font = `600 26px ${TEXT}`; g.fillText('or type the room code', 1520, 505);
-      g.fillStyle = C.gold; g.font = `700 64px ${DISP}`; g.fillText(v.code.split('').join(' '), 1520, 555 - 4);
+      g.fillStyle = '#fff'; roundRect(g, 1385 - sz / 2 - 16, 124, sz + 32, sz + 32, 18); g.fill();
+      g.imageSmoothingEnabled = false; g.drawImage(q, 1385 - sz / 2, 140, sz, sz); g.imageSmoothingEnabled = true;
+      g.fillStyle = C.dim; g.font = `600 26px ${TEXT}`; g.fillText('or type the room code', 1385, 505);
+      g.fillStyle = C.gold; g.font = `700 64px ${DISP}`; g.fillText(v.code.split('').join(' '), 1385, 555 - 4);
     } else {
-      g.fillStyle = C.dim; g.font = `600 30px ${TEXT}`; g.fillText(v.netError ? 'Phones can\'t join yet' : 'Opening a room…', 1520, 300);
+      g.fillStyle = C.dim; g.font = `600 30px ${TEXT}`; g.fillText(v.netError ? 'Phones can\'t join yet' : 'Opening a room…', 1385, 300);
     }
     const n = racers(s).length;
     g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `600 34px ${DISP}`;
@@ -264,9 +274,9 @@ export class QuizRenderer {
 
   ask(g: CanvasRenderingContext2D, s: State, wall: number, now: number) {
     const r = s.cur!, ph = s.phase as { k: 'ask'; until: number };
-    this.panel(g, 40, 30, 1840, 580);
+    this.panel(g, 40, 30, PW, 580);
     const left = Math.max(0, ph.until - wall);
-    timerRing(g, 1790, 110, 58, left, now);
+    timerRing(g, PW - 50, 120, 58, left, now);
     const a = active(s), done = a.filter(p => p.rid in r.answers).length;
     g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 28px ${DISP}`;
     g.fillText(`${KIND_INFO[r.kind].title}${r.kind === 'quiz' ? ' · ' + QUIZ[r.idx].cat : ''}${r.double ? ' · double points' : ''}   ${done} of ${a.length} answered`, 90, 90);
@@ -274,28 +284,28 @@ export class QuizRenderer {
     switch (r.kind) {
       case 'quiz': case 'crowd': {
         const q = r.kind === 'quiz' ? QUIZ[r.idx] : CROWD[r.idx];
-        g.font = `700 60px ${DISP}`; wrap(g, q.q, 90, 175, 1600, 70, 2);
+        g.font = `700 60px ${DISP}`; wrap(g, q.q, 90, 175, PW - 200, 70, 2);
         options(g, q.a, -1, null);
         break;
       }
       case 'guess': {
         const q = GUESS[r.idx];
-        g.font = `700 64px ${DISP}`; wrap(g, q.q, 90, 190, 1600, 76, 2);
-        g.fillStyle = C.gold; g.font = `700 46px ${DISP}`; g.textAlign = 'center'; g.fillText('Type your guess on your phone', 960, 440);
-        g.fillStyle = C.dim; g.font = `600 32px ${TEXT}`; g.fillText('Closest gets 4 steps, then 3, then 2. Everyone else 1. Spot on = +1 bonus!', 960, 510);
+        g.font = `700 64px ${DISP}`; wrap(g, q.q, 90, 190, PW - 200, 76, 2);
+        g.fillStyle = C.gold; g.font = `700 46px ${DISP}`; g.textAlign = 'center'; g.fillText('Type your guess on your phone', 40 + PW / 2, 440);
+        g.fillStyle = C.dim; g.font = `600 32px ${TEXT}`; g.fillText('Closest gets 4 steps, then 3, then 2. Everyone else 1. Spot on = +1 bonus!', 40 + PW / 2, 510);
         break;
       }
       case 'order': {
         const q = ORDER[r.idx];
         g.font = `700 60px ${DISP}`; g.fillText(`${q.q}`, 90, 180);
         g.fillStyle = C.dim; g.font = `600 34px ${TEXT}`; g.fillText(`Tap them on your phone: ${q.first.toLowerCase()} first, ${q.last.toLowerCase()} last.`, 90, 240);
-        r.shown.forEach((it, i) => { chip(g, 90 + i * 435, 320, 410, 150, q.items[it], '#2a3d66'); });
+        r.shown.forEach((it, i) => { chip(g, 90 + i * 392, 320, 370, 150, q.items[it], '#2a3d66'); });
         break;
       }
       case 'lucky': {
         g.font = `700 64px ${DISP}`; g.fillText('Pick a present on your phone!', 90, 190);
         g.fillStyle = C.dim; g.font = `600 34px ${TEXT}`; g.fillText('Each one hides 0 to 4 steps. Pure luck!', 90, 250);
-        for (let i = 0; i < 6; i++) present(g, 260 + i * 280, 430, 90, RACERS[i].color, now / 400 + i, null);
+        for (let i = 0; i < 6; i++) present(g, 240 + i * 260, 430, 90, RACERS[i].color, now / 400 + i, null);
         break;
       }
     }
@@ -303,41 +313,41 @@ export class QuizRenderer {
 
   reveal(g: CanvasRenderingContext2D, s: State, wall: number) {
     const r = s.cur!;
-    this.panel(g, 40, 30, 1840, 580);
+    this.panel(g, 40, 30, PW, 580);
     const who = (pred: (v: any) => boolean) => active(s).filter(p => p.rid in r.answers && pred(r.answers[p.rid]));
     g.textAlign = 'left'; g.fillStyle = C.snow;
     switch (r.kind) {
       case 'quiz': {
         const q = QUIZ[r.idx];
-        g.font = `700 52px ${DISP}`; wrap(g, q.q, 90, 120, 1700, 62, 2);
+        g.font = `700 52px ${DISP}`; wrap(g, q.q, 90, 120, PW - 120, 62, 2);
         options(g, q.a, q.ok, i => who(v => v === i));
         break;
       }
       case 'crowd': {
         const q = CROWD[r.idx], top = Math.max(...r.counts);
-        g.font = `700 52px ${DISP}`; wrap(g, q.q, 90, 120, 1700, 62, 2);
+        g.font = `700 52px ${DISP}`; wrap(g, q.q, 90, 120, PW - 120, 62, 2);
         const tot = Math.max(1, r.counts.reduce((a, b) => a + b, 0));
         q.a.forEach((t, i) => {
-          const y = 210 + i * 95, w = 1100 * r.counts[i] / tot;
-          g.fillStyle = '#0b1428'; roundRect(g, 420, y, 1100, 74, 16); g.fill();
+          const y = 210 + i * 95, w = 1000 * r.counts[i] / tot;
+          g.fillStyle = '#0b1428'; roundRect(g, 420, y, 1000, 74, 16); g.fill();
           g.fillStyle = r.counts[i] === top && top > 0 ? C.gold : '#4a5f8e'; roundRect(g, 420, y, Math.max(16, w), 74, 16); g.fill();
           g.fillStyle = C.snow; g.textAlign = 'right'; g.font = `700 38px ${DISP}`; fitText(g, t, 400, y + 50, 320);
-          g.textAlign = 'left'; dots(g, who(v => v === i), 1540, y + 37);
+          g.textAlign = 'left'; dots(g, who(v => v === i), 1450, y + 37);
         });
         g.fillStyle = C.dim; g.font = `600 28px ${TEXT}`; g.textAlign = 'left'; g.fillText('Picked the most popular = 3 steps, anything else = 1', 90, 595);
         break;
       }
       case 'guess': {
         const q = GUESS[r.idx];
-        g.font = `700 46px ${DISP}`; wrap(g, q.q, 90, 110, 1700, 56, 2);
-        g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `700 100px ${DISP}`; g.fillText(num(q.ans, q.unit) + (q.unit ? ' ' + q.unit : ''), 960, 270);
+        g.font = `700 46px ${DISP}`; wrap(g, q.q, 90, 110, PW - 120, 56, 2);
+        g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `700 100px ${DISP}`; g.fillText(num(q.ans, q.unit) + (q.unit ? ' ' + q.unit : ''), 40 + PW / 2, 270);
         const rows = active(s).filter(p => p.rid in r.answers).sort((a, b) => Math.abs(r.answers[a.rid] - q.ans) - Math.abs(r.answers[b.rid] - q.ans)).slice(0, 8);
         rows.forEach((p, i) => {
-          const col = i < 4 ? 0 : 1, row = i % 4, x = 170 + col * 820, y = 330 + row * 66;
+          const col = i < 4 ? 0 : 1, row = i % 4, x = 150 + col * 790, y = 330 + row * 66;
           g.fillStyle = RACERS[p.color].color; g.beginPath(); g.arc(x, y, 18, 0, 7); g.fill();
           g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `700 36px ${DISP}`; fitText(g, p.name, x + 32, y + 13, 300);
           g.fillStyle = r.exact.includes(p.rid) ? C.good : '#d5dcea'; g.fillText(num(r.answers[p.rid], q.unit) + (r.exact.includes(p.rid) ? '  spot on!' : ''), x + 350, y + 13);
-          g.fillStyle = C.gold; g.textAlign = 'right'; g.fillText('+' + (r.gains[p.rid] ?? 0), x + 700, y + 13);
+          g.fillStyle = C.gold; g.textAlign = 'right'; g.fillText('+' + (r.gains[p.rid] ?? 0), x + 690, y + 13);
         });
         break;
       }
@@ -346,8 +356,8 @@ export class QuizRenderer {
         g.font = `700 52px ${DISP}`; g.fillText(q.q, 90, 120);
         g.fillStyle = C.dim; g.font = `600 30px ${TEXT}`; g.fillText(`${q.first} → ${q.last}`, 90, 170);
         q.items.forEach((t, i) => {
-          chip(g, 90 + i * 435, 220, 410, 150, t, '#1f5a2a', String(i + 1));
-          dots(g, who(v => Array.isArray(v) && v[i] === i), 110 + i * 435, 410);
+          chip(g, 90 + i * 392, 220, 370, 150, t, '#1f5a2a', String(i + 1));
+          dots(g, who(v => Array.isArray(v) && v[i] === i), 110 + i * 392, 410);
         });
         g.fillStyle = C.dim; g.font = `600 28px ${TEXT}`; g.fillText('Dots show who had each one in the right place', 90, 500);
         break;
@@ -355,7 +365,7 @@ export class QuizRenderer {
       case 'lucky': {
         g.font = `700 64px ${DISP}`; g.fillText('What was in the presents?', 90, 130);
         for (let i = 0; i < 6; i++) {
-          const x = 260 + i * 280;
+          const x = 240 + i * 260;
           present(g, x, 330, 90, RACERS[i].color, 0, r.lucky[i]);
           dots(g, who(v => v === i), x - 60, 480);
         }
@@ -425,16 +435,16 @@ function askText(r: NonNullable<State['cur']>): string {
 // four answers in a 2 by 2 grid; after the reveal the right one glows and dots show who picked what
 function options(g: CanvasRenderingContext2D, a: string[], ok: number, pickers: ((i: number) => Racer[]) | null) {
   a.forEach((t, i) => {
-    const x = 90 + (i % 2) * 880, y = 300 + Math.floor(i / 2) * 150, w = 850, h = 128;
+    const x = 90 + (i % 2) * 790, y = 300 + Math.floor(i / 2) * 150, w = 760, h = 128;
     const right = ok === i, dim = ok >= 0 && !right;
     g.globalAlpha = dim ? 0.45 : 1;
     g.fillStyle = right ? '#1f6b30' : '#2a3d66'; roundRect(g, x, y, w, h, 24); g.fill();
     g.strokeStyle = right ? C.good : 'rgba(244,241,234,.25)'; g.lineWidth = right ? 6 : 2; roundRect(g, x, y, w, h, 24); g.stroke();
     g.fillStyle = C.gold; g.beginPath(); g.arc(x + 62, y + h / 2, 38, 0, 7); g.fill();
     g.fillStyle = '#2a1a00'; g.font = `700 44px ${DISP}`; g.textAlign = 'center'; g.fillText(LETTERS[i], x + 62, y + h / 2 + 15);
-    g.fillStyle = C.snow; g.textAlign = 'left'; g.font = `700 50px ${DISP}`; fitText(g, t, x + 122, y + h / 2 + 17, pickers ? w - 340 : w - 150);
+    g.fillStyle = C.snow; g.textAlign = 'left'; g.font = `700 50px ${DISP}`; fitText(g, t, x + 122, y + h / 2 + 17, pickers ? w - 330 : w - 150);
     g.globalAlpha = 1;
-    if (pickers) dots(g, pickers(i), x + w - 200, y + h / 2);
+    if (pickers) dots(g, pickers(i), x + w - 190, y + h / 2);
   });
 }
 function dots(g: CanvasRenderingContext2D, ps: Racer[], x: number, y: number) {

@@ -4,7 +4,10 @@ import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
 import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
 import { QuizRenderer } from './render';
-import { unlock, AudioSettings, saveAudio } from '../host/audio';
+import { unlock as boardUnlock, AudioSettings, saveAudio } from '../host/audio';
+import { xUnlock, xVolumes } from './xmas-audio';
+const unlock = () => { xUnlock(); };
+void boardUnlock;
 
 const SAVE = 'longrace.quiz.save.v1';
 const RID = 'longrace.host.rid';
@@ -141,8 +144,8 @@ export function startQuizHost() {
       case 'nobot': removeBot(s); break;
       case 'start': begin(); break;
       case 'again': s = rematch(s); break;
-      case 'sound': AudioSettings.muted = !AudioSettings.muted; saveAudio(); break;
-      case 'voice': AudioSettings.voice = !AudioSettings.voice; saveAudio(); break;
+      case 'sound': AudioSettings.muted = !AudioSettings.muted; saveAudio(); xVolumes(); break;
+      case 'voice': AudioSettings.voice = !AudioSettings.voice; saveAudio(); xVolumes(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'new': if (confirmNew()) { s = rematch(s); } break;
       case 'resume': if (saved) { s = saved.s; s.v += 1000; resumeOpen = false; connect(saved.code); } break;
