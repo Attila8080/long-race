@@ -24,6 +24,7 @@ const phoneCtx = () => browser.newContext({ viewport: { width: 390, height: 844 
 try {
   // the host opens the short link on a phone and picks "Host a race"
   const hctx = await phoneCtx(); const host = await hctx.newPage();
+  await host.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('longrace.name', 'Old Name'); } });
   host.on('pageerror', e => errors.push('host: ' + e.message));
   await host.goto(`${BASE}?${R}`);
   await host.screenshot({ path: SHOTS + '/host-0-chooser.png' });
@@ -32,6 +33,8 @@ try {
   await host.click('[data-a=join]');
   await host.waitForSelector('.hostcard', { timeout: 10000 });
   const code = await host.evaluate(() => window.__lr.code);
+  check((await host.textContent('.bar b')) === 'Attila', 'the name typed on the host phone is used, not an old saved one');
+  check(await host.evaluate(() => { const r = document.querySelector('.hostcard').getBoundingClientRect(); return r.top < innerHeight; }), 'host controls are on the first screen');
   check(/^[A-Z]{4}$/.test(code), 'host phone opened room ' + code);
   await host.click('[data-a=h-len][data-n="8"]');
   await host.click('[data-a=h-bot]');
