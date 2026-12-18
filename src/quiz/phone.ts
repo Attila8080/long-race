@@ -9,6 +9,7 @@ import { PhoneFriends } from '../play/friends-ui';
 import type { HostApi } from './host';
 import { LENGTHS, courseLength } from './engine';
 import qrcode from 'qrcode-generator';
+import { artFile } from './art';
 
 const RID = 'longrace.rid', NAME = 'longrace.name';
 const LETTERS = 'ABCD';
@@ -16,6 +17,8 @@ const LETTERS = 'ABCD';
 /** The phone controller. With host, this phone also runs the game (no TV needed) and shows the host's controls. */
 export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   document.body.className = 'phone quizphone';
+  const bg = artFile('Q6_phonebg'); // Leonardo phone background, darkened so the text stays readable
+  if (bg) document.body.style.background = `linear-gradient(rgba(14,26,51,.55),rgba(14,26,51,.8)),url(${bg}) center top/cover no-repeat,#0E1A33`;
   const app = document.createElement('div'); app.id = 'app'; document.body.appendChild(app);
   const status = document.createElement('div'); status.className = 'status'; status.hidden = true; document.body.appendChild(status);
 

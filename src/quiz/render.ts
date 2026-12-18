@@ -7,6 +7,7 @@ import { State, Racer, racers, active, standings, places, courseLength, KIND_INF
 import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
 import { xMusic, xSfx, xSay } from './xmas-audio';
 import { drawReindeerSleigh, fairyLights, christmasTree, snowCap, holly } from './xmas-art';
+import { quizArt, drawCover } from './art';
 
 const W = 1920, H = 1080;
 const C = { bg: '#0E1A33', panel: 'rgba(28,42,74,.94)', gold: '#F2B441', snow: '#F4F1EA', dim: '#a9b3c9', good: '#7ee08a', line: 'rgba(244,241,234,.16)' };
@@ -22,7 +23,7 @@ interface View { s: State; code: string; joinUrl: string; netError: string; offs
 export class QuizRenderer {
   ctx: CanvasRenderingContext2D;
   scale = 1; ox = 0; oy = 0;
-  layer: HTMLCanvasElement | null = null;
+  layer: HTMLCanvasElement | null = null; layerArt = false;
   snow = Array.from({ length: 160 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2.6, v: 14 + Math.random() * 34, w: Math.random() * 6.28 }));
   last = performance.now();
   qr: { text: string; canvas: HTMLCanvasElement } | null = null;
@@ -47,9 +48,11 @@ export class QuizRenderer {
 
   // ---------- the scenery, drawn once ----------
   buildLayer() {
-    if (this.layer) return;
+    const pic = quizArt('Q5_scenery');
+    if (this.layer && (this.layerArt || !pic)) return;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d')!;
+    if (pic) { drawCover(g, pic, W, H); this.layer = c; this.layerArt = true; return; } // Leonardo scenery replaces the drawn one
     const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#07102a'); sky.addColorStop(0.55, '#13254d'); sky.addColorStop(1, '#1d3463');
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
     let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
