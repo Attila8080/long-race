@@ -3,7 +3,7 @@
 // Fair for ages 17 to 80: speed never scores, each player picks their own answer time (pace),
 // questions take turns between "then", "now" and timeless, and whoever is last gets a tailwind.
 
-import { QUIZ, GUESS, ORDER, CROWD, RACERS, Era, Quiz, Guess, Order, Crowd } from './content';
+import { QUIZ, GUESS, ORDER, CROWD, RACERS, JOKES, Era, Quiz, Guess, Order, Crowd } from './content';
 /** a round's question: one of the four shapes, read according to the round's kind */
 export type Item = Quiz & Guess & Order & Crowd;
 
@@ -31,6 +31,7 @@ const SCHEDULE: Record<number, Kind[]> = {
   12: ['quiz', 'quiz', 'guess', 'quiz', 'order', 'crowd', 'quiz', 'lucky', 'quiz', 'guess', 'order', 'quiz'],
   16: ['quiz', 'quiz', 'guess', 'quiz', 'order', 'crowd', 'quiz', 'lucky', 'quiz', 'guess', 'quiz', 'crowd', 'order', 'lucky', 'quiz', 'quiz'],
 };
+export const JOKE_CHANCE = 0.35;
 export const LENGTHS = [{ n: 8, name: 'Short' }, { n: 12, name: 'Normal' }, { n: 16, name: 'Long' }];
 const BOT_NAMES = ['Robo Rudolph', 'Tinsel-Tron', 'Sprocket Elf', 'Jingle Bot', 'Unit Noël', 'Holly-9', 'Gizmo Claus', 'Byte Frost'];
 
@@ -47,6 +48,7 @@ export interface Round {
   shown: number[];   // order round: items in the order the phones show them
   lucky: number[];   // lucky round: what is in each of the six presents
   counts: number[];  // crowd round: how many picked each answer
+  joke?: number;     // quiz round: which answer is a joke (picking it scores nothing), if any
 }
 export type Phase =
   | { k: 'lobby' }
@@ -179,6 +181,12 @@ function openRound(s: State, now: number) {
     shown: kind === 'order' ? shuffle(s, [0, 1, 2, 3]) : [], lucky: kind === 'lucky' ? shuffle(s, [0, 1, 2, 2, 3, 4]) : [], counts: [] };
   // never show an order round already in the right order
   if (kind === 'order' && r.shown.every((v, i) => v === i)) r.shown.reverse();
+  // now and then a wrong answer becomes a joke answer
+  if (kind === 'quiz' && rand(s) < JOKE_CHANCE) {
+    const q = r.item, wrong = [0, 1, 2, 3].filter(i => i !== q.ok), w = wrong[ri(s, wrong.length)];
+    const a = q.a.slice(); a[w] = JOKES[ri(s, JOKES.length)];
+    r.item = { ...q, a }; r.joke = w;
+  }
   for (const p of a) r.ends[p.rid] = now + T.title + deadline(s, p, kind);
   s.cur = r;
 }
