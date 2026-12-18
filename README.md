@@ -1,5 +1,15 @@
 # The Long Race
 
+**Quiz Race (the default, Dec 2026):** up to 8 players race sleighs to the North Pole on the TV. Every round,
+everyone answers on their own phone at the same time: Quiz, Closest Guess, In Order, Crowd Pleaser and Lucky Presents.
+Built to be fair from 17 to 80: speed never scores, each player picks their own answer time (20, 30 or 45 seconds),
+questions take turns between "then", "now" and timeless, last place gets a +1 tailwind, the final round is double
+points, and the TV reads every question aloud. Code in `src/quiz/` (rules in `engine.ts`, questions in `content.ts`).
+Add computer players from the TV lobby, or open the TV with `?bots=3`.
+
+**The original board game** below is still here: open the TV with `?game=board`.
+
+
 A family board-game race around the world on Christmas Eve. The TV shows the board; everyone plays on
 their own phone (no app, just the camera and Safari). Mixed-age teams fly brass sky-sleighs to their three
 secret destination cities and home to the North Pole, with dice, route forks, event cards, storms to push
@@ -24,7 +34,8 @@ and sometimes goes its own way.
 
 ```
 npm install
-npm test            # type check, engine games with bots, relay checks
+npm test            # type check, board and quiz games with bots, relay checks
+npm run quize2e     # a TV, four phones and two computer players race a Short Quiz Race in headless Chromium
 npm run relay       # local relay on ws://localhost:8787
 npm run build       # dist/index.html
 npm run e2e         # a TV and three phones in headless Chromium play a few rounds (screenshots in test/shots/)
