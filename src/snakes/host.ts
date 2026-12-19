@@ -4,6 +4,7 @@ import { RelayClient, relayUrl, newRid } from '../net/relay';
 import { T, State, newGame, advance, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, cycleSkill, roll, swap, change, answer, rematch, list, MAX_PLAYERS, TIMES, SKILLS, CHANGES, type Change } from './engine';
 import { Renderer } from './render';
 import { unlock, sound, saveSound, sfx } from './audio';
+import { takeHandoff, handOff, switchPanelTv } from '../handoff';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -17,6 +18,7 @@ export type ToPhone = { t: 'state'; s: State; now: number } | { t: 'full' };
 
 /** What a phone that hosts the game can do with it (see startHost's headless mode). */
 export interface HostApi {
+  switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
   act(a: 'time' | 'jokers' | 'skill' | 'botskill' | 'bot' | 'nobot' | 'start' | 'again' | 'end', v?: number | boolean | string): void;
   onChange: () => void;
@@ -38,7 +40,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
 
   let s: State = newGame();
   const RID = headless ? 'snakes.phonehost.rid' : 'snakes.host.rid';
-  const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
+  // arriving from another game: take over the same room, so everyone's phone comes straight in
+  const hand = takeHandoff('snakes/');
+  const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
   let code = '', netError = '';
   const url = relayUrl(location.search);
@@ -121,18 +125,22 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
 
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
   let key = '', resumeOpen = false, endOpen = false, saved: ReturnType<typeof loadSaved> = null;
+  // everyone moves to another game together, in the same room
+  let switchOpen = false;
+  function switchTo(dir: string) { try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
   function controls(force = false) {
     if (headless) return;
     const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot);
     if (ph === 'lobby' || ph === 'over') endOpen = false;
-    const k = [ph, JSON.stringify(st), n, bots.map(b => b.skill).join(), sound.on, sound.music, resumeOpen, endOpen].join('|');
+    const k = [switchOpen, ph, JSON.stringify(st), n, bots.map(b => b.skill).join(), sound.on, sound.music, resumeOpen, endOpen].join('|');
     if (k === key && !force) return; key = k;
     const corner = `<div class="corner">
       <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
       <button class="tvbtn" data-a="music">${sound.music ? 'Music on' : 'Music off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button>
       ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s game</button><button class="tvbtn" data-a="game" data-v="../">Main menu</button><button class="tvbtn" data-a="game" data-v="../1000/">1000 to 1</button>'
-        : ph === 'over' ? '' : '<button class="tvbtn" data-a="end">End game</button>'}</div>`;
+        : ph === 'over' ? '' : '<button class="tvbtn" data-a="end">End game</button>'}<button class="tvbtn" data-a="switchask">Switch game</button></div>`;
+    if (switchOpen) { ui.innerHTML = corner + switchPanelTv('snakes/'); return; }
     if (resumeOpen && saved) { ui.innerHTML = `<div id="resume"><h2>A game is still going</h2><p>${Object.keys(saved.s.players).length} players. Carry on?</p><div class="row"><button class="tvbtn go" data-a="resume">Resume</button><button class="tvbtn" data-a="fresh">New game</button></div></div>`; return; }
     if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button><button class="tvbtn go" data-a="game" data-v="../">Main menu</button></div>` + corner; return; }
     if (endOpen) { ui.innerHTML = `<div id="resume"><h2>End this game?</h2><p>Everyone goes back to the lobby, and this game can't be picked up again.</p><div class="row"><button class="tvbtn" data-a="endno">Keep playing</button><button class="tvbtn go" data-a="endyes">Yes, end it</button></div></div>` + corner; return; }
@@ -162,6 +170,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'music': sound.music = !sound.music; saveSound(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'end': endOpen = true; break;
+      case 'switchask': switchOpen = true; endOpen = false; break;
+      case 'switchno': switchOpen = false; break;
+      case 'switch': switchTo(b.dataset.v || ''); return;
       case 'endno': endOpen = false; break;
       case 'endyes': endOpen = false; if (s.phase.k !== 'lobby') again(); break;
       case 'game': { const rq = new URLSearchParams(location.search).get('relay'); location.href = v + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
@@ -192,6 +203,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       }
       after();
     },
+    switchTo(dir) { switchTo(dir); },
     onChange: () => {},
   };
 
@@ -201,7 +213,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const speed = +(q.get('speed') || 1); // for automated tests: shorter pauses
   if (speed > 1) for (const k of Object.keys(T) as (keyof typeof T)[]) T[k] = Math.round(T[k] / speed);
   if (seed) for (let i = 0; i < Math.max(1, Math.min(MAX_PLAYERS, +seed || 2)); i++) addBot(s);
-  if (headless) { if (saved) { resumed = true; s = wake(saved.s); connect(saved.code); } else connect(); } // a phone host carries straight on
+  if (hand) { resumed = true; connect(hand.code); controls(true); }
+  else if (headless) { if (saved) { resumed = true; s = wake(saved.s); connect(saved.code); } else connect(); } // a phone host carries straight on
   else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
   setInterval(() => { if (advance(s, Date.now())) after(); }, 50);
   r?.start();

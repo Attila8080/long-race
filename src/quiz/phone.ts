@@ -9,6 +9,7 @@ import { PhoneFriends } from '../play/friends-ui';
 import type { HostApi } from './host';
 import { LENGTHS, courseLength, BOT_SKILL, LEVELS, captain } from './engine';
 import { menuHref, siteRoot } from '../tvlock';
+import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { xUnlock, xVolumes, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
@@ -28,6 +29,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   let name = localStorage.getItem(NAME) || localStorage.getItem('brinkline.name') || '';
+  // coming from another game with everyone: the name comes along
+  const carried = host ? handName() : nameFromUrl(); if (carried) { name = carried; localStorage.setItem(NAME, name); }
   let code = cleanCode(codeFromUrl);
   let s: State | null = null, offset = 0;
   let client: RelayClient | null = null;
@@ -46,7 +49,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }) : null;
 
   // hosting on this phone: join our own room as soon as it is open
-  let wantJoin = false, famMsg = '', hostTick = '', bye = false, optsOpen = false, endAsk = false;
+  let switchOpen = false, wantJoin = false, famMsg = '', hostTick = '', bye = false, optsOpen = false, endAsk = false;
   if (host) {
     host.onChange = () => {
       if (host.code && code !== host.code) { code = host.code; codeFromUrl = code; }
@@ -173,6 +176,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
+          if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
           if (m.t === 'fammsg') { famMsg = String(m.m || ''); render(true); break; }
           if (m.t === 'bye') { bye = true; joined = false; s = null; c.close(); client = null; render(true); break; }
           if (m.t === 'full') { error = `This race is full (${MAX_PLAYERS} players). You can join the next one.`; joined = false; s = null; c.close(); render(true); break; }
@@ -215,7 +219,9 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     // the host phone can end a race part way, after an "are you sure?"
     const midRace = !!host && joined && !!s && s.phase.k !== 'lobby' && s.phase.k !== 'over';
     if (midRace && !(fr && fr.view)) html.body += endAsk ? `<div class="card endask"><label class="fld">End this race? Everyone goes back to the setup screen and the scores are lost.</label><div class="row2"><button class="big alt toggle" data-a="h-endyes">Yes, end it</button><button class="big" data-a="h-endno">Keep playing</button></div></div>` : `<p class="foot"><button data-a="h-end">End race</button></p>`;
-    const key = html.key + (fr ? fr.key() : '') + (midRace ? 'm' + endAsk : '');
+    // the host phone can move everyone to another game
+    if (host && joined && s && !(fr && fr.view)) html.body += switchOpen ? switchCardPhone('') : '<p class="foot"><button class="linkbtn" data-a="h-switch">Switch game</button></p>';
+    const key = html.key + (fr ? fr.key() : '') + (midRace ? 'm' + endAsk : '') + 's' + switchOpen;
     if (!force && key === lastKey) { tick(); return; }
     if (!force && document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
     lastKey = key;
@@ -442,6 +448,9 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
       case 'h-end': endAsk = true; render(true); return;
+      case 'h-switch': switchOpen = !switchOpen; render(true); return;
+      case 'switchno': switchOpen = false; render(true); return;
+      case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
       case 'h-endno': endAsk = false; render(true); return;
       case 'h-endyes': endAsk = false; host?.act('end'); return;
       case 'h-opts': optsOpen = !optsOpen; render(true); return;

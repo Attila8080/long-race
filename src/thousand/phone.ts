@@ -10,6 +10,8 @@ import qrcode from 'qrcode-generator';
 import { inputFor, tilesFor, clean, cleanNumber } from './check';
 import { artFile } from './art';
 import { unlock, sfx } from './audio';
+import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
+const DIR = '1000/'; // this game's folder
 
 const RID = 'thousand.rid', NAME = 'thousand.name';
 
@@ -23,6 +25,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   let name = localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
+  // coming from another game with everyone: the name comes along
+  const carried = host ? handName() : nameFromUrl(); if (carried) { name = carried; localStorage.setItem(NAME, name); }
   let code = cleanCode(codeFromUrl);
   let s: State | null = null, offset = 0, client: RelayClient | null = null, joined = false, error = '', lastKey = '';
   // what this phone is putting together before it sends it
@@ -53,6 +57,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
+          if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
           if (m.t === 'full') { error = `This show is full (${MAX_PLAYERS} players).`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== '1000to1') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
@@ -71,9 +76,15 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   addEventListener('pageshow', () => client?.wake());
 
   // ---------- screens ----------
+  // the host phone can move everyone to another game
+  let switchOpen = false;
+  function withSwitch(v: { key: string; body: string }) {
+    if (!host || !joined || !s) return v;
+    return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
+  }
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
-    const v = withExit(screen());
+    const v = withSwitch(withExit(screen()));
     if (!force && v.key === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement) && v.key.startsWith(lastKey.split('#')[0])) { tick(); return; }
     lastKey = v.key; app.innerHTML = v.body; tick();
@@ -240,6 +251,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b || b.disabled) return;
     const r = s?.cur;
     switch (b.dataset.a) {
+      case 'h-switch': switchOpen = !switchOpen; render(true); return;
+      case 'switchno': switchOpen = false; render(true); return;
+      case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
       case 'letter': if (code.length < CODE_LEN) code += b.dataset.l; render(true); return;
       case 'del': code = code.slice(0, -1); render(true); return;
       case 'join': {
