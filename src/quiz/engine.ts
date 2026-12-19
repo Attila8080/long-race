@@ -4,6 +4,7 @@
 // questions take turns between "then", "now" and timeless, and whoever is last gets a tailwind.
 
 import { QUIZ, GUESS, ORDER, CROWD, RACERS, JOKES, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD, QUIZ_EXPERT, GUESS_EXPERT, Era, Quiz, Guess, Order, Crowd } from './content';
+import './content-more';
 /** a round's question: one of the four shapes, read according to the round's kind */
 export type Item = Quiz & Guess & Order & Crowd;
 
