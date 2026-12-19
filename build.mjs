@@ -20,4 +20,13 @@ for (const [dir, files] of [['art', art], ['audio', audio]]) {
   mkdirSync('dist/' + dir, { recursive: true });
   for (const f of files) copyFileSync(dir + '/' + f, 'dist/' + dir + '/' + f);
 }
+// 1000 to 1: a separate game on its own page, /1000/ (same relay, art and audio folders)
+const r2 = await build({ entryPoints: ['src/thousand/main.ts'], bundle: true, format: 'iife', target: 'es2020', minify: process.argv.includes('--min'), write: false,
+  define: { __RELAY_URL__: JSON.stringify(relay), __ART__: JSON.stringify(art), __AUDIO__: JSON.stringify(audio) } });
+const js2 = r2.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const page2 = html.replace(/<title>[^<]*<\/title>/, '<title>1000 to 1</title>')
+  .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="1000 to 1: a puzzle show for up to 8 players. Every puzzle has been put to 1,000 people. How many got it right?">')
+  .replace('</head>', () => '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,600&display=swap" rel="stylesheet">\n<style>' + readFileSync('src/thousand/style.css', 'utf8') + '</style>\n</head>');
+mkdirSync('dist/1000', { recursive: true });
+writeFileSync('dist/1000/index.html', page2.replace('/*BUNDLE*/', () => js2));
 console.log('built', (js.length / 1024).toFixed(1) + ' KB', relay ? 'relay ' + relay : '(no relay: set RELAY_URL or add ?relay= to the page address)', art.length + ' art files', audio.length + ' audio files');
