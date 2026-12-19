@@ -50,7 +50,7 @@ try {
   }
   await phones[0].click('[data-a=pace][data-n="2"]');
   await phones[1].click('[data-a=color]');
-  await tv.click('[data-a=len][data-n="8"]');
+  await tv.click('[data-a=len][data-n="10"]');
   await tv.click('[data-a=bot]'); await tv.click('[data-a=bot]');
   // the family pack: a wrong password is refused, the right one unlocks it
   await tv.click('[data-a=family]');
@@ -76,14 +76,15 @@ try {
   check(true, 'race started from a phone');
 
   const shot = new Set();
-  const kinds = new Set();
+  const kinds = new Set(), styleShot = {};
   let famSeen = 0, famRound = -1;
   const t0 = Date.now();
   while (Date.now() - t0 < 400000) {
-    const s = await tv.evaluate(() => ({ k: window.__lr.s.phase.k, r: window.__lr.s.cur && { n: window.__lr.s.cur.n, kind: window.__lr.s.cur.kind, fam: window.__lr.s.cur.idx < 0 } }));
+    const s = await tv.evaluate(() => ({ k: window.__lr.s.phase.k, r: window.__lr.s.cur && { n: window.__lr.s.cur.n, kind: window.__lr.s.cur.kind, style: window.__lr.s.cur.style, fam: window.__lr.s.cur.idx < 0 } }));
     if (s.k === 'over') break;
     const tag = s.r ? `${s.k}-${s.r.kind}` : s.k;
-    if (s.r) kinds.add(s.r.kind);
+    if (s.r) kinds.add(s.r.style || s.r.kind);
+    if (s.r && s.r.style && s.k === 'ask' && !styleShot[s.r.style]) { styleShot[s.r.style] = 1; await tv.waitForTimeout(400); await tv.screenshot({ path: SHOTS + '/quiz-style-' + s.r.style + '.png' }); await phones[0].screenshot({ path: SHOTS + '/quiz-style-' + s.r.style + '-phone.png' }); }
     if (s.r && s.r.fam && famRound !== s.r.n) { famRound = s.r.n; famSeen++; if (famSeen === 1 && s.k === 'ask') { await tv.waitForTimeout(400); await tv.screenshot({ path: SHOTS + '/quiz-2-family.png' }); await phones[2].screenshot({ path: SHOTS + '/quiz-2-phone-family.png' }); } }
     if (s.k === 'ask') {
       await tv.waitForTimeout(400);
@@ -108,7 +109,7 @@ try {
   const end = await tv.evaluate(() => window.__lr.s);
   check(end.phase.k === 'over', 'race finished (' + end.phase.k + ') in ' + Math.round((Date.now() - t0) / 1000) + 's');
   if (hasPack) check(famSeen > 0, 'family questions came up (' + famSeen + ')');
-  check(kinds.size === 5, 'all five round types played: ' + [...kinds].join(', '));
+  check(kinds.size === 7, 'all seven round types in a Short race played: ' + [...kinds].join(', '));
   check(Object.values(end.players).some(p => p.score > 0), 'sleighs moved');
   await tv.waitForTimeout(1500);
   await tv.screenshot({ path: SHOTS + '/quiz-5-over.png' });

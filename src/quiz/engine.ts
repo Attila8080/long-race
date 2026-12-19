@@ -1,9 +1,9 @@
 // Quiz Race: the rules. No DOM here, so it runs on the TV and in Node tests alike.
 // Everyone answers every round on their own phone at the same time. Points move your sleigh.
-// Fair for ages 17 to 80: speed never scores, each player picks their own answer time (pace),
+// Fair for ages 17 to 80: speed only scores if the host switches speed points on, each player picks their own answer time (pace),
 // questions take turns between "then", "now" and timeless, and whoever is last gets a tailwind.
 
-import { QUIZ, GUESS, ORDER, CROWD, RACERS, JOKES, Era, Quiz, Guess, Order, Crowd } from './content';
+import { QUIZ, GUESS, ORDER, CROWD, RACERS, JOKES, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD, Era, Quiz, Guess, Order, Crowd } from './content';
 /** a round's question: one of the four shapes, read according to the round's kind */
 export type Item = Quiz & Guess & Order & Crowd;
 
@@ -16,8 +16,27 @@ export const familyLoaded = () => !!family;
 
 export type Kind = 'quiz' | 'guess' | 'order' | 'crowd' | 'lucky';
 export const MAX_PLAYERS = 8;
-export const PACES = [{ name: 'Standard', s: 20 }, { name: 'Relaxed', s: 30 }, { name: 'Plenty of time', s: 45 }];
-const KIND_TIME: Record<Kind, number> = { quiz: 1, guess: 1.2, order: 1.5, crowd: 0.75, lucky: 0.5 };
+export const PACES = [{ name: 'Quick', s: 5 }, { name: 'Standard', s: 10 }, { name: 'Leisurely', s: 20 }];
+export const DEFAULT_PACE = 1;
+export const KIND_TIME: Record<Kind, number> = { quiz: 1, guess: 1.5, order: 2, crowd: 1, lucky: 1 };
+/** quiz-shaped rounds that look different: True or False, Emoji Puzzle, Odd One Out */
+export type Style = 'tf' | 'emoji' | 'odd';
+type Slot = Kind | Style;
+export const STYLE_INFO: Record<Style, { title: string; how: string }> = {
+  tf: { title: 'True or False', how: 'Is it true or false? Right = 3 steps.' },
+  emoji: { title: 'Emoji Puzzle', how: 'Which film, song or show do the emoji spell out? Right = 3 steps.' },
+  odd: { title: 'Odd One Out', how: 'Spot the one that doesn\'t belong. Right = 3 steps.' },
+};
+/** what a round is called and how it works, as the TV and phones show it */
+export function roundInfo(r: { kind: Kind; style?: Style }) { return r.style ? STYLE_INFO[r.style] : KIND_INFO[r.kind]; }
+export const SPEED_BONUS = [2, 1];
+/** how good the computer players are: right-answer chance, how close their guesses are, how fast they answer */
+export const BOT_SKILL = [
+  { name: 'Easy', right: 0.6, hardRight: 0.45, spread: 0.3, swap: 0.5, speed: 1 },
+  { name: 'Normal', right: 0.75, hardRight: 0.6, spread: 0.15, swap: 0.3, speed: 0.8 },
+  { name: 'Hard', right: 0.88, hardRight: 0.78, spread: 0.07, swap: 0.15, speed: 0.6 },
+  { name: 'Insane', right: 0.97, hardRight: 0.94, spread: 0.02, swap: 0.03, speed: 0.35 },
+];
 export const KIND_INFO: Record<Kind, { title: string; how: string }> = {
   quiz: { title: 'Quiz', how: 'Pick the right answer. Right = 3 steps.' },
   guess: { title: 'Closest Guess', how: 'Type a number. The closest guesses go furthest.' },
@@ -26,18 +45,19 @@ export const KIND_INFO: Record<Kind, { title: string; how: string }> = {
   lucky: { title: 'Lucky Presents', how: 'Pick a present. Some hide more steps than others!' },
 };
 export const T = { intro: 5000, title: 4500, reveal: 8000, move: 3500, grace: 600, botMin: 2500, botMax: 9000 };
-const SCHEDULE: Record<number, Kind[]> = {
-  8: ['quiz', 'guess', 'quiz', 'order', 'crowd', 'quiz', 'lucky', 'quiz'],
-  12: ['quiz', 'quiz', 'guess', 'quiz', 'order', 'crowd', 'quiz', 'lucky', 'quiz', 'guess', 'order', 'quiz'],
-  16: ['quiz', 'quiz', 'guess', 'quiz', 'order', 'crowd', 'quiz', 'lucky', 'quiz', 'guess', 'quiz', 'crowd', 'order', 'lucky', 'quiz', 'quiz'],
+const SCHEDULE: Record<number, Slot[]> = {
+  10: ['quiz', 'tf', 'guess', 'emoji', 'quiz', 'order', 'odd', 'lucky', 'quiz', 'guess'],
+  15: ['quiz', 'tf', 'guess', 'emoji', 'quiz', 'order', 'odd', 'crowd', 'quiz', 'lucky', 'guess', 'tf', 'quiz', 'order', 'quiz'],
+  20: ['quiz', 'tf', 'guess', 'emoji', 'quiz', 'order', 'odd', 'crowd', 'quiz', 'lucky', 'guess', 'tf', 'emoji', 'quiz', 'order', 'odd', 'crowd', 'quiz', 'guess', 'quiz'],
 };
 export const JOKE_CHANCE = 0.35;
-export const LENGTHS = [{ n: 8, name: 'Short' }, { n: 12, name: 'Normal' }, { n: 16, name: 'Long' }];
+export const LENGTHS = [{ n: 10, name: 'Short' }, { n: 15, name: 'Normal' }, { n: 20, name: 'Long' }];
 const BOT_NAMES = ['Robo Rudolph', 'Tinsel-Tron', 'Sprocket Elf', 'Jingle Bot', 'Unit Noël', 'Holly-9', 'Gizmo Claus', 'Byte Frost'];
 
 export interface Racer {
   rid: string; name: string; color: number; pace: number; online: boolean; bot: boolean;
   score: number; prev: number; right: number; joined: number;
+  skill?: number;    // computer players only: index into BOT_SKILL
 }
 export interface Round {
   n: number; kind: Kind; idx: number; double: boolean;
@@ -49,6 +69,10 @@ export interface Round {
   lucky: number[];   // lucky round: what is in each of the six presents
   counts: number[];  // crowd round: how many picked each answer
   joke?: number;     // quiz round: which answer is a joke (picking it scores nothing), if any
+  style?: Style;     // quiz round shown as True or False, Emoji Puzzle or Odd One Out
+  hard?: boolean;    // a harder question, from later in the race
+  took?: Record<string, number>; // how long each answer took, in ms
+  fast?: string[];   // speed bonus: fastest good answer first
 }
 export type Phase =
   | { k: 'lobby' }
@@ -61,16 +85,17 @@ export type Phase =
 
 export interface State {
   quiz: true; v: number; rnd: number;
-  rounds: number; schedule: Kind[]; round: number; cur: Round | null;
+  rounds: number; schedule: Slot[]; speed?: boolean; round: number; cur: Round | null;
   phase: Phase; players: Record<string, Racer>; joinCount: number;
   used: { quiz: number[]; guess: number[]; order: number[]; crowd: number[] };
   famUsed: { quiz: number[]; guess: number[]; order: number[]; crowd: number[] };
   family: boolean; famTurn: number;
   eraTurn: number;
+  hardUsed?: { quiz: number[]; guess: number[]; tf: number[]; emoji: number[]; odd: number[] };
 }
 
 export function newGame(seed = (Date.now() ^ (Math.random() * 1e9)) | 0): State {
-  return { quiz: true, v: 1, rnd: (Math.abs(seed) % 2147483646) + 1, rounds: 12, schedule: [], round: 0, cur: null,
+  return { quiz: true, v: 1, rnd: (Math.abs(seed) % 2147483646) + 1, rounds: 15, schedule: [], round: 0, cur: null,
     phase: { k: 'lobby' }, players: {}, joinCount: 0, used: { quiz: [], guess: [], order: [], crowd: [] }, famUsed: { quiz: [], guess: [], order: [], crowd: [] }, family: false, famTurn: 0, eraTurn: 0 };
 }
 const bump = (s: State) => { s.v++; };
@@ -105,7 +130,7 @@ export function addPlayer(s: State, rid: string, name: string): boolean {
   // someone joining a race already under way starts level with the last racer
   const others = active(s);
   const start = s.phase.k === 'lobby' || !others.length ? 0 : Math.min(...others.map(r => r.score));
-  s.players[rid] = { rid, name: name || 'Player', color, pace: 0, online: true, bot: false, score: start, prev: start, right: 0, joined: ++s.joinCount };
+  s.players[rid] = { rid, name: name || 'Player', color, pace: DEFAULT_PACE, online: true, bot: false, score: start, prev: start, right: 0, joined: ++s.joinCount };
   // let a latecomer answer the open question
   if (s.cur && s.phase.k === 'ask') s.cur.ends[rid] = Date.now() + deadline(s, s.players[rid], s.cur.kind);
   bump(s); return true;
@@ -117,17 +142,22 @@ export function nextColor(s: State, rid: string) {
   const taken = new Set(Object.values(s.players).filter(r => r !== p).map(r => r.color));
   for (let k = 1; k <= RACERS.length; k++) { const c = (p.color + k) % RACERS.length; if (!taken.has(c)) { p.color = c; bump(s); return; } }
 }
-export function addBot(s: State) {
+/** add a computer player; skill 0-3 = Easy, Normal, Hard, Insane (left out: each new one a step tougher) */
+export function addBot(s: State, skill?: number) {
   if (s.phase.k !== 'lobby' || Object.keys(s.players).length >= MAX_PLAYERS) return;
   const n = racers(s).filter(r => r.bot).length;
   const rid = 'bot' + (s.joinCount + 1);
   addPlayer(s, rid, BOT_NAMES[n % BOT_NAMES.length]);
   const p = s.players[rid]; p.bot = true; p.online = false;
+  p.skill = skill !== undefined && skill >= 0 && skill < BOT_SKILL.length ? skill | 0 : n % BOT_SKILL.length;
 }
 export function removeBot(s: State) {
   if (s.phase.k !== 'lobby') return;
   const b = racers(s).reverse().find(r => r.bot); if (b) { delete s.players[b.rid]; bump(s); }
 }
+/** a computer player's skill: Easy, Normal, Hard or Insane */
+export function setBotSkill(s: State, rid: string, n: number) { const p = s.players[rid]; if (p && p.bot && s.phase.k === 'lobby' && n >= 0 && n < BOT_SKILL.length && (p.skill || 0) !== n) { p.skill = n | 0; bump(s); } }
+export function setSpeed(s: State, on: boolean) { if (s.phase.k === 'lobby' && !!s.speed !== on) { s.speed = on; bump(s); } }
 export function setRounds(s: State, n: number) { if (s.phase.k === 'lobby' && SCHEDULE[n]) { s.rounds = n; bump(s); } }
 export function canStart(s: State) {
   const a = active(s);
@@ -137,7 +167,7 @@ export function canStart(s: State) {
 }
 /** back to the lobby with the same people, scores cleared */
 export function rematch(s: State): State {
-  const n = newGame(); n.rounds = s.rounds; n.joinCount = s.joinCount; n.family = s.family;
+  const n = newGame(); n.rounds = SCHEDULE[s.rounds] ? s.rounds : 15; n.speed = s.speed; n.joinCount = s.joinCount; n.family = s.family;
   for (const p of racers(s)) if (p.online || p.bot) n.players[p.rid] = { ...p, score: 0, prev: 0, right: 0 };
   n.v = s.v + 1; return n;
 }
@@ -145,19 +175,25 @@ export function rematch(s: State): State {
 // ---------- the race ----------
 export function start(s: State, now: number) {
   if (canStart(s)) return;
-  s.schedule = SCHEDULE[s.rounds] || SCHEDULE[12];
+  if (!SCHEDULE[s.rounds]) s.rounds = 15;
+  s.schedule = SCHEDULE[s.rounds];
   s.round = 0; s.cur = null;
   for (const p of racers(s)) { if (!p.online && !p.bot) delete s.players[p.rid]; else { p.score = 0; p.prev = 0; p.right = 0; } }
   s.phase = { k: 'intro', until: now + T.intro }; bump(s);
 }
 
-function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): { idx: number; item: Item } {
+function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): { idx: number; item: Item; hard?: boolean } {
   // family questions: every other quiz, most crowd polls, and now and then a guess or an order
   if (s.family && family) {
     const fp = family[kind] as any[];
     const want = kind === 'quiz' ? s.famTurn++ % 2 === 0 : kind === 'crowd' ? true : rand(s) < 0.5;
     const free = fp.map((_, i) => i).filter(i => !s.famUsed[kind].includes(i));
     if (want && free.length) { const i = free[ri(s, free.length)]; s.famUsed[kind].push(i); return { idx: -1 - i, item: fp[i] as Item }; }
+  }
+  // later in the race the questions get harder: none at first, then about half, then nearly all
+  if ((kind === 'quiz' || kind === 'guess') && rand(s) < hardChance(s)) {
+    const got = pickFrom(s, kind, kind === 'quiz' ? QUIZ_HARD : GUESS_HARD);
+    if (got) return { ...got, hard: true };
   }
   const pool: { era?: Era; q: string }[] = kind === 'quiz' ? QUIZ : kind === 'guess' ? GUESS : kind === 'order' ? ORDER : CROWD;
   if (s.used[kind].length >= pool.length) s.used[kind] = [];
@@ -170,19 +206,36 @@ function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): { idx: numb
   const i = free[ri(s, free.length)]; s.used[kind].push(i); return { idx: i, item: pool[i] as Item };
 }
 
+/** how likely this round's question is a hard one */
+export function hardChance(s: State) { const f = s.round / Math.max(1, (s.schedule.length || s.rounds) - 1); return f < 0.25 ? 0 : f < 0.6 ? 0.5 : 1; }
+/** a fresh question from one of the extra pools, or null if they've all been used */
+function pickFrom(s: State, key: 'quiz' | 'guess' | 'tf' | 'emoji' | 'odd', pool: { era?: Era }[]): { idx: number; item: Item } | null {
+  const used = (s.hardUsed ||= { quiz: [], guess: [], tf: [], emoji: [], odd: [] })[key];
+  if (used.length >= pool.length) used.length = 0;
+  let free = pool.map((_, i) => i).filter(i => !used.includes(i));
+  if (!free.length) return null;
+  const era = (['then', 'now', 'any'] as Era[])[s.eraTurn++ % 3], fit = free.filter(i => pool[i].era === era);
+  if (fit.length) free = fit;
+  const i = free[ri(s, free.length)]; used.push(i); return { idx: i, item: pool[i] as Item };
+}
+
 export function deadline(s: State, p: Racer, kind: Kind) { return Math.round(PACES[p.pace].s * KIND_TIME[kind] * 1000); }
 
 function openRound(s: State, now: number) {
-  const kind = s.schedule[s.round];
-  const got = kind === 'lucky' ? { idx: 0, item: null as unknown as Item } : pick(s, kind);
+  const slot = s.schedule[s.round];
+  const style: Style | undefined = slot === 'tf' || slot === 'emoji' || slot === 'odd' ? slot : undefined;
+  const kind: Kind = style ? 'quiz' : slot as Kind;
+  const got: { idx: number; item: Item; hard?: boolean } = kind === 'lucky' ? { idx: 0, item: null as unknown as Item }
+    : (style && pickFrom(s, style, style === 'tf' ? TF : style === 'emoji' ? EMOJI : ODD)) || pick(s, kind as 'quiz');
   const a = active(s), low = Math.min(...a.map(p => p.score));
   const tail = a.every(p => p.score === low) ? [] : a.filter(p => p.score === low).map(p => p.rid);
   const r: Round = { n: s.round, kind, idx: got.idx, item: got.item, double: s.round === s.schedule.length - 1, opened: now, ends: {}, answers: {}, gains: {}, tail, exact: [],
+    took: {}, ...(style ? { style } : {}), ...(got.hard ? { hard: true } : {}),
     shown: kind === 'order' ? shuffle(s, [0, 1, 2, 3]) : [], lucky: kind === 'lucky' ? shuffle(s, [0, 1, 2, 2, 3, 4]) : [], counts: [] };
   // never show an order round already in the right order
   if (kind === 'order' && r.shown.every((v, i) => v === i)) r.shown.reverse();
   // now and then a wrong answer becomes a joke answer
-  if (kind === 'quiz' && rand(s) < JOKE_CHANCE) {
+  if (kind === 'quiz' && !style && got.idx >= 0 && rand(s) < JOKE_CHANCE) {
     const q = r.item, wrong = [0, 1, 2, 3].filter(i => i !== q.ok), w = wrong[ri(s, wrong.length)];
     const a = q.a.slice(); a[w] = JOKES[ri(s, JOKES.length)];
     r.item = { ...q, a }; r.joke = w;
@@ -191,13 +244,14 @@ function openRound(s: State, now: number) {
   s.cur = r;
 }
 
-function botAnswer(s: State, r: Round): any {
+function botAnswer(s: State, r: Round, p: Racer): any {
+  const k = BOT_SKILL[p.skill || 0];
   switch (r.kind) {
-    case 'quiz': { const q = r.item; return rand(s) < 0.6 ? q.ok : ri(s, 4); }
+    case 'quiz': { const q = r.item; return rand(s) < (r.hard ? k.hardRight : k.right) ? q.ok : ri(s, q.a.length); }
     case 'crowd': return ri(s, 4);
     case 'lucky': return ri(s, 6);
-    case 'guess': { const g = r.item; return Math.max(0, Math.round(g.ans * (0.7 + rand(s) * 0.6))); }
-    case 'order': { const o = [0, 1, 2, 3]; if (rand(s) < 0.5) { const i = ri(s, 3); [o[i], o[i + 1]] = [o[i + 1], o[i]]; } return o; }
+    case 'guess': { const g = r.item; return Math.max(0, Math.round(g.ans * (1 - k.spread + rand(s) * 2 * k.spread))); }
+    case 'order': { const o = [0, 1, 2, 3]; if (rand(s) < k.swap) { const i = ri(s, 3); [o[i], o[i + 1]] = [o[i + 1], o[i]]; } return o; }
   }
 }
 
@@ -221,8 +275,9 @@ export function advance(s: State, now: number): boolean {
       let changed = false;
       // computer players answer at a relaxed pace
       for (const p of active(s)) if (p.bot && !(p.rid in r.answers)) {
-        const at = (r.ends[p.rid] || now) - deadline(s, p, r.kind) + T.botMin + ((p.joined * 7919 + r.n * 104729) % (T.botMax - T.botMin));
-        if (now >= at) { r.answers[p.rid] = botAnswer(s, r); changed = true; }
+        const win = deadline(s, p, r.kind), sp = BOT_SKILL[p.skill || 0].speed, lo = Math.min(T.botMin, win * 0.3) * sp, hi = Math.min(T.botMax, win * 0.9) * sp;
+        const at = (r.ends[p.rid] || now) - win + lo + ((p.joined * 7919 + r.n * 104729) % Math.max(1, Math.round(hi - lo)));
+        if (now >= at) { r.answers[p.rid] = botAnswer(s, r, p); (r.took ||= {})[p.rid] = Math.max(0, at - ((r.ends[p.rid] || now) - win)); changed = true; }
       }
       const waiting = active(s).filter(p => !(p.rid in r.answers) && now < (r.ends[p.rid] || 0) + T.grace);
       const until = Math.max(now, ...waiting.map(p => r.ends[p.rid] || 0));
@@ -246,7 +301,8 @@ export function advance(s: State, now: number): boolean {
 
 export function validAnswer(r: Round, v: any): boolean {
   switch (r.kind) {
-    case 'quiz': case 'crowd': return Number.isInteger(v) && v >= 0 && v < 4;
+    case 'quiz': return Number.isInteger(v) && v >= 0 && v < (r.item ? r.item.a.length : 4);
+    case 'crowd': return Number.isInteger(v) && v >= 0 && v < 4;
     case 'lucky': return Number.isInteger(v) && v >= 0 && v < 6;
     case 'guess': return Number.isInteger(v) && v >= 0 && v <= 99999999;
     case 'order': return Array.isArray(v) && v.length === 4 && [0, 1, 2, 3].every(i => v.includes(i));
@@ -259,7 +315,7 @@ export function answer(s: State, rid: string, round: number, v: any, now: number
   if (!r || !p || s.phase.k !== 'ask' || r.n !== round || rid in r.answers) return false;
   if (!(rid in r.ends) || now > r.ends[rid] + T.grace) return false;
   if (!validAnswer(r, v)) return false;
-  r.answers[rid] = v; bump(s); return true;
+  r.answers[rid] = v; (r.took ||= {})[rid] = Math.max(0, now - (r.ends[rid] - deadline(s, p, r.kind))); bump(s); return true;
 }
 
 export function correctAnswerText(r: Round): string {
@@ -301,10 +357,19 @@ function score(s: State, r: Round) {
       base[p.rid] = c; if (c === 4) p.right++;
     } break;
   }
+  // speed points (if switched on): the fastest good answers get a little extra. Luck rounds don't count.
+  const bonus: Record<string, number> = {};
+  if (s.speed && r.kind !== 'lucky') {
+    const good = (p: Racer) => p.rid in r.answers && (r.kind === 'quiz' ? r.answers[p.rid] === r.item.ok
+      : r.kind === 'order' ? base[p.rid] === 4 : r.kind === 'crowd' ? base[p.rid] >= 3 : base[p.rid] >= 4);
+    r.fast = a.filter(good).sort((x, y) => (r.took?.[x.rid] ?? 1e9) - (r.took?.[y.rid] ?? 1e9) || x.joined - y.joined).slice(0, SPEED_BONUS.length).map(p => p.rid);
+    r.fast.forEach((rid, i) => { bonus[rid] = SPEED_BONUS[i]; });
+  }
   for (const p of a) {
     let g = base[p.rid] || 0;
     if (g > 0 && r.tail.includes(p.rid)) g += 1;
     if (r.double) g *= 2;
+    g += bonus[p.rid] || 0;
     r.gains[p.rid] = g; p.prev = p.score; p.score += g;
   }
 }

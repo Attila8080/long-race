@@ -2,7 +2,7 @@
 // Networking, saving and the lobby buttons follow the board game's TV (src/host/main.ts).
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
-import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
+import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setBotSkill, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
 import { QuizRenderer } from './render';
 import { unlockFamily, unlockSaved, packPresent } from './family';
 import { familyLoaded } from './engine';
@@ -17,7 +17,8 @@ const BOT_SEED = new URLSearchParams(location.search).get('bots'); // ?bots=3: c
 /** What a phone that hosts the game can do with it (see startQuizHost's headless mode). */
 export interface HostApi {
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
-  act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'familyOff', n?: number): void;
+  act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'familyOff' | 'speed', n?: number): void;
+  skill(rid: string): void;
   family(password: string): Promise<string>; // '' when unlocked, else what went wrong
   onChange: () => void;
 }
@@ -126,7 +127,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const ph = s.phase.k;
     const inLobby = ph === 'lobby';
     const n = Object.keys(s.players).length, bots = racers(s).filter(p => p.bot).length;
-    const key = [ph, s.rounds, n, bots, canStart(s), AudioSettings.muted, AudioSettings.voice, resumeOpen, s.family, famOpen, famMsg].join('|');
+    const key = [ph, s.rounds, s.speed, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.voice, resumeOpen, s.family, famOpen, famMsg].join('|');
     if (key === lobbyKey) return; lobbyKey = key;
     const corner = `<div class="corner">
       <button class="tvbtn" data-a="sound">${AudioSettings.muted ? 'Sound off' : 'Sound on'}</button>
@@ -138,8 +139,10 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const why = canStart(s);
     ui.innerHTML = `<div class="lobbyctl quiz">
       ${LENGTHS.map(l => `<button class="tvbtn ${s.rounds === l.n ? 'on' : ''}" data-a="len" data-n="${l.n}">${l.name} · ${l.n} rounds</button>`).join('')}
-      ${n < MAX_PLAYERS ? `<button class="tvbtn" data-a="bot">+ Computer player</button>` : ''}
+      ${n < MAX_PLAYERS ? BOT_SKILL.map((k, i) => `<button class="tvbtn" data-a="bot" data-n="${i}">+ ${k.name} computer</button>`).join('') : ''}
       ${bots ? `<button class="tvbtn" data-a="nobot">− Computer player</button>` : ''}
+      ${racers(s).filter(p => p.bot).map(p => `<button class="tvbtn" data-a="skill" data-r="${p.rid}">${p.name}: ${BOT_SKILL[p.skill || 0].name}</button>`).join('')}
+      <button class="tvbtn ${s.speed ? 'on' : ''}" data-a="speed">${s.speed ? 'Speed points on ⚡' : 'Speed points off'}</button>
       <button class="tvbtn ${s.family ? 'on' : ''}" data-a="family">${s.family ? 'Family questions on ✓' : 'Family questions'}</button>
       <button class="tvbtn go" data-a="start" ${why ? 'disabled title="' + why + '"' : ''}>Start the race</button>
     </div>` + corner + resumeHtml() + familyHtml();
@@ -170,7 +173,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b || b.disabled) return;
     switch (b.dataset.a) {
       case 'len': setRounds(s, +b.dataset.n!); break;
-      case 'bot': addBot(s); break;
+      case 'speed': setSpeed(s, !s.speed); break;
+      case 'skill': { const p = s.players[b.dataset.r || '']; if (p) setBotSkill(s, p.rid, ((p.skill || 0) + 1) % BOT_SKILL.length); break; }
+      case 'bot': addBot(s, +(b.dataset.n || 0)); break;
       case 'nobot': removeBot(s); break;
       case 'start': begin(); break;
       case 'family': if (s.family) s.family = false; else if (familyLoaded()) s.family = true; else { famOpen = true; famMsg = ''; lobbyKey = ''; renderLobby(); (document.getElementById('fampass') as HTMLInputElement | null)?.focus(); return; } break;
@@ -198,10 +203,12 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   let resumed = false;
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
+    skill(rid) { const p = s.players[rid]; if (p) { setBotSkill(s, rid, ((p.skill || 0) + 1) % BOT_SKILL.length); after(); } },
     act(a, n) {
       switch (a) {
-        case 'len': setRounds(s, n || 12); break;
-        case 'bot': addBot(s); break;
+        case 'len': setRounds(s, n || 15); break;
+        case 'speed': setSpeed(s, !s.speed); break;
+        case 'bot': addBot(s, n); break;
         case 'nobot': removeBot(s); break;
         case 'start': begin(); break;
         case 'again': if (s.phase.k === 'over') s = rematch(s); break;
