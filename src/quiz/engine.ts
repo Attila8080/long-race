@@ -142,13 +142,14 @@ export function nextColor(s: State, rid: string) {
   const taken = new Set(Object.values(s.players).filter(r => r !== p).map(r => r.color));
   for (let k = 1; k <= RACERS.length; k++) { const c = (p.color + k) % RACERS.length; if (!taken.has(c)) { p.color = c; bump(s); return; } }
 }
-export function addBot(s: State) {
+/** add a computer player; skill 0-3 = Easy, Normal, Hard, Insane (left out: each new one a step tougher) */
+export function addBot(s: State, skill?: number) {
   if (s.phase.k !== 'lobby' || Object.keys(s.players).length >= MAX_PLAYERS) return;
   const n = racers(s).filter(r => r.bot).length;
   const rid = 'bot' + (s.joinCount + 1);
   addPlayer(s, rid, BOT_NAMES[n % BOT_NAMES.length]);
-  // each new computer is a step tougher: Easy, Normal, Hard, Insane, then round again
-  const p = s.players[rid]; p.bot = true; p.online = false; p.skill = n % BOT_SKILL.length;
+  const p = s.players[rid]; p.bot = true; p.online = false;
+  p.skill = skill !== undefined && skill >= 0 && skill < BOT_SKILL.length ? skill | 0 : n % BOT_SKILL.length;
 }
 export function removeBot(s: State) {
   if (s.phase.k !== 'lobby') return;

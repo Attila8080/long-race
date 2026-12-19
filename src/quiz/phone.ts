@@ -281,8 +281,10 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       <label class="fld">How long?</label>
       <div class="seg">${LENGTHS.map(l => `<button class="${st.rounds === l.n ? 'on' : ''}" data-a="h-len" data-n="${l.n}">${l.name}<small>${l.n} rounds</small></button>`).join('')}</div>
       <label class="fld">Computer players</label>
-      <div class="seg"><button data-a="h-nobot" ${bots ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
-      ${bots ? `<p class="hint">Tap a computer to change how good it is.</p><div class="bots">${racers(st).filter(x => x.bot).map(x => `<button class="botk" data-a="h-skill" data-r="${esc(x.rid)}" style="--c:${RACERS[x.color].color}"><b>${esc(x.name)}</b><span>${BOT_SKILL[x.skill || 0].name}</span></button>`).join('')}</div>` : ''}
+      <p class="hint">Tap a level to add a computer:</p>
+      <div class="seg addbots">${BOT_SKILL.map((k, i) => `<button data-a="h-bot" data-n="${i}" ${n < MAX_PLAYERS ? '' : 'disabled'}>${k.name}</button>`).join('')}</div>
+      ${bots ? `<div class="seg"><button data-a="h-nobot">− Remove the last one</button><span class="cnt">${bots}</span></div>` : ''}
+      ${bots ? `<p class="hint">Tap a computer to change its level.</p><div class="bots">${racers(st).filter(x => x.bot).map(x => `<button class="botk" data-a="h-skill" data-r="${esc(x.rid)}" style="--c:${RACERS[x.color].color}"><b>${esc(x.name)}</b><span>${BOT_SKILL[x.skill || 0].name}</span></button>`).join('')}</div>` : ''}
       <label class="fld">Speed points (fastest right +2, next +1)</label>
       <div class="seg"><span class="cnt ${st.speed ? 'on' : ''}">${st.speed ? 'On ⚡' : 'Off'}</span><button data-a="h-speed">${st.speed ? 'Turn off' : 'Turn on'}</button></div>
       <label class="fld">Family questions</label>
@@ -403,7 +405,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
       case 'h-len': host?.act('len', n); return;
-      case 'h-bot': host?.act('bot'); return;
+      case 'h-bot': host?.act('bot', n); return;
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-famoff': host?.act('familyOff'); return;
       case 'h-speed': host?.act('speed'); return;

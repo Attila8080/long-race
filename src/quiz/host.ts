@@ -139,7 +139,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const why = canStart(s);
     ui.innerHTML = `<div class="lobbyctl quiz">
       ${LENGTHS.map(l => `<button class="tvbtn ${s.rounds === l.n ? 'on' : ''}" data-a="len" data-n="${l.n}">${l.name} · ${l.n} rounds</button>`).join('')}
-      ${n < MAX_PLAYERS ? `<button class="tvbtn" data-a="bot">+ Computer player</button>` : ''}
+      ${n < MAX_PLAYERS ? BOT_SKILL.map((k, i) => `<button class="tvbtn" data-a="bot" data-n="${i}">+ ${k.name} computer</button>`).join('') : ''}
       ${bots ? `<button class="tvbtn" data-a="nobot">− Computer player</button>` : ''}
       ${racers(s).filter(p => p.bot).map(p => `<button class="tvbtn" data-a="skill" data-r="${p.rid}">${p.name}: ${BOT_SKILL[p.skill || 0].name}</button>`).join('')}
       <button class="tvbtn ${s.speed ? 'on' : ''}" data-a="speed">${s.speed ? 'Speed points on ⚡' : 'Speed points off'}</button>
@@ -175,7 +175,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       case 'len': setRounds(s, +b.dataset.n!); break;
       case 'speed': setSpeed(s, !s.speed); break;
       case 'skill': { const p = s.players[b.dataset.r || '']; if (p) setBotSkill(s, p.rid, ((p.skill || 0) + 1) % BOT_SKILL.length); break; }
-      case 'bot': addBot(s); break;
+      case 'bot': addBot(s, +(b.dataset.n || 0)); break;
       case 'nobot': removeBot(s); break;
       case 'start': begin(); break;
       case 'family': if (s.family) s.family = false; else if (familyLoaded()) s.family = true; else { famOpen = true; famMsg = ''; lobbyKey = ''; renderLobby(); (document.getElementById('fampass') as HTMLInputElement | null)?.focus(); return; } break;
@@ -208,7 +208,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       switch (a) {
         case 'len': setRounds(s, n || 15); break;
         case 'speed': setSpeed(s, !s.speed); break;
-        case 'bot': addBot(s); break;
+        case 'bot': addBot(s, n); break;
         case 'nobot': removeBot(s); break;
         case 'start': begin(); break;
         case 'again': if (s.phase.k === 'over') s = rematch(s); break;

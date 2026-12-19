@@ -137,6 +137,7 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
   const s = newGame(41); for (let i = 0; i < 5; i++) addBot(s);
   check(racers(s).map(p => p.skill).join() === '0,1,2,3,0', 'computers come in Easy, Normal, Hard, Insane');
   const easy = racers(s)[0].rid, mad = racers(s)[3].rid;
+  addBot(s, 3); check(racers(s).slice(-1)[0].skill === 3, 'a computer can be added at a chosen level');
   setBotSkill(s, easy, 2); check(s.players[easy].skill === 2, 'a computer\'s skill can be changed'); setBotSkill(s, easy, 0);
   let e = 0, m = 0;
   for (let seed = 1; seed <= 10; seed++) {
