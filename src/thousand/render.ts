@@ -15,7 +15,10 @@ const C = { ink: '#120509', velvet: '#7a0f1c', velvet2: '#4a0710', gold: '#E8B54
 const DISP = '"Playfair Display", Georgia, serif';
 const TEXT = 'Nunito, system-ui, sans-serif';
 
-export interface View { s: State; code: string; joinUrl: string; netError: string; board: Board }
+/** the Hall of Fame as the renderer needs it: the TV's own Board, or a copy sent by a phone host */
+export type BoardView = Pick<Board, 'group' | 'top'>;
+/** offset: the host's clock minus this screen's (a TV watching a phone-hosted show) */
+export interface View { s: State; code: string; joinUrl: string; netError: string; board: BoardView; offset?: number }
 
 /** where the 1,000 seats sit in the House view: upper circle 200, dress circle 300, stalls 500 */
 export const SEAT_POS: { x: number; y: number; r: number }[] = (() => {
@@ -59,7 +62,7 @@ export class Renderer {
   toast(t: string) { this.toastText = t; this.toastUntil = performance.now() + 3000; }
 
   frame() {
-    const g = this.g, v = this.view(), s = v.s, now = Date.now(), t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
+    const g = this.g, v = this.view(), s = v.s, now = Date.now() + (v.offset || 0), t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';

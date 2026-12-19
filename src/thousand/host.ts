@@ -3,7 +3,7 @@
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import { T, State, newGame, advance, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, MAX_PLAYERS, TIMINGS, SKILLS } from './engine';
 import { Renderer } from './render';
-import { Board } from './board';
+import { Board, Entry } from './board';
 import { unlock, sound, saveSound, sfx } from './audio';
 import { tilesFor } from './check';
 
@@ -11,10 +11,18 @@ export type ToHost =
   | { t: 'hello'; rid: string; name: string }
   | { t: 'color' } | { t: 'start' } | { t: 'again' }
   | { t: 'ans'; n: number; v: unknown } | { t: 'pass'; n: number }
-  | { t: 'decide'; c: 'save' | 'go' };
-export type ToPhone = { t: 'state'; s: State; now: number } | { t: 'full' };
+  | { t: 'decide'; c: 'save' | 'go' }
+  | { t: 'watch' };
+/** hof: the Hall of Fame on the device running the game, so a watching TV can show it */
+export type ToPhone = { t: 'state'; s: State; now: number; hof?: HofView } | { t: 'full' };
+export interface HofView { group: string; top: Entry[] }
 
-const SAVE = 'thousand.save.v1';
+/** What a phone that hosts the show can do with it (see startHost's headless mode). */
+export interface HostApi {
+  readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean; readonly group: string;
+  act(a: 'quick' | 'timing' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group', v?: number | boolean | string): void;
+  onChange: () => void;
+}
 
 /** what phones may see: during a question, no answers (theirs or the puzzle's) */
 export function forPhones(s: State): State {
@@ -25,19 +33,23 @@ export function forPhones(s: State): State {
   return c;
 }
 
-export function startHost() {
-  document.body.className = 'host';
-  const cv = document.createElement('canvas'); cv.id = 'cv'; document.body.appendChild(cv);
-  const ui = document.createElement('div'); ui.id = 'hostui'; document.body.appendChild(ui);
+/** The show's host. Normally the TV; with headless, a phone runs it quietly in the background of its own page. */
+export function startHost(opts: { headless?: boolean } = {}): HostApi {
+  const headless = !!opts.headless;
+  const SAVE = headless ? 'thousand.phonehost.v1' : 'thousand.save.v1';
+  if (!headless) document.body.className = 'host';
+  const cv = document.createElement('canvas'); cv.id = 'cv'; if (!headless) document.body.appendChild(cv);
+  const ui = document.createElement('div'); ui.id = 'hostui'; if (!headless) document.body.appendChild(ui);
 
   let s: State = newGame();
   const board = new Board();
-  const rid = localStorage.getItem('thousand.host.rid') || newRid(); localStorage.setItem('thousand.host.rid', rid);
+  const RID = headless ? 'thousand.phonehost.rid' : 'thousand.host.rid';
+  const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
   let code = '', netError = '';
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
-  const r = new Renderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError, board }));
+  const r: Renderer | null = headless ? null : new Renderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError, board }));
 
   function joinUrl() {
     if (!code) return '';
@@ -54,9 +66,9 @@ export function startHost() {
     if (resume) c.code = resume;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': code = e.code; netError = ''; save(); controls(true); break;
+        case 'welcome': code = e.code; netError = ''; save(); controls(true); api.onChange(); break;
         case 'gone': { const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
-        case 'down': netError = 'Reconnecting…'; break;
+        case 'down': netError = 'Reconnecting…'; api.onChange(); break;
         case 'error': if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); } else netError = e.msg; break;
         case 'msg': onMsg(e.from, e.d as ToHost); break;
       }
@@ -67,10 +79,11 @@ export function startHost() {
   function onMsg(from: number, m: ToHost) {
     if (!m || typeof m !== 'object') return;
     const now = Date.now();
+    if (m.t === 'watch') { sendState(from); return; } // a TV that only shows the show
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
       if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
-      peers.set(from, prid); if (isNew) sfx('join');
+      peers.set(from, prid); if (isNew && !headless) sfx('join');
       sendState(from); after(); return;
     }
     const pr = peers.get(from); if (!pr || !s.players[pr]) return;
@@ -80,7 +93,7 @@ export function startHost() {
       case 'again': if (s.phase.k === 'over') again(); break;
       case 'ans': answer(s, pr, +m.n, m.v, now); break;
       case 'pass': answer(s, pr, +m.n, null, now, true); break;
-      case 'decide': if (m.c === 'save' || m.c === 'go') { decide(s, pr, m.c); if (m.c === 'save') sfx('save'); } break;
+      case 'decide': if (m.c === 'save' || m.c === 'go') { decide(s, pr, m.c); if (m.c === 'save' && !headless) sfx('save'); } break;
     }
     after();
   }
@@ -88,12 +101,12 @@ export function startHost() {
   let lastSent = 0, timer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now() };
+    const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now(), hof: { group: board.group, top: board.top(10) } };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {
     if (s.v === lastSent || timer) return;
-    timer = setTimeout(() => { timer = null; lastSent = s.v; sendState(); save(); controls(); }, 50);
+    timer = setTimeout(() => { timer = null; lastSent = s.v; sendState(); save(); controls(); api.onChange(); }, 50);
   }
 
   let recorded = -1;
@@ -114,6 +127,7 @@ export function startHost() {
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
   let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false;
   function controls(force = false) {
+    if (headless) return;
     const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length;
     const k = [ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, board.group].join('|');
     if (k === key && !force) return; key = k;
@@ -121,7 +135,7 @@ export function startHost() {
       <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
       <button class="tvbtn" data-a="voice">${sound.voice ? 'Read aloud on' : 'Read aloud off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button>
-      ${ph === 'lobby' ? '' : '<button class="tvbtn" data-a="new">New game</button>'}</div>`;
+      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s show</button>' : '<button class="tvbtn" data-a="new">New game</button>'}</div>`;
     if (resumeOpen && saved) { ui.innerHTML = `<div id="resume"><h2>A show is still running</h2><p>${Object.keys(saved.s.players).length} players, rung ${saved.s.ladder[Math.max(0, saved.s.step)]}. Carry on?</p><div class="row"><button class="tvbtn go" data-a="resume">Resume</button><button class="tvbtn" data-a="fresh">New game</button></div></div>`; return; }
     if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button></div>` + corner; return; }
     if (ph !== 'lobby') { ui.innerHTML = corner; return; }
@@ -156,18 +170,40 @@ export function startHost() {
       case 'voice': sound.voice = !sound.voice; saveSound(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'new': if (confirmNew()) again(); break;
+      case 'watchphone': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
       case 'resume': if (saved) { s = saved.s; s.v += 1000; resumeOpen = false; connect(saved.code); } break;
       case 'fresh': resumeOpen = false; try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); break;
     }
     after(); controls(true);
   });
   let armed = 0;
-  function confirmNew() { const now = Date.now(); if (now - armed < 3000) return true; armed = now; r.toast('Press New game again to end this show'); return false; }
-  for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
-  addEventListener('keydown', e => {
+  function confirmNew() { const now = Date.now(); if (now - armed < 3000) return true; armed = now; r?.toast('Press New game again to end this show'); return false; }
+  if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
+  if (!headless) addEventListener('keydown', e => {
     if ((e.target as HTMLElement).closest?.('input')) { if (e.key === 'Enter' && groupOpen) { board.setGroup((document.getElementById('grp') as HTMLInputElement).value); groupOpen = false; controls(true); } return; }
     if (e.key === 'Enter' && s.phase.k === 'lobby') begin();
   });
+
+  // ---------- the phone host's controls ----------
+  let resumed = false;
+  const api: HostApi = {
+    get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; }, get group() { return board.group; },
+    act(a, v) {
+      switch (a) {
+        case 'quick': setSetting(s, 'quick', !!v); break;
+        case 'timing': setSetting(s, 'timing', +(v as number)); break;
+        case 'lives': setSetting(s, 'lives', +(v as number)); break;
+        case 'skill': setSetting(s, 'skill', +(v as number)); break;
+        case 'bot': addBot(s); break;
+        case 'nobot': removeBot(s); break;
+        case 'start': begin(); break;
+        case 'again': if (s.phase.k === 'over') again(); break;
+        case 'group': board.setGroup(String(v || '')); s.v++; break;
+      }
+      after();
+    },
+    onChange: () => {},
+  };
 
   // ---------- start up ----------
   saved = loadSaved();
@@ -175,7 +211,8 @@ export function startHost() {
   const speed = +(new URLSearchParams(location.search).get('speed') || 1); // for automated tests: shorter pauses
   if (speed > 1) for (const k of Object.keys(T) as (keyof typeof T)[]) T[k] = Math.round(T[k] / speed);
   if (seed) for (let i = 0; i < Math.max(1, Math.min(MAX_PLAYERS, +seed || 2)); i++) addBot(s);
-  if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
+  if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
+  else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
   setInterval(() => {
     const now = Date.now();
     if (advance(s, now)) after();
@@ -184,8 +221,9 @@ export function startHost() {
       if (!(s as any).recorded) { (s as any).recorded = true; board.record(list(s).filter(p => !p.bot).map(p => ({ name: p.name, score: p.score, rung: p.best }))); }
     }
   }, 100);
-  r.start();
+  r?.start();
   (window as any).__k = { get s() { return s; }, get code() { return code; }, board, push: () => { s.v++; after(); } }; // for automated tests
+  return api;
 }
 
 export function esc(t: string) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!)); }

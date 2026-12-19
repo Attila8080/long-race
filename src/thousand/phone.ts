@@ -3,16 +3,18 @@
 // From rung 100 on, the phone asks before every rung: save your score, or play on?
 
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
-import type { ToHost, ToPhone } from './host';
+import type { ToHost, ToPhone, HostApi } from './host';
 import { esc } from './host';
-import { State, Player, list, points, COLORS, COLOR_NAMES, SAVE_FROM, MAX_PLAYERS, STAGES, stageOf, standings, inPlay } from './engine';
+import { State, Player, list, points, COLORS, COLOR_NAMES, SAVE_FROM, MAX_PLAYERS, STAGES, stageOf, standings, inPlay, TIMINGS, SKILLS } from './engine';
+import qrcode from 'qrcode-generator';
 import { inputFor, tilesFor, clean, cleanNumber } from './check';
 import { artFile } from './art';
 import { unlock, sfx } from './audio';
 
 const RID = 'thousand.rid', NAME = 'thousand.name';
 
-export function startPhone(codeFromUrl: string) {
+/** The phone's answer pad. With host, this phone also runs the show (no TV needed) and shows the host's controls. */
+export function startPhone(codeFromUrl: string, host?: HostApi) {
   document.body.className = 'phone kphone';
   const bg = artFile('T4_phone');
   if (bg) document.body.style.background = `linear-gradient(rgba(18,5,9,.55),rgba(18,5,9,.85)),url(${bg}) center top/cover no-repeat,#120509`;
@@ -29,6 +31,14 @@ export function startPhone(codeFromUrl: string) {
   const me = (): Player | undefined => (s ? s.players[rid] : undefined);
   const send = (m: ToHost) => client?.send(m);
   const hostNow = () => Date.now() + offset;
+  let wantJoin = false, hostTick = '', groupDraft: string | null = null;
+  if (host) {
+    host.onChange = () => {
+      if (host.code && code !== host.code) { code = host.code; codeFromUrl = code; }
+      if (wantJoin && host.code && !client) { wantJoin = false; join(); }
+      const k = host.code + host.netError + host.s.v; if (k !== hostTick) { hostTick = k; render(); }
+    };
+  }
 
   function join() {
     if (!url) { error = 'This game has no server address yet.'; render(true); return; }
@@ -54,7 +64,7 @@ export function startPhone(codeFromUrl: string) {
     };
     c.open({ code, name, rid });
     const rq = new URLSearchParams(location.search).get('relay');
-    history.replaceState(null, '', location.pathname + '?join=' + code + (rq ? '&relay=' + rq : ''));
+    history.replaceState(null, '', location.pathname + (host ? '?host' : '?join=' + code) + (rq ? '&relay=' + rq : ''));
     render(true);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') client?.wake(); });
@@ -86,10 +96,11 @@ export function startPhone(codeFromUrl: string) {
 
   function screen(): { key: string; body: string } {
     if (!joined || !s) {
-      const needCode = !codeFromUrl || !!error;
+      const needCode = !host && (!codeFromUrl || !!error);
+      const busy = (!!client && !error) || wantJoin;
       return {
-        key: 'join' + error + joined + (needCode ? code : ''),
-        body: `<div class="title"><h1 class="ktitle">1000 to 1</h1><p>How many in a thousand would get it right?</p></div>
+        key: 'join' + error + joined + (needCode ? code : '') + busy + (host ? host.netError : ''),
+        body: `<div class="title"><h1 class="ktitle">1000 to 1</h1><p>${host ? 'Host a show on this phone' : 'How many in a thousand would get it right?'}</p></div>
         <div class="card">
           ${needCode ? `<label class="fld">Room code: tap the letters shown on the TV</label>
             <div class="codebox">${Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i === code.length ? 'cur' : ''}">${code[i] || ''}</i>`).join('')}</div>
@@ -98,8 +109,9 @@ export function startPhone(codeFromUrl: string) {
           <input id="name" class="inp" maxlength="16" autocomplete="off" value="${esc(name)}" placeholder="e.g. Grandma">
         </div>
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
-        <button class="big" data-a="join" ${client && !error ? 'disabled' : ''}>${client && !error ? 'Taking your seat…' : 'Take my seat'}</button>
-        <p class="foot">Keep this page open. Your phone is your answer pad; the TV shows the theatre.</p>`,
+        ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
+        <button class="big" data-a="join" ${busy ? 'disabled' : ''}>${busy ? (host ? 'Opening the theatre…' : 'Taking your seat…') : host ? 'Open the theatre' : 'Take my seat'}</button>
+        <p class="foot">${host ? 'This phone runs the show, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your answer pad; the TV shows the theatre.'}</p>`,
       };
     }
     const p = me();
@@ -107,12 +119,12 @@ export function startPhone(codeFromUrl: string) {
     const ph = s.phase, r = s.cur;
     switch (ph.k) {
       case 'lobby': return {
-        key: 'lobby' + p.color + list(s).length + p.name,
-        body: bar(p) + `<div class="card center"><p class="sub">Your seat in the theatre</p><div class="bigdot" style="--c:${COLORS[p.color]}"></div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} dot</p>
+        key: 'lobby' + p.color + list(s).length + p.name + (host ? hostKey() : ''),
+        body: bar(p) + (host ? hostPanel() + '<button class="big" data-a="start">Raise the curtain<small>Everyone in? On with the show!</small></button>' : '') + `<div class="card center"><p class="sub">Your seat in the theatre</p><div class="bigdot" style="--c:${COLORS[p.color]}"></div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} dot</p>
           <button class="big alt toggle" data-a="color">Change colour</button></div>
           <div class="card rules"><b>How it works</b><p>${s.ladder.length} puzzles, from ones 900 in 1,000 people get right down to ones only 1 in 1,000 gets. Harder rungs score more.</p>
           <p>You have ${s.settings.lives} ${s.settings.lives === 1 ? 'life' : 'lives'} until rung 100. After that, before every puzzle you choose: <b>save</b> your score, or <b>play on</b>. A wrong answer then ends your game and halves your score. You get one pass.</p></div>
-          <button class="big" data-a="start">Raise the curtain</button><p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. Anyone can start.</p>`,
+          ${host ? '' : '<button class="big" data-a="start">Raise the curtain</button>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'You or anyone else can start.' : 'Anyone can start.'}</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Find your dot</div><p class="sub lg">You're sitting among 1,000 people in the theatre on the TV. The show is about to start.</p>` };
       case 'decide': {
@@ -137,6 +149,29 @@ export function startPhone(codeFromUrl: string) {
           <button class="big" data-a="again">Play again</button>` };
       }
     }
+  }
+
+  // the host's own controls, shown in the lobby of the phone that runs the show
+  function hostKey() { const h = host!; return JSON.stringify(h.s.settings) + list(h.s).filter(x => x.bot).length + list(h.s).length + h.group + h.code; }
+  function hostPanel() {
+    const h = host!, st = h.s.settings, n = list(h.s).length, bots = list(h.s).filter(x => x.bot).length;
+    const u = new URL(location.href); u.search = ''; u.searchParams.set('join', h.code);
+    const rq = new URLSearchParams(location.search).get('relay'); if (rq) u.searchParams.set('relay', rq);
+    let qr = '';
+    try { const q = qrcode(0, 'M'); q.addData(u.toString()); q.make(); qr = q.createDataURL(6, 2); } catch { /* */ }
+    const seg = (a: string, opts: { name: string; small?: string; v: number | boolean }[], cur: number | boolean) =>
+      `<div class="seg">${opts.map(o => `<button class="${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}${o.small ? `<small>${o.small}</small>` : ''}</button>`).join('')}</div>`;
+    return `<div class="card hostcard"><label class="fld">You're hosting. Others scan this or type the code.</label>
+      <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
+      <label class="fld">Game</label>${seg('h-quick', [{ name: 'Full', small: '27 rungs', v: false }, { name: 'Quick', small: '14 rungs', v: true }], st.quick)}
+      <label class="fld">Time to answer</label>${seg('h-timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}
+      <label class="fld">Lives before rung 100</label>${seg('h-lives', [1, 2, 3].map(v => ({ name: String(v), v })), st.lives)}
+      <label class="fld">Computer players</label>
+      <div class="seg"><button data-a="h-nobot" ${bots ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
+      ${bots ? seg('h-skill', SKILLS.map((k, i) => ({ name: k.name, v: i })), st.skill) : ''}
+      <label class="fld">Hall of Fame group (scores are kept on this phone)</label>
+      <div class="seg"><input id="hgroup" class="inp" maxlength="24" autocomplete="off" value="${esc(groupDraft ?? h.group)}"><button data-a="h-group">Save</button></div>
+      <p class="hint">Keep this phone on and on this page. A TV is optional: open the game on it and choose "Show a phone's show here".</p></div>`;
   }
 
   function watching(p: Player) {
@@ -187,10 +222,22 @@ export function startPhone(codeFromUrl: string) {
       case 'del': code = code.slice(0, -1); render(true); return;
       case 'join': {
         name = ((document.getElementById('name') as HTMLInputElement)?.value || '').trim().slice(0, 16);
-        if (code.length < CODE_LEN) { error = 'Type the 4-letter code from the TV.'; render(true); return; }
         if (!name) { error = 'Type your name first.'; render(true); return; }
+        if (host) {
+          localStorage.setItem(NAME, name); error = '';
+          if (host.code) { code = host.code; codeFromUrl = code; join(); } else { wantJoin = true; render(true); }
+          return;
+        }
+        if (code.length < CODE_LEN) { error = 'Type the 4-letter code from the TV.'; render(true); return; }
         localStorage.setItem(NAME, name); error = ''; codeFromUrl = code; join(); return;
       }
+      case 'h-quick': host?.act('quick', b.dataset.v === 'true'); return;
+      case 'h-timing': host?.act('timing', +b.dataset.v!); return;
+      case 'h-lives': host?.act('lives', +b.dataset.v!); return;
+      case 'h-skill': host?.act('skill', +b.dataset.v!); return;
+      case 'h-bot': host?.act('bot'); return;
+      case 'h-nobot': host?.act('nobot'); return;
+      case 'h-group': host?.act('group', groupDraft ?? host.group); groupDraft = null; render(true); return;
       case 'color': send({ t: 'color' }); return;
       case 'start': send({ t: 'start' }); return;
       case 'again': send({ t: 'again' }); return;
@@ -213,10 +260,12 @@ export function startPhone(codeFromUrl: string) {
     const t = e.target as HTMLInputElement;
     if (t.id === 'typed') { draft = t.value; const pv = document.getElementById('preview'); if (pv && s?.cur) pv.textContent = draft.trim() ? 'Reads as: ' + (inputFor(s.cur.puzzle) === 'number' ? cleanNumber(draft) : clean(draft).toUpperCase()) : ''; }
     if (t.id === 'name') name = t.value;
+    if (t.id === 'hgroup') groupDraft = t.value;
   });
   app.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as HTMLElement).id === 'typed') (app.querySelector('[data-a=send]') as HTMLButtonElement | null)?.click(); });
 
-  if (code && name) { join(); } else render(true);
+  if (host) { if (name && host.resumed) wantJoin = true; render(true); } // only a reloaded show rejoins by itself; a new one waits for the name
+  else if (code && name) { join(); } else render(true);
 }
 
 function rebusHtml(spec: string) {
