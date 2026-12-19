@@ -1,0 +1,51 @@
+/* Dad's Snakes and Ladders: a cosy Christmas games night. Felt green, warm wood, toy-box colours, ember gold. */
+:root{--bg:#0f2a22;--panel:#173a30;--gold:#F2B441;--snow:#F4F1EA;--dim:#b4c7bd;--line:rgba(242,180,65,.25)}
+body.phone.sphone{background:radial-gradient(120% 70% at 50% 0%,#1d5a45 0%,#0f2a22 60%,#0a1a16 100%)}
+.stitle{font:700 44px/1.02 Fredoka,Nunito,sans-serif!important;color:var(--gold)!important;text-shadow:0 3px 0 #7a4a1f,0 0 24px rgba(242,180,65,.3)}
+.sphone .card{background:rgba(23,58,48,.92);border-color:var(--line)}
+.sphone .big{background:var(--gold);color:#2a1a00;box-shadow:0 6px 0 #9a6a1a}
+.sphone .big.alt{background:var(--panel);color:var(--snow);box-shadow:0 6px 0 #071510;border:2px solid var(--line)}
+.sphone .big small{font-size:14px}
+.sbar{display:flex;align-items:center;gap:10px;background:rgba(14,36,30,.95);border:2px solid var(--c);border-radius:18px;padding:8px 14px}
+.sbar b{font:600 22px Fredoka,sans-serif;flex:1}.sbar span{color:var(--dim);font-size:16px}
+.sdot,.bigtok{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--c);color:#fff;font:700 15px Fredoka,sans-serif;font-style:normal;border:3px solid #fff;flex:none;width:30px;height:30px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.bigtok{width:110px;height:110px;font-size:56px;border-width:7px;margin:8px auto;box-shadow:0 8px 24px rgba(0,0,0,.4),0 0 40px var(--c)}
+.center{text-align:center}
+.sphone .prompt.huge{font:700 40px Fredoka,sans-serif;color:var(--gold);text-align:center}
+.sphone .prompt{text-align:center}
+.sub.lg{font-size:19px}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--snow)}
+.whose{text-align:center;font:700 26px Fredoka,sans-serif;color:var(--snow);border-bottom:4px solid var(--c);padding-bottom:6px;margin:4px 0}
+.miniwrap{display:flex;justify-content:center}
+canvas.mini{width:100%;max-width:440px;aspect-ratio:1;display:block}
+.rollbtn{font-size:34px!important;padding:26px 16px!important}
+.jplay{display:flex;flex-direction:column;gap:10px}
+.hand{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.jk{display:flex;flex-direction:column;align-items:center;gap:2px;background:#24204a;border:2px solid #8E5BD9;border-radius:14px;padding:8px 10px;min-width:92px}
+.jk i{font-style:normal;font-size:26px;font-family:Fredoka,serif}.jk b{font:700 13px Nunito,sans-serif;color:#e3d5f5}
+.jk.live{border-color:var(--gold);box-shadow:0 0 14px rgba(242,180,65,.45)}
+.pickn{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pickn button{min-height:86px;border-radius:16px;background:var(--panel);border:2px solid var(--line);font:700 36px Fredoka,sans-serif}
+.pickn button small{display:block;font:700 13px Nunito,sans-serif;color:var(--dim)}
+.row2{display:flex;gap:10px}.row2 .big{flex:1;font-size:21px}
+.sphone .opt{font-size:22px;min-height:68px;background:#1e4a3d;border-color:rgba(244,241,234,.25)}
+.sphone .opt i{flex:none;width:40px;height:40px;border-radius:50%;background:var(--gold);color:#2a1a00;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:22px}
+.sphone .opt .tag{color:var(--dim)}
+.q{font:700 23px Nunito,sans-serif;line-height:1.3;background:rgba(23,58,48,.92);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.note{text-align:center;background:rgba(23,58,48,.92);border:2px solid var(--gold);border-radius:20px;padding:12px}
+.note i{font-style:normal;font-size:54px;display:block}.note p{font:700 22px Fredoka,sans-serif;margin:4px 0}
+.dad{display:flex;align-items:center;gap:10px}
+.dad canvas.face{width:96px;height:128px;image-rendering:pixelated;flex:none}
+.dad .emoji{font-size:64px}
+.dad .bubble{position:relative;background:#fff;color:#1a1a1a;border-radius:18px;padding:10px 14px;font:700 18px Nunito,sans-serif;flex:1}
+.dad .bubble small{display:block;color:#777;font-size:13px}
+.dad .bubble:before{content:'';position:absolute;left:-12px;top:50%;margin-top:-8px;border:8px solid transparent;border-right:12px solid #fff;border-left:0}
+.sphone .seg.wrap{flex-wrap:wrap}.sphone .seg.wrap button{flex:1 1 30%}
+.clock.low,[data-until].low{color:#ff8a8a}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.snakes{left:77.8%;top:auto;bottom:4.5vh;transform:translateX(-50%);flex-direction:column;gap:.7vh;background:rgba(10,24,20,.9);border:2px solid rgba(242,180,65,.4);border-radius:22px;padding:1.1vh 1vw;width:38vw;max-width:38vw}
+#hostui .seg{display:flex;align-items:center;gap:.45vw;flex-wrap:wrap;justify-content:center}
+#hostui .seg span{color:#b4c7bd;font:700 clamp(11px,.85vw,18px) Nunito,sans-serif;min-width:8.5em;text-align:right}
+#hostui .lobbyctl.snakes .tvbtn{font-size:clamp(11px,.9vw,19px);padding:.4em .9em}
+#hostui .lobbyctl.snakes .tvbtn.go{font-size:clamp(16px,1.4vw,30px)}
+.die{display:inline-flex;align-items:center;justify-content:center;width:92px;height:92px;border-radius:20px;background:#fff;color:#1a1a1a;font:700 58px Fredoka,sans-serif;box-shadow:0 6px 0 #9aa,0 10px 24px rgba(0,0,0,.4);transform:rotate(-4deg)}

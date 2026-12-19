@@ -1,7 +1,7 @@
 /* 1000 to 1: an ornate West End theatre. Crimson velvet, gilt, cream programme paper. */
 :root{--bg:#120509;--panel:#2a0b12;--gold:#E8B54A;--snow:#F6EBD9;--dim:#c9b79c;--line:rgba(232,181,74,.22)}
 body.phone.kphone{background:radial-gradient(120% 70% at 50% 0%,#4a0a16 0%,#120509 65%)}
-.ktitle{font:900 54px "Playfair Display",Georgia,serif!important;background:linear-gradient(#fff3c4,#E8B54A 55%,#8a6420);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:0 0 24px rgba(255,200,100,.25)}
+.ktitle{font:900 54px "Playfair Display",Georgia,serif!important;background:linear-gradient(#fff3c4,#E8B54A 55%,#8a6420);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none;filter:drop-shadow(0 0 1.5px #1a0508) drop-shadow(0 0 1.5px #1a0508) drop-shadow(0 0 1px #1a0508) drop-shadow(0 3px 4px rgba(0,0,0,.8))}
 .kphone .card{background:rgba(42,11,18,.92);border-color:var(--line)}
 .kphone .big{background:var(--gold);color:#2a1205;box-shadow:0 6px 0 #8a6420}
 .kphone .big.alt{background:var(--panel);color:var(--snow);box-shadow:0 6px 0 #0a0204}

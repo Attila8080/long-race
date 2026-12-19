@@ -5,7 +5,7 @@
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone, HostApi } from './host';
 import { esc } from './host';
-import { State, Player, list, points, COLORS, COLOR_NAMES, SAVE_FROM, MAX_PLAYERS, STAGES, stageOf, standings, inPlay, TIMINGS, SKILLS } from './engine';
+import { State, Player, list, COLORS, COLOR_NAMES, SAVE_FROM, MAX_PLAYERS, STAGES, stageOf, standings, inPlay, TIMINGS, SKILLS } from './engine';
 import qrcode from 'qrcode-generator';
 import { inputFor, tilesFor, clean, cleanNumber } from './check';
 import { artFile } from './art';
@@ -122,7 +122,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         key: 'lobby' + p.color + list(s).length + p.name + (host ? hostKey() : ''),
         body: bar(p) + (host ? hostPanel() + '<button class="big" data-a="start">Raise the curtain<small>Everyone in? On with the show!</small></button>' : '') + `<div class="card center"><p class="sub">Your seat in the theatre</p><div class="bigdot" style="--c:${COLORS[p.color]}"></div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} dot</p>
           <button class="big alt toggle" data-a="color">Change colour</button></div>
-          <div class="card rules"><b>How it works</b><p>${s.ladder.length} puzzles, from ones 900 in 1,000 people get right down to ones only 1 in 1,000 gets. Harder rungs score more.</p>
+          <div class="card rules"><b>How it works</b><p>${s.ladder.length} puzzles, from ones 900 in 1,000 people get right down to ones only 1 in 1,000 gets. Harder rungs are worth more, and getting every one right scores a perfect 1,000. How many really got each one right is only revealed on the night, so the points move a little from show to show.</p>
           <p>You have ${s.settings.lives} ${s.settings.lives === 1 ? 'life' : 'lives'} until rung 100. After that, before every puzzle you choose: <b>save</b> your score, or <b>play on</b>. A wrong answer then ends your game and halves your score. You get one pass.</p></div>
           ${host ? '' : '<button class="big" data-a="start">Raise the curtain</button>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'You or anyone else can start.' : 'Anyone can start.'}</p>`,
       };
@@ -134,7 +134,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         return {
           key: 'decide' + s.step + (c || ''),
           body: bar(p) + `<p class="sub">${rung === SAVE_FROM ? 'From here, one wrong answer ends your game.' : 'Next puzzle'}</p>
-            <div class="prompt huge">Only ${rung} in 1,000</div><p class="sub lg">worth ${points(rung)} points · <span id="clock" class="clock"></span></p>
+            <div class="prompt huge">Only ${rung} in 1,000</div><p class="sub lg">worth about ${s.worth[s.step] ?? 1} points · <span id="clock" class="clock"></span></p>
             ${c ? `<div class="card center"><p class="prompt">${c === 'save' ? `You saved ${p.score} points` : 'You\u2019re playing on!'}</p><p class="sub">Waiting for the others…</p></div>`
               : `<button class="big alt" data-a="save">Save my ${p.score} points<small>and stop playing</small></button>
                  <button class="big" data-a="go">Play on<small>${p.passUsed ? 'wrong answer: out, score halved' : 'you still have your pass'}</small></button>`}`,
@@ -181,7 +181,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   function ask(p: Player): { key: string; body: string } {
     const r = s!.cur!, pz = r.puzzle, how = inputFor(pz), crowd = p.status !== 'in';
     if (draftStep !== r.n) { draftStep = r.n; draft = ''; tilesUsed = []; }
-    const head = `<div class="kchip">Only ${r.rung} in 1,000 · ${points(r.rung)} pts · <span id="clock" class="clock"></span></div>
+    const head = `<div class="kchip">Only ${r.rung} in 1,000 · about ${s!.worth[r.n] ?? 1} pts · <span id="clock" class="clock"></span></div>
       ${crowd ? '<p class="sub">Playing along for fun</p>' : ''}<div class="kq">${esc(pz.q)}</div>${pz.rebus ? `<div class="krebus">${rebusHtml(pz.rebus)}</div>` : ''}`;
     if (sentStep === r.n || r.answers[rid]) return { key: 'sent' + r.n, body: bar(p) + head + `<div class="card center"><p class="prompt">${sentText === 'PASS' || r.answers[rid]?.pass ? 'You passed' : 'Locked in'}</p>${sentText && sentText !== 'PASS' ? `<p class="kans">${esc(sentText)}</p>` : ''}<p class="sub">Look at the TV…</p></div>` };
     if (hostNow() > r.ends) return { key: 'late' + r.n, body: bar(p) + head + `<div class="card center"><p class="prompt">Time's up</p></div>` };
@@ -202,13 +202,13 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
 
   function reveal(p: Player): { key: string; body: string } {
     const r = s!.cur!, res = r.results[rid] || '';
-    const msg = res === 'right' ? `<div class="kres ok">Right! +${points(r.rung)}</div>`
+    const msg = res === 'right' ? `<div class="kres ok">Right! +${r.pts}</div>`
       : res === 'pass' ? `<div class="kres">Passed</div>`
       : res === 'crowd-right' ? `<div class="kres ok">You'd have got it!</div>`
       : res === 'crowd-wrong' ? `<div class="kres">Not this time</div>`
       : res === 'wrong' || res === 'none' ? `<div class="kres bad">${res === 'none' ? 'No answer' : 'Wrong'}${p.status === 'out' ? ': you\u2019re out' : p.lives > 0 ? ` · ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left` : ''}</div>${p.status === 'out' ? `<p class="sub">Your score is halved to ${p.score}.</p>` : ''}`
       : `<div class="kres">Watching</div>`;
-    return { key: 'rev' + r.n + res, body: bar(p) + msg + `<div class="card"><p class="sub">The answer</p><p class="kans">${esc(r.puzzle.a)}</p><p>${esc(r.puzzle.explain)}</p></div>
+    return { key: 'rev' + r.n + res, body: bar(p) + msg + `<p class="sub lg">Tonight ${r.k} in 1,000 got it right · worth ${r.pts} ${r.pts === 1 ? 'point' : 'points'}</p><div class="card"><p class="sub">The answer</p><p class="kans">${esc(r.puzzle.a)}</p><p>${esc(r.puzzle.explain)}</p></div>
       <p class="sub">${STAGES[stageOf(r.rung)]} · ${inPlay(s!).length} still playing</p>` };
   }
 
