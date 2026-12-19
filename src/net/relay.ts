@@ -5,6 +5,13 @@
 
 export const CODE_ALPHABET = 'ACDEFGHJKMNPQRTUVWXY';
 export const CODE_LEN = 4;
+// Some TV and phone browsers (an LG webOS TV, a phone waking up) leave a new socket stuck in "connecting"
+// for ever, or keep a dead one that still claims to be open. Nothing fires, so we watch for both ourselves.
+export const LINK_TIMING = {
+  connect: 8000,  // a socket still not open after this is thrown away and tried again
+  ping: 10000,    // how often we ping the relay
+  silent: 30000,  // heard nothing at all (not even a pong) for this long: the link is dead
+};
 
 export function cleanCode(s: string) { return s.toUpperCase().split('').filter(ch => CODE_ALPHABET.includes(ch)).join('').slice(0, CODE_LEN); }
 export function cleanName(s: string) { return s.replace(/[^\p{L}\p{N} _.\-']/gu, '').trim().slice(0, 16); }
@@ -33,13 +40,15 @@ export class RelayClient {
   private retry = 0;
   private retryTimer: any = null;
   private pingTimer: any = null;
+  private connectTimer: any = null;
+  private lastHeard = 0;
 
   constructor(public url: string) {}
 
   open(params: { create?: boolean; code?: string; name: string; rid: string }) {
     this.params = params; this.closedByMe = false; this.fatal = false;
     this.connect();
-    if (!this.pingTimer) this.pingTimer = setInterval(() => this.send({ k: 'ping', t: Date.now() }), 20000);
+    if (!this.pingTimer) this.pingTimer = setInterval(() => this.heartbeat(), LINK_TIMING.ping);
   }
 
   private connect() {
@@ -53,7 +62,11 @@ export class RelayClient {
     let ws: WebSocket;
     try { ws = new WebSocket(u.toString()); } catch { this.scheduleRetry(); return; }
     this.ws = ws;
+    clearTimeout(this.connectTimer);
+    this.connectTimer = setTimeout(() => { if (this.ws === ws && ws.readyState === 0) this.drop(ws); }, LINK_TIMING.connect);
+    ws.onopen = () => { clearTimeout(this.connectTimer); this.lastHeard = Date.now(); };
     ws.onmessage = ev => {
+      this.lastHeard = Date.now();
       let m: any; try { m = JSON.parse(String(ev.data)); } catch { return; }
       if (!m || typeof m !== 'object') return;
       switch (m.k) {
@@ -77,6 +90,21 @@ export class RelayClient {
     ws.onerror = () => { /* onclose follows */ };
   }
 
+  /** throw away a socket that hangs or has gone silent, and reconnect as if it had closed */
+  private drop(ws: WebSocket) {
+    if (this.ws !== ws) return;
+    this.ws = null; clearTimeout(this.connectTimer);
+    try { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); } catch { /* ignore */ }
+    if (this.closedByMe || this.fatal) return;
+    this.onEvent({ k: 'down' });
+    this.scheduleRetry();
+  }
+  private heartbeat() {
+    const ws = this.ws; if (!ws || ws.readyState !== 1) return;
+    if (this.lastHeard && Date.now() - this.lastHeard > LINK_TIMING.silent) { this.drop(ws); return; }
+    this.send({ k: 'ping', t: Date.now() });
+  }
+
   private scheduleRetry() {
     const wait = Math.min(8000, 500 * 2 ** this.retry++);
     this.retryTimer = setTimeout(() => this.connect(), wait);
@@ -85,14 +113,16 @@ export class RelayClient {
   // call when the page becomes visible again: reconnect right away instead of waiting for the backoff
   wake() {
     if (this.closedByMe || this.fatal || !this.params) return;
-    if (this.ws && (this.ws.readyState === 0 || this.ws.readyState === 1)) return;
+    if (this.ws && this.ws.readyState === 1 && Date.now() - this.lastHeard < LINK_TIMING.silent) return;
+    if (this.ws && this.ws.readyState === 0) return; // still trying; the connect timeout looks after a hang
+    if (this.ws) { const old = this.ws; this.ws = null; try { old.onclose = null; old.close(); } catch { /* */ } }
     this.retry = 0; this.connect();
   }
 
   get connected() { return !!this.ws && this.ws.readyState === 1; }
   send(d: any) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(d)); }
   sendTo(id: number, d: any) { this.send({ ...d, to: id }); }
-  close() { this.closedByMe = true; clearInterval(this.pingTimer); this.pingTimer = null; clearTimeout(this.retryTimer); try { this.ws?.close(); } catch { /* ignore */ } this.ws = null; }
+  close() { this.closedByMe = true; clearInterval(this.pingTimer); this.pingTimer = null; clearTimeout(this.retryTimer); clearTimeout(this.connectTimer); try { this.ws?.close(); } catch { /* ignore */ } this.ws = null; }
 }
 
 // Where the relay lives: ?relay=... on the page URL wins (for testing), then the address baked in at build time.

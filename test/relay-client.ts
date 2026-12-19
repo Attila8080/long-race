@@ -1,0 +1,56 @@
+// The relay client on flaky browsers: a socket stuck in "connecting", and a socket that stays "open" but goes silent.
+// Uses a fake WebSocket and short timings. Run: npm run relayclienttest
+import { RelayClient, LINK_TIMING } from '../src/net/relay';
+
+let fails = 0;
+const check = (ok: boolean, msg: string) => { if (!ok) { fails++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+// fake sockets: the test decides which ones open, answer, or hang
+const made: Fake[] = [];
+let plan: ('hang' | 'open' | 'mute')[] = [];
+class Fake {
+  readyState = 0; sent: any[] = []; closed = false; url: string; mode: string;
+  onopen: any = null; onmessage: any = null; onclose: any = null; onerror: any = null;
+  constructor(url: string) {
+    this.url = url; this.mode = plan.shift() || 'open'; made.push(this);
+    if (this.mode !== 'hang') setTimeout(() => { this.readyState = 1; this.onopen?.(); this.reply({ k: 'welcome', code: 'ABCD', you: made.length, host: 0, peers: [] }); }, 5);
+  }
+  reply(m: any) { this.onmessage?.({ data: JSON.stringify(m) }); }
+  send(s: string) { const m = JSON.parse(s); this.sent.push(m); if (m.k === 'ping' && this.mode === 'open') setTimeout(() => this.reply({ k: 'pong', t: m.t }), 1); }
+  close() { this.closed = true; this.readyState = 3; }
+}
+(globalThis as any).WebSocket = Fake;
+Object.assign(LINK_TIMING, { connect: 150, ping: 60, silent: 250 });
+
+// 1. the first socket hangs in "connecting": the client gives up on it and connects again
+{
+  made.length = 0; plan = ['hang', 'open'];
+  const c = new RelayClient('ws://x'); const ev: string[] = []; c.onEvent = e => ev.push(e.k);
+  c.open({ create: true, name: 'TV', rid: 'r1' });
+  await sleep(900);
+  check(made.length >= 2 && made[0].closed, 'a socket stuck connecting is thrown away');
+  check(c.connected && ev.includes('down') && ev.filter(k => k === 'welcome').length === 1, 'and the client reconnects and is welcomed ' + ev.join(','));
+  c.close();
+}
+// 2. an open socket that goes silent (no pongs): dropped, reconnected, welcomed again so the game resends its state
+{
+  made.length = 0; plan = ['mute', 'open'];
+  const c = new RelayClient('ws://x'); const ev: string[] = []; c.onEvent = e => ev.push(e.k);
+  c.open({ code: 'ABCD', name: 'Ann', rid: 'r2' });
+  await sleep(1300);
+  check(made[0].closed, 'a silent socket is dropped');
+  check(c.connected && ev.filter(k => k === 'welcome').length === 2, 'and the client rejoins the same room ' + ev.join(','));
+  check(made[1].url.includes('code=ABCD'), 'with the same code');
+  c.close();
+}
+// 3. a healthy socket keeps going
+{
+  made.length = 0; plan = ['open'];
+  const c = new RelayClient('ws://x'); c.open({ code: 'ABCD', name: 'Bob', rid: 'r3' });
+  await sleep(800);
+  check(made.length === 1 && !made[0].closed && made[0].sent.some(m => m.k === 'ping'), 'a healthy link is left alone and pinged');
+  c.close();
+}
+console.log(fails ? fails + ' failures' : 'relay client ok');
+process.exit(fails ? 1 : 0);
