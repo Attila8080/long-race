@@ -2,11 +2,12 @@
 // Networking, saving and the lobby buttons follow the board game's TV (src/host/main.ts).
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
-import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, captain, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
+import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
 import { QuizRenderer } from './render';
 import { unlockFamily, unlockSaved, packPresent } from './family';
 import { familyLoaded } from './engine';
 import { tvLocked, setTvLock, menuHref } from '../tvlock';
+import { takeHandoff, handOff, switchPanelTv } from '../handoff';
 import { unlock as boardUnlock, AudioSettings, saveAudio } from '../host/audio';
 import { xUnlock, xVolumes } from './xmas-audio';
 const unlock = () => { xUnlock(); };
@@ -20,6 +21,7 @@ export interface HostApi {
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
   act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'familyOff' | 'speed' | 'menu' | 'level' | 'ramp' | 'end', n?: number): void;
   skill(rid: string): void;
+  switchTo(dir: string): void; // everyone moves to another game together
   family(password: string): Promise<string>; // '' when unlocked, else what went wrong
   onChange: () => void;
 }
@@ -34,7 +36,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
 
   let s: State = newGame();
   const RID = headless ? 'longrace.phonehost.rid' : 'longrace.host.rid';
-  const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
+  // arriving from another game: take over the same room, so everyone's phone comes straight in
+  const hand = takeHandoff('');
+  const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>(); // relay connection id -> player rid
   let code = '';
   let netError = '';
@@ -88,15 +92,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     switch (m.t) {
       case 'pace': setPace(s, pr, +m.p); break;
       case 'color': nextColor(s, pr); break;
-      case 'start': begin(); break;
-      case 'again': if (s.phase.k === 'over') { s = rematch(s); lobbyKey = ''; } break;
+      // starting, going back to setup and the options belong to the TV or the hosting phone, not to players' phones
       case 'ans': answer(s, pr, +m.r, m.v, now); break;
-      case 'opt': if (pr === captain(s) && s.phase.k === 'lobby') {
-        if (m.a === 'skill') api.skill(String(m.r || ''));
-        else if (m.a === 'family') { api.family(String(m.pw || '')).then(msg => client?.sendTo(from, { t: 'fammsg', m: msg } as ToPhone)); }
-        else if (['len', 'speed', 'level', 'ramp', 'bot', 'nobot', 'familyOff'].includes(m.a)) api.act(m.a as any, m.n === undefined ? undefined : +m.n);
-        lobbyKey = '';
-      } break;
     }
     after();
   }
@@ -137,7 +134,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const ph = s.phase.k;
     const inLobby = ph === 'lobby';
     const n = Object.keys(s.players).length, bots = racers(s).filter(p => p.bot).length;
-    const key = [endAsk, ph, s.rounds, s.speed, s.level, s.ramp, optsOpen, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.musicOff, AudioSettings.voice, tvLocked(), resumeOpen, s.family, famOpen, famMsg].join('|');
+    const key = [switchOpen, endAsk, ph, s.rounds, s.speed, s.level, s.ramp, optsOpen, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.musicOff, AudioSettings.voice, tvLocked(), resumeOpen, s.family, famOpen, famMsg].join('|');
     if (key === lobbyKey) return; lobbyKey = key;
     const corner = `<div class="corner">
       <button class="tvbtn ${AudioSettings.muted ? '' : 'on'}" data-a="sound">${AudioSettings.muted ? 'Sound off 🔇' : 'Sound on 🔊'}</button>
@@ -145,7 +142,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       <button class="tvbtn" data-a="voice">${AudioSettings.voice ? 'Read aloud on' : 'Read aloud off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button>
       ${inLobby || ph === 'over' ? `<button class="tvbtn ${tvLocked() ? 'on' : ''}" data-a="lock" title="Keeps this screen as the TV for setup and the main menu">${tvLocked() ? 'TV locked 🔒' : 'Lock TV'}</button><button class="tvbtn" data-a="menu">Main menu</button>` : ''}
-      ${inLobby || ph === 'over' ? '' : '<button class="tvbtn" data-a="new">End race</button>'}</div>` + (endAsk && !inLobby && ph !== 'over' ? `<div id="resume"><h2>End this race?</h2><p>Everyone goes back to the setup screen and this race's scores are lost.</p><div class="row"><button class="tvbtn" data-a="endyes">Yes, end it</button><button class="tvbtn go" data-a="endno">Keep playing</button></div></div>` : '');
+      <button class="tvbtn" data-a="switchask">Switch game</button>
+      ${inLobby || ph === 'over' ? '' : '<button class="tvbtn" data-a="new">End race</button>'}</div>` + (endAsk && !inLobby && ph !== 'over' ? `<div id="resume"><h2>End this race?</h2><p>Everyone goes back to the setup screen and this race's scores are lost.</p><div class="row"><button class="tvbtn" data-a="endyes">Yes, end it</button><button class="tvbtn go" data-a="endno">Keep playing</button></div></div>` : '') + (switchOpen ? switchPanelTv('') : '');
     if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Back to setup</button><button class="tvbtn" data-a="menu">Main menu</button></div>` + corner; return; }
     if (!inLobby) { ui.innerHTML = corner + resumeHtml(); return; }
     const why = canStart(s);
@@ -220,6 +218,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       case 'voice': AudioSettings.voice = !AudioSettings.voice; saveAudio(); xVolumes(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'new': endAsk = true; break;
+      case 'switchask': switchOpen = true; endAsk = false; optsOpen = false; break;
+      case 'switchno': switchOpen = false; break;
+      case 'switch': switchTo(b.dataset.v || ''); return;
       case 'endno': endAsk = false; break;
       case 'endyes': endAsk = false; if (s.phase.k !== 'lobby') s = rematch(s); break;
       case 'resume': if (saved) { s = saved.s; s.v += 1000; resumeOpen = false; connect(saved.code); } break;
@@ -229,7 +230,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   });
   // back to the main menu of all three games: tell the phones first
   function toMenu() { try { client?.send({ t: 'bye' } as ToPhone); } catch { /* */ } try { localStorage.removeItem(SAVE); } catch { /* */ } setTimeout(() => { location.href = menuHref(); }, 250); }
-  let endAsk = false;
+  let endAsk = false, switchOpen = false;
+  // everyone moves to another game together, in the same room
+  function switchTo(dir: string) { try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
   if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => unlock(), { passive: true });
   if (!headless) window.addEventListener('keydown', e => {
     if (e.key === 'Enter' && famOpen) { tryFamily(); return; }
@@ -261,6 +264,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       if (familyLoaded() || await unlockFamily(pw)) { s.family = true; s.v++; after(); return ''; }
       return packPresent() ? 'Not quite. Try again.' : 'No family pack has been added to the game yet.';
     },
+    switchTo(dir) { switchTo(dir); },
     onChange: () => {},
   };
 
@@ -268,7 +272,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   saved = loadSaved();
   unlockSaved().then(ok => { if (ok && s.phase.k === 'lobby') { s.family = true; s.v++; after(); } lobbyKey = ''; renderLobby(); });
   if (BOT_SEED) { const n = Math.max(1, Math.min(MAX_PLAYERS, +BOT_SEED || 2)); for (let i = 0; i < n; i++) addBot(s); }
-  if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
+  if (hand) { resumed = true; connect(hand.code); renderLobby(); }
+  else if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
   else if (saved && !BOT_SEED) { resumeOpen = true; renderLobby(); }
   else { connect(); renderLobby(); }
 

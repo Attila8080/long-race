@@ -105,9 +105,10 @@ try {
   await host.waitForTimeout(1500);
   await phones[1].screenshot({ path: SHOTS + '/host-4-over.png', fullPage: true });
   if (tv) { await tv.waitForTimeout(1000); check(await tv.evaluate(() => window.__lr.s.phase.k) === 'over', 'the watching TV saw the finish'); }
-  await phones[1].click('[data-a=again]');
+  check(!(await phones[1].$('[data-a=again]')), 'players\' phones have no Back to setup');
+  await host.click('[data-a=again]');
   await host.waitForFunction(() => window.__lr.s.phase.k === 'lobby', null, { timeout: 5000 });
-  check(true, 'race again from a phone');
+  check(true, 'back to setup from the host phone');
 } catch (e) { fails++; console.log('FAIL', e); }
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join('; ') : ''));
 await browser.close(); relay.close(); web.close();

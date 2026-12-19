@@ -12,6 +12,8 @@ import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { unlock, sfx, voice, preload, hasAudio } from './audio';
 import { lineFor, allVoiceIds, faceAt, faceLength, drawFace, faceImg, talkFor, FACE_W, FACE_H } from './dad';
+import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
+const DIR = 'race/'; // this game's folder
 
 const RID = 'race.rid', NAME = 'race.name';
 
@@ -26,6 +28,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   let name = localStorage.getItem(NAME) || localStorage.getItem('snakes.name') || localStorage.getItem('longrace.name') || '';
+  // coming from another game with everyone: the name comes along
+  const carried = host ? handName() : nameFromUrl(); if (carried) { name = carried; localStorage.setItem(NAME, name); }
   let code = cleanCode(codeFromUrl);
   let s: State | null = null, offset = 0, client: RelayClient | null = null, joined = false, error = '', lastKey = '';
   let picking: '' | 'pick' = '', sent = '', taps = 0, tapSent = 0, tapKey = '';
@@ -57,6 +61,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
+          if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
           if (m.t === 'full') { error = `This race is full (${MAX_PLAYERS} players, or every team has ${MAX_TEAM}).`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== 'race') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
@@ -113,10 +118,16 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
 
   // ---------- screens ----------
+  // the host phone can move everyone to another game
+  let switchOpen = false;
+  function withSwitch(v: { key: string; body: string }) {
+    if (!host || !joined || !s) return v;
+    return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
+  }
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     sounds();
-    const v = withEnd(screen()), dc = s && s.phase.k !== 'lobby' && joined ? dadCard() : '';
+    const v = withSwitch(withEnd(screen())), dc = s && s.phase.k !== 'lobby' && joined ? dadCard() : '';
     const k = v.key + '|' + (dc ? s!.dad!.n : '');
     if (!force && k === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
@@ -244,7 +255,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           <p>Each team gets secret destination cities. Fly to them all in any order, then home to ${w.home}. First home wins. If the clock runs out, the team closest to finishing wins.</p>
           <p>Roll on your phone. At a fork, pick a way: your AI companion (${t.companion}) suggests one. It can also reroll or add 2, but lean on it too much and it may go its own way!</p>
           <p>Spaces: 🎴 gift cards, ⭐ event cards, ⛈️ storms (push your luck), 🌈 auroras (shortcuts), ❓ team questions (+2 spaces), 🔋 AI charge. Every two rounds everyone plays a quick challenge.</p></div>
-          ${host ? '' : '<button class="big" data-a="start">Start the race</button>'}${menuLink()}<p class="foot">${humans(s).length} of ${MAX_PLAYERS} players. Anyone can start.</p>`,
+          ${host ? '' : '<p class="hint center">Waiting for the host to start the race…</p>'}${menuLink()}<p class="foot">${humans(s).length} of ${MAX_PLAYERS} players. ${host ? 'Only you can start.' : 'The host starts the race.'}</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Ready for take-off!</div><p class="sub lg">Here are your team's secret cities. Don't tell the others!</p>${cities(t)}<!--DAD-->${map}` };
       case 'roll': {
@@ -327,7 +338,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         return { key: 'over' + ph.winner, body: bar(p) + `<div class="prompt huge">${won ? '🏆 You won!' : `${esc(s.teams[ph.winner].name)} won`}</div>
           ${won ? (ph.byTime ? '<p class="sub lg">Closest to finishing when time ran out</p>' : '') : `<p class="sub lg">Your team came ${ordinal(place)}: ${t.delivered.length} of ${t.dests.length} ${w.parcels}, ${remaining(t)} spaces to go</p>`}
           <p class="sub">${t.right} questions right · ${t.wins} challenges won · ${t.crashes} storm crashes</p><!--DAD-->${map}
-          <button class="big" data-a="again">Play again</button>${menuLink()}` };
+          ${host ? '<button class="big" data-a="again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>'}${menuLink()}` };
       }
     }
   }
@@ -368,6 +379,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     keepAwake(); soundOn();
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
+      case 'h-switch': switchOpen = !switchOpen; render(true); return;
+      case 'switchno': switchOpen = false; render(true); return;
+      case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
       case 'hset': { const k = b.dataset.k!, v = b.dataset.v!; host?.act('set', k as any, k === 'theme' ? v : k === 'minis' ? v === 'true' : +v); return; }
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;
@@ -386,8 +400,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'letter': if (code.length < CODE_LEN) code += b.dataset.l; error = ''; render(true); return;
       case 'del': code = code.slice(0, -1); render(true); return;
       case 'team': send({ t: 'team', team: +b.dataset.v! }); break;
-      case 'start': send({ t: 'start' }); break;
-      case 'again': send({ t: 'again' }); break;
+      // only the host (or the TV) starts the race or plays again
+      case 'start': host?.act('start'); return;
+      case 'again': host?.act('again'); return;
       case 'roll': if (s) sent = 'roll' + (s.phase as any).until; sfx('tap'); doAct({ a: 'roll' }); render(true); return;
       case 'gift': {
         const g = b.dataset.g as GiftId;

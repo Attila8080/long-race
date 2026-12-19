@@ -10,6 +10,8 @@ import qrcode from 'qrcode-generator';
 import { inputFor, tilesFor, clean, cleanNumber } from './check';
 import { artFile } from './art';
 import { unlock, sfx } from './audio';
+import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
+const DIR = '1000/'; // this game's folder
 
 const RID = 'thousand.rid', NAME = 'thousand.name';
 
@@ -23,6 +25,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   let name = localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
+  // coming from another game with everyone: the name comes along
+  const carried = host ? handName() : nameFromUrl(); if (carried) { name = carried; localStorage.setItem(NAME, name); }
   let code = cleanCode(codeFromUrl);
   let s: State | null = null, offset = 0, client: RelayClient | null = null, joined = false, error = '', lastKey = '';
   // what this phone is putting together before it sends it
@@ -53,6 +57,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
+          if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
           if (m.t === 'full') { error = `This show is full (${MAX_PLAYERS} players).`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== '1000to1') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
@@ -71,9 +76,15 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   addEventListener('pageshow', () => client?.wake());
 
   // ---------- screens ----------
+  // the host phone can move everyone to another game
+  let switchOpen = false;
+  function withSwitch(v: { key: string; body: string }) {
+    if (!host || !joined || !s) return v;
+    return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
+  }
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
-    const v = withExit(screen());
+    const v = withSwitch(withExit(screen()));
     if (!force && v.key === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement) && v.key.startsWith(lastKey.split('#')[0])) { tick(); return; }
     lastKey = v.key; app.innerHTML = v.body; tick();
@@ -146,7 +157,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           <button class="big alt toggle" data-a="color">Change colour</button></div>
           <div class="card rules"><b>How it works</b><p>${s.ladder.length} puzzles, from ones 900 in 1,000 people get right down to ones only 1 in 1,000 gets. Harder rungs are worth more, and getting every one right scores a perfect 1,000. How many really got each one right is only revealed on the night, so the points move a little from show to show.</p>
           <p>You have ${s.settings.lives} ${s.settings.lives === 1 ? 'life' : 'lives'}. A wrong answer costs one; lose them all and you\u2019re out, with your score halved. From rung 100, before every puzzle you choose: <b>save</b> your score, or <b>play on</b>. From rung 10 everyone is down to <b>one life</b>. You get one pass.</p></div>
-          ${host ? '' : '<button class="big" data-a="start">Raise the curtain</button>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'You or anyone else can start.' : 'Anyone can start.'}</p>`,
+          ${host ? '' : '<p class="hint center">Waiting for the host to raise the curtain…</p>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'Only you can start the show.' : 'The host starts the show.'}</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Find your dot</div><p class="sub lg">You're sitting among 1,000 people in the theatre on the TV. The show is about to start.</p>` };
       case 'decide': {
@@ -168,7 +179,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         const st = standings(s), place = st.findIndex(x => x.rid === rid) + 1;
         return { key: 'over' + place + p.score, body: bar(p) + `<div class="prompt huge">${place === 1 ? 'You won!' : 'You came ' + ordinal(place)}</div><p class="sub lg">${p.score} points${p.best ? ` · your hardest: ${p.best} in 1,000` : ''}</p>
           <div class="card">${st.map((x, i) => `<div class="row3"><i class="kdot" style="--c:${COLORS[x.color]}"></i><span>${i + 1}. ${esc(x.name)}</span><b>${x.score}</b></div>`).join('')}</div>
-          <button class="big" data-a="again">Play again</button><button class="big alt" data-a="menu">Main menu</button>` };
+          ${host ? '<button class="big" data-a="again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>'}<button class="big alt" data-a="menu">Main menu</button>` };
       }
     }
   }
@@ -240,6 +251,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b || b.disabled) return;
     const r = s?.cur;
     switch (b.dataset.a) {
+      case 'h-switch': switchOpen = !switchOpen; render(true); return;
+      case 'switchno': switchOpen = false; render(true); return;
+      case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
       case 'letter': if (code.length < CODE_LEN) code += b.dataset.l; render(true); return;
       case 'del': code = code.slice(0, -1); render(true); return;
       case 'join': {
@@ -261,8 +275,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-group': host?.act('group', groupDraft ?? host.group); groupDraft = null; render(true); return;
       case 'color': send({ t: 'color' }); return;
-      case 'start': send({ t: 'start' }); return;
-      case 'again': send({ t: 'again' }); return;
+      // only the host (or the TV) starts the show or plays again
+      case 'start': host?.act('start'); return;
+      case 'again': host?.act('again'); return;
       case 'menu': mainMenu(); return;
       case 'x-ask': confirming = (b.dataset.k as typeof confirming) || ''; render(true); return;
       case 'x-no': confirming = ''; render(true); return;

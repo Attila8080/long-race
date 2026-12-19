@@ -34,7 +34,7 @@ try {
     if (i < 2) await p.goto(`http://localhost:8796/snakes/?join=${code}&${R}`);
     else { await p.goto(`http://localhost:8796/snakes/?play&${R}`); for (const ch of code) await p.click(`[data-a=letter][data-l="${ch}"]`); }
     await p.fill('#name', names[i]); await p.click('[data-a=join]');
-    await p.waitForSelector('[data-a=start]'); phones.push(p);
+    await p.waitForSelector('.hint.center'); phones.push(p);
   }
   await tv.click('[data-a=bot]');
   await tv.click('[data-a=jokers][data-v="2"]');
@@ -42,7 +42,7 @@ try {
   await tv.waitForTimeout(600);
   await tv.screenshot({ path: SHOTS + '/s-1-lobby.png' }); await phones[0].screenshot({ path: SHOTS + '/s-1-phone-lobby.png' });
   check((await tv.evaluate(() => Object.keys(window.__k.s.players).length)) === 4, 'four players in');
-  await phones[1].click('[data-a=start]');
+  await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
   await tv.waitForTimeout(500); await tv.screenshot({ path: SHOTS + '/s-2-intro.png' });
   const seen = new Set(), used = new Set(); let guard = 0;
@@ -91,11 +91,11 @@ try {
   await tv.waitForTimeout(700);
   await tv.screenshot({ path: SHOTS + '/s-9-over.png' }); await phones[0].screenshot({ path: SHOTS + '/s-9-phone-over.png' });
   check(!!(await tv.$('[data-a=game][data-v="../"]')) && !!(await phones[0].$('a.othergame[href^="../"]')), 'Main menu offered on the TV and phones after the game');
-  await phones[2].click('[data-a=again]');
+  await tv.click('[data-a=again]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 4000 });
   check(true, 'play again goes back to the lobby');
   // end a game part way through, from the TV, after an "are you sure?"
-  await phones[0].click('[data-a=start]');
+  await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 4000 });
   await tv.click('[data-a=end]'); await tv.waitForSelector('[data-a=endyes]');
   await tv.screenshot({ path: SHOTS + '/s-12-tv-end.png' });

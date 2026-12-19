@@ -32,14 +32,14 @@ try {
     if (i < 2) await p.goto(`http://localhost:8798/1000/?join=${code}&${R}`);
     else { await p.goto(`http://localhost:8798/1000/?play&${R}`); for (const ch of code) await p.click(`[data-a=letter][data-l="${ch}"]`); }
     await p.fill('#name', names[i]); await p.click('[data-a=join]');
-    await p.waitForSelector('[data-a=start]'); phones.push(p);
+    await p.waitForSelector('.hint.center'); phones.push(p);
   }
   await tv.click('[data-a=quick][data-v=true]');
   await tv.click('[data-a=bot]');
   await tv.waitForTimeout(500);
   await tv.screenshot({ path: SHOTS + '/k-1-lobby.png' }); await phones[0].screenshot({ path: SHOTS + '/k-1-phone-lobby.png' });
   check((await tv.evaluate(() => Object.keys(window.__k.s.players).length)) === 4, 'four players seated');
-  await phones[1].click('[data-a=start]');
+  await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
   await tv.waitForTimeout(400); await tv.screenshot({ path: SHOTS + '/k-2-intro.png' });
   const shot = new Set(); let guard = 0, inputs = new Set(); const t0 = Date.now();
@@ -94,7 +94,7 @@ try {
   // cancelling half way: the TV asks first; a phone can leave (asked first too)
   await tv.click('[data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby');
   check(!!(await tv.$('[data-a=menu]')), 'TV lobby has a Main menu button');
-  await phones[0].waitForSelector('[data-a=start]'); await phones[0].click('[data-a=start]');
+  await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
   await tv.click('[data-a=new]'); await tv.waitForSelector('[data-a=endyes]');
   await tv.screenshot({ path: SHOTS + '/k-7-end-confirm.png' });
