@@ -1,4 +1,4 @@
-// The Long Race: game four, on its own page (/race/). Not linked from the menus until Attila says it's ready.
+// The Long Race: game four, on its own page (/race/). Linked from the main menu.
 //   ?join=CODE  this phone joins a race      ?tv  this screen hosts the race
 //   ?host       this phone runs the race (no TV needed) and plays too
 //   ?watch=CODE this screen shows a race that a phone is hosting
