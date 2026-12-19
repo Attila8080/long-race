@@ -41,7 +41,7 @@ function tvHub() {
     const lock = tvLocked();
     document.body.innerHTML = `<div class="hubwrap"><h1>Christmas Games</h1><p class="hubsub">Pick a game. Everyone plays on their phones.</p>
       <div class="tiles">${games().map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}"><span class="ticon">${g.icon}</span><b>${g.name}</b><small>${g.sub}</small></a>`).join('')}</div>
-      <div class="hubfoot">${games().map(g => `<a href="${siteRoot() + g.dir}?watch${rq('&')}">A phone is hosting ${g.name}? Show it here</a>`).join('')}</div>
+      <div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">📺 Show a phone's game here</a></div>
       <div class="hubfoot"><button id="c-lock">${lock ? '🔒 This screen is locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>`;
     document.getElementById('c-lock')!.onclick = () => { setTvLock(!lock); draw(); };
     (document.querySelector('.tile') as HTMLElement).focus();
