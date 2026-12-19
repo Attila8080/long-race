@@ -28,15 +28,26 @@ try {
   const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   ph.on('pageerror', e => errors.push('phone: ' + e.message));
   await ph.goto(`${BASE}?join=${code}&${R}`); await ph.fill('#name', 'Ann'); await ph.click('[data-a=join]'); await ph.waitForSelector('[data-a=pace]');
-  await tv.click('[data-a=bot][data-n="1"]');
+  await tv.click('[data-a=opts]'); await tv.click('[data-a=bot][data-n="1"]'); await tv.click('[data-a=optsdone]');
   // finish a race quickly by jumping the TV's game to the end
   await tv.evaluate(() => { const s = window.__lr.s; s.phase = { k: 'over' }; s.cur = null; s.v += 10; });
+  await tv.click('.corner [data-a=music]'); await tv.click('.corner [data-a=music]'); // any click redraws the TV's buttons
   await tv.waitForSelector('[data-a=again]', { timeout: 10000 });
   check((await tv.textContent('.lobbyctl')).includes('Back to setup') && (await tv.textContent('.lobbyctl')).includes('Main menu'), 'TV after a game: Back to setup and Main menu');
   await tv.click('.lobbyctl [data-a=again]');
   await tv.waitForSelector('[data-a=start]');
   const st = await tv.evaluate(() => ({ k: window.__lr.s.phase.k, n: Object.keys(window.__lr.s.players).length, code: window.__lr.code }));
   check(st.k === 'lobby' && st.n === 2 && st.code === code, 'Back to setup: same TV room, same players and computer');
+  // ending a race part way asks first
+  await tv.click('.lobbyctl [data-a=start]');
+  await tv.waitForFunction(() => ['title', 'ask'].includes(window.__lr.s.phase.k), null, { timeout: 15000 });
+  await tv.click('.corner [data-a=new]'); await tv.waitForSelector('[data-a=endyes]');
+  check(/End this race/.test(await tv.textContent('#resume')), 'End race asks "are you sure?"');
+  await tv.click('[data-a=endno]'); await tv.waitForTimeout(300);
+  check(await tv.evaluate(() => window.__lr.s.phase.k !== 'lobby') && !(await tv.$('[data-a=endyes]')), 'Keep playing carries on');
+  await tv.click('.corner [data-a=new]'); await tv.click('[data-a=endyes]');
+  await tv.waitForFunction(() => window.__lr.s.phase.k === 'lobby', null, { timeout: 5000 });
+  check(true, 'Yes, end it goes back to setup');
   // lock the TV, then go to the main menu
   await tv.click('[data-a=lock]');
   check(await tv.evaluate(() => localStorage.getItem('xmas.tvlock') === '1'), 'TV locked');
@@ -69,6 +80,12 @@ try {
   check(/Join a game/.test(await hp.textContent('.big')), 'a phone sees Join a game first');
   await hp.click('a.hosttile >> nth=0'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hostcard');
   check(!!(await hp.$('[data-a=h-menu]')), 'host phone setup has Main menu');
+  await hp.click('[data-a=h-bot][data-n="0"]').catch(async () => { await hp.click('[data-a=h-opts]'); await hp.click('[data-a=h-bot][data-n="0"]'); });
+  await hp.waitForTimeout(400); await hp.click('[data-a=start]');
+  await hp.waitForSelector('[data-a=h-end]', { timeout: 15000 });
+  await hp.click('[data-a=h-end]'); await hp.click('[data-a=h-endyes]');
+  await hp.waitForSelector('[data-a=h-menu]', { timeout: 8000 });
+  check(await hp.evaluate(() => window.__lr.s.phase.k === 'lobby'), 'host phone can end a race part way, after asking');
   await hp.click('[data-a=h-menu]'); await hp.waitForSelector('a.hosttile', { timeout: 10000 });
   check(true, 'host phone goes to the main menu');
   check(!errors.length, 'no page errors ' + errors.join(' | '));

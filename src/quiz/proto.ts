@@ -8,9 +8,11 @@ export type ToHost =
   | { t: 'color' }
   | { t: 'start' }
   | { t: 'again' }
-  | { t: 'ans'; r: number; v: any };
+  | { t: 'ans'; r: number; v: any }
+  | { t: 'opt'; a: string; n?: number; r?: string; pw?: string };  // the first phone in changes the game options
 
 export type ToPhone =
   | { t: 'state'; s: State; now: number }
   | { t: 'full' }
-  | { t: 'bye' };   // the host went back to the main menu
+  | { t: 'bye' }
+  | { t: 'fammsg'; m: string };   // the host went back to the main menu

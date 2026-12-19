@@ -50,8 +50,17 @@ try {
   }
   await phones[0].click('[data-a=pace][data-n="2"]');
   await phones[1].click('[data-a=color]');
-  await tv.click('[data-a=len][data-n="10"]');
-  await tv.click('[data-a=bot]'); await tv.click('[data-a=bot]');
+  // the first phone in runs the setup: Short race, two computers
+  await phones[0].click('[data-a=h-opts]');
+  await phones[0].screenshot({ path: SHOTS + '/quiz-0-captain-options.png' });
+  await phones[0].click('[data-a=h-len][data-n="10"]'); await tv.waitForTimeout(400);
+  await phones[0].click('[data-a=h-bot][data-n="0"]'); await tv.waitForTimeout(400);
+  await phones[0].click('[data-a=h-bot][data-n="3"]');
+  await tv.waitForFunction(() => window.__lr.s.rounds === 10 && Object.values(window.__lr.s.players).filter(p => p.bot).length === 2, null, { timeout: 8000 });
+  check(true, 'the first phone in set the race length and added two computers');
+  check(!(await phones[1].$('[data-a=h-opts]')), 'other phones don\'t get the options');
+  await tv.click('[data-a=opts]');
+  await tv.screenshot({ path: SHOTS + '/quiz-0-tv-options.png' });
   // the family pack: a wrong password is refused, the right one unlocks it
   await tv.click('[data-a=family]');
   await tv.fill('#fampass', 'sunderland');

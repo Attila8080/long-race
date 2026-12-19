@@ -228,11 +228,11 @@ export class QuizRenderer {
   lobby(g: CanvasRenderingContext2D, v: View, now: number) {
     const s = v.s;
     g.textAlign = 'left';
-    g.fillStyle = C.gold; g.font = `700 104px ${DISP}`; g.fillText('The Long Race', 90, 150);
+    g.fillStyle = C.gold; g.font = `700 104px ${DISP}`; g.fillText('Xmas Quiz', 90, 150);
     holly(g, 830, 82, 1.4);
-    g.fillStyle = C.snow; g.font = `600 44px ${DISP}`; g.fillText('Quiz Race to the North Pole', 96, 215);
+    g.fillStyle = C.snow; g.font = `600 44px ${DISP}`; g.fillText('Race the reindeer to the North Pole', 96, 215);
     g.font = `600 30px ${TEXT}`; g.fillStyle = '#d5dcea';
-    const lines = ['Up to 8 players. Answer on your own phone.', 'Quizzes, guesses and games move your sleigh.', 'Speed never scores: pick your own answer time.'];
+    const lines = ['Up to 8 players. Answer on your own phone.', 'Quizzes, guesses and games move your sleigh.', s.speed ? 'Speed points are on: be quick for a bonus!' : 'Pick your own answer time. Speed doesn\'t score.'];
     lines.forEach((l, i) => { g.fillStyle = C.gold; g.beginPath(); g.arc(112, 270 + i * 46, 7, 0, 7); g.fill(); g.fillStyle = '#d5dcea'; g.fillText(l, 132, 281 + i * 46); });
     // join panel
     this.panel(g, 1090, 40, 590, 520);
@@ -282,7 +282,7 @@ export class QuizRenderer {
     timerRing(g, PW - 50, 120, 58, left, now);
     const a = active(s), done = a.filter(p => p.rid in r.answers).length;
     g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 28px ${DISP}`;
-    g.fillText(`${roundInfo(r).title}${r.kind === 'quiz' && !r.style ? ' · ' + r.item.cat : ''}${r.hard ? ' · tougher' : ''}${r.double ? ' · double points' : ''}   ${done} of ${a.length} answered`, 90, 90);
+    g.fillText(`${roundInfo(r).title}${r.kind === 'quiz' && !r.style ? ' · ' + r.item.cat : ''}${r.level === 2 ? ' · hard' : r.level === 1 ? ' · normal' : ''}${r.double ? ' · double points' : ''}   ${done} of ${a.length} answered`, 90, 90);
     g.fillStyle = C.snow;
     switch (r.kind) {
       case 'quiz': case 'crowd': {

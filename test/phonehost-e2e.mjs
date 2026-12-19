@@ -36,6 +36,7 @@ try {
   check((await host.textContent('.bar b')) === 'Attila', 'the name typed on the host phone is used, not an old saved one');
   check(await host.evaluate(() => { const r = document.querySelector('.hostcard').getBoundingClientRect(); return r.top < innerHeight; }), 'host controls are on the first screen');
   check(/^[A-Z]{4}$/.test(code), 'host phone opened room ' + code);
+  await host.click('[data-a=h-opts]');
   await host.click('[data-a=h-len][data-n="10"]');
   await host.click('[data-a=h-bot][data-n="2"]');
   check(await host.evaluate(() => Object.values(window.__lr.s.players).some(p => p.bot && p.skill === 2)), 'a Hard computer was added');

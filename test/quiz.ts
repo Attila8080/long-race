@@ -1,6 +1,6 @@
 // Quiz Race rules: whole games with computer players and pretend people on a fake clock.
 // Run: npm run quiztest
-import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
+import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
 import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD } from '../src/quiz/content';
 import { setFamilyPack } from '../src/quiz/engine';
 import { openPack, packPresent } from '../src/quiz/family';
@@ -152,6 +152,27 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
   void mad;
 }
 
+// question level: Hard without "harder as it goes" asks Hard questions throughout; Easy without it never does
+{
+  for (const [lv, ramp] of [[2, false], [0, false]] as [number, boolean][]) {
+    const g = newGame(lv * 9 + 3); setRounds(g, 20); setLevel(g, lv); setRamp(g, ramp); addBot(g); addBot(g);
+    let now = 0; start(g, now); const levels: number[] = []; let n = -1;
+    while (g.phase.k !== 'over') { now += 100; advance(g, now); if (g.cur && g.cur.n !== n) { n = g.cur.n; if (g.cur.kind === 'quiz' && !g.cur.style || g.cur.kind === 'guess') levels.push(g.cur.level || 0); } }
+    check(levels.length > 5 && levels.every(x => x === lv), `level ${LEVELS[lv]}, steady: ${levels.join()}`);
+  }
+}
+// over a run of games on one screen, questions don't come round again
+{
+  let g = newGame(5); setRounds(g, 20); setLevel(g, 1); addBot(g); addBot(g);
+  const seen = new Map<string, number>(); let repeats = 0;
+  for (let game = 0; game < 6; game++) {
+    let now = 0; start(g, now); let n = -1;
+    while (g.phase.k !== 'over') { now += 100; advance(g, now); if (g.cur && g.cur.n !== n) { n = g.cur.n; const q = g.cur.item && g.cur.item.q + (g.cur.item.items ? g.cur.item.items.join() : ''); if (q) { if (seen.has(q)) { repeats++; console.log('repeat', g.cur.kind, g.cur.style, q); } seen.set(q, game); } } }
+    g = rematch(g);
+  }
+  check(repeats === 0, 'six 20-round games in a row with no repeated question (' + repeats + ' repeats, ' + seen.size + ' asked)');
+}
+
 // questions asked in one race don't come back in the next
 {
   const asked = (g: State) => { const seen: string[] = []; let now = 0; start(g, now); let n = -1;
@@ -189,7 +210,7 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
       const r = t.cur;
       if (r && t.phase.k === 'ask' && r.n !== seen) {
         seen = r.n;
-        if (r.kind === 'quiz') {
+        if (r.kind === 'quiz' && !r.style) {
           quizzes++;
           if (r.joke !== undefined) {
             jokes++;

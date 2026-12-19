@@ -3,7 +3,7 @@
 // Fair for ages 17 to 80: speed only scores if the host switches speed points on, each player picks their own answer time (pace),
 // questions take turns between "then", "now" and timeless, and whoever is last gets a tailwind.
 
-import { QUIZ, GUESS, ORDER, CROWD, RACERS, JOKES, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD, Era, Quiz, Guess, Order, Crowd } from './content';
+import { QUIZ, GUESS, ORDER, CROWD, RACERS, JOKES, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD, QUIZ_EXPERT, GUESS_EXPERT, Era, Quiz, Guess, Order, Crowd } from './content';
 /** a round's question: one of the four shapes, read according to the round's kind */
 export type Item = Quiz & Guess & Order & Crowd;
 
@@ -70,7 +70,8 @@ export interface Round {
   counts: number[];  // crowd round: how many picked each answer
   joke?: number;     // quiz round: which answer is a joke (picking it scores nothing), if any
   style?: Style;     // quiz round shown as True or False, Emoji Puzzle or Odd One Out
-  hard?: boolean;    // a harder question, from later in the race
+  hard?: boolean;    // a Normal or Hard level question
+  level?: number;    // 1 = Normal, 2 = Hard (missing = Easy)
   took?: Record<string, number>; // how long each answer took, in ms
   fast?: string[];   // speed bonus: fastest good answer first
 }
@@ -91,7 +92,9 @@ export interface State {
   famUsed: { quiz: number[]; guess: number[]; order: number[]; crowd: number[] };
   family: boolean; famTurn: number;
   eraTurn: number;
-  hardUsed?: { quiz: number[]; guess: number[]; tf: number[]; emoji: number[]; odd: number[] };
+  hardUsed?: { quiz: number[]; guess: number[]; tf: number[]; emoji: number[]; odd: number[]; qx?: number[]; gx?: number[] };
+  level?: number;    // question level 0-2 (Easy, Normal, Hard)
+  ramp?: boolean;    // harder as it goes (on unless switched off)
 }
 
 export function newGame(seed = (Date.now() ^ (Math.random() * 1e9)) | 0): State {
@@ -103,6 +106,8 @@ function rand(s: State) { s.rnd = (s.rnd * 16807) % 2147483647; return (s.rnd - 
 const ri = (s: State, n: number) => Math.floor(rand(s) * n);
 function shuffle<T>(s: State, a: T[]) { for (let i = a.length - 1; i > 0; i--) { const j = ri(s, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
+/** the first person in (still connected) runs the setup from their phone when a TV is hosting */
+export function captain(s: State) { return racers(s).find(p => !p.bot && p.online)?.rid || ''; }
 export const racers = (s: State) => Object.values(s.players).sort((a, b) => a.joined - b.joined);
 /** who is racing right now: online people and computer players */
 export const active = (s: State) => racers(s).filter(p => p.online || p.bot);
@@ -165,6 +170,8 @@ export function removeBot(s: State) {
 }
 /** a computer player's skill: Easy, Normal, Hard or Insane */
 export function setBotSkill(s: State, rid: string, n: number) { const p = s.players[rid]; if (p && p.bot && s.phase.k === 'lobby' && n >= 0 && n < BOT_SKILL.length && (p.skill || 0) !== n) { p.skill = n | 0; bump(s); } }
+export function setLevel(s: State, n: number) { if (s.phase.k === 'lobby' && n >= 0 && n < LEVELS.length && (s.level || 0) !== n) { s.level = n | 0; bump(s); } }
+export function setRamp(s: State, on: boolean) { if (s.phase.k === 'lobby' && (s.ramp !== false) !== on) { s.ramp = on; bump(s); } }
 export function setSpeed(s: State, on: boolean) { if (s.phase.k === 'lobby' && !!s.speed !== on) { s.speed = on; bump(s); } }
 export function setRounds(s: State, n: number) { if (s.phase.k === 'lobby' && SCHEDULE[n]) { s.rounds = n; bump(s); } }
 export function canStart(s: State) {
@@ -175,7 +182,7 @@ export function canStart(s: State) {
 }
 /** back to the lobby with the same people, scores cleared */
 export function rematch(s: State): State {
-  const n = newGame(); n.rounds = SCHEDULE[s.rounds] ? s.rounds : 15; n.speed = s.speed; n.joinCount = s.joinCount; n.family = s.family;
+  const n = newGame(); n.rounds = SCHEDULE[s.rounds] ? s.rounds : 15; n.speed = s.speed; n.level = s.level; n.ramp = s.ramp; n.joinCount = s.joinCount; n.family = s.family;
   for (const p of racers(s)) if (p.online || p.bot) n.players[p.rid] = { ...p, score: 0, prev: 0, right: 0 };
   carrySeen(s, n);
   n.v = s.v + 1; return n;
@@ -190,7 +197,7 @@ export function carrySeen(from: Partial<Seen> | null | undefined, to: State) {
     if (ok(from.used?.[k])) to.used[k] = from.used![k].slice();
     if (ok(from.famUsed?.[k])) to.famUsed[k] = from.famUsed![k].slice();
   }
-  if (from.hardUsed) { to.hardUsed = { quiz: [], guess: [], tf: [], emoji: [], odd: [] }; for (const k of Object.keys(to.hardUsed) as (keyof NonNullable<State['hardUsed']>)[]) if (ok(from.hardUsed[k])) to.hardUsed[k] = from.hardUsed[k].slice(); }
+  if (from.hardUsed) { to.hardUsed = { quiz: [], guess: [], tf: [], emoji: [], odd: [], qx: [], gx: [] }; for (const k of Object.keys(to.hardUsed) as (keyof NonNullable<State['hardUsed']>)[]) if (ok(from.hardUsed[k])) to.hardUsed[k] = from.hardUsed[k]!.slice(); }
 }
 
 // ---------- the race ----------
@@ -203,7 +210,26 @@ export function start(s: State, now: number) {
   s.phase = { k: 'intro', until: now + T.intro }; bump(s);
 }
 
-function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): { idx: number; item: Item; hard?: boolean } {
+/** question levels: Easy, Normal, Hard. With "harder as it goes" on, the race starts at the chosen level and climbs. */
+export const LEVELS = ['Easy', 'Normal', 'Hard'];
+export function levelFor(s: State): number {
+  const base = Math.max(0, Math.min(2, s.level || 0));
+  if (s.ramp === false) return base;
+  const f = s.round / Math.max(1, (s.schedule.length || s.rounds) - 1);
+  return Math.min(2, base + (f < 0.3 ? 0 : f < 0.65 ? 1 : 2));
+}
+/** Anti-repeat: take a question this screen hasn't asked yet (the history is kept across races). Only when a pool
+ * runs dry do the oldest-asked half come back, so recent questions stay away for as long as possible. */
+function fromPool(s: State, used: number[], pool: { era?: Era }[], useEra: boolean): number | null {
+  if (!pool.length) return null;
+  let free = pool.map((_, i) => i).filter(i => !used.includes(i));
+  if (!free.length) { used.splice(0, Math.ceil(used.length / 2)); free = pool.map((_, i) => i).filter(i => !used.includes(i)); }
+  if (useEra) { const era = (['then', 'now', 'any'] as Era[])[s.eraTurn++ % 3], fit = free.filter(i => pool[i].era === era); if (fit.length) free = fit; }
+  const i = free[ri(s, free.length)]; used.push(i); return i;
+}
+const extraUsed = (s: State) => (s.hardUsed ||= { quiz: [], guess: [], tf: [], emoji: [], odd: [], qx: [], gx: [] });
+
+function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): { idx: number; item: Item; level?: number } {
   // family questions: every other quiz, most crowd polls, and now and then a guess or an order
   if (s.family && family) {
     const fp = family[kind] as any[];
@@ -211,33 +237,21 @@ function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): { idx: numb
     const free = fp.map((_, i) => i).filter(i => !s.famUsed[kind].includes(i));
     if (want && free.length) { const i = free[ri(s, free.length)]; s.famUsed[kind].push(i); return { idx: -1 - i, item: fp[i] as Item }; }
   }
-  // later in the race the questions get harder: none at first, then about half, then nearly all
-  if ((kind === 'quiz' || kind === 'guess') && rand(s) < hardChance(s)) {
-    const got = pickFrom(s, kind, kind === 'quiz' ? QUIZ_HARD : GUESS_HARD);
-    if (got) return { ...got, hard: true };
+  // the question level for this point in the race
+  if (kind === 'quiz' || kind === 'guess') {
+    const lv = levelFor(s), u = extraUsed(s);
+    if (lv === 2) { const pool = kind === 'quiz' ? QUIZ_EXPERT : GUESS_EXPERT, i = fromPool(s, u[kind === 'quiz' ? 'qx' : 'gx'] ||= [], pool, true); if (i !== null) return { idx: i, item: pool[i] as Item, level: 2 }; }
+    if (lv >= 1) { const pool = kind === 'quiz' ? QUIZ_HARD : GUESS_HARD, i = fromPool(s, u[kind], pool, true); if (i !== null) return { idx: i, item: pool[i] as Item, level: 1 }; }
   }
   const pool: { era?: Era; q: string }[] = kind === 'quiz' ? QUIZ : kind === 'guess' ? GUESS : kind === 'order' ? ORDER : CROWD;
-  if (s.used[kind].length >= pool.length) s.used[kind] = [];
-  let free = pool.map((_, i) => i).filter(i => !s.used[kind].includes(i));
-  if (kind === 'quiz' || kind === 'guess') {
-    const era = (['then', 'now', 'any'] as Era[])[s.eraTurn++ % 3];
-    const fit = free.filter(i => pool[i].era === era);
-    if (fit.length) free = fit;
-  }
-  const i = free[ri(s, free.length)]; s.used[kind].push(i); return { idx: i, item: pool[i] as Item };
+  const i = fromPool(s, s.used[kind], pool, kind === 'quiz' || kind === 'guess')!;
+  return { idx: i, item: pool[i] as Item, level: 0 };
 }
 
-/** how likely this round's question is a hard one */
-export function hardChance(s: State) { const f = s.round / Math.max(1, (s.schedule.length || s.rounds) - 1); return f < 0.25 ? 0 : f < 0.6 ? 0.5 : 1; }
-/** a fresh question from one of the extra pools, or null if they've all been used */
-function pickFrom(s: State, key: 'quiz' | 'guess' | 'tf' | 'emoji' | 'odd', pool: { era?: Era }[]): { idx: number; item: Item } | null {
-  const used = (s.hardUsed ||= { quiz: [], guess: [], tf: [], emoji: [], odd: [] })[key];
-  if (used.length >= pool.length) used.length = 0;
-  let free = pool.map((_, i) => i).filter(i => !used.includes(i));
-  if (!free.length) return null;
-  const era = (['then', 'now', 'any'] as Era[])[s.eraTurn++ % 3], fit = free.filter(i => pool[i].era === era);
-  if (fit.length) free = fit;
-  const i = free[ri(s, free.length)]; used.push(i); return { idx: i, item: pool[i] as Item };
+/** a question from one of the extra round pools (True or False, Emoji, Odd One Out) */
+function pickFrom(s: State, key: 'tf' | 'emoji' | 'odd', pool: { era?: Era }[]): { idx: number; item: Item } | null {
+  const i = fromPool(s, extraUsed(s)[key], pool, true);
+  return i === null ? null : { idx: i, item: pool[i] as Item };
 }
 
 export function deadline(s: State, p: Racer, kind: Kind) { return Math.round(PACES[p.pace].s * KIND_TIME[kind] * 1000); }
@@ -246,12 +260,12 @@ function openRound(s: State, now: number) {
   const slot = s.schedule[s.round];
   const style: Style | undefined = slot === 'tf' || slot === 'emoji' || slot === 'odd' ? slot : undefined;
   const kind: Kind = style ? 'quiz' : slot as Kind;
-  const got: { idx: number; item: Item; hard?: boolean } = kind === 'lucky' ? { idx: 0, item: null as unknown as Item }
+  const got: { idx: number; item: Item; level?: number } = kind === 'lucky' ? { idx: 0, item: null as unknown as Item }
     : (style && pickFrom(s, style, style === 'tf' ? TF : style === 'emoji' ? EMOJI : ODD)) || pick(s, kind as 'quiz');
   const a = active(s), low = Math.min(...a.map(p => p.score));
   const tail = a.every(p => p.score === low) ? [] : a.filter(p => p.score === low).map(p => p.rid);
   const r: Round = { n: s.round, kind, idx: got.idx, item: got.item, double: s.round === s.schedule.length - 1, opened: now, ends: {}, answers: {}, gains: {}, tail, exact: [],
-    took: {}, ...(style ? { style } : {}), ...(got.hard ? { hard: true } : {}),
+    took: {}, ...(style ? { style } : {}), ...(got.level ? { hard: true, level: got.level } : {}),
     shown: kind === 'order' ? shuffle(s, [0, 1, 2, 3]) : [], lucky: kind === 'lucky' ? shuffle(s, [0, 1, 2, 2, 3, 4]) : [], counts: [] };
   // never show an order round already in the right order
   if (kind === 'order' && r.shown.every((v, i) => v === i)) r.shown.reverse();
@@ -268,7 +282,7 @@ function openRound(s: State, now: number) {
 function botAnswer(s: State, r: Round, p: Racer): any {
   const k = BOT_SKILL[p.skill || 0];
   switch (r.kind) {
-    case 'quiz': { const q = r.item; return rand(s) < (r.hard ? k.hardRight : k.right) ? q.ok : ri(s, q.a.length); }
+    case 'quiz': { const q = r.item; return rand(s) < (r.hard ? k.hardRight * (r.level === 2 ? 0.85 : 1) : k.right) ? q.ok : ri(s, q.a.length); }
     case 'crowd': return ri(s, 4);
     case 'lucky': return ri(s, 6);
     case 'guess': { const g = r.item; return Math.max(0, Math.round(g.ans * (1 - k.spread + rand(s) * 2 * k.spread))); }
