@@ -31,7 +31,7 @@ export function startQuizWatch(codeFromUrl: string) {
         case 'error': netError = e.msg; if (/No room|closed|not valid/.test(e.msg)) { c.close(); client = null; got = false; form(); } break;
         case 'msg': { const m = e.d as ToPhone;
           // a code from another game: show it with that game's own TV screen
-          const g = m && m.t === 'state' && m.s ? (m.s as any).game : '', dir = g === '1000to1' ? '1000/' : g === 'snakes' ? 'snakes/' : '';
+          const g = m && m.t === 'state' && m.s ? (m.s as any).game : '', dir = g === '1000to1' ? '1000/' : g === 'snakes' ? 'snakes/' : g === 'race' ? 'race/' : '';
           if (dir) { c.close(); const rq = new URLSearchParams(location.search).get('relay'); location.replace(siteRoot() + dir + '?watch=' + code + (rq ? '&relay=' + encodeURIComponent(rq) : '')); return; }
           if (m && m.t === 'state' && m.s && (m.s as any).quiz) { s = m.s; offset = m.now - Date.now(); netError = ''; if (!got) { got = true; ui.innerHTML = corner(); } } break; }
       }

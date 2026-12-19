@@ -38,4 +38,13 @@ const page3 = html.replace(/<title>[^<]*<\/title>/, "<title>Dad's Snakes & Ladde
   .replace('</head>', () => '<style>' + readFileSync('src/snakes/style.css', 'utf8') + '</style>\n</head>');
 mkdirSync('dist/snakes', { recursive: true });
 writeFileSync('dist/snakes/index.html', page3.replace('/*BUNDLE*/', () => js3));
+// The Long Race: game four, on its own page, /race/. Not linked from any menu until Attila approves it.
+const r4 = await build({ entryPoints: ['src/race/main.ts'], bundle: true, format: 'iife', target: 'es2020', minify: process.argv.includes('--min'), write: false,
+  define: { __RELAY_URL__: JSON.stringify(relay), __ART__: JSON.stringify(art), __AUDIO__: JSON.stringify(audio) } });
+const js4 = r4.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const page4 = html.replace(/<title>[^<]*<\/title>/, '<title>The Long Race</title>')
+  .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="The Long Race: a race around the world for up to 8 teams. Phones are the controllers, the TV shows the map.">')
+  .replace('</head>', () => '<style>' + readFileSync('src/race/style.css', 'utf8') + '</style>\n</head>');
+mkdirSync('dist/race', { recursive: true });
+writeFileSync('dist/race/index.html', page4.replace('/*BUNDLE*/', () => js4));
 console.log('built', (js.length / 1024).toFixed(1) + ' KB', relay ? 'relay ' + relay : '(no relay: set RELAY_URL or add ?relay= to the page address)', art.length + ' art files', audio.length + ' audio files');

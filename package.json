@@ -10,7 +10,7 @@
     "enginetest": "esbuild test/engine.ts --bundle --platform=node --outfile=test/.engine.mjs --format=esm --log-level=warning && node test/.engine.mjs",
     "relaytest": "esbuild test/relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relaytest.mjs --log-level=warning && node test/.relaytest.mjs",
     "e2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/e2e.mjs",
-    "test": "npm run typecheck && npm run enginetest && npm run quiztest && npm run relaytest && npm run thousandtest && npm run snakestest",
+    "test": "npm run typecheck && npm run enginetest && npm run quiztest && npm run relaytest && npm run thousandtest && npm run snakestest && npm run racetest",
     "friendstest": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/friends.mjs",
     "quiztest": "esbuild test/quiz.ts --bundle --platform=node --outfile=test/.quiz.mjs --format=esm --log-level=warning && node test/.quiz.mjs",
     "quize2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/quiz-e2e.mjs",
@@ -20,7 +20,9 @@
     "thousandhoste2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/thousand-phonehost-e2e.mjs",
     "menue2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/menu-e2e.mjs",
     "snakestest": "esbuild test/snakes.ts --bundle --platform=node --outfile=test/.snakes.mjs --format=esm --log-level=warning && node test/.snakes.mjs",
-    "snakese2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/snakes-e2e.mjs"
+    "snakese2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/snakes-e2e.mjs",
+    "racetest": "esbuild test/race.ts --bundle --platform=node --outfile=test/.race.mjs --format=esm --log-level=warning && node test/.race.mjs",
+    "racee2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/race-e2e.mjs"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",
