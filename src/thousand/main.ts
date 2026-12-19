@@ -6,6 +6,7 @@
 import { startHost } from './host';
 import { startPhone } from './phone';
 import { startWatch } from './watch';
+import { tvLocked } from '../tvlock';
 
 const q = new URLSearchParams(location.search);
 const code = q.get('join') || q.get('room');
@@ -14,7 +15,7 @@ const hostPhone = () => startPhone('', startHost({ headless: true }));
 if (code !== null || q.has('play')) startPhone(code || '');
 else if (q.has('host')) hostPhone();
 else if (q.has('watch')) startWatch(q.get('watch') || '');
-else if (q.has('tv') || !phoneLike) startHost();
+else if (q.has('tv') || !phoneLike || tvLocked()) startHost(); // a TV locked from the main menu skips the chooser
 else chooser();
 
 function chooser() {

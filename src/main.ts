@@ -8,6 +8,7 @@ import { startPhone } from './play/main';
 import { startQuizHost } from './quiz/host';
 import { startQuizPhone } from './quiz/phone';
 import { startQuizWatch } from './quiz/watch';
+import { tvLocked, setTvLock, gameHref, siteRoot } from './tvlock';
 
 const q = new URLSearchParams(location.search);
 const board = q.get('game') === 'board';
@@ -21,38 +22,51 @@ const phoneLike = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth
 if (code !== null || q.has('play') || q.has('friend')) phone(code || '');
 else if (!board && q.has('host')) hostPhone();
 else if (!board && q.has('watch')) startQuizWatch(q.get('watch') || '');
-else if (q.has('tv') || (!phoneLike && board)) tv();
-else if (!phoneLike) tvChooser();
-else chooser();
+else if (q.has('tv') || board) tv();
+else if (q.has('menu') ? !(phoneLike && !tvLocked()) : !phoneLike) tvHub();
+else phoneHub();
 
-function chooser() {
+function games() { return [
+  { dir: '', name: 'Xmas Quiz', icon: '🦌', sub: 'Race the reindeer to the North Pole' },
+  { dir: '1000/', name: '1000 to 1', icon: '🎭', sub: 'How many in a thousand would get it right?' },
+  { dir: 'snakes/', name: 'Dad\'s Snakes & Ladders', icon: '🐍', sub: 'Phones are the dice. First to 100 wins' },
+]; }
+function rq(sep: string) { const r = q.get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
+
+// The TV's top menu: three big tiles. Picking one makes this screen that game's TV, showing a big QR code to join.
+function tvHub() {
+  history.replaceState(null, '', '?menu' + rq('&'));
+  document.body.className = 'hub';
+  const draw = () => {
+    const lock = tvLocked();
+    document.body.innerHTML = `<div class="hubwrap"><h1>Christmas Games</h1><p class="hubsub">Pick a game. Everyone plays on their phones.</p>
+      <div class="tiles">${games().map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}"><span class="ticon">${g.icon}</span><b>${g.name}</b><small>${g.sub}</small></a>`).join('')}</div>
+      <div class="hubfoot">${games().map(g => `<a href="${siteRoot() + g.dir}?watch${rq('&')}">A phone is hosting ${g.name}? Show it here</a>`).join('')}</div>
+      <div class="hubfoot"><button id="c-lock">${lock ? '🔒 This screen is locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>`;
+    document.getElementById('c-lock')!.onclick = () => { setTvLock(!lock); draw(); };
+    (document.querySelector('.tile') as HTMLElement).focus();
+  };
+  draw();
+  // TV remotes: the arrow keys move between the tiles and links
+  addEventListener('keydown', e => {
+    const all = [...document.querySelectorAll<HTMLElement>('.tile, .hubfoot a, .hubfoot button')];
+    const i = all.indexOf(document.activeElement as HTMLElement);
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (step) { e.preventDefault(); all[(i + step + all.length) % all.length]?.focus(); }
+  });
+}
+
+// A phone opening the link: joining comes first; hosting without a TV is one tap more.
+function phoneHub() {
   document.body.className = 'phone';
-  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>The Long Race</h1><p>${board ? 'Christmas Eve · a race around the world' : 'Quiz Race to the North Pole'}</p></div>
-    <button class="big" id="c-join">Join a race<small>Someone else is hosting</small></button>
-    ${board ? '' : '<button class="big alt" id="c-host">Host a race on this phone<small>Start a new race. No TV needed</small></button>'}
-    <button class="big alt" id="c-tv">Use this screen as the TV<small>Show the race on a big screen</small></button>
-    ${board ? '' : otherGame()}
+  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>Christmas Games</h1><p>Xmas Quiz · 1000 to 1 · Dad's Snakes &amp; Ladders</p></div>
+    <button class="big" id="c-join">Join a game<small>Type the 4-letter code on the TV or the host's phone</small></button>
+    <p class="hubhead">No TV? Host a game on this phone</p>
+    ${games().map(g => `<a class="big alt hosttile" href="${siteRoot() + g.dir}?host${rq('&')}"><span>${g.icon}</span> ${g.name}<small>${g.sub}</small></a>`).join('')}
+    <button class="big alt toggle" id="c-tv">Use this screen as the TV</button>
     <p class="foot">Tip: if someone shows you a QR code, scan it with your camera to jump straight in.</p></div>`);
   document.getElementById('c-join')!.onclick = () => go('?play', () => phone(''));
-  document.getElementById('c-host')?.addEventListener('click', () => go('?host', hostPhone));
-  document.getElementById('c-tv')!.onclick = () => go('?tv', tv);
-}
-// a laptop or TV browser: run the race here, or show a race a phone is hosting
-function tvChooser() {
-  document.body.className = 'phone';
-  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>The Long Race</h1><p>Quiz Race to the North Pole</p></div>
-    <button class="big" id="c-tv">Start a race on this screen<small>This screen runs the race; everyone plays on their phones</small></button>
-    <button class="big alt" id="c-watch">Show a race a phone is hosting<small>Type the code from the host's phone</small></button>
-    <button class="big alt toggle" id="c-join">Play on this device instead</button>${otherGame()}</div>`);
-  document.getElementById('c-tv')!.onclick = () => go('?tv', tv);
-  document.getElementById('c-watch')!.onclick = () => go('?watch', () => startQuizWatch(''));
-  document.getElementById('c-join')!.onclick = () => go('?play', () => phone(''));
-}
-// the other games on this site, each on its own path: 1000 to 1 (/1000/) and Dad's Snakes & Ladders (/snakes/)
-function otherGame() {
-  const r = new URLSearchParams(location.search).get('relay'), rq = r ? '?relay=' + encodeURIComponent(r) : '';
-  return `<a class="big alt othergame" href="1000/${rq}">Play 1000 to 1 instead<small>Our puzzle show: how many in 1,000 would get it right?</small></a>
-    <a class="big alt othergame" href="snakes/${rq}">Play Dad's Snakes &amp; Ladders<small>Up to 8 players, with questions and jokers</small></a>`;
+  document.getElementById('c-tv')!.onclick = () => { document.body.innerHTML = ''; tvHub(); };
 }
 function go(path: string, then: () => void) { history.replaceState(null, '', path + extra()); document.body.innerHTML = ''; then(); }
 function extra() { const r = q.get('relay'); return (r ? '&relay=' + encodeURIComponent(r) : '') + (board ? '&game=board' : ''); }

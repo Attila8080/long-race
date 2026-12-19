@@ -1,6 +1,6 @@
 // Quiz Race rules: whole games with computer players and pretend people on a fake clock.
 // Run: npm run quiztest
-import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, racers, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
+import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
 import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD } from '../src/quiz/content';
 import { setFamilyPack } from '../src/quiz/engine';
 import { openPack, packPresent } from '../src/quiz/family';
@@ -32,6 +32,8 @@ function play(rounds: number, bots: number, people: number, paces: number[], see
   let longestAsk = 0, askStart = 0; const hard: number[] = [];
   while (s.phase.k !== 'over' && now < 3600e3) {
     now += 100; advance(s, now);
+    { const len = courseLength(s), top = Math.max(...racers(s).map(p => p.score)), done = s.phase.k === 'reveal' || s.phase.k === 'move' ? s.round + 1 : s.round;
+      if ((s.phase.k as string) !== 'over' && (top / len > Math.max(done, 1) / rounds + 1e-9 && top / len > 0.5 || top >= len)) { check(false, `leader too far ahead: ${top}/${len} after ${done} of ${rounds}`); } }
     if (s.phase.k === 'ask' && s.cur) {
       if (!askStart) askStart = now;
       const r = s.cur; seen.add(r.style || r.kind); if (r.hard) hard.push(r.n);
@@ -48,6 +50,7 @@ function play(rounds: number, bots: number, people: number, paces: number[], see
     } else if (askStart) { longestAsk = Math.max(longestAsk, now - askStart); askStart = 0; }
   }
   check(s.phase.k === 'over', `game ${rounds}/${bots}/${people} ended`);
+  check(Math.max(...racers(s).map(p => p.score)) === courseLength(s), 'the winner reaches the finish line at the end');
   check(s.round === rounds, 'played every round');
   check(seen.size === new Set(s.schedule).size, 'every round type in the schedule: ' + [...seen].join());
   check(hard.every(n => n >= rounds / 4), 'no hard questions early on: ' + hard.join());
@@ -149,6 +152,37 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
   void mad;
 }
 
+// question level: Hard without "harder as it goes" asks Hard questions throughout; Easy without it never does
+{
+  for (const [lv, ramp] of [[2, false], [0, false]] as [number, boolean][]) {
+    const g = newGame(lv * 9 + 3); setRounds(g, 20); setLevel(g, lv); setRamp(g, ramp); addBot(g); addBot(g);
+    let now = 0; start(g, now); const levels: number[] = []; let n = -1;
+    while (g.phase.k !== 'over') { now += 100; advance(g, now); if (g.cur && g.cur.n !== n) { n = g.cur.n; if (g.cur.kind === 'quiz' && !g.cur.style || g.cur.kind === 'guess') levels.push(g.cur.level || 0); } }
+    check(levels.length > 5 && levels.every(x => x === lv), `level ${LEVELS[lv]}, steady: ${levels.join()}`);
+  }
+}
+// over a run of games on one screen, questions don't come round again
+{
+  let g = newGame(5); setRounds(g, 20); setLevel(g, 1); addBot(g); addBot(g);
+  const seen = new Map<string, number>(); let repeats = 0;
+  for (let game = 0; game < 6; game++) {
+    let now = 0; start(g, now); let n = -1;
+    while (g.phase.k !== 'over') { now += 100; advance(g, now); if (g.cur && g.cur.n !== n) { n = g.cur.n; const q = g.cur.item && g.cur.item.q + (g.cur.item.items ? g.cur.item.items.join() : ''); if (q) { if (seen.has(q)) { repeats++; console.log('repeat', g.cur.kind, g.cur.style, q); } seen.set(q, game); } } }
+    g = rematch(g);
+  }
+  check(repeats === 0, 'six 20-round games in a row with no repeated question (' + repeats + ' repeats, ' + seen.size + ' asked)');
+}
+
+// questions asked in one race don't come back in the next
+{
+  const asked = (g: State) => { const seen: string[] = []; let now = 0; start(g, now); let n = -1;
+    while (g.phase.k !== 'over') { now += 100; advance(g, now); if (g.cur && g.cur.n !== n) { n = g.cur.n; if (g.cur.item) seen.push(g.cur.item.q); } } return seen; };
+  const a = newGame(77); setRounds(a, 20); addBot(a); addBot(a);
+  const first = asked(a); const b = rematch(a); const second = asked(b);
+  const again = second.filter(q => first.includes(q));
+  check(again.length === 0, 'no repeats in the next race: ' + again.join(' | '));
+}
+
 // the family pack: locked without the password, opens with it (any capitals or spaces), and gets asked
 {
   check(await openPack('wrong password') === null, 'family pack stays locked with a wrong password');
@@ -176,7 +210,7 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
       const r = t.cur;
       if (r && t.phase.k === 'ask' && r.n !== seen) {
         seen = r.n;
-        if (r.kind === 'quiz') {
+        if (r.kind === 'quiz' && !r.style) {
           quizzes++;
           if (r.joke !== undefined) {
             jokes++;

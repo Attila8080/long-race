@@ -10,7 +10,7 @@ const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id);
 
 const SKEY = 'longrace.audio.v1';
-export const AudioSettings = { music: 0.55, sfx: 0.8, voice: true, muted: false };
+export const AudioSettings = { music: 0.55, sfx: 0.8, voice: true, muted: false, musicOff: false };
 try { Object.assign(AudioSettings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch { /* defaults */ }
 export function saveAudio() { try { localStorage.setItem(SKEY, JSON.stringify(AudioSettings)); } catch { /* */ } applyVolumes(); }
 

@@ -4,7 +4,8 @@ import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN } from '../net/relay
 import type { ToPhone } from './proto';
 import { State, newGame } from './engine';
 import { QuizRenderer } from './render';
-import { xUnlock } from './xmas-audio';
+import { xUnlock, xVolumes } from './xmas-audio';
+import { AudioSettings, saveAudio } from '../host/audio';
 
 export function startQuizWatch(codeFromUrl: string) {
   document.body.className = 'host';
@@ -34,7 +35,7 @@ export function startQuizWatch(codeFromUrl: string) {
     const rq = new URLSearchParams(location.search).get('relay');
     history.replaceState(null, '', location.pathname + '?watch=' + code + (rq ? '&relay=' + rq : ''));
   }
-  function corner() { return `<div class="corner"><button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="other">Watch another race</button></div>`; }
+  function corner() { return `<div class="corner"><button class="tvbtn ${AudioSettings.muted ? '' : 'on'}" data-a="sound">${AudioSettings.muted ? 'Sound off 🔇' : 'Sound on 🔊'}</button><button class="tvbtn ${AudioSettings.musicOff ? '' : 'on'}" data-a="music">${AudioSettings.musicOff ? 'Music off' : 'Music on 🎵'}</button><button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="other">Watch another race</button></div>`; }
   function form() {
     ui.innerHTML = `<div id="resume" class="fam"><h2>Show a race on this screen</h2><p>Type the room code from the host's phone.</p>
       <input id="wcode" class="faminp" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${code}" placeholder="ABCD">
@@ -46,6 +47,7 @@ export function startQuizWatch(codeFromUrl: string) {
     xUnlock();
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b) return;
     if (b.dataset.a === 'watch') { code = cleanCode((document.getElementById('wcode') as HTMLInputElement).value); if (code.length !== CODE_LEN) return; netError = ''; ui.innerHTML = corner(); watch(); }
+    if (b.dataset.a === 'sound' || b.dataset.a === 'music') { if (b.dataset.a === 'sound') AudioSettings.muted = !AudioSettings.muted; else AudioSettings.musicOff = !AudioSettings.musicOff; saveAudio(); xVolumes(); ui.innerHTML = corner(); }
     if (b.dataset.a === 'full') document.documentElement.requestFullscreen?.().catch(() => {});
     if (b.dataset.a === 'other') { client?.close(); client = null; got = false; s = newGame(); form(); }
   });
