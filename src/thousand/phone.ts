@@ -73,7 +73,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   // ---------- screens ----------
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
-    const v = screen();
+    const v = withExit(screen());
     if (!force && v.key === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement) && v.key.startsWith(lastKey.split('#')[0])) { tick(); return; }
     lastKey = v.key; app.innerHTML = v.body; tick();
@@ -93,6 +93,28 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     const st = p.status === 'in' ? (rung > SAVE_FROM ? '♥'.repeat(Math.max(0, p.lives)) : 'playing on') : p.status === 'saved' ? 'saved' : 'out';
     return `<div class="kbar" style="--c:${COLORS[p.color]}"><i class="kdot"></i><b>${esc(p.name)}</b><span>${s!.phase.k === 'lobby' ? '' : `${p.score} pts · ${st}`}</span></div>`;
   }
+
+  // leaving or ending a show part way, always behind an "Are you sure?"
+  let confirming: '' | 'end' | 'leave' | 'close' = '';
+  function withExit(v: { key: string; body: string }): { key: string; body: string } {
+    if (!joined || !s || !me()) return v;
+    const ph = s.phase.k;
+    if (ph === 'over') { confirming = ''; return v; } // the end screen has its own Main menu button
+    const kind = host ? (ph === 'lobby' ? 'close' : 'end') : 'leave';
+    if (confirming && confirming !== kind) confirming = ''; // the show moved on (e.g. it started) while asking
+    if (confirming) {
+      const txt = {
+        end: ['End the show for everyone?', 'Are you sure? Everyone goes back to the lobby and tonight\u2019s scores won\u2019t count.', 'Yes, end the show'],
+        close: ['Close this show?', 'Are you sure? This phone runs the show, so everyone else will be disconnected.', 'Yes, close it'],
+        leave: ['Leave the show?', 'Are you sure? You\u2019ll go back to the main menu. You can rejoin with the same code.', 'Yes, leave'],
+      }[confirming];
+      return { key: v.key + '|c' + confirming, body: `<div class="card center"><p class="prompt">${txt[0]}</p><p class="sub">${txt[1]}</p></div>
+        <button class="big" data-a="x-no">No, keep playing</button><button class="big alt" data-a="x-yes">${txt[2]}</button>` };
+    }
+    const label = { end: 'End the show', close: 'Main menu', leave: 'Leave the show' }[kind];
+    return { key: v.key + '|' + kind, body: v.body + `<button class="big alt toggle exit" data-a="x-ask" data-k="${kind}">${label}</button>` };
+  }
+  function mainMenu() { client?.close(); client = null; const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); }
 
   function screen(): { key: string; body: string } {
     if (!joined || !s) {
@@ -146,7 +168,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         const st = standings(s), place = st.findIndex(x => x.rid === rid) + 1;
         return { key: 'over' + place + p.score, body: bar(p) + `<div class="prompt huge">${place === 1 ? 'You won!' : 'You came ' + ordinal(place)}</div><p class="sub lg">${p.score} points${p.best ? ` · your hardest: ${p.best} in 1,000` : ''}</p>
           <div class="card">${st.map((x, i) => `<div class="row3"><i class="kdot" style="--c:${COLORS[x.color]}"></i><span>${i + 1}. ${esc(x.name)}</span><b>${x.score}</b></div>`).join('')}</div>
-          <button class="big" data-a="again">Play again</button>` };
+          <button class="big" data-a="again">Play again</button><button class="big alt" data-a="menu">Main menu</button>` };
       }
     }
   }
@@ -241,6 +263,14 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'color': send({ t: 'color' }); return;
       case 'start': send({ t: 'start' }); return;
       case 'again': send({ t: 'again' }); return;
+      case 'menu': mainMenu(); return;
+      case 'x-ask': confirming = (b.dataset.k as typeof confirming) || ''; render(true); return;
+      case 'x-no': confirming = ''; render(true); return;
+      case 'x-yes': {
+        const k = confirming; confirming = '';
+        if (k === 'end') { host?.act('end'); render(true); return; }
+        mainMenu(); return;
+      }
       case 'save': send({ t: 'decide', c: 'save' }); return;
       case 'go': send({ t: 'decide', c: 'go' }); return;
       case 'pick': if (r) { const i = +b.dataset.i!; sentStep = r.n; sentText = 'ABCD'[i] + '. ' + r.puzzle.choices![i]; send({ t: 'ans', n: r.n, v: i }); render(true); } return;

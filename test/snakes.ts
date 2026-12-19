@@ -13,11 +13,11 @@ for (const [a, b] of Object.entries(SNAKES)) { ok(b < +a, `snake ${a} goes down`
 ok(squareKind(7) === 'question' && squareKind(1) === 'ladder' && squareKind(98) === 'snake' && squareKind(2) === 'plain', 'square kinds');
 for (const q of Q) ok(q.ok >= 0 && q.ok < q.a.length, 'question answer in range: ' + q.q);
 
-// walking: bounce off 100 when exact, stop at 100 when not, never below 1
-ok(walk(97, 5, true).join() === '98,99,100,99,98', 'bounce back off 100');
-ok(walk(97, 5, false).join() === '98,99,100', 'any roll finishes');
-ok(walk(2, -4, true).join() === '1', 'back moves stop at 1');
-ok(walk(0, 3, true).join() === '1,2,3', 'from the start');
+// walking: count back from 100 on a throw that's too big, never below 1
+ok(walk(97, 5).join() === '98,99,100,99,98', 'count on to 100 and back');
+ok(walk(97, 3).join() === '98,99,100', 'the exact number finishes');
+ok(walk(2, -4).join() === '1', 'back moves stop at 1');
+ok(walk(0, 3).join() === '1,2,3', 'from the start');
 
 // many all-computer games run to the end, keeping the rules
 const sp = 50; for (const k of Object.keys(T) as (keyof typeof T)[]) T[k] = Math.max(1, Math.round(T[k] / sp));
@@ -26,7 +26,6 @@ for (let g = 0; g < 200; g++) {
   const s = newGame(1000 + g); let now = 1e6;
   const n = 2 + (g % 7);
   for (let i = 0; i < n; i++) addBot(s, now);
-  if (g % 2) setSetting(s, 'exact', true);
   setSetting(s, 'jokers', g % 3);
   start(s, now);
   let guard = 0, lastPid = '';
@@ -83,6 +82,35 @@ const P = (s: State): any => s.phase; // the phase, without TypeScript narrowing
   ok(list(s).every(p => p.brains >= 1), 'everyone right earned a brain');
   const r = rematch(s);
   ok(r.phase.k === 'lobby' && list(r).length === 2 && list(r).every(p => p.pos === 0), 'rematch');
+}
+// exact finish: a throw past 100 lets the player stay put or count on and back
+{
+  const s = newGame(11); let now = 1e6;
+  addPlayer(s, 'a', 'Mo', now); addPlayer(s, 'b', 'Ray', now + 1); setSetting(s, 'jokers', 0); start(s, now);
+  now += T.intro + 1; advance(s, now);
+  const a = s.players.a; a.pos = 97; a.jokers = ['pick', 'pick', 'pick'];
+  roll(s, 'a', now, 'pick', 5);
+  ok(P(s).k === 'rolled' && P(s).over && P(s).canChange, 'a 5 from 97 is too many: Mo chooses');
+  change(s, 'a', 'stay', now);
+  ok(P(s).k === 'note' && a.pos === 97, 'stay put on 97');
+  while (P(s).k !== 'turn' || s.turn.pid !== 'a') { now += 50; advance(s, now); if (P(s).k === 'quiz') answer(s, 'b', P(s).n, 0, now); }
+  roll(s, 'a', now, 'pick', 5); change(s, 'a', 'bounce', now);
+  ok(P(s).k === 'move' && P(s).path.join() === '98,99,100,99,98', 'count on to 100 and back to 98');
+  while (P(s).k !== 'turn' || s.turn.pid !== 'a') { now += 50; advance(s, now); if (P(s).k === 'quiz') answer(s, 'b', P(s).n, 0, now); }
+  a.pos = 97; roll(s, 'a', now, 'pick', 3);
+  ok(P(s).k === 'rolled' && !P(s).over, 'exactly 3 is not too many');
+  change(s, 'a', 'keep', now); while (P(s).k === 'move') { now += 50; advance(s, now); }
+  ok(P(s).k === 'over' && P(s).winner === 'a', 'the exact number wins');
+  // a ladder to 100 still counts
+  const t = newGame(12); addPlayer(t, 'a', 'Mo', now); setSetting(t, 'jokers', 0); start(t, now); now += T.intro + 1; advance(t, now);
+  t.players.a.pos = 77; t.players.a.jokers = ['pick']; roll(t, 'a', now, 'pick', 3); change(t, 'a', 'keep', now);
+  while (P(t).k === 'move') { now += 50; advance(t, now); }
+  ok(P(t).k === 'over', 'the ladder at 80 goes all the way to 100');
+  // left to the clock, a throw past 100 stays put rather than bounce onto a snake
+  const u = newGame(13); addPlayer(u, 'a', 'Mo', now); setSetting(u, 'jokers', 0); start(u, now); now += T.intro + 1; advance(u, now);
+  u.players.a.pos = 99; u.players.a.jokers = ['pick']; roll(u, 'a', now, 'pick', 3); // 99 -> 100 -> 99 -> 98, a snake
+  now += T.decide + 1; advance(u, now);
+  ok(P(u).k === 'note' && u.players.a.pos === 99, 'the clock picks staying put over the snake on 98');
 }
 // the table is full at 8
 { const s = newGame(3); for (let i = 0; i < 10; i++) addPlayer(s, 'p' + i, 'P' + i); ok(list(s).length === MAX_PLAYERS, '8 players at most'); }

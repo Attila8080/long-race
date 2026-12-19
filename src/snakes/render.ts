@@ -3,7 +3,7 @@
 // Drawn on a 1920x1080 stage scaled to fit any screen.
 
 import qrcode from 'qrcode-generator';
-import { State, list, current, Q, JOKERS, COLORS, walk, LADDERS, SNAKES, standings, T, TIMES, type Joker } from './engine';
+import { State, list, current, Q, JOKERS, COLORS, walk, LADDERS, SNAKES, standings, T, TIMES, SIZE, type Joker } from './engine';
 import { drawBoard, drawTokens, drawDie, cellXY, rr } from './board';
 import { art, drawCover } from './art';
 import { sfx, playMusic, JINGLES, hasAudio } from './audio';
@@ -83,7 +83,7 @@ export class Renderer {
   /** where the throw would land, ringed on the board while the player decides whether to change it */
   target(s: State, now: number) {
     const ph = s.phase, p = current(s); if (ph.k !== 'rolled' || !p) return;
-    const g = this.g, path = walk(p.pos, ph.total, s.settings.exact), end = path.length ? path[path.length - 1] : p.pos;
+    const g = this.g, path = walk(p.pos, ph.total), end = path.length ? path[path.length - 1] : p.pos;
     const c = cellXY(end, BX, BY, BS), pulse = 0.5 + 0.5 * Math.sin(now / 160);
     g.strokeStyle = LADDERS[end] ? C.green : SNAKES[end] ? C.red : C.gold; g.lineWidth = 6 + pulse * 4;
     g.beginPath(); g.arc(c.x, c.y, 40 + pulse * 6, 0, Math.PI * 2); g.stroke();
@@ -174,6 +174,7 @@ export class Renderer {
         const verb = ph.how === 'pick' ? 'chose' : 'threw';
         const base = `${p.name} ${verb} ${ph.dice.join(' + ')}${ph.dice.length > 1 ? ' = ' + ph.dice.reduce((a, b) => a + b, 0) : ''}`;
         const nudged = ph.changed === 'up' || ph.changed === 'down' ? `, nudged to ${ph.total}` : ph.changed === 'reroll' ? ' (thrown again)' : '';
+        if (ph.over) return base + nudged + `. Needs exactly ${SIZE - p.pos}: stay put, or count on and back?`;
         return base + nudged + (ph.canChange ? '. Change it with a joker?' : '');
       }
       case 'move': return ph.slide?.kind === 'ladder' && now - ph.started > ph.path.length * T.hop ? 'Up the ladder!' : ph.slide?.kind === 'snake' && now - ph.started > ph.path.length * T.hop ? 'Down the snake!' : ph.shielded && now - ph.started > ph.path.length * T.hop ? 'Shield up!' : 'Moving…';
