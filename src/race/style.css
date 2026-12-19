@@ -1,0 +1,64 @@
+/* The Long Race: midnight blue, ember gold, aurora teal for anything AI. */
+:root{--bg:#0E1A33;--panel:#1C2A4A;--gold:#F2B441;--snow:#F4F1EA;--dim:#a9b3c9;--ai:#2FD6C3;--line:rgba(242,180,65,.25)}
+body.phone.rphone{background:radial-gradient(120% 70% at 50% 0%,#22345c 0%,#0E1A33 60%,#091226 100%)}
+.rtitle{font:700 46px/1.02 Fredoka,Nunito,sans-serif!important;color:var(--gold)!important;text-shadow:0 3px 0 #7a4a1f,0 0 24px rgba(242,180,65,.3)}
+.rphone .card{background:rgba(28,42,74,.94);border-color:var(--line)}
+.rphone .big{background:var(--gold);color:#2a1a00;box-shadow:0 6px 0 #9a6a1a}
+.rphone .big.alt{background:var(--panel);color:var(--snow);box-shadow:0 6px 0 #070d1c;border:2px solid var(--line)}
+.rphone .big small{font-size:14px}
+.rbar{display:flex;align-items:center;gap:10px;background:rgba(14,26,51,.95);border:2px solid var(--c,#888);border-radius:18px;padding:8px 14px}
+.rbar b{font:600 22px Fredoka,sans-serif}.rbar span{color:var(--dim);font-size:15px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rbar em{font-style:normal;font:700 18px Fredoka,sans-serif;color:var(--gold)}
+.rdot{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--c);border:3px solid #fff;flex:none}
+.center{text-align:center}
+.rphone .prompt.huge{font:700 38px Fredoka,sans-serif;color:var(--gold);text-align:center}
+.rphone .prompt{text-align:center}
+.sub.lg{font-size:19px}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--snow)}
+.whose{text-align:center;font:700 25px Fredoka,sans-serif;color:var(--snow);border-bottom:4px solid var(--c);padding-bottom:6px;margin:4px 0}
+.mapwrap{display:flex;justify-content:center}
+canvas.rmap{width:100%;max-width:460px;aspect-ratio:16/9;display:block;border-radius:14px;border:1px solid var(--line)}
+.rollbtn{font-size:34px!important;padding:26px 16px!important}
+.jplay{display:flex;flex-direction:column;gap:10px}
+.hand{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.jk{display:flex;flex-direction:column;align-items:center;gap:2px;background:#24204a;border:2px solid #8E5BD9;border-radius:14px;padding:8px 10px;min-width:92px}
+.jk i{font-style:normal;font-size:26px}.jk b{font:700 13px Nunito,sans-serif;color:#e3d5f5}
+.jk.live{border-color:var(--gold);box-shadow:0 0 14px rgba(242,180,65,.45)}
+.ailine{text-align:center;color:var(--ai);font:700 16px Nunito,sans-serif;margin:6px 0}.ailine b{font-family:Fredoka,sans-serif}.ailine span{color:var(--dim)}
+.cities .clist{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.cities .clist span{background:rgba(242,180,65,.14);border:2px solid var(--gold);border-radius:12px;padding:6px 10px;font:700 18px Fredoka,sans-serif}
+.cities .clist span.done{border-color:#7ee08a;color:#7ee08a;background:rgba(126,224,138,.1)}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.tm{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:rgba(14,26,51,.9);border:3px solid var(--c);border-radius:14px;padding:8px 10px;color:var(--snow);min-height:58px}
+.tm b{font:700 19px Fredoka,sans-serif}.tm small{color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.tm.on{background:var(--c);box-shadow:0 0 16px var(--c)}.tm.on small{color:#fff}
+.tm[disabled]{opacity:.45}
+.pickn{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pickn button{min-height:86px;border-radius:16px;background:var(--panel);border:2px solid var(--line);font:700 36px Fredoka,sans-serif}
+.row2{display:flex;gap:10px}.row2 .big{flex:1;font-size:21px}
+.rphone .opt{font-size:22px;min-height:68px;background:#22345c;border-color:rgba(244,241,234,.25)}
+.rphone .opt i{flex:none;width:40px;height:40px;border-radius:50%;background:var(--gold);color:#2a1a00;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:22px}
+.rphone .opt .tag{color:var(--ai);font-size:15px}
+.q{font:700 23px Nunito,sans-serif;line-height:1.3;background:rgba(28,42,74,.94);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.note{text-align:center;background:rgba(28,42,74,.94);border:2px solid var(--gold);border-radius:20px;padding:12px}
+.note.good{border-color:#7ee08a}.note.bad{border-color:#ff8a9a}
+.note i{font-style:normal;font-size:54px;display:block}.note p{font:700 22px Fredoka,sans-serif;margin:4px 0}.note small{color:var(--dim);font-size:16px}
+.die{display:inline-flex;align-items:center;justify-content:center;width:84px;height:84px;border-radius:18px;background:var(--snow);color:#0E1A33;font:700 52px Fredoka,sans-serif;border:4px solid var(--gold)}
+.tapbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:52vh;border-radius:30px;background:radial-gradient(circle,#ffd56a,#F2B441 60%,#b8801c);color:#2a1a00;font:700 64px Fredoka,sans-serif;border:none;box-shadow:0 10px 0 #7a5010;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tapbtn:active{transform:translateY(6px);box-shadow:0 4px 0 #7a5010}
+.tapbtn b{font-size:40px;margin-top:8px}
+.dad{display:flex;align-items:center;gap:10px}
+.dad canvas.face{width:96px;height:128px;image-rendering:pixelated;flex:none}
+.dad .emoji{font-size:64px}
+.dad .bubble{position:relative;background:#fff;color:#1a1a1a;border-radius:18px;padding:10px 14px;font:700 18px Nunito,sans-serif;flex:1}
+.dad .bubble small{display:block;color:#777;font-size:13px}
+.dad .bubble:before{content:'';position:absolute;left:-12px;top:50%;margin-top:-8px;border:8px solid transparent;border-right:12px solid #fff;border-left:0}
+.rphone .seg.wrap{flex-wrap:wrap}.rphone .seg.wrap button{flex:1 1 30%}
+[data-until].low{color:#ff8a8a}
+/* the TV lobby's buttons sit under the team tiles */
+#hostui .lobbyctl.race{left:34.4vw;top:74.6vh;bottom:auto;transform:none;width:63.2vw;max-width:63.2vw;justify-content:flex-start;gap:.6vh .8vw;background:rgba(14,26,51,.9);border:2px solid rgba(242,180,65,.4);border-radius:22px;padding:1vh 1vw;box-sizing:border-box}
+#hostui .lobbyctl.race .seg{display:flex;align-items:center;gap:.35vw;flex-wrap:wrap;flex:1 1 46%}
+#hostui .lobbyctl.race .seg span{color:#a9b3c9;font:700 clamp(11px,.85vw,18px) Nunito,sans-serif;min-width:7.5em;text-align:right;margin-right:.2vw}
+#hostui .lobbyctl.race .seg span.sm{min-width:0;margin-left:.6vw}
+#hostui .lobbyctl.race .tvbtn{font-size:clamp(11px,.85vw,18px);padding:.35em .8em}
+#hostui .lobbyctl.race .tvbtn.go{font-size:clamp(16px,1.4vw,30px);margin-left:auto}
