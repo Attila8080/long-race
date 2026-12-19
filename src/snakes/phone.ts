@@ -5,7 +5,7 @@
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone, HostApi } from './host';
 import { esc } from './host';
-import { State, Player, list, current, Q, JOKERS, COLORS, COLOR_NAMES, MAX_PLAYERS, TIMES, SKILLS, walk, LADDERS, SNAKES, squareKind, standings, MAX_HAND, type Joker } from './engine';
+import { State, Player, list, current, Q, JOKERS, COLORS, COLOR_NAMES, MAX_PLAYERS, TIMES, SKILLS, walk, LADDERS, SNAKES, squareKind, standings, MAX_HAND, SIZE, type Joker, type Change } from './engine';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { unlock, sfx, voice, preload, hasAudio } from './audio';
@@ -113,7 +113,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     sounds();
-    const v = screen(), dc = s && s.phase.k !== 'lobby' && joined ? dadCard() : '';
+    const v = withEnd(screen()), dc = s && s.phase.k !== 'lobby' && joined ? dadCard() : '';
     const k = v.key + '|' + (dc ? s!.dad!.n : '');
     if (!force && k === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
@@ -193,11 +193,11 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           <div class="card center"><div class="bigtok" style="--c:${COLORS[p.color]}">${esc(p.name.slice(0, 1).toUpperCase())}</div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} counter</p>
           <button class="big alt toggle" data-a="color">Change colour</button></div>
           <div class="card rules"><b>How it works</b>
-          <p>Take turns to throw the die on your phone. Ladders take you up, snakes bring you down. A 6 gives you another go. First to square 100 wins${s.settings.exact ? ' (you need the exact number, or you bounce back)' : ''}.</p>
+          <p>Take turns to throw the die on your phone. Ladders take you up, snakes bring you down. A 6 gives you another go. First to square 100 wins, but you need the exact number (or a ladder) to get there. Throw too many and you choose: stay where you are, or count forward to 100 and back.</p>
           <p><b>?</b> squares ask everyone a question: whoever landed there goes forward 3 if right, back 3 if wrong. Everyone else who gets it right earns a 🧠 brain. 3 brains buy a joker.</p>
           <p><b>★</b> squares give you a joker. <b>!</b> squares are one of Dad's surprises.</p>
           <p>Jokers: ${(Object.keys(JOKERS) as Joker[]).map(j => `${JOKERS[j].icon} ${JOKERS[j].name}`).join(', ')}.</p></div>
-          ${host ? '' : '<button class="big" data-a="start">Start the game</button>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} players. Anyone can start.</p>`,
+          ${host ? '' : '<button class="big" data-a="start">Start the game</button>'}${menuLink()}<p class="foot">${list(s).length} of ${MAX_PLAYERS} players. Anyone can start.</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Get ready!</div><p class="sub lg">${s.order[0] === rid ? "You're first." : `${esc(s.players[s.order[0]]?.name || '')} goes first.`} Find your counter on the board.</p><!--DAD-->${board}` };
       case 'turn': {
@@ -219,12 +219,16 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         const what = `${ph.how === 'pick' ? 'chose' : 'threw'} <b>${ph.dice.join(' + ')}</b>${ph.dice.length > 1 ? ` = <b>${ph.dice.reduce((a, b) => a + b, 0)}</b>` : ''}${ph.changed === 'up' || ph.changed === 'down' ? `, nudged to <b>${ph.total}</b>` : ''}`;
         if (!mine || !cur) return { key: 'rolled-other' + s.v, body: bar(p) + `<p class="whose" style="--c:${COLORS[cur?.color || 0]}">${esc(cur?.name || '')} ${what}</p><!--DAD-->${board}${hand(p, false)}` };
         if (!ph.canChange) return { key: 'rolled-me' + ph.total + ph.changed, body: bar(p) + `<div class="prompt huge">${dieFace(ph.total)}</div><p class="sub lg">You ${what}: ${hintFor(p.pos, ph.total, true)}</p>${board}` };
-        const has = (j: Joker) => p.jokers.includes(j);
-        return { key: 'change' + ph.total + ph.changed + ph.at + p.jokers.join(), body: bar(p) + `<div class="prompt huge">${dieFace(ph.total)}</div><p class="sub lg">You ${what}: ${hintFor(p.pos, ph.total, true)}</p>
-          <button class="big" data-a="keep">Keep ${ph.total}</button>
+        const has = (j: Joker) => p.jokers.includes(j), need = SIZE - p.pos;
+        const main = ph.over
+          ? `<p class="sub lg">You need exactly <b>${need}</b> to reach 100. Your choice:</p>
+             <div class="row2"><button class="big" data-a="stay">✋ Stay on ${p.pos}<small>Wait for a ${need}</small></button><button class="big alt" data-a="bounce">↩️ Count on and back<small>${hintFor(p.pos, ph.total)}</small></button></div>`
+          : `<button class="big" data-a="keep">Keep ${ph.total}</button>`;
+        return { key: 'change' + ph.total + ph.changed + ph.at + p.jokers.join(), body: bar(p) + `<div class="prompt huge">${dieFace(ph.total)}</div><p class="sub lg">You ${what}${ph.over ? '' : ': ' + hintFor(p.pos, ph.total, true)}</p>
+          ${main}
           ${has('nudge') ? `<div class="row2"><button class="big alt" data-a="down" ${ph.total <= 1 ? 'disabled' : ''}>± Make it ${ph.total - 1}<small>${ph.total > 1 ? hintFor(p.pos, ph.total - 1) : ''}</small></button><button class="big alt" data-a="up">± Make it ${ph.total + 1}<small>${hintFor(p.pos, ph.total + 1)}</small></button></div>` : ''}
           ${has('reroll') ? '<button class="big alt" data-a="reroll">🔁 Throw again<small>You must take the new throw</small></button>' : ''}
-          <p class="sub"><span data-until="${ph.until}" data-fmt="{s}s, then it keeps ${ph.total}"></span></p>${board}` };
+          <p class="sub"><span data-until="${ph.until}" data-fmt="${ph.over ? '{s}s, then it picks the better one for you' : '{s}s, then it keeps ' + ph.total}"></span></p>${board}` };
       }
       case 'move': return { key: 'move' + ph.started, body: bar(p) + `<p class="whose" style="--c:${COLORS[cur?.color || 0]}">${mine ? 'You' : esc(cur?.name || '')}: ${ph.from || 'start'} → ${ph.path[ph.path.length - 1] || ph.from}${ph.slide ? (ph.slide.kind === 'ladder' ? ` 🪜 up to ${ph.slide.to}` : ` 🐍 down to ${ph.slide.to}`) : ph.shielded ? ' 🛡️ shield!' : ''}</p><!--DAD-->${board}` };
       case 'note': return { key: 'note' + ph.until, body: bar(p) + `<div class="note"><i>${ph.icon}</i><p>${esc(ph.text)}</p></div><!--DAD-->${board}${hand(p, false)}` };
@@ -244,10 +248,19 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         const won = ph.winner === rid, place = standings(s).findIndex(x => x.rid === rid) + 1;
         return { key: 'over' + ph.winner, body: bar(p) + `<div class="prompt huge">${won ? '🏆 You won!' : `${esc(s.players[ph.winner]?.name || '')} won`}</div>
           ${won ? '' : `<p class="sub lg">You came ${ordinal(place)}, on square ${p.pos}</p>`}<p class="sub">${p.ladders} ladders · ${p.snakes} snakes · ${p.right} right answers</p><!--DAD-->${board}
-          <button class="big" data-a="again">Play again</button>` };
+          <button class="big" data-a="again">Play again</button>${menuLink()}` };
       }
     }
   }
+  /** the hosting phone can end the game part way through, after an "are you sure?" */
+  let ending = false;
+  function withEnd(v: { key: string; body: string }) {
+    if (!host || !s || !joined || s.phase.k === 'lobby' || s.phase.k === 'over') { ending = false; return v; }
+    if (ending) return { key: 'ending', body: `<div class="card center"><p class="prompt">End this game?</p><p class="sub">Everyone goes back to the lobby, and this game can't be picked up again.</p>
+      <div class="row2"><button class="big alt" data-a="endno">Keep playing</button><button class="big" data-a="endyes">Yes, end it</button></div></div>` };
+    return { key: v.key, body: v.body + '<p class="foot"><button data-a="end">End game</button></p>' };
+  }
+  function menuLink() { const r = new URLSearchParams(location.search).get('relay'); return `<a class="big alt othergame" href="../${r ? '?relay=' + encodeURIComponent(r) : ''}">Main menu<small>All the games</small></a>`; }
   const key = (st: State) => st.turn.pid + ':' + (st.phase as any).until;
 
   function hostKey() { const h = host!; return JSON.stringify(h.s.settings) + list(h.s).filter(x => x.bot).map(x => x.skill).join() + list(h.s).length + h.code; }
@@ -263,7 +276,6 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
       <label class="fld">Time for questions</label>${seg('h-time', TIMES.map((t, i) => ({ name: t.name, small: t.s + ' seconds', v: i })), st.time)}
       <label class="fld">Jokers to start with</label>${seg('h-jokers', [0, 1, 2].map(v => ({ name: String(v), v })), st.jokers)}
-      <label class="fld">Finish</label>${seg('h-exact', [{ name: 'Any throw', v: false }, { name: 'Exact', small: 'or bounce back', v: true }], st.exact)}
       <label class="fld">Computer players</label>
       <div class="seg"><button data-a="h-nobot" ${bots.length ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots.length}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
       ${bots.length ? `<p class="hint">Tap a computer to change how good it is at questions.</p><div class="seg wrap">${bots.map(b => `<button data-a="h-botskill" data-v="${esc(b.rid)}">${esc(b.name)}<small>${SKILLS[b.skill].name}</small></button>`).join('')}</div>` : ''}
@@ -279,10 +291,12 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     switch (b.dataset.a) {
       case 'h-time': host?.act('time', +b.dataset.v!); return;
       case 'h-jokers': host?.act('jokers', +b.dataset.v!); return;
-      case 'h-exact': host?.act('exact', b.dataset.v === 'true'); return;
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-botskill': host?.act('botskill', b.dataset.v); return;
+      case 'end': ending = true; render(true); return;
+      case 'endno': ending = false; render(true); return;
+      case 'endyes': ending = false; host?.act('end'); render(true); return;
       case 'join': {
         name = ((document.getElementById('name') as HTMLInputElement | null)?.value || name).trim().slice(0, 16);
         if (!name) { error = 'Type your name first'; render(true); return; }
@@ -303,7 +317,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'jcancel': jmode = ''; render(true); return;
       case 'picked': if (s) sentTurn = key(s); jmode = ''; send({ t: 'roll', j: 'pick', n }); render(true); return;
       case 'swapto': if (s) sentTurn = key(s); jmode = ''; send({ t: 'swap', to: b.dataset.r || '' }); render(true); return;
-      case 'keep': case 'up': case 'down': case 'reroll': sfx('tap'); send({ t: 'change', c: b.dataset.a }); break;
+      case 'keep': case 'up': case 'down': case 'reroll': case 'stay': case 'bounce': sfx('tap'); send({ t: 'change', c: b.dataset.a as Change }); break;
       case 'ans': if (s && s.phase.k === 'quiz') { answered = s.phase.n; sfx('tap'); send({ t: 'ans', n: s.phase.n, v: n }); render(true); } return;
       default: return;
     }
@@ -314,7 +328,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   /** what a throw of n from pos would do, in a few words */
   function hintFor(pos: number, n: number, long = false): string {
     if (!s) return '';
-    const path = walk(pos, n, s.settings.exact), end = path.length ? path[path.length - 1] : pos;
+    const path = walk(pos, n), end = path.length ? path[path.length - 1] : pos;
     if (end >= 100) return long ? 'That wins it! 🏆' : '🏆 win!';
     if (LADDERS[end]) return long ? `a ladder up to ${LADDERS[end]}! 🪜` : `🪜 to ${LADDERS[end]}`;
     if (SNAKES[end]) return long ? `a snake down to ${SNAKES[end]}! 🐍${me()?.jokers.includes('shield') ? ' (your shield will save you)' : ''}` : `🐍 to ${SNAKES[end]}`;

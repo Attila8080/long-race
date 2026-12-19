@@ -64,8 +64,10 @@ try {
       } else if (roll) { await roll.click(); }
     }
     if (st.k === 'rolled' && st.can && ph) {
-      const btn = i === 0 ? (await ph.$('[data-a=up]')) || (await ph.$('[data-a=reroll]')) || (await ph.$('[data-a=keep]')) : await ph.$('[data-a=keep]');
-      if (btn) { const a = await btn.getAttribute('data-a'); if (a !== 'keep') { used.add(a); await shot('change', () => ph.screenshot({ path: SHOTS + '/s-4-phone-change.png' })); await shot('tv-change', () => tv.screenshot({ path: SHOTS + '/s-4-tv-rolled.png' })); } await btn.click().catch(() => {}); }
+      const over = await ph.$('[data-a=stay]');
+      if (over) await shot('over', async () => { used.add('over'); await ph.screenshot({ path: SHOTS + '/s-4-phone-overshoot.png' }); await tv.screenshot({ path: SHOTS + '/s-4-tv-overshoot.png' }); });
+      const btn = over ? await ph.$(i === 1 ? '[data-a=bounce]' : '[data-a=stay]') : i === 0 ? (await ph.$('[data-a=up]')) || (await ph.$('[data-a=reroll]')) || (await ph.$('[data-a=keep]')) : await ph.$('[data-a=keep]');
+      if (btn) { const a = await btn.getAttribute('data-a'); if (a === 'up' || a === 'down' || a === 'reroll') { used.add(a); await shot('change', () => ph.screenshot({ path: SHOTS + '/s-4-phone-change.png' })); await shot('tv-change', () => tv.screenshot({ path: SHOTS + '/s-4-tv-rolled.png' })); } await btn.click().catch(() => {}); }
     }
     if (st.k === 'move' && st.slide) await shot('slide-' + st.slide, async () => { await tv.waitForTimeout(Math.round(1500 / SPEED)); await tv.screenshot({ path: SHOTS + `/s-5-tv-${st.slide}.png` }); });
     if (st.k === 'quiz' && !seen.has('q' + st.n)) {
@@ -88,9 +90,21 @@ try {
   check(seen.has('dad'), "Dad's head came up");
   await tv.waitForTimeout(700);
   await tv.screenshot({ path: SHOTS + '/s-9-over.png' }); await phones[0].screenshot({ path: SHOTS + '/s-9-phone-over.png' });
+  check(!!(await tv.$('[data-a=game][data-v="../"]')) && !!(await phones[0].$('a.othergame[href^="../"]')), 'Main menu offered on the TV and phones after the game');
   await phones[2].click('[data-a=again]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 4000 });
   check(true, 'play again goes back to the lobby');
+  // end a game part way through, from the TV, after an "are you sure?"
+  await phones[0].click('[data-a=start]');
+  await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 4000 });
+  await tv.click('[data-a=end]'); await tv.waitForSelector('[data-a=endyes]');
+  await tv.screenshot({ path: SHOTS + '/s-12-tv-end.png' });
+  await tv.click('[data-a=endno]'); await tv.waitForTimeout(300);
+  check((await tv.evaluate(() => window.__k.s.phase.k)) !== 'lobby', 'Keep playing carries on');
+  await tv.click('[data-a=end]'); await tv.click('[data-a=endyes]');
+  await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 4000 });
+  check(true, 'Yes, end it goes back to the lobby');
+  check(!!(await tv.$('[data-a=game][data-v="../"]')), 'the TV lobby has a Main menu button');
   // a phone hosts with no TV, and a TV shows that phone's game
   const hctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const hp = await hctx.newPage(); hp.on('pageerror', e => errors.push('host phone: ' + e.message));
@@ -111,6 +125,11 @@ try {
   check(rolls === 3, 'the host phone threw the die three times');
   const wp = await w.evaluate(() => Object.values(window.__k.s.players).map(p => p.pos));
   check(wp.some(x => x > 0), 'the watching TV follows the counters: ' + wp.join(', '));
+  await hp.click('[data-a=end]'); await hp.waitForSelector('[data-a=endyes]');
+  await hp.screenshot({ path: SHOTS + '/s-12-phone-end.png' });
+  await hp.click('[data-a=endyes]');
+  await w.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 4000 });
+  check(true, 'the host phone ended its game after asking');
   await w.screenshot({ path: SHOTS + '/s-11-watch.png' }); await hp.screenshot({ path: SHOTS + '/s-11-phonehost-game.png' });
 } catch (e) { console.log('FAIL', e.message); fails++; }
 for (const e of errors) { console.log('page error:', e); fails++; }
