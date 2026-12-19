@@ -4,10 +4,12 @@
 // Players sit among the 1,000 as big coloured dots. Drawn on a 1920x1080 stage scaled to fit any screen.
 
 import qrcode from 'qrcode-generator';
-import { State, list, inPlay, standings, COLORS, SEATS, SAVE_FROM, STAGES, stageOf, timeFor, T } from './engine';
+import { State, list, inPlay, standings, COLORS, SEATS, SAVE_FROM, SUDDEN_FROM, STAGES, stageOf, timeFor, T } from './engine';
 import { inputFor, type Puzzle } from './check';
 import { art, drawCover } from './art';
-import { sfx, say } from './audio';
+import { sfx, say, bed } from './audio';
+/** the drum roll before the seats light up (ms) */
+const REVEAL_ROLL = 1100;
 import type { Board } from './board';
 
 const W = 1920, H = 1080;
@@ -44,7 +46,7 @@ export class Renderer {
   house: HTMLCanvasElement | null = null; houseArt = false;
   stage: HTMLCanvasElement | null = null; stageArt = false;
   qr: { text: string; c: HTMLCanvasElement } | null = null;
-  heard = ''; lastTick = -1; litStart = 0; toastText = ''; toastUntil = 0;
+  heard = ''; lastTick = -1; litStart = 0; answered = 0; twinkled = -1; pending: any[] = []; inPlayBefore = 0; lastStanding = 0; lastName = ''; toastText = ''; toastUntil = 0;
   confetti: { x: number; y: number; vx: number; vy: number; c: string; r: number }[] = [];
   last = performance.now();
 
@@ -75,29 +77,57 @@ export class Renderer {
     else if (ph === 'reveal') this.reveal(s, now, t);
     else this.over(v, dt);
     if (v.netError) { g.fillStyle = 'rgba(90,18,32,.9)'; rr(g, 660, 14, 600, 46, 23); g.fill(); g.fillStyle = '#fff'; g.font = `700 24px ${TEXT}`; g.fillText(v.netError, 960, 45); }
+    if (this.lastStanding && t > this.lastStanding && t < this.lastStanding + 5000 && ph !== 'lobby') {
+      g.fillStyle = 'rgba(18,5,9,.92)'; rr(g, 560, 440, 800, 170, 30); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 4; rr(g, 560, 440, 800, 170, 30); g.stroke();
+      g.fillStyle = C.gold; g.font = `700 56px ${DISP}`; g.fillText('Last one standing!', 960, 515);
+      g.fillStyle = C.cream; g.font = `700 36px ${TEXT}`; fit(g, `${this.lastName} plays on alone`, 960, 572, 740);
+    }
     if (t < this.toastUntil) { g.fillStyle = C.panel; rr(g, 560, 960, 800, 70, 35); g.fill(); g.fillStyle = C.cream; g.font = `700 30px ${TEXT}`; g.fillText(this.toastText, 960, 1006); }
   }
 
   sounds(s: State, now: number) {
     const ph = s.phase, r = s.cur, key = ph.k + (r ? r.n : '') + s.step;
     if (key !== this.heard) {
-      this.heard = key;
-      if (ph.k === 'intro') { sfx('start'); say('Welcome to 1000 to 1. Every question has been put to a thousand people. Who will be the one?'); }
-      if (ph.k === 'decide') { const rung = s.ladder[s.step]; if (rung === SAVE_FROM) say('From now on, one wrong answer ends your game. Save your score, or play on?'); else say(`Next: only ${rung} in a thousand. Save or play on?`); }
+      this.heard = key; this.answered = 0; this.twinkled = -1;
+      for (const id of this.pending) clearTimeout(id); this.pending = [];
+      const later = (ms: number, f: () => void) => { this.pending.push(setTimeout(f, ms)); };
+      const level = (rung: number) => (rung <= 10 ? 2 : stageOf(rung)), rungNow = s.step >= 0 ? s.ladder[Math.min(s.step, s.ladder.length - 1)] : 900;
+      bed(ph.k === 'lobby' ? 'murmur' : ph.k === 'decide' ? 'heart' : ph.k === 'ask' && r ? 'think' : null, level(rungNow), ph.k === 'decide' || ph.k === 'reveal');
+      // last one standing: the moment only one player is left, once the show is into the last ten rungs
+      const still = inPlay(s).length;
+      if (still === 1 && this.inPlayBefore > 1 && list(s).length > 1 && ph.k !== 'over' && rungNow <= SUDDEN_FROM) // only counts in the last ten { later(ph.k === 'reveal' ? REVEAL_ROLL + 3200 : 0, () => sfx('last')); this.lastStanding = performance.now() + (ph.k === 'reveal' ? REVEAL_ROLL + 3200 : 0); this.lastName = inPlay(s)[0].name; }
+      this.inPlayBefore = ph.k === 'lobby' ? 0 : still;
+      if (ph.k === 'intro') { sfx('curtain'); later(600, () => sfx('start')); later(3200, () => say('Welcome to 1000 to 1. Every question has been put to a thousand people. Who will be the one?')); }
+      if (ph.k === 'decide') { const rung = s.ladder[s.step]; if (rung === SAVE_FROM || rung <= SUDDEN_FROM) sfx('threshold', rung); else sfx('decide'); if (rung === SUDDEN_FROM) say('From here, you only have one life. One wrong answer and you are out. Are you sure you don\'t want to save?'); else if (rung === SAVE_FROM) say('From now on, you can save your score before every puzzle. Save, or play on?'); else say(`Next: only ${rung} in a thousand. Save or play on?`); }
       if (ph.k === 'ask' && r) {
         const newStage = s.step === 0 || stageOf(s.ladder[s.step - 1]) !== stageOf(r.rung);
         sfx(newStage ? 'stage' : 'ask'); if (r.rung === 1) sfx('final');
         say(`Only ${r.rung} in a thousand. ${spoken(r.puzzle)}`);
       }
       if (ph.k === 'reveal' && r) {
-        this.litStart = performance.now();
-        const res = Object.values(r.results);
-        if (res.includes('right')) sfx('right'); if (res.includes('wrong') || res.includes('none')) setTimeout(() => sfx('gasp'), 900);
-        say(`The answer: ${r.puzzle.a}.`);
+        // a drum roll, a cymbal, the seats light up one by one, then the room reacts
+        this.litStart = performance.now() + REVEAL_ROLL;
+        sfx('drumroll'); later(REVEAL_ROLL, () => sfx('reveal'));
+        const res = Object.entries(r.results), players = res.filter(([, v]) => v === 'right' || v === 'wrong' || v === 'none' || v === 'pass');
+        const rights = res.filter(([, v]) => v === 'right').length, wrongs = res.filter(([, v]) => v === 'wrong' || v === 'none').length;
+        const outs = res.filter(([id, v]) => (v === 'wrong' || v === 'none') && s.players[id]?.status === 'out').length;
+        later(REVEAL_ROLL + 2300, () => {
+          if (rights) { sfx('right'); sfx('cheer', players.length ? rights / players.length : 1); if ((r.k ?? r.rung) <= 30) sfx('ooh'); }
+          if (outs) setTimeout(() => sfx('out'), rights ? 700 : 0);
+          else if (wrongs) setTimeout(() => sfx(rights ? 'gasp' : 'aww'), rights ? 900 : 0);
+        });
+        later(REVEAL_ROLL + 400, () => say(`The answer: ${r.puzzle.a}.`));
       }
       if (ph.k === 'over') { sfx('applause'); this.burst(); }
     }
-    if (ph.k === 'ask' && r) { const left = Math.ceil((r.ends - now) / 1000); if (left <= 5 && left >= 1 && left !== this.lastTick) { this.lastTick = left; sfx('tick'); } }
+    if (ph.k === 'ask' && r) {
+      const left = Math.ceil((r.ends - now) / 1000); if (left <= 5 && left >= 1 && left !== this.lastTick) { this.lastTick = left; sfx('tick'); }
+      const n = Object.keys(r.answers).length; if (n > this.answered) { const passed = Object.values(r.answers).some(a => a.pass) && n === this.answered + 1 && Object.values(r.answers)[n - 1]?.pass; sfx(passed ? 'pass' : 'lock'); this.answered = n; }
+    }
+    if (ph.k === 'reveal' && r) { // the seats twinkle as they light
+      const f = (performance.now() - this.litStart) / 2200;
+      if (f >= 0 && f <= 1) { const step = Math.floor(f * 16); if (step !== this.twinkled) { this.twinkled = step; sfx('twinkle', f); } }
+    }
   }
 
   // ---------- the theatre, drawn once (or Leonardo's pictures) ----------
@@ -117,11 +147,23 @@ export class Renderer {
     g.fillStyle = ch; g.beginPath(); g.arc(960, 70, 150, 0, 7); g.fill();
     for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; g.fillStyle = 'rgba(255,236,190,.9)'; g.beginPath(); g.arc(960 + Math.cos(a) * 46, 80 + Math.sin(a) * 14, 3, 0, 7); g.fill(); }
     // boxes on each side
+    // theatre boxes on each side: an arched opening, curtains drawn back, a gilded rail with people behind it
     for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
-      const x = 960 + side * (760 + k * 40) - 70, y = 200 + k * 190;
-      g.fillStyle = '#2a0609'; rr(g, x, y, 140, 150, 70); g.fill();
-      g.fillStyle = C.velvet; g.fillRect(x + 8, y + 40, 124, 110);
-      g.strokeStyle = C.gold; g.lineWidth = 5; rr(g, x, y, 140, 150, 70); g.stroke();
+      const x = 960 + side * (760 + k * 40) - 70, y = 200 + k * 190, w = 140, h = 150;
+      g.fillStyle = '#12030a'; rr(g, x, y, w, h, 70); g.fill(); // the dark inside
+      // two or three people sitting in the box
+      for (let q = 0; q < 3; q++) { if ((k + q + (side > 0 ? 1 : 0)) % 4 === 3) continue; const px = x + 34 + q * 36;
+        g.fillStyle = 'rgba(120,40,50,.9)'; g.beginPath(); g.arc(px, y + 92, 11, 0, 7); g.fill(); g.beginPath(); g.ellipse(px, y + 116, 16, 12, 0, Math.PI, 0); g.fill(); }
+      // curtains swagged to each side
+      g.fillStyle = C.velvet;
+      g.beginPath(); g.moveTo(x + 6, y + 40); g.quadraticCurveTo(x + 50, y + 34, x + 64, y + 22); g.quadraticCurveTo(x + 30, y + 70, x + 22, y + h - 8); g.lineTo(x + 6, y + h - 8); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x + w - 6, y + 40); g.quadraticCurveTo(x + w - 50, y + 34, x + w - 64, y + 22); g.quadraticCurveTo(x + w - 30, y + 70, x + w - 22, y + h - 8); g.lineTo(x + w - 6, y + h - 8); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(232,181,74,.8)'; g.beginPath(); g.arc(x + 22, y + 74, 4, 0, 7); g.arc(x + w - 22, y + 74, 4, 0, 7); g.fill(); // tie-backs
+      // the gilded front rail with little balusters
+      g.fillStyle = '#3a0d14'; g.fillRect(x + 4, y + h - 34, w - 8, 30);
+      g.strokeStyle = C.gold2; g.lineWidth = 2; for (let q = 0; q < 9; q++) { const bx = x + 14 + q * 14; g.beginPath(); g.moveTo(bx, y + h - 30); g.lineTo(bx, y + h - 8); g.stroke(); }
+      g.fillStyle = C.gold; g.fillRect(x + 2, y + h - 38, w - 4, 6);
+      g.strokeStyle = C.gold; g.lineWidth = 5; rr(g, x, y, w, h, 70); g.stroke();
     }
     // balcony fronts (gilded curves) under each circle
     const front = (y: number, w: number, sag: number) => {
@@ -173,7 +215,8 @@ export class Renderer {
     const logo = art('T5_logo');
     if (logo) { const h = 230, w = h * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, 960 - w / 2, 20, w, h); }
     else title(g, 960, 150, 150);
-    g.fillStyle = C.cream; g.font = `italic 600 36px ${DISP}`; g.fillText('Every puzzle has been put to 1,000 people. How many got it right?', 960, 222);
+    g.fillStyle = 'rgba(18,5,9,.82)'; rr(g, 400, 182, 1120, 56, 28); g.fill();
+    g.fillStyle = C.cream; g.font = `italic 600 34px ${DISP}`; g.fillText('Every puzzle has been put to 1,000 people. How many got it right?', 960, 221);
     // join box
     const bx = 70, by = 300;
     g.fillStyle = C.panel; rr(g, bx, by, 420, 560, 28); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 3; rr(g, bx, by, 420, 560, 28); g.stroke();
@@ -221,16 +264,25 @@ export class Renderer {
     g.drawImage(this.stageLayer(), 0, 0); this.ladder(s, s.ladder[s.step]);
     const rung = s.ladder[s.step];
     g.fillStyle = C.panel; rr(g, 420, 170, 1400, 680, 34); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 4; rr(g, 420, 170, 1400, 680, 34); g.stroke();
-    g.fillStyle = C.gold; g.font = `700 84px ${DISP}`; g.fillText('Save or play on?', 1120, 290);
-    g.fillStyle = C.cream; g.font = `600 36px ${TEXT}`;
-    g.fillText(rung === SAVE_FROM ? 'From here, one wrong answer ends your game and halves your score.' : `Next: only ${rung} in 1,000, worth about ${plural(s.worth[s.step] ?? 1, 'point')}.`, 1120, 360);
+    const sudden = rung === SUDDEN_FROM;
+    if (sudden) { // the big warning: lives are gone from here
+      g.fillStyle = 'rgba(160,20,40,.35)'; rr(g, 440, 186, 1360, 200, 26); g.fill();
+      g.fillStyle = '#ff5a6e'; g.font = `700 64px ${DISP}`; g.fillText('Only ONE life from here', 1120, 262);
+      g.fillStyle = C.cream; g.font = `700 34px ${TEXT}`; g.fillText('One wrong answer and you\u2019re out, with your score halved.', 1120, 316);
+      g.fillStyle = C.gold; g.font = `italic 700 34px ${DISP}`; g.fillText('Are you sure you don\u2019t want to save?', 1120, 366);
+    } else {
+      g.fillStyle = C.gold; g.font = `700 84px ${DISP}`; g.fillText('Save or play on?', 1120, 290);
+      g.fillStyle = C.cream; g.font = `600 36px ${TEXT}`;
+      g.fillText(rung === SAVE_FROM ? 'From now on you can bank your score before every puzzle.' : `Next: only ${rung} in 1,000, worth about ${plural(s.worth[s.step] ?? 1, 'point')}.`, 1120, 360);
+    }
     const ps = inPlay(s);
     ps.forEach((p, i) => {
       const col = i % 2, row = Math.floor(i / 2), x = 560 + col * 640, y = 450 + row * 90;
       dot(g, x, y - 12, 22, COLORS[p.color]);
-      g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `700 36px ${TEXT}`; fit(g, p.name, x + 40, y, 300);
-      g.fillStyle = C.gold; g.fillText(p.score + ' pts', x + 350, y);
-      g.fillStyle = ph.choice[p.rid] ? C.teal : C.dim; g.font = `600 26px ${TEXT}`; g.fillText(ph.choice[p.rid] ? 'decided ✓' : 'thinking…', x + 470, y);
+      g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `700 34px ${TEXT}`; fit(g, p.name, x + 40, y, 230);
+      g.fillStyle = C.gold; g.font = `700 28px ${TEXT}`; g.fillText(plural(p.score, 'pt'), x + 285, y);
+      g.fillStyle = '#ff5a6e'; g.font = `600 24px ${TEXT}`; g.fillText('\u2665'.repeat(Math.max(0, p.lives)), x + 285, y + 30);
+      g.fillStyle = ph.choice[p.rid] ? C.teal : C.dim; g.font = `600 26px ${TEXT}`; g.fillText(ph.choice[p.rid] ? 'decided ✓' : 'thinking…', x + 430, y);
       g.textAlign = 'center';
     });
     timer(g, 420, 870, 1400, Math.max(0, (ph.until - now) / T.decide));
@@ -264,8 +316,8 @@ export class Renderer {
       g.fillStyle = C.dim; g.font = `italic 600 32px ${TEXT}`;
       g.fillText(how === 'number' ? 'Type a number on your phone' : how === 'tiles' ? 'Tap the letters on your phone' : 'Type your answer on your phone', 1120, top + 600);
     }
-    timer(g, 400, 920, 1440, Math.max(0, (r.ends - now) / timeFor(s, r.rung)));
-    this.chips(s, rid => (r.answers[rid] ? (r.answers[rid].pass ? 'pass' : 'in') : ''), 990);
+    timer(g, 400, 912, 1440, Math.max(0, (r.ends - now) / timeFor(s, r.rung)));
+    this.chips(s, rid => (r.answers[rid] ? (r.answers[rid].pass ? 'pass' : 'in') : ''), 1004, false, 1120, 1440);
   }
 
   reveal(s: State, now: number, t: number) {
@@ -278,11 +330,11 @@ export class Renderer {
     g.fillStyle = C.cream; g.font = `600 26px ${TEXT}`; wrap(g, r.puzzle.explain, 960, 124, 1340, 30, 2);
     // results row
     const ps = list(s), n = Math.min(SEATS, r.k ?? r.rung);
-    const lit = Math.min(n, Math.floor(n * Math.min(1, (t - this.litStart) / 2200)));
-    g.fillStyle = 'rgba(18,5,9,.88)'; rr(g, 410, 900, 1100, 60, 30); g.fill();
+    const lit = Math.max(0, Math.min(n, Math.floor(n * Math.min(1, (t - this.litStart) / 2200))));
+    g.fillStyle = 'rgba(18,5,9,.88)'; rr(g, 410, 868, 1100, 60, 30); g.fill();
     g.fillStyle = C.gold; g.font = `700 34px ${DISP}`;
-    fit(g, `Tonight ${lit.toLocaleString('en-GB')} in 1,000 got it right` + (lit === n && r.pts ? ` · worth ${plural(r.pts, 'point')}` : ''), 960, 942, 1060);
-    this.chips(s, rid => r.results[rid] || '', 1030, true);
+    fit(g, t < this.litStart ? 'How many got it right tonight…?' : `Tonight ${lit.toLocaleString('en-GB')} in 1,000 got it right` + (lit === n && r.pts ? ` · worth ${plural(r.pts, 'point')}` : ''), 960, 910, 1060);
+    this.chips(s, rid => r.results[rid] || '', 1004, true);
     void ps; void now;
   }
 
@@ -321,7 +373,7 @@ export class Renderer {
   seats(s: State, r: State['cur'], t: number) {
     const g = this.g;
     const lit = new Set<number>();
-    if (r) { const k = Math.floor(r.lit.length * Math.min(1, (t - this.litStart) / 2200)); for (let i = 0; i < k; i++) lit.add(r.lit[i]); }
+    if (r) { const k = Math.max(0, Math.floor(r.lit.length * Math.min(1, (t - this.litStart) / 2200))); for (let i = 0; i < k; i++) lit.add(r.lit[i]); }
     const mood = r ? stageOf(r.rung) : 0;
     for (let i = 0; i < SEATS; i++) {
       const p = SEAT_POS[i];
@@ -343,10 +395,10 @@ export class Renderer {
 
   /** the 27 rungs down the left of the stage */
   ladder(s: State, cur: number) {
-    const g = this.g, L = s.ladder, h = Math.min(36, 960 / L.length), y0 = 1040 - h * L.length;
+    const g = this.g, L = s.ladder, h = Math.min(36, 940 / L.length), y0 = 1024 - h * L.length;
     g.fillStyle = 'rgba(18,5,9,.82)'; rr(g, 70, y0 - 16, 300, h * L.length + 32, 22); g.fill();
     L.forEach((rung, i) => {
-      const y = 1040 - (i + 1) * h + h * 0.72, idx = L.indexOf(cur);
+      const y = 1024 - (i + 1) * h + h * 0.72, idx = L.indexOf(cur);
       const isCur = rung === cur, past = i < idx;
       if (isCur) { g.fillStyle = C.gold; rr(g, 80, y - h * 0.72, 280, h - 4, 10); g.fill(); }
       g.textAlign = 'left'; g.font = `700 ${Math.round(h * 0.62)}px ${DISP}`;
@@ -354,27 +406,36 @@ export class Renderer {
       g.fillText(rung.toLocaleString('en-GB'), 100, y);
       g.textAlign = 'right'; g.font = `600 ${Math.round(h * 0.5)}px ${TEXT}`; const done = s.history[i] || (s.cur && s.cur.n === i && s.phase.k === 'reveal' ? s.cur : null), pts = done?.pts ?? s.worth[i] ?? 1;
       g.fillText(pts + ' pt' + (pts > 1 ? 's' : ''), 345, y);
-      if (rung === SAVE_FROM) { g.strokeStyle = C.teal; g.lineWidth = 2; g.beginPath(); g.moveTo(84, y - h * 0.72 - 2); g.lineTo(356, y - h * 0.72 - 2); g.stroke(); }
+      if (rung === SUDDEN_FROM) { g.strokeStyle = '#ff5a6e'; g.lineWidth = 3; g.beginPath(); g.moveTo(84, y + h * 0.28 - 1); g.lineTo(356, y + h * 0.28 - 1); g.stroke(); }
+      if (rung === SAVE_FROM) { g.strokeStyle = C.teal; g.lineWidth = 2; g.beginPath(); g.moveTo(84, y + h * 0.28 - 1); g.lineTo(356, y + h * 0.28 - 1); g.stroke(); }
     });
     g.textAlign = 'center';
   }
 
   /** a row of player chips along the bottom */
-  chips(s: State, mark: (rid: string) => string, y: number, scores = false) {
+  /** a panel per player: name, score, what they did this rung, and their lives as hearts */
+  chips(s: State, mark: (rid: string) => string, y: number, scores = false, cx = 960, span = 1820) {
     const g = this.g, ps = list(s); if (!ps.length) return;
-    const w = Math.min(220, 1700 / ps.length), x0 = 960 - (w * ps.length) / 2;
+    const w = Math.min(250, span / ps.length), x0 = cx - (w * ps.length) / 2, top = y - 58, h = 106;
+    const maxLives = Math.max(s.settings.lives, ...ps.map(p => p.lives));
     ps.forEach((p, i) => {
-      const x = x0 + i * w + w / 2, m = mark(p.rid);
-      g.globalAlpha = p.status === 'in' ? 1 : 0.6;
-      g.fillStyle = 'rgba(18,5,9,.88)'; rr(g, x - w / 2 + 6, y - 40, w - 12, 76, 20); g.fill();
+      const x = x0 + i * w + w / 2, m = mark(p.rid), left = x - w / 2 + 6;
+      g.globalAlpha = p.status === 'in' ? 1 : 0.7;
+      g.fillStyle = 'rgba(18,5,9,.9)'; rr(g, left, top, w - 12, h, 20); g.fill();
       g.strokeStyle = m === 'right' || m === 'crowd-right' ? C.teal : m === 'wrong' || m === 'none' ? C.red : m === 'in' ? C.gold : 'rgba(246,235,217,.2)'; g.lineWidth = 4;
-      rr(g, x - w / 2 + 6, y - 40, w - 12, 76, 20); g.stroke();
-      dot(g, x - w / 2 + 32, y - 4, 13, COLORS[p.color]);
-      g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `700 24px ${TEXT}`; fit(g, p.name, x - w / 2 + 52, y + 4, w - 70);
-      g.font = `600 18px ${TEXT}`; g.fillStyle = C.dim;
-      const sub = scores ? `${plural(p.score, "pt")}${p.status === 'in' ? (p.lives > 1 && s.cur && s.cur.rung > SAVE_FROM ? ' · ' + '♥'.repeat(p.lives) : '') : p.status === 'saved' ? ' · saved' : ' · out'}`
-        : m === 'in' ? 'answered' : m === 'pass' ? 'passed' : p.status === 'in' ? '…' : 'watching';
-      g.fillText(sub, x - w / 2 + 52, y + 28);
+      rr(g, left, top, w - 12, h, 20); g.stroke();
+      dot(g, left + 24, top + 28, 13, COLORS[p.color]);
+      g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `700 24px ${TEXT}`; fit(g, p.name, left + 44, top + 36, w - 64);
+      // line 2: score, and what they did this rung
+      const did = scores ? '' : m === 'in' ? ' · answered' : m === 'pass' ? ' · passed' : p.status === 'in' ? ' · thinking…' : '';
+      g.font = `700 20px ${TEXT}`; g.fillStyle = C.gold; fit(g, plural(p.score, 'pt') + did, left + 14, top + 64, w - 36);
+      // line 3: lives as hearts (always shown while playing), or how their game ended
+      g.font = `600 20px ${TEXT}`;
+      if (p.status === 'in') {
+        const hx = left + 14;
+        for (let k = 0; k < maxLives; k++) { g.fillStyle = k < p.lives ? '#ff5a6e' : 'rgba(246,235,217,.22)'; g.fillText('\u2665', hx + k * 24, top + 92); }
+        if (s.step >= 0 && s.ladder[Math.min(s.step, s.ladder.length - 1)] <= SUDDEN_FROM) { g.fillStyle = '#ff8a9a'; g.fillText('last life', hx + maxLives * 24 + 6, top + 92); }
+      } else { g.fillStyle = C.dim; fit(g, p.status === 'saved' ? `saved at ${p.endedAt}` : m && !scores ? 'playing along' : `out at ${p.endedAt}`, left + 14, top + 92, w - 36); }
       g.textAlign = 'center'; g.globalAlpha = 1;
     });
   }
