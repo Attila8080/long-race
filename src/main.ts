@@ -9,6 +9,8 @@ import { startQuizHost } from './quiz/host';
 import { startQuizPhone } from './quiz/phone';
 import { startQuizWatch } from './quiz/watch';
 import { tvLocked, setTvLock, gameHref, siteRoot } from './tvlock';
+import { installRemote } from './remote';
+installRemote();
 
 const q = new URLSearchParams(location.search);
 const board = q.get('game') === 'board';
@@ -48,13 +50,6 @@ function tvHub() {
     (document.querySelector('.tile') as HTMLElement).focus();
   };
   draw();
-  // TV remotes: the arrow keys move between the tiles and links
-  addEventListener('keydown', e => {
-    const all = [...document.querySelectorAll<HTMLElement>('.tile, .hubfoot a, .hubfoot button')];
-    const i = all.indexOf(document.activeElement as HTMLElement);
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (step) { e.preventDefault(); all[(i + step + all.length) % all.length]?.focus(); }
-  });
 }
 
 // A phone opening the link: joining comes first; hosting without a TV is one tap more.
