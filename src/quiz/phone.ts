@@ -64,12 +64,51 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     xUnlock();
     if (!soundReady) { soundReady = true; xPreload(allVoiceIds().filter(hasAudio)); }
   }
-  // Dad's head: zooms in from small in chunky steps (old Amiga/C64 sprite scaling), wobbles while he talks, then shrinks away
-  let faceCls = '', faceTimers: ReturnType<typeof setTimeout>[] = [];
+  // Dad's head: grows from a dot and sharpens from big chunky blocks to the full 8-bit sprite at the same time
+  // (like old Amiga/C64 sprite scaling), wobbles while he talks, then shrinks and blurs back into blocks
+  let faceCls = '', faceTimers: ReturnType<typeof setTimeout>[] = [], faceAnim = 0;
+  const faceImgs = new Map<string, HTMLImageElement>();
+  const FACE_W = 36, FACE_H = 48, FACE_PX = 7; // the sprite's own pixels, and backing pixels per sprite pixel
+  const IN_STEPS: [number, number][] = [[.2, 2], [.3, 3], [.4, 4], [.52, 6], [.64, 8], [.76, 12], [.88, 18], [1, 36]]; // [size, sprite width]
+  const OUT_STEPS: [number, number][] = [[.92, 24], [.8, 18], [.68, 12], [.56, 9], [.5, 12], [.5, 36]];
+  const REST = .5;
+  function faceImg(src: string) {
+    let im = faceImgs.get(src);
+    if (!im) { im = new Image(); im.src = src; faceImgs.set(src, im); }
+    return im;
+  }
+  function drawFace(cv: HTMLCanvasElement, im: HTMLImageElement, size: number, res: number) {
+    const g = cv.getContext('2d'); if (!g || !im.naturalWidth) return;
+    const w = Math.max(1, Math.round(res)), h = Math.max(1, Math.round(res * FACE_H / FACE_W));
+    const lo = document.createElement('canvas'); lo.width = w; lo.height = h;
+    const lg = lo.getContext('2d')!; lg.imageSmoothingEnabled = true; lg.imageSmoothingQuality = 'high'; lg.drawImage(im, 0, 0, w, h); // average into big blocks
+    g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
+    const dw = cv.width * size, dh = cv.height * size;
+    g.drawImage(lo, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
+  }
+  function playFace(steps: [number, number][], ms: number) {
+    const cv = app.querySelector('.dad canvas.face') as HTMLCanvasElement | null; if (!cv) return;
+    const im = faceImg(cv.dataset.src!), run = ++faceAnim;
+    let i = 0;
+    const step = () => {
+      if (run !== faceAnim || !cv.isConnected) return;
+      if (!im.naturalWidth) { im.onload = step; return; }
+      drawFace(cv, im, ...steps[i]);
+      if (++i < steps.length) setTimeout(step, ms);
+    };
+    step();
+  }
+  /** draw the head for the current state, right after the screen is drawn */
+  function paintFace() {
+    if (!app.querySelector('.dad canvas.face')) return;
+    if (faceCls === '') playFace(IN_STEPS, 85);
+    else playFace([[faceCls === 'gone' ? REST : 1, FACE_W]], 0);
+  }
   function setFace(c: string, live = c) {
     faceCls = c;
     const f = app.querySelector('.dad .face'); if (!f) return;
     f.classList.remove('talk', 'away', 'gone'); if (live) f.classList.add(live);
+    if (live === 'away' && f.tagName === 'CANVAS') playFace(OUT_STEPS, 90);
   }
   function say(rx: Reaction, delay: number) {
     const len = xVoice(rx.voice, delay) || 1.8 + rx.text.length * 0.045; // no clip: still mime the line
@@ -116,7 +155,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   function dadCard(): string {
     const rx = reaction(); if (!rx) return '';
     const cls = 'face' + (faceCls ? ' ' + faceCls : '');
-    const face = rx.face ? `<img class="${cls}" src="${rx.face}" alt="">` : `<span class="${cls}">${rx.emoji}</span>`;
+    const face = rx.face ? `<canvas class="${cls}" data-src="${rx.face}" width="${FACE_W * FACE_PX}" height="${FACE_H * FACE_PX}"></canvas>` : `<span class="${cls}">${rx.emoji}</span>`;
     return `<div class="dad ${rx.mood}">${face}<div class="bubble">${esc(rx.text)}</div></div>`;
   }
 
@@ -169,6 +208,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     if (!force && document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
     lastKey = key;
     app.innerHTML = (fr ? fr.popupHtml() + (fr.view ? '' : fr.notesHtml()) : '') + html.body;
+    paintFace();
     tick();
   }
 
