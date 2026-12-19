@@ -1,18 +1,20 @@
 // 1000 to 1 on the TV: holds the one true game, talks to the phones through the relay, and draws the theatre.
 // Networking and saving follow Quiz Race's TV (src/quiz/host.ts), which this deliberately leaves alone.
 import { RelayClient, relayUrl, newRid } from '../net/relay';
-import { T, State, newGame, advance, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, MAX_PLAYERS, TIMINGS, SKILLS } from './engine';
+import { T, State, newGame, advance, hold, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, MAX_PLAYERS, TIMINGS, SKILLS } from './engine';
 import { Renderer } from './render';
 import { Board, Entry } from './board';
 import { unlock, sound, saveSound, sfx } from './audio';
 import { tilesFor } from './check';
+import { LinkGuard } from './link';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
   | { t: 'color' } | { t: 'start' } | { t: 'again' }
   | { t: 'ans'; n: number; v: unknown } | { t: 'pass'; n: number }
   | { t: 'decide'; c: 'save' | 'go' }
-  | { t: 'watch' };
+  | { t: 'watch' }
+  | { t: 'alive' }; // a phone saying it is still there, so the host can tell its own link has died
 /** hof: the Hall of Fame on the device running the game, so a watching TV can show it */
 export type ToPhone = { t: 'state'; s: State; now: number; hof?: HofView } | { t: 'full' };
 export interface HofView { group: string; top: Entry[] }
@@ -67,15 +69,31 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (resume) c.code = resume;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': code = e.code; netError = ''; save(); controls(true); api.onChange(); break;
+        case 'welcome': code = e.code; netError = ''; heardAt = Date.now(); guard.heard(); sendState(); save(); controls(true); api.onChange(); break; // back: everyone gets the show as it is now
+        case 'peer': heardAt = Date.now(); break;
         case 'gone': { const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
         case 'down': netError = 'Reconnecting…'; api.onChange(); break;
         case 'error': if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); } else netError = e.msg; break;
-        case 'msg': onMsg(e.from, e.d as ToHost); break;
+        case 'msg': heardAt = Date.now(); guard.heard(); onMsg(e.from, e.d as ToHost); break;
       }
     };
     c.open({ create: true, name: 'TV', rid });
   }
+
+  // A dropped link must come back by itself: a socket left hanging, or a dead one that still looks
+  // open (phones say 'alive' every few seconds, so a long silence while they are here means our end
+  // is dead), gets thrown away and the host rejoins its room. The game clock waits meanwhile.
+  let heardAt = Date.now();
+  const humansHere = () => list(s).some(p => !p.bot && p.online);
+  const guard = new LinkGuard({
+    connected: () => (client ? client.connected : null),
+    restart: () => { netError = 'Reconnecting…'; api.onChange(); connect(code); },
+    quietFor: () => (peers.size && humansHere() && s.phase.k !== 'lobby' && s.phase.k !== 'over' ? Date.now() - heardAt : 0),
+    quietMs: 25000,
+  });
+  const wake = () => client?.wake();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+  addEventListener('online', wake); addEventListener('pageshow', wake); addEventListener('focus', wake);
 
   function onMsg(from: number, m: ToHost) {
     if (!m || typeof m !== 'object') return;
@@ -230,16 +248,20 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (seed) for (let i = 0; i < Math.max(1, Math.min(MAX_PLAYERS, +seed || 2)); i++) addBot(s);
   if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
   else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
+  let tickAt = Date.now(), beatAt = 0;
   setInterval(() => {
-    const now = Date.now();
+    const now = Date.now(), dt = now - tickAt; tickAt = now;
+    // the host can't hear the phones: stop the clock so nobody runs out of time or lives meanwhile
+    if (guard.downFor > 0 && humansHere()) hold(s, Math.min(dt, 1000));
     if (advance(s, now)) after();
+    if (now - beatAt > 5000 && client?.connected) { beatAt = now; sendState(); } // phones that missed something catch up
     if (s.phase.k === 'over' && recorded !== s.v) {
       recorded = s.v;
       if (!(s as any).recorded) { (s as any).recorded = true; board.record(list(s).filter(p => !p.bot).map(p => ({ name: p.name, score: p.score, rung: p.best }))); }
     }
   }, 100);
   r?.start();
-  (window as any).__k = { get s() { return s; }, get code() { return code; }, board, push: () => { s.v++; after(); } }; // for automated tests
+  (window as any).__k = { get s() { return s; }, get code() { return code; }, board, push: () => { s.v++; after(); }, get link() { return client; }, get netError() { return netError; } }; // for automated tests
   return api;
 }
 

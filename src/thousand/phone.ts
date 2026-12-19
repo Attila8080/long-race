@@ -10,6 +10,7 @@ import qrcode from 'qrcode-generator';
 import { inputFor, tilesFor, clean, cleanNumber } from './check';
 import { artFile } from './art';
 import { unlock, sfx } from './audio';
+import { LinkGuard } from './link';
 
 const RID = 'thousand.rid', NAME = 'thousand.name';
 
@@ -30,6 +31,18 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const url = relayUrl(location.search);
   const me = (): Player | undefined => (s ? s.players[rid] : undefined);
   const send = (m: ToHost) => client?.send(m);
+  // an answer or a choice the host hasn't confirmed yet: sent again if it got lost while the link was down
+  let pending: ToHost | null = null, pendingStep = -1, resentAt = 0, stateAt = 0, hostGone = false;
+  const commit = (m: ToHost) => { pending = m; pendingStep = s ? s.step : -1; resentAt = Date.now(); send(m); };
+  function checkPending() {
+    if (!pending || !s) return;
+    const ph = s.phase, r = s.cur;
+    let missing = false;
+    if (pending.t === 'decide') missing = ph.k === 'decide' && s.step === pendingStep && !ph.choice[rid];
+    else if (pending.t === 'ans' || pending.t === 'pass') missing = ph.k === 'ask' && !!r && r.n === pending.n && !r.answers[rid];
+    if (!missing) { pending = null; return; }
+    if (Date.now() - resentAt > 1500) { resentAt = Date.now(); send(pending); }
+  }
   const hostNow = () => Date.now() + offset;
   let wantJoin = false, hostTick = '', groupDraft: string | null = null;
   if (host) {
@@ -46,9 +59,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     const c = new RelayClient(url); client = c;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); sfx('join'); break;
-        case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
-        case 'gone': if (e.id === c.host) { status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
+        case 'welcome': if (!joined && !s) sfx('join'); joined = true; error = ''; status.hidden = true; stateAt = Date.now(); hostGone = c.host < 0; send({ t: 'hello', rid, name }); break;
+        case 'host': hostGone = false; stateAt = Date.now(); send({ t: 'hello', rid, name }); status.hidden = true; break;
+        case 'gone': if (e.id === c.host) { hostGone = true; status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
@@ -56,7 +69,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'full') { error = `This show is full (${MAX_PLAYERS} players).`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== '1000to1') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(); }
+            stateAt = Date.now(); hostGone = false; guard.heard(); status.hidden = true;
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); checkPending(); render(); }
           }
           break;
         }
@@ -69,6 +83,19 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') client?.wake(); });
   addEventListener('pageshow', () => client?.wake());
+  addEventListener('online', () => client?.wake());
+  // The host sends the show every few seconds. Silence means the link is broken somewhere: say hello
+  // again (the host answers with the state), then start a fresh connection. A link stuck down comes
+  // back the same way. Meanwhile the phone says it's still here, so the host can tell if its own end died.
+  const guard = new LinkGuard({
+    connected: () => (client && (joined || !error) ? client.connected : null),
+    restart: () => join(),
+    quietFor: () => (joined && client?.connected && !hostGone ? Date.now() - stateAt : 0),
+    nudgeMs: 15000, nudge: () => send({ t: 'hello', rid, name }),
+    quietMs: 30000,
+  });
+  setInterval(() => { if (joined && client?.connected) send({ t: 'alive' }); }, 8000);
+  (window as any).__ps = () => (s ? s.step : -1); // for automated tests
 
   // ---------- screens ----------
   function render(force = false) {
@@ -271,18 +298,18 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         if (k === 'end') { host?.act('end'); render(true); return; }
         mainMenu(); return;
       }
-      case 'save': send({ t: 'decide', c: 'save' }); return;
-      case 'go': send({ t: 'decide', c: 'go' }); return;
-      case 'pick': if (r) { const i = +b.dataset.i!; sentStep = r.n; sentText = 'ABCD'[i] + '. ' + r.puzzle.choices![i]; send({ t: 'ans', n: r.n, v: i }); render(true); } return;
+      case 'save': commit({ t: 'decide', c: 'save' }); return;
+      case 'go': commit({ t: 'decide', c: 'go' }); return;
+      case 'pick': if (r) { const i = +b.dataset.i!; sentStep = r.n; sentText = 'ABCD'[i] + '. ' + r.puzzle.choices![i]; commit({ t: 'ans', n: r.n, v: i }); render(true); } return;
       case 'key': { const k = b.dataset.k!; draft = k === '⌫' ? draft.slice(0, -1) : (draft + k).slice(0, 20); render(); return; }
       case 'tile': if (r) { const i = +b.dataset.i!; tilesUsed.push(i); draft += tilesFor(r.puzzle)[i]; render(); } return;
       case 'untile': tilesUsed.pop(); draft = draft.slice(0, -1); render(); return;
-      case 'pass': if (r) { sentStep = r.n; sentText = 'PASS'; send({ t: 'pass', n: r.n }); render(true); } return;
+      case 'pass': if (r) { sentStep = r.n; sentText = 'PASS'; commit({ t: 'pass', n: r.n }); render(true); } return;
       case 'send': {
         if (!r) return;
         const ti = document.getElementById('typed') as HTMLInputElement | null; if (ti) draft = ti.value;
         if (!draft.trim()) return;
-        sentStep = r.n; sentText = draft.trim(); send({ t: 'ans', n: r.n, v: draft.trim() }); render(true); return;
+        sentStep = r.n; sentText = draft.trim(); commit({ t: 'ans', n: r.n, v: draft.trim() }); render(true); return;
       }
     }
   });
