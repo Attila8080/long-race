@@ -1,0 +1,36 @@
+/* 1000 to 1: an ornate West End theatre. Crimson velvet, gilt, cream programme paper. */
+:root{--bg:#120509;--panel:#2a0b12;--gold:#E8B54A;--snow:#F6EBD9;--dim:#c9b79c;--line:rgba(232,181,74,.22)}
+body.phone.kphone{background:radial-gradient(120% 70% at 50% 0%,#4a0a16 0%,#120509 65%)}
+.ktitle{font:900 54px "Playfair Display",Georgia,serif!important;background:linear-gradient(#fff3c4,#E8B54A 55%,#8a6420);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:0 0 24px rgba(255,200,100,.25)}
+.kphone .card{background:rgba(42,11,18,.92);border-color:var(--line)}
+.kphone .big{background:var(--gold);color:#2a1205;box-shadow:0 6px 0 #8a6420}
+.kphone .big.alt{background:var(--panel);color:var(--snow);box-shadow:0 6px 0 #0a0204}
+.kbar{display:flex;align-items:center;gap:10px;background:rgba(42,11,18,.95);border:2px solid var(--c);border-radius:18px;padding:10px 14px}
+.kbar b{font:600 22px Fredoka,sans-serif;flex:1}.kbar span{color:var(--dim);font-size:15px}
+.kdot{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--c);border:3px solid #fff;flex:none}
+.bigdot{width:120px;height:120px;border-radius:50%;background:var(--c);border:8px solid #fff;margin:10px auto;box-shadow:0 0 40px var(--c)}
+.center{text-align:center}
+.prompt.huge{font:700 40px "Playfair Display",Georgia,serif;color:var(--gold);text-align:center}
+.sub.lg{font-size:19px}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--snow)}
+.kchip{align-self:center;background:var(--gold);color:#2a1205;border-radius:999px;padding:6px 16px;font:700 17px Fredoka,sans-serif}
+.clock{font-variant-numeric:tabular-nums}.clock.low{color:#b0000f}
+.kq{font:700 22px Nunito,sans-serif;line-height:1.3;background:rgba(42,11,18,.92);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.krebus{background:#F6EBD9;color:#120509;border-radius:16px;padding:14px;text-align:center;font:800 28px "Courier New",monospace;letter-spacing:.06em}
+.krebus hr{border:0;border-top:5px solid #120509;width:60%;margin:6px auto}.krebus .sep{color:#8a6420;margin:0 .25em}
+.kphone .opt{background:var(--panel);border-color:var(--line)}.kphone .opt b{color:var(--gold);margin-right:6px}
+.kdisp{background:#0a0204;border:2px solid var(--gold);border-radius:14px;min-height:62px;font:700 34px Fredoka,sans-serif;letter-spacing:.12em;text-align:center;padding:8px;color:var(--gold);word-break:break-all}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pad .lt{min-height:58px;font-size:28px}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.tiles .lt{width:54px;min-height:58px;font-size:28px}.tiles .lt.used{opacity:.25}
+.kphone .lt{background:var(--panel);border-color:var(--line);color:var(--snow)}
+.kres{text-align:center;font:700 34px "Playfair Display",Georgia,serif;padding:14px;border-radius:18px;background:var(--panel)}
+.kres.ok{background:#0f4a40;color:#7fffe8}.kres.bad{background:#5a0f14;color:#ffd0d0}
+.kans{font:700 26px Fredoka,sans-serif;color:var(--gold);margin:.2em 0}
+.row3{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:19px}.row3 span{flex:1}.row3 b{color:var(--gold)}
+#hostui .lobbyctl.thousand{left:50%;top:auto;bottom:3vh;transform:translateX(-50%);flex-direction:column;gap:.6vh;background:rgba(18,5,9,.85);border:2px solid rgba(232,181,74,.4);border-radius:22px;padding:1vh 1.2vw;width:auto}
+#hostui .seg{display:flex;align-items:center;gap:.5vw;flex-wrap:wrap;justify-content:center}
+#hostui .seg span{color:#c9b79c;font:700 clamp(12px,.95vw,20px) Nunito,sans-serif;min-width:9em;text-align:right}
+#hostui .thousand .tvbtn{font-size:clamp(11px,.95vw,20px);padding:.35em .9em;background:#2a0b12;border-color:rgba(232,181,74,.3);color:#F6EBD9}
+#hostui .thousand .tvbtn.on{background:#E8B54A;color:#2a1205}
+#hostui .thousand .tvbtn.go{background:#E8B54A;color:#2a1205;font-size:clamp(16px,1.4vw,30px);margin-top:.4vh}
+#resume{background:#2a0b12!important;border-color:#E8B54A!important}
