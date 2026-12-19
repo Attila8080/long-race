@@ -3,11 +3,11 @@
 
 import { RelayClient, relayUrl, newRid, cleanCode, cleanName, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
-import { State, Racer, PACES, KIND_INFO, racers, places, correctAnswerText, MAX_PLAYERS } from './engine';
+import { State, Racer, PACES, roundInfo, racers, places, correctAnswerText, MAX_PLAYERS } from './engine';
 import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
 import { PhoneFriends } from '../play/friends-ui';
 import type { HostApi } from './host';
-import { LENGTHS, courseLength } from './engine';
+import { LENGTHS, courseLength, BOT_SKILL } from './engine';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { xUnlock, xVolumes, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
@@ -240,9 +240,9 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const bar = `<div class="bar" style="--team:${RACERS[p.color].color};color:${dark(p.color) ? '#1a1300' : '#fff'}"><b>${esc(p.name)}</b><span class="me">${ph.k === 'lobby' ? '' : `${p.score} steps · ${ordinal(places(s)[rid])}`}</span><button class="mute" data-a="mute" aria-label="${AudioSettings.muted ? 'Sound off' : 'Sound on'}">${AudioSettings.muted ? '🔇' : '🔊'}</button></div>`;
     switch (ph.k) {
       case 'lobby': return lobby(p, bar);
-      case 'intro': return { key: 'intro', body: bar + `<div class="prompt huge">Get ready!</div><p class="sub lg">Answer on this phone. Fast or slow, the points are the same.</p>${dadCard()}` };
+      case 'intro': return { key: 'intro', body: bar + `<div class="prompt huge">Get ready!</div><p class="sub lg">Answer on this phone. ${s.speed ? 'Speed points are on: be quick for a bonus!' : 'Fast or slow, the points are the same.'}</p>${dadCard()}` };
       case 'title': {
-        const info = KIND_INFO[r!.kind];
+        const info = roundInfo(r!);
         return { key: 'title' + r!.n, body: bar + `<p class="sub lg">Round ${r!.n + 1} of ${s.rounds}</p><div class="prompt huge">${info.title}</div><p class="sub lg">${esc(info.how)}</p>${r!.double ? '<div class="double">Double points!</div>' : ''}${r!.n > 0 ? raceStrip() : ''}` };
       }
       case 'ask': return ask(p, bar);
@@ -282,6 +282,9 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       <div class="seg">${LENGTHS.map(l => `<button class="${st.rounds === l.n ? 'on' : ''}" data-a="h-len" data-n="${l.n}">${l.name}<small>${l.n} rounds</small></button>`).join('')}</div>
       <label class="fld">Computer players</label>
       <div class="seg"><button data-a="h-nobot" ${bots ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
+      ${bots ? `<p class="hint">Tap a computer to change how good it is.</p><div class="bots">${racers(st).filter(x => x.bot).map(x => `<button class="botk" data-a="h-skill" data-r="${esc(x.rid)}" style="--c:${RACERS[x.color].color}"><b>${esc(x.name)}</b><span>${BOT_SKILL[x.skill || 0].name}</span></button>`).join('')}</div>` : ''}
+      <label class="fld">Speed points (fastest right +2, next +1)</label>
+      <div class="seg"><span class="cnt ${st.speed ? 'on' : ''}">${st.speed ? 'On ⚡' : 'Off'}</span><button data-a="h-speed">${st.speed ? 'Turn off' : 'Turn on'}</button></div>
       <label class="fld">Family questions</label>
       ${st.family ? `<div class="seg"><span class="cnt on">On ✓</span><button data-a="h-famoff">Turn off</button></div>`
         : `<div class="seg"><input id="fampass" class="inp" autocomplete="off" placeholder="password"><button data-a="h-fam">Unlock</button></div>${famMsg ? `<p class="err">${esc(famMsg)}</p>` : ''}`}
@@ -295,7 +298,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       ${host ? hostPanel() + '<button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>' : ''}
       <div class="card"><label class="fld">How long do you want to answer each question?</label>
         <div class="paces">${PACES.map((x, i) => `<button class="pace ${p.pace === i ? 'on' : ''}" data-a="pace" data-n="${i}"><b>${x.name}</b><span>${x.s} seconds</span></button>`).join('')}</div>
-        <p class="hint">No points for speed, so pick whatever feels comfy.</p></div>
+        <p class="hint">${s!.speed ? 'Speed points are on: the fastest right answers get +2 and +1.' : 'No points for speed, so pick whatever feels comfy.'}</p></div>
       <button class="big alt toggle" data-a="color"><span class="swatch" style="background:${RACERS[p.color].color}"></span>Change my colour</button>
       <div class="card"><label class="fld">In the race (${racers(st).length} of ${MAX_PLAYERS})</label><div class="who">${[p, ...others].map(x => `<span style="--c:${RACERS[x.color].color}">${esc(x.name)}</span>`).join('')}</div></div>
       ${host ? '' : '<button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>'}
@@ -356,7 +359,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'order': head = !had ? '⏰ No answer' : `${(v as number[]).filter((x, i) => x === i).length} of 4 in the right place`; sub = r.item.items.map((t, i) => `${i + 1}. ${t}`).join('  '); break;
       case 'lucky': head = !had ? '⏰ No present' : `Your present had +${r.lucky[v]}`; break;
     }
-    const tail = r.tail.includes(rid) && gain > 0 ? '<p class="sub">Includes a +1 tailwind for catching up</p>' : '';
+    const tail = (r.tail.includes(rid) && gain > 0 ? '<p class="sub">Includes a +1 tailwind for catching up</p>' : '')
+      + (r.fast && r.fast.includes(rid) ? `<p class="sub">⚡ ${r.fast[0] === rid ? 'Fastest' : 'Second fastest'}: +${r.fast[0] === rid ? 2 : 1} speed points</p>` : '');
     if (r.kind === 'quiz' && had && r.joke !== undefined && v === r.joke) head = '🤦 Really?';
     return { key: 'rev' + r.n, body: bar + `<div class="prompt huge">${head}</div>${dadCard()}${sub ? `<p class="sub lg">${esc(sub)}</p>` : ''}<div class="gain">+${gain}<small>steps</small></div>${tail}${r.double ? '<p class="sub">Double points!</p>' : ''}` };
   }
@@ -402,6 +406,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-famoff': host?.act('familyOff'); return;
+      case 'h-speed': host?.act('speed'); return;
+      case 'h-skill': host?.skill(b.dataset.r || ''); return;
       case 'h-fam': {
         const v = (document.getElementById('fampass') as HTMLInputElement | null)?.value || '';
         b.disabled = true; host?.family(v).then(m => { famMsg = m; render(true); }); return;

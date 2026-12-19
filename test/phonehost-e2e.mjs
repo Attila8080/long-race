@@ -36,7 +36,7 @@ try {
   check((await host.textContent('.bar b')) === 'Attila', 'the name typed on the host phone is used, not an old saved one');
   check(await host.evaluate(() => { const r = document.querySelector('.hostcard').getBoundingClientRect(); return r.top < innerHeight; }), 'host controls are on the first screen');
   check(/^[A-Z]{4}$/.test(code), 'host phone opened room ' + code);
-  await host.click('[data-a=h-len][data-n="8"]');
+  await host.click('[data-a=h-len][data-n="10"]');
   await host.click('[data-a=h-bot]');
   // family pack, if one is sealed in
   await host.fill('#fampass', process.env.FAMILY_PASS || '');
@@ -55,7 +55,7 @@ try {
   await phones[2].click('[data-a=pace][data-n="2"]'); // Bob takes plenty of time
   await host.waitForTimeout(800);
   const st = await host.evaluate(() => window.__lr.s);
-  check(Object.keys(st.players).length === 5 && st.rounds === 8, 'host lobby: 4 people, 1 computer, Short race');
+  check(Object.keys(st.players).length === 5 && st.rounds === 10, 'host lobby: 4 people, 1 computer, Short race');
   await host.screenshot({ path: SHOTS + '/host-1-lobby.png', fullPage: true });
   await host.click('[data-a=start]');
   await host.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 5000 });

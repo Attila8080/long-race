@@ -1,7 +1,7 @@
 // Quiz Race rules: whole games with computer players and pretend people on a fake clock.
 // Run: npm run quiztest
-import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, State, standings, places, PACES, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
-import { QUIZ, GUESS, ORDER, CROWD } from '../src/quiz/content';
+import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, racers, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
+import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD } from '../src/quiz/content';
 import { setFamilyPack } from '../src/quiz/engine';
 import { openPack, packPresent } from '../src/quiz/family';
 
@@ -13,7 +13,12 @@ for (const q of QUIZ) { check(q.a.length === 4 && q.ok >= 0 && q.ok < 4 && new S
 for (const o of ORDER) check(o.items.length === 4 && new Set(o.items).size === 4, 'order ' + o.q);
 for (const c of CROWD) check(c.a.length === 4, 'crowd ' + c.q);
 for (const g of GUESS) check(Number.isInteger(g.ans) && g.ans >= 0, 'guess ' + g.q);
-check(new Set(QUIZ.map(q => q.q)).size === QUIZ.length, 'no repeated quiz questions');
+for (const q of [...EMOJI, ...ODD, ...QUIZ_HARD]) { check(q.a.length === 4 && q.ok >= 0 && q.ok < 4 && new Set(q.a).size === 4, 'quiz ' + q.q); }
+for (const q of TF) check(q.a.length === 2 && (q.ok === 0 || q.ok === 1), 'true/false ' + q.q);
+for (const g of GUESS_HARD) check(Number.isInteger(g.ans) && g.ans >= 0, 'guess ' + g.q);
+const allQ = [...QUIZ, ...QUIZ_HARD, ...TF, ...EMOJI, ...ODD].map(q => q.q);
+check(new Set(allQ).size === allQ.length, 'no repeated quiz questions');
+console.log('new content:', QUIZ_HARD.length, 'hard quiz', GUESS_HARD.length, 'hard guess', TF.length, 'true/false', EMOJI.length, 'emoji', ODD.length, 'odd one out');
 const eras = { then: 0, now: 0, any: 0 }; for (const q of QUIZ) eras[q.era]++;
 console.log('content:', QUIZ.length, 'quiz', eras, GUESS.length, 'guess', ORDER.length, 'order', CROWD.length, 'crowd');
 
@@ -24,12 +29,12 @@ function play(rounds: number, bots: number, people: number, paces: number[], see
   let now = 1000; start(s, now);
   check(s.phase.k === 'intro', 'started');
   const seen = new Set<string>();
-  let longestAsk = 0, askStart = 0;
+  let longestAsk = 0, askStart = 0; const hard: number[] = [];
   while (s.phase.k !== 'over' && now < 3600e3) {
     now += 100; advance(s, now);
     if (s.phase.k === 'ask' && s.cur) {
       if (!askStart) askStart = now;
-      const r = s.cur; seen.add(r.kind);
+      const r = s.cur; seen.add(r.style || r.kind); if (r.hard) hard.push(r.n);
       // people answer: Person 0 quickly, others near the end of their own time, the last one never
       for (let i = 0; i < people - (people > 2 ? 1 : 0); i++) {
         const rid = 'p' + i; if (rid in r.answers) continue;
@@ -44,13 +49,15 @@ function play(rounds: number, bots: number, people: number, paces: number[], see
   }
   check(s.phase.k === 'over', `game ${rounds}/${bots}/${people} ended`);
   check(s.round === rounds, 'played every round');
-  check(seen.size === 5, 'all five round types: ' + [...seen].join());
+  check(seen.size === new Set(s.schedule).size, 'every round type in the schedule: ' + [...seen].join());
+  check(hard.every(n => n >= rounds / 4), 'no hard questions early on: ' + hard.join());
+  check(hard.some(n => n >= rounds / 2), 'hard questions later on');
   const st = standings(s);
   check(st[0].score >= st[st.length - 1].score, 'standings sorted');
   return { minutes: now / 60000, longestAsk: longestAsk / 1000, top: st[0].score, low: st[st.length - 1].score, places: places(s) };
 }
 
-for (const [rounds, bots, people, paces] of [[8, 3, 0, [0]], [12, 2, 3, [0, 1, 2]], [16, 0, 8, [2]], [12, 4, 4, [0]]] as [number, number, number, number[]][]) {
+for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 2]], [20, 0, 8, [2]], [15, 4, 4, [1]], [10, 2, 2, [0]]] as [number, number, number, number[]][]) {
   for (let seed = 1; seed <= 20; seed++) {
     const r = play(rounds, bots, people, paces, seed * 31);
     if (seed === 1) console.log(`${rounds} rounds, ${bots} bots, ${people} people: ${r.minutes.toFixed(1)} min, longest answer window ${r.longestAsk.toFixed(0)}s, scores ${r.low}..${r.top}`);
@@ -75,7 +82,8 @@ for (const [rounds, bots, people, paces] of [[8, 3, 0, [0]], [12, 2, 3, [0, 1, 2
   let now = 0; start(s, now);
   while (s.phase.k !== 'ask') { now += 100; advance(s, now); }
   const r = s.cur!;
-  check(r.ends.b - r.ends.a === (PACES[2].s - PACES[0].s) * 1000 * ({ quiz: 1, guess: 1.2, order: 1.5, crowd: 0.75, lucky: 0.5 } as any)[r.kind], 'Grandad gets more time');
+  check(s.players.a.pace === DEFAULT_PACE && PACES[DEFAULT_PACE].s === 10 && PACES[0].s === 5 && PACES[2].s === 20, 'paces are 5 / 10 / 20 seconds, 10 by default');
+  check(r.ends.b - r.ends.a === (PACES[2].s - PACES[DEFAULT_PACE].s) * 1000 * KIND_TIME[r.kind], 'Grandad gets more time');
   answer(s, 'a', r.n, 0, now + 500); now += 600; advance(s, now);
   check(s.phase.k === 'ask', 'still waiting for Grandad');
   now = r.ends.a + 2000; advance(s, now);
@@ -105,6 +113,39 @@ for (const [rounds, bots, people, paces] of [[8, 3, 0, [0]], [12, 2, 3, [0, 1, 2
   }
   check(!sawTail, 'no tailwind while everyone is level');
   check(s.players.a.score === s.players.b.score, 'same answers, same score');
+}
+
+// speed points: off by default; when on, the fastest right answer gets +2 and the next +1
+{
+  for (const on of [false, true]) {
+    const s = newGame(21); addPlayer(s, 'a', 'A'); addPlayer(s, 'b', 'B'); addPlayer(s, 'c', 'C'); setSpeed(s, on);
+    let now = 0; start(s, now);
+    while (!(s.phase.k === 'ask' && s.cur && s.cur.kind === 'quiz')) { now += 100; advance(s, now); if (s.phase.k === 'ask' && s.cur && s.cur.kind !== 'quiz') for (const k of 'abc') answer(s, k, s.cur.n, s.cur.kind === 'order' ? [0, 1, 2, 3] : 0, now); }
+    const r = s.cur!, ok = r.item.ok, bad = (ok + 1) % r.item.a.length;
+    answer(s, 'c', r.n, bad, now + 100); answer(s, 'b', r.n, ok, now + 900); answer(s, 'a', r.n, ok, now + 1500);
+    const before = { a: s.players.a.score, b: s.players.b.score, c: s.players.c.score };
+    now += 1600; advance(s, now);
+    const g = r.gains, base = r.double ? 6 : 3;
+    if (!on) check(g.a === g.b && !r.fast, 'no speed points unless switched on');
+    else check(g.b - g.a === 1 && g.b === base + 2 && g.a === base + 1 && (g.c || 0) <= 1 && r.fast?.join() === 'b,a', 'speed points: fastest right +2, next +1, wrong gets none (' + JSON.stringify(g) + ')');
+    void before;
+  }
+}
+
+// computer skill: each new computer is a step tougher, and Insane beats Easy
+{
+  const s = newGame(41); for (let i = 0; i < 5; i++) addBot(s);
+  check(racers(s).map(p => p.skill).join() === '0,1,2,3,0', 'computers come in Easy, Normal, Hard, Insane');
+  const easy = racers(s)[0].rid, mad = racers(s)[3].rid;
+  setBotSkill(s, easy, 2); check(s.players[easy].skill === 2, 'a computer\'s skill can be changed'); setBotSkill(s, easy, 0);
+  let e = 0, m = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const t = newGame(seed * 7); setRounds(t, 20); addBot(t); addBot(t); addBot(t); addBot(t);
+    let now = 0; start(t, now); while (t.phase.k !== 'over') { now += 100; advance(t, now); }
+    const b = racers(t); e += b[0].right; m += b[3].right;
+  }
+  check(m > e, `Insane gets more right than Easy (${m} vs ${e})`);
+  void mad;
 }
 
 // the family pack: locked without the password, opens with it (any capitals or spaces), and gets asked

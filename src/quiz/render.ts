@@ -3,7 +3,7 @@
 // Text is big on purpose: it has to be read from the back of the sofa.
 
 import qrcode from 'qrcode-generator';
-import { State, Racer, racers, active, standings, places, courseLength, KIND_INFO, PACES, correctAnswerText } from './engine';
+import { State, Racer, racers, active, standings, places, courseLength, roundInfo, PACES, DEFAULT_PACE, correctAnswerText } from './engine';
 import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
 import { xMusic, xSfx, xSay } from './xmas-audio';
 import { drawReindeerSleigh, fairyLights, christmasTree, snowCap, holly } from './xmas-art';
@@ -123,7 +123,7 @@ export class QuizRenderer {
       switch (ph.k) {
         case 'lobby': xMusic('lobby'); break;
         case 'intro': xMusic('lobby'); xSay(`Ho ho ho! Welcome to the race to the North Pole! ${s.rounds} rounds. Take your time: speed never scores.`); break;
-        case 'title': if (r) { xSfx('round'); xSay(`Round ${r.n + 1}. ${KIND_INFO[r.kind].title}.${r.double ? ' Final round, double points!' : ''}`); } break;
+        case 'title': if (r) { xSfx('round'); xSay(`Round ${r.n + 1}. ${roundInfo(r).title}.${r.double ? ' Final round, double points!' : ''}`); } break;
         case 'ask': if (r) { this.answered = 0; xMusic('think'); xSay(askText(r)); } break;
         case 'reveal': if (r) { xMusic('results'); xSfx(r.kind === 'lucky' ? 'present' : 'reveal'); const t = correctAnswerText(r); if (t && r.kind !== 'order') xSay('The answer is ' + t); } break;
         case 'move': xSfx('sleighs'); break;
@@ -251,7 +251,7 @@ export class QuizRenderer {
     g.fillText(n ? `${n} racer${n === 1 ? '' : 's'} ready` + (n < 8 ? ` · room for ${8 - n} more` : ' · full!') : 'Waiting for players…', 96, 448);
     // paces chosen, so everyone can see it's fine to take more time
     g.font = `600 24px ${TEXT}`; g.fillStyle = C.dim;
-    const slow = racers(s).filter(p => p.pace > 0);
+    const slow = racers(s).filter(p => p.pace !== DEFAULT_PACE);
     if (slow.length) g.fillText(slow.map(p => `${p.name}: ${PACES[p.pace].name.toLowerCase()}`).join(' · '), 96, 484);
     void now;
   }
@@ -260,12 +260,12 @@ export class QuizRenderer {
     this.panel(g, 260, 60, 1400, 500);
     g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `700 90px ${DISP}`; g.fillText('Get ready!', 960, 190);
     g.fillStyle = C.snow; g.font = `600 36px ${TEXT}`;
-    wrapLines(g, [`${s.rounds} rounds. Answer on your phone.`, 'Fast or slow, the points are the same.', 'Last place gets a tailwind. The final round is double points!'], 960, 280, 62);
+    wrapLines(g, [`${s.rounds} rounds. Answer on your phone.`, s.speed ? 'Speed points are on: the fastest right answers get +2 and +1.' : 'Fast or slow, the points are the same.', 'Last place gets a tailwind. The final round is double points!'], 960, 280, 62);
     countdown(g, 960, 480, (s.phase as any).until - wall);
   }
 
   title(g: CanvasRenderingContext2D, s: State, wall: number) {
-    const r = s.cur!; const info = KIND_INFO[r.kind];
+    const r = s.cur!; const info = roundInfo(r);
     this.panel(g, 260, 60, 1400, 500);
     g.textAlign = 'center';
     g.fillStyle = C.dim; g.font = `700 40px ${DISP}`; g.fillText(`Round ${r.n + 1} of ${s.rounds}`, 960, 150);
@@ -282,7 +282,7 @@ export class QuizRenderer {
     timerRing(g, PW - 50, 120, 58, left, now);
     const a = active(s), done = a.filter(p => p.rid in r.answers).length;
     g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 28px ${DISP}`;
-    g.fillText(`${KIND_INFO[r.kind].title}${r.kind === 'quiz' ? ' · ' + r.item.cat : ''}${r.double ? ' · double points' : ''}   ${done} of ${a.length} answered`, 90, 90);
+    g.fillText(`${roundInfo(r).title}${r.kind === 'quiz' && !r.style ? ' · ' + r.item.cat : ''}${r.hard ? ' · tougher' : ''}${r.double ? ' · double points' : ''}   ${done} of ${a.length} answered`, 90, 90);
     g.fillStyle = C.snow;
     switch (r.kind) {
       case 'quiz': case 'crowd': {
