@@ -157,7 +157,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           <button class="big alt toggle" data-a="color">Change colour</button></div>
           <div class="card rules"><b>How it works</b><p>${s.ladder.length} puzzles, from ones 900 in 1,000 people get right down to ones only 1 in 1,000 gets. Harder rungs are worth more, and getting every one right scores a perfect 1,000. How many really got each one right is only revealed on the night, so the points move a little from show to show.</p>
           <p>You have ${s.settings.lives} ${s.settings.lives === 1 ? 'life' : 'lives'}. A wrong answer costs one; lose them all and you\u2019re out, with your score halved. From rung 100, before every puzzle you choose: <b>save</b> your score, or <b>play on</b>. From rung 10 everyone is down to <b>one life</b>. You get one pass.</p></div>
-          ${host ? '' : '<button class="big" data-a="start">Raise the curtain</button>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'You or anyone else can start.' : 'Anyone can start.'}</p>`,
+          ${host ? '' : '<p class="hint center">Waiting for the host to raise the curtain…</p>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'Only you can start the show.' : 'The host starts the show.'}</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Find your dot</div><p class="sub lg">You're sitting among 1,000 people in the theatre on the TV. The show is about to start.</p>` };
       case 'decide': {
@@ -179,7 +179,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         const st = standings(s), place = st.findIndex(x => x.rid === rid) + 1;
         return { key: 'over' + place + p.score, body: bar(p) + `<div class="prompt huge">${place === 1 ? 'You won!' : 'You came ' + ordinal(place)}</div><p class="sub lg">${p.score} points${p.best ? ` · your hardest: ${p.best} in 1,000` : ''}</p>
           <div class="card">${st.map((x, i) => `<div class="row3"><i class="kdot" style="--c:${COLORS[x.color]}"></i><span>${i + 1}. ${esc(x.name)}</span><b>${x.score}</b></div>`).join('')}</div>
-          <button class="big" data-a="again">Play again</button><button class="big alt" data-a="menu">Main menu</button>` };
+          ${host ? '<button class="big" data-a="again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>'}<button class="big alt" data-a="menu">Main menu</button>` };
       }
     }
   }
@@ -275,8 +275,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-group': host?.act('group', groupDraft ?? host.group); groupDraft = null; render(true); return;
       case 'color': send({ t: 'color' }); return;
-      case 'start': send({ t: 'start' }); return;
-      case 'again': send({ t: 'again' }); return;
+      // only the host (or the TV) starts the show or plays again
+      case 'start': host?.act('start'); return;
+      case 'again': host?.act('again'); return;
       case 'menu': mainMenu(); return;
       case 'x-ask': confirming = (b.dataset.k as typeof confirming) || ''; render(true); return;
       case 'x-no': confirming = ''; render(true); return;

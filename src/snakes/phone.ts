@@ -208,7 +208,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           <p><b>?</b> squares ask everyone a question: whoever landed there goes forward 3 if right, back 3 if wrong. Everyone else who gets it right earns a 🧠 brain. 3 brains buy a joker.</p>
           <p><b>★</b> squares give you a joker. <b>!</b> squares are one of Dad's surprises.</p>
           <p>Jokers: ${(Object.keys(JOKERS) as Joker[]).map(j => `${JOKERS[j].icon} ${JOKERS[j].name}`).join(', ')}.</p></div>
-          ${host ? '' : '<button class="big" data-a="start">Start the game</button>'}${menuLink()}<p class="foot">${list(s).length} of ${MAX_PLAYERS} players. Anyone can start.</p>`,
+          ${host ? '' : '<p class="hint center">Waiting for the host to start the game…</p>'}${menuLink()}<p class="foot">${list(s).length} of ${MAX_PLAYERS} players. ${host ? 'Only you can start.' : 'The host starts the game.'}</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Get ready!</div><p class="sub lg">${s.order[0] === rid ? "You're first." : `${esc(s.players[s.order[0]]?.name || '')} goes first.`} Find your counter on the board.</p><!--DAD-->${board}` };
       case 'turn': {
@@ -259,7 +259,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         const won = ph.winner === rid, place = standings(s).findIndex(x => x.rid === rid) + 1;
         return { key: 'over' + ph.winner, body: bar(p) + `<div class="prompt huge">${won ? '🏆 You won!' : `${esc(s.players[ph.winner]?.name || '')} won`}</div>
           ${won ? '' : `<p class="sub lg">You came ${ordinal(place)}, on square ${p.pos}</p>`}<p class="sub">${p.ladders} ladders · ${p.snakes} snakes · ${p.right} right answers</p><!--DAD-->${board}
-          <button class="big" data-a="again">Play again</button>${menuLink()}` };
+          ${host ? '<button class="big" data-a="again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>'}${menuLink()}` };
       }
     }
   }
@@ -322,8 +322,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'letter': if (code.length < CODE_LEN) code += b.dataset.l; error = ''; render(true); return;
       case 'del': code = code.slice(0, -1); render(true); return;
       case 'color': send({ t: 'color' }); break;
-      case 'start': send({ t: 'start' }); break;
-      case 'again': send({ t: 'again' }); break;
+      // only the host (or the TV) starts the game or plays again
+      case 'start': host?.act('start'); return;
+      case 'again': host?.act('again'); return;
       case 'roll': if (s) sentTurn = key(s); sfx('tap'); send({ t: 'roll' }); render(true); return;
       case 'j-double': if (s) sentTurn = key(s); sfx('tap'); send({ t: 'roll', j: 'double' }); render(true); return;
       case 'j-pick': jmode = 'pick'; render(true); return;

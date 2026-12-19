@@ -87,8 +87,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const pr = peers.get(from); if (!pr || !s.players[pr]) return;
     switch (m.t) {
       case 'color': nextColor(s, pr); break;
-      case 'start': begin(); break;
-      case 'again': if (s.phase.k === 'over') again(); break;
+      // starting and playing again belong to the TV or the hosting phone, not to players' phones
       case 'roll': roll(s, pr, now, m.j === 'double' || m.j === 'pick' ? m.j : undefined, +(m.n || 0)); break;
       case 'swap': swap(s, pr, String(m.to), now); break;
       case 'change': if (CHANGES.includes(m.c)) change(s, pr, m.c, now); break;

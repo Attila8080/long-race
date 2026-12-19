@@ -2,7 +2,7 @@
 // Networking, saving and the lobby buttons follow the board game's TV (src/host/main.ts).
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
-import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, captain, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
+import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
 import { QuizRenderer } from './render';
 import { unlockFamily, unlockSaved, packPresent } from './family';
 import { familyLoaded } from './engine';
@@ -92,15 +92,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     switch (m.t) {
       case 'pace': setPace(s, pr, +m.p); break;
       case 'color': nextColor(s, pr); break;
-      case 'start': begin(); break;
-      case 'again': if (s.phase.k === 'over') { s = rematch(s); lobbyKey = ''; } break;
+      // starting, going back to setup and the options belong to the TV or the hosting phone, not to players' phones
       case 'ans': answer(s, pr, +m.r, m.v, now); break;
-      case 'opt': if (pr === captain(s) && s.phase.k === 'lobby') {
-        if (m.a === 'skill') api.skill(String(m.r || ''));
-        else if (m.a === 'family') { api.family(String(m.pw || '')).then(msg => client?.sendTo(from, { t: 'fammsg', m: msg } as ToPhone)); }
-        else if (['len', 'speed', 'level', 'ramp', 'bot', 'nobot', 'familyOff'].includes(m.a)) api.act(m.a as any, m.n === undefined ? undefined : +m.n);
-        lobbyKey = '';
-      } break;
     }
     after();
   }

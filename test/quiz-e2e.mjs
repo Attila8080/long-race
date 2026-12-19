@@ -50,16 +50,12 @@ try {
   }
   await phones[0].click('[data-a=pace][data-n="2"]');
   await phones[1].click('[data-a=color]');
-  // the first phone in runs the setup: Short race, two computers
-  await phones[0].click('[data-a=h-opts]');
-  await phones[0].screenshot({ path: SHOTS + '/quiz-0-captain-options.png' });
-  await phones[0].click('[data-a=h-len][data-n="10"]'); await tv.waitForTimeout(400);
-  await phones[0].click('[data-a=h-bot][data-n="0"]'); await tv.waitForTimeout(400);
-  await phones[0].click('[data-a=h-bot][data-n="3"]');
-  await tv.waitForFunction(() => window.__lr.s.rounds === 10 && Object.values(window.__lr.s.players).filter(p => p.bot).length === 2, null, { timeout: 8000 });
-  check(true, 'the first phone in set the race length and added two computers');
-  check(!(await phones[1].$('[data-a=h-opts]')), 'other phones don\'t get the options');
+  // only the TV sets up and starts the race: players' phones get no Start or Options
+  check(!(await phones[0].$('[data-a=h-opts]')) && !(await phones[0].$('[data-a=start]')) && !(await phones[1].$('[data-a=start]')), 'players\' phones have no Start or Options with a TV');
   await tv.click('[data-a=opts]');
+  await tv.click('[data-a=len][data-n="10"]'); await tv.click('[data-a=bot][data-n="0"]'); await tv.click('[data-a=bot][data-n="3"]');
+  await tv.waitForFunction(() => window.__lr.s.rounds === 10 && Object.values(window.__lr.s.players).filter(p => p.bot).length === 2, null, { timeout: 8000 });
+  check(true, 'the TV set the race length and added two computers');
   await tv.screenshot({ path: SHOTS + '/quiz-0-tv-options.png' });
   // the family pack: a wrong password is refused, the right one unlocks it
   await tv.click('[data-a=family]');
@@ -80,9 +76,13 @@ try {
   check(st.players[Object.keys(st.players).find(k => st.players[k].name === 'Grandma')].pace === 2, 'Grandma chose plenty of time');
   await tv.screenshot({ path: SHOTS + '/quiz-1-lobby.png' });
   await phones[0].screenshot({ path: SHOTS + '/quiz-1-phone-lobby.png' });
-  await phones[3].click('[data-a=start]');
+  await phones[3].evaluate(() => { const b = document.querySelector('[data-a=start]'); if (b) b.click(); });
+  await tv.waitForTimeout(600);
+  check(await tv.evaluate(() => window.__lr.s.phase.k === 'lobby'), 'a player\'s phone cannot start the race');
+  if (await tv.$('[data-a=optsdone]')) await tv.click('[data-a=optsdone]');
+  await tv.click('.lobbyctl [data-a=start]');
   await tv.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 5000 });
-  check(true, 'race started from a phone');
+  check(true, 'race started from the TV');
 
   const shot = new Set();
   const kinds = new Set(), styleShot = {};
@@ -123,8 +123,9 @@ try {
   await tv.waitForTimeout(1500);
   await tv.screenshot({ path: SHOTS + '/quiz-5-over.png' });
   await phones[0].screenshot({ path: SHOTS + '/quiz-5-phone-over.png' });
-  // race again from a phone keeps everyone
-  await phones[1].click('[data-a=again]');
+  // back to setup from the TV keeps everyone; players' phones don't get the button
+  check(!(await phones[1].$('[data-a=again]')), 'players\' phones have no Back to setup');
+  await tv.click('.lobbyctl [data-a=again]');
   await tv.waitForFunction(() => window.__lr.s.phase.k === 'lobby', null, { timeout: 5000 });
   check(await tv.evaluate(() => Object.keys(window.__lr.s.players).length) === 6, 'race again keeps all six racers');
   // the board game still works at ?game=board, and a phone that scans its code gets the board controller

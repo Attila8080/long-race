@@ -7,7 +7,7 @@ import { State, Racer, PACES, roundInfo, racers, places, correctAnswerText, MAX_
 import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
 import { PhoneFriends } from '../play/friends-ui';
 import type { HostApi } from './host';
-import { LENGTHS, courseLength, BOT_SKILL, LEVELS, captain } from './engine';
+import { LENGTHS, courseLength, BOT_SKILL, LEVELS } from './engine';
 import { menuHref, siteRoot } from '../tvlock';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import qrcode from 'qrcode-generator';
@@ -273,7 +273,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'over': {
         const pl = places(s)[rid];
         return { key: 'over' + pl, body: bar + `<div class="prompt huge">${pl === 1 ? '🏆 You won!' : 'You came ' + ordinal(pl)}</div><p class="sub lg">${p.score} steps</p>${dadCard()}${raceStrip()}
-          <button class="big" data-a="again">Back to setup<small>Same players, pick the next race</small></button>${host ? '<button class="big alt toggle" data-a="h-menu">Main menu</button>' : ''}${foot()}` };
+          ${host ? '<button class="big" data-a="again">Back to setup<small>Same players, pick the next race</small></button><button class="big alt toggle" data-a="h-menu">Main menu</button>' : '<p class="hint center">The host picks what happens next.</p>'}${foot()}` };
       }
     }
   }
@@ -338,13 +338,12 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const others = racers(st).filter(x => x.rid !== rid);
     const body = `${bar}
       ${host ? hostPanel() : ''}
-      ${host || rid === captain(st) ? '<button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>' + optionsCard() : ''}
+      ${host ? '<button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>' + optionsCard() : '<p class="hint center">Waiting for the host to start the race…</p>'}
       <div class="card"><label class="fld">How long do you want to answer each question?</label>
         <div class="paces">${PACES.map((x, i) => `<button class="pace ${p.pace === i ? 'on' : ''}" data-a="pace" data-n="${i}"><b>${x.name}</b><span>${x.s} seconds</span></button>`).join('')}</div>
         <p class="hint">${s!.speed ? 'Speed points are on: the fastest right answers get +2 and +1.' : 'No points for speed, so pick whatever feels comfy.'}</p></div>
       <button class="big alt toggle" data-a="color"><span class="swatch" style="background:${RACERS[p.color].color}"></span>Change my colour</button>
       <div class="card"><label class="fld">In the race (${racers(st).length} of ${MAX_PLAYERS})</label><div class="who">${[p, ...others].map(x => `<span style="--c:${RACERS[x.color].color}">${esc(x.name)}</span>`).join('')}</div></div>
-      ${host || rid === captain(st) ? '' : '<button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>'}
       <button class="big alt toggle" data-a="share">Share the room link</button>
       ${host ? '<button class="big alt toggle" data-a="h-menu">Main menu<small>Pick a different game</small></button>' : ''}
       ${foot()}`;
@@ -487,8 +486,9 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'share': shareRoom(); return;
       case 'pace': send({ t: 'pace', p: n }); break;
       case 'color': send({ t: 'color' }); break;
-      case 'start': send({ t: 'start' }); break;
-      case 'again': send({ t: 'again' }); break;
+      // only the host starts the game or goes back to setup (or the TV)
+      case 'start': host?.act('start'); return;
+      case 'again': host?.act('again'); return;
       case 'rename': joined = false; client?.close(); client = null; s = null; codeFromUrl = code; render(true); return;
       case 'ans': submit(n); return;
       case 'digit': if (digits.length < 8) digits = (digits + n).replace(/^0+(?=\d)/, ''); render(true); return;

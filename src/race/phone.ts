@@ -255,7 +255,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           <p>Each team gets secret destination cities. Fly to them all in any order, then home to ${w.home}. First home wins. If the clock runs out, the team closest to finishing wins.</p>
           <p>Roll on your phone. At a fork, pick a way: your AI companion (${t.companion}) suggests one. It can also reroll or add 2, but lean on it too much and it may go its own way!</p>
           <p>Spaces: 🎴 gift cards, ⭐ event cards, ⛈️ storms (push your luck), 🌈 auroras (shortcuts), ❓ team questions (+2 spaces), 🔋 AI charge. Every two rounds everyone plays a quick challenge.</p></div>
-          ${host ? '' : '<button class="big" data-a="start">Start the race</button>'}${menuLink()}<p class="foot">${humans(s).length} of ${MAX_PLAYERS} players. Anyone can start.</p>`,
+          ${host ? '' : '<p class="hint center">Waiting for the host to start the race…</p>'}${menuLink()}<p class="foot">${humans(s).length} of ${MAX_PLAYERS} players. ${host ? 'Only you can start.' : 'The host starts the race.'}</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Ready for take-off!</div><p class="sub lg">Here are your team's secret cities. Don't tell the others!</p>${cities(t)}<!--DAD-->${map}` };
       case 'roll': {
@@ -338,7 +338,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         return { key: 'over' + ph.winner, body: bar(p) + `<div class="prompt huge">${won ? '🏆 You won!' : `${esc(s.teams[ph.winner].name)} won`}</div>
           ${won ? (ph.byTime ? '<p class="sub lg">Closest to finishing when time ran out</p>' : '') : `<p class="sub lg">Your team came ${ordinal(place)}: ${t.delivered.length} of ${t.dests.length} ${w.parcels}, ${remaining(t)} spaces to go</p>`}
           <p class="sub">${t.right} questions right · ${t.wins} challenges won · ${t.crashes} storm crashes</p><!--DAD-->${map}
-          <button class="big" data-a="again">Play again</button>${menuLink()}` };
+          ${host ? '<button class="big" data-a="again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>'}${menuLink()}` };
       }
     }
   }
@@ -400,8 +400,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'letter': if (code.length < CODE_LEN) code += b.dataset.l; error = ''; render(true); return;
       case 'del': code = code.slice(0, -1); render(true); return;
       case 'team': send({ t: 'team', team: +b.dataset.v! }); break;
-      case 'start': send({ t: 'start' }); break;
-      case 'again': send({ t: 'again' }); break;
+      // only the host (or the TV) starts the race or plays again
+      case 'start': host?.act('start'); return;
+      case 'again': host?.act('again'); return;
       case 'roll': if (s) sent = 'roll' + (s.phase as any).until; sfx('tap'); doAct({ a: 'roll' }); render(true); return;
       case 'gift': {
         const g = b.dataset.g as GiftId;

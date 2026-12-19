@@ -84,8 +84,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const pr = peers.get(from); if (!pr || !s.players[pr]) return;
     switch (m.t) {
       case 'team': pickTeam(s, pr, +m.team); break;
-      case 'start': begin(); break;
-      case 'again': if (s.phase.k === 'over') again(); break;
+      // starting and playing again belong to the TV or the hosting phone, not to players' phones
       case 'act': if (m.x && typeof m.x === 'object') act(s, pr, m.x, now); break;
     }
     after();

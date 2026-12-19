@@ -38,7 +38,7 @@ try {
   for (const n of ['Ann', 'Bob']) {
     const p = await (await phoneCtx()).newPage(); p.on('pageerror', e => errors.push(n + ': ' + e.message));
     await p.goto(`${BASE}?join=${code}&${R}`); await p.fill('#name', n); await p.click('[data-a=join]');
-    await p.waitForSelector('[data-a=start]'); phones.push(p);
+    await p.waitForSelector('.hint.center'); phones.push(p);
   }
   await host.waitForTimeout(500);
   const st0 = await host.evaluate(() => ({ n: Object.keys(window.__k.s.players).length, quick: window.__k.s.settings.quick, g: window.__k.board.group }));

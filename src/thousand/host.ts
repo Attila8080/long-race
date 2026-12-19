@@ -94,8 +94,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const pr = peers.get(from); if (!pr || !s.players[pr]) return;
     switch (m.t) {
       case 'color': nextColor(s, pr); if (!headless) sfx('color'); break;
-      case 'start': begin(); break;
-      case 'again': if (s.phase.k === 'over') again(); break;
+      // starting and playing again belong to the TV or the hosting phone, not to players' phones
       case 'ans': answer(s, pr, +m.n, m.v, now); break;
       case 'pass': answer(s, pr, +m.n, null, now, true); break;
       case 'decide': if (m.c === 'save' || m.c === 'go') { decide(s, pr, m.c); if (m.c === 'save' && !headless) sfx('save'); } break;
