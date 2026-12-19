@@ -4,7 +4,8 @@
 //              Everyone else who gets it right earns a brain; 3 brains buy a joker.
 //   ★ squares  a free joker.         ! squares  one of Dad's surprises (roll again, forward 4, back 4 ...).
 //   Jokers change a throw: choose your number, roll two dice, nudge +1/-1, throw again, a snake shield, or swap places.
-// Rolling a 6 gives another go (up to three in a row). First to square 100 wins.
+// Rolling a 6 gives another go (up to three in a row). First to square 100 wins, and you need the exact number
+// (or a ladder) to get there. Throw too many and you choose: stay where you are, or count forward to 100 and back.
 
 import { QUIZ, QUIZ_HARD, type Quiz } from '../quiz/content';
 
@@ -59,13 +60,13 @@ export type Phase =
   | { k: 'lobby' }
   | { k: 'intro'; until: number }
   | { k: 'turn'; until: number }
-  | { k: 'rolled'; until: number; at: number; dice: number[]; total: number; how: 'die' | 'double' | 'pick'; canChange: boolean; changed: string }
+  | { k: 'rolled'; until: number; at: number; dice: number[]; total: number; how: 'die' | 'double' | 'pick'; canChange: boolean; changed: string; over: boolean }
   | { k: 'move'; until: number; started: number; from: number; path: number[]; slide: { to: number; kind: 'ladder' | 'snake' } | null; shielded: boolean; cause: 'roll' | 'bonus' }
   | { k: 'quiz'; until: number; n: number; q: number; answers: Record<string, { v: number; at: number }>; bots: Record<string, { at: number; v: number }> }
   | { k: 'reveal'; until: number; n: number; q: number; answers: Record<string, { v: number; at: number }>; ok: boolean; right: string[]; earned: string[] }
   | { k: 'note'; until: number; icon: string; text: string; then: Then }
   | { k: 'over'; winner: string };
-export interface Settings { time: number; jokers: number; exact: boolean; skill: number }
+export interface Settings { time: number; jokers: number; skill: number }
 export interface State {
   v: number; game: 'snakes'; phase: Phase; players: Record<string, Player>; settings: Settings;
   order: string[]; turn: { pid: string; again: number; six: boolean }; qn: number; used: number[];
@@ -76,7 +77,7 @@ export interface State {
 }
 
 export function newGame(seed = Date.now() % 2147483647): State {
-  return { v: 1, game: 'snakes', phase: { k: 'lobby' }, players: {}, settings: { time: 1, jokers: 1, exact: false, skill: 1 },
+  return { v: 1, game: 'snakes', phase: { k: 'lobby' }, players: {}, settings: { time: 1, jokers: 1, skill: 1 },
     order: [], turn: { pid: '', again: 0, six: false }, qn: 0, used: [], dad: null, log: [], seed: seed || 1 };
 }
 function rnd(s: State) { s.seed = (s.seed * 16807) % 2147483647; return (s.seed - 1) / 2147483646; }
@@ -174,8 +175,8 @@ export function roll(s: State, rid: string, now: number, j?: 'double' | 'pick', 
   if (j && !useJoker(p, j)) return;
   const dice = j === 'double' ? [die(s), die(s)] : j === 'pick' ? [n] : [die(s)];
   const total = dice.reduce((a, b) => a + b, 0);
-  const canChange = p.jokers.includes('nudge') || p.jokers.includes('reroll');
-  s.phase = { k: 'rolled', until: now + (canChange ? (p.bot ? T.bot : T.decide) : T.rolled), at: now, dice, total, how: j || 'die', canChange, changed: '' };
+  const over = p.pos + total > SIZE, canChange = over || p.jokers.includes('nudge') || p.jokers.includes('reroll');
+  s.phase = { k: 'rolled', until: now + (canChange ? (p.bot ? T.bot : T.decide) : T.rolled), at: now, dice, total, how: j || 'die', canChange, changed: '', over };
   if (j) log(s, `${p.name} played ${JOKERS[j].name}${j === 'pick' ? ': ' + n : ''}`);
   s.v++;
 }
@@ -189,11 +190,22 @@ export function swap(s: State, rid: string, to: string, now: number) {
   s.phase = { k: 'note', until: now + T.note, icon: '🔀', text: `${p.name} swapped places with ${o.name}!`, then: { k: 'next' } };
   s.v++;
 }
-/** after the throw: keep it, nudge it up or down one, or throw again */
-export function change(s: State, rid: string, c: 'keep' | 'up' | 'down' | 'reroll', now: number) {
+export type Change = 'keep' | 'up' | 'down' | 'reroll' | 'stay' | 'bounce';
+export const CHANGES: Change[] = ['keep', 'up', 'down', 'reroll', 'stay', 'bounce'];
+/** after the throw: keep it, nudge it up or down one, or throw again.
+ *  A throw past 100: 'bounce' counts forward to 100 and back, 'stay' stays put ('keep' means bounce too). */
+export function change(s: State, rid: string, c: Change, now: number) {
   const ph = s.phase, p = s.players[rid];
   if (ph.k !== 'rolled' || s.turn.pid !== rid || !p) return;
-  if (c === 'keep') { go(s, now); return; }
+  if (c === 'keep' || c === 'bounce') { go(s, now); return; }
+  if (c === 'stay') {
+    if (!ph.over) return;
+    s.turn.six = ph.dice.length === 1 && ph.total === 6 && ph.how === 'die';
+    s.last = { pid: s.turn.pid, dice: ph.dice, total: ph.total };
+    log(s, `${p.name} needed ${SIZE - p.pos} and stayed put`);
+    s.phase = { k: 'note', until: now + T.note, icon: '✋', text: `${p.name} needs exactly ${SIZE - p.pos}: staying on ${p.pos}`, then: { k: 'next' } };
+    s.v++; return;
+  }
   if (!ph.canChange) return;
   if (c === 'reroll') {
     if (!useJoker(p, 'reroll')) return;
@@ -205,7 +217,8 @@ export function change(s: State, rid: string, c: 'keep' | 'up' | 'down' | 'rerol
     ph.total += c === 'up' ? 1 : -1; ph.changed = c;
     log(s, `${p.name} nudged it to ${ph.total}`);
   }
-  ph.canChange = p.jokers.includes('nudge') || p.jokers.includes('reroll');
+  ph.over = p.pos + ph.total > SIZE;
+  ph.canChange = ph.over || p.jokers.includes('nudge') || p.jokers.includes('reroll');
   ph.until = now + (ph.canChange ? (p.bot ? T.bot : T.decide) : T.rolled);
   s.v++;
 }
@@ -216,18 +229,20 @@ function go(s: State, now: number) {
   startMove(s, s.turn.pid, ph.total, now, 'roll');
 }
 
-/** where a move of d squares from pos ends, square by square (bouncing back off 100 when an exact finish is needed) */
-export function walk(pos: number, d: number, exact: boolean): number[] {
+/** where a move of d squares from pos ends, square by square, counting back from 100 when the throw is too big */
+export function walk(pos: number, d: number): number[] {
   const path: number[] = []; let dir = Math.sign(d), at = pos;
   for (let i = 0; i < Math.abs(d); i++) {
-    if (dir > 0 && at >= SIZE) { if (!exact) break; dir = -1; }
+    if (dir > 0 && at >= SIZE) dir = -1;
     if (dir < 0 && at <= 1) break;
     at += dir; path.push(at);
   }
   return path;
 }
 function startMove(s: State, pid: string, d: number, now: number, cause: 'roll' | 'bonus') {
-  const p = s.players[pid], from = p.pos, path = walk(from, d, s.settings.exact);
+  const p = s.players[pid], from = p.pos;
+  if (cause === 'bonus' && from + d > SIZE) d = 0; // a bonus that would overshoot 100: stay put
+  const path = walk(from, d);
   const end = path.length ? path[path.length - 1] : from;
   let slide: { to: number; kind: 'ladder' | 'snake' } | null = null, shielded = false;
   if (LADDERS[end]) slide = { to: LADDERS[end], kind: 'ladder' };
@@ -320,14 +335,14 @@ function botTurn(s: State, p: Player, now: number) {
   if (p.jokers.includes('swap') && best - me >= 30 && best < SIZE) { const lead = standings(s)[0]; if (lead.rid !== p.rid) { swap(s, p.rid, lead.rid, now); return; } }
   if (p.jokers.includes('pick')) {
     for (let n = 6; n >= 1; n--) if (LADDERS[me + n] && LADDERS[me + n] - (me + n) >= 10) { roll(s, p.rid, now, 'pick', n); return; }
-    if (!s.settings.exact && me + 6 >= SIZE) { roll(s, p.rid, now, 'pick', 6); return; }
+    if (me + 6 >= SIZE) { roll(s, p.rid, now, 'pick', SIZE - me); return; }
   }
   if (p.jokers.includes('double') && me < 85 && rnd(s) < 0.5) { roll(s, p.rid, now, 'double'); return; }
   roll(s, p.rid, now);
 }
 /** how good a landing square is for a computer: ladders good, snakes bad */
 function worth(s: State, from: number, d: number) {
-  const path = walk(from, d, s.settings.exact), end = path.length ? path[path.length - 1] : from;
+  const path = walk(from, d), end = path.length ? path[path.length - 1] : from;
   if (end >= SIZE) return 1000;
   return LADDERS[end] ? LADDERS[end] + 5 : SNAKES[end] ? SNAKES[end] - 5 : end;
 }
@@ -338,8 +353,13 @@ function botChange(s: State, p: Player, now: number) {
     const up = worth(s, p.pos, ph.total + 1), down = ph.total > 1 ? worth(s, p.pos, ph.total - 1) : -1;
     if (Math.max(up, down) >= here + 8) { change(s, p.rid, up >= down ? 'up' : 'down', now); return; }
   }
-  if (p.jokers.includes('reroll') && SNAKES[walk(p.pos, ph.total, s.settings.exact).slice(-1)[0]] && !p.jokers.includes('shield')) { change(s, p.rid, 'reroll', now); return; }
-  change(s, p.rid, 'keep', now);
+  if (p.jokers.includes('reroll') && SNAKES[walk(p.pos, ph.total).slice(-1)[0]] && !p.jokers.includes('shield')) { change(s, p.rid, 'reroll', now); return; }
+  change(s, p.rid, bestOver(s, p), now);
+}
+/** a throw past 100: bounce back if that lands somewhere no worse than here (say, a ladder), else stay */
+function bestOver(s: State, p: Player): Change {
+  const ph = s.phase; if (ph.k !== 'rolled' || !ph.over) return 'keep';
+  return worth(s, p.pos, ph.total) > p.pos ? 'bounce' : 'stay';
 }
 
 /** move the game on with the clock. Returns true when something changed. */
@@ -355,7 +375,7 @@ export function advance(s: State, now: number): boolean {
     }
     case 'rolled': {
       const p = current(s)!;
-      if (now >= ph.until) { if (p.bot && ph.canChange) botChange(s, p, now); else go(s, now); }
+      if (now >= ph.until) { if (p.bot && ph.canChange) botChange(s, p, now); else if (ph.over) change(s, p.rid, bestOver(s, p), now); else go(s, now); }
       break;
     }
     case 'move': if (now >= ph.until) land(s, now); break;
