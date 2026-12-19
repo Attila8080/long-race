@@ -75,6 +75,18 @@ try {
   // a phone hosting on its own has Main menu in its setup
   const hp = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   hp.on('pageerror', e => errors.push('host phone: ' + e.message));
+  // one "Show a phone's game here" button that works out which game the code belongs to
+  const sp = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  sp.on('pageerror', e => errors.push('snakes phone: ' + e.message));
+  await sp.goto(`${BASE}snakes/?host&${R}`); await sp.fill('#name', 'Mo'); await sp.click('[data-a=join]'); await sp.waitForSelector('.hcode', { timeout: 10000 });
+  const scode = (await sp.textContent('.hcode')).trim();
+  await tv.goto(`${BASE}?menu&${R}`); await tv.waitForSelector('.tile');
+  const wl = await tv.$$('.hubfoot a[href*="watch"]');
+  check(wl.length === 1, 'TV menu has one Show a phone\'s game here button');
+  await wl[0].click(); await tv.waitForSelector('#wcode'); await tv.fill('#wcode', scode); await tv.click('[data-a=watch]');
+  await tv.waitForURL(u => String(u).includes('/snakes/?watch=' + scode), { timeout: 10000 }).catch(() => {});
+  check(tv.url().includes('/snakes/?watch=' + scode), 'a Snakes code goes to the Snakes TV screen ' + tv.url());
+  await sp.context().close();
   await hp.goto(`${BASE}?${R}`);
   await hp.screenshot({ path: SHOTS + '/menu-phone.png' });
   check(/Join a game/.test(await hp.textContent('.big')), 'a phone sees Join a game first');
