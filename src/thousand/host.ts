@@ -20,7 +20,7 @@ export interface HofView { group: string; top: Entry[] }
 /** What a phone that hosts the show can do with it (see startHost's headless mode). */
 export interface HostApi {
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean; readonly group: string;
-  act(a: 'quick' | 'timing' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group', v?: number | boolean | string): void;
+  act(a: 'quick' | 'timing' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group' | 'end', v?: number | boolean | string): void;
   onChange: () => void;
 }
 
@@ -126,20 +126,23 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   }
 
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
-  let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false;
+  let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false, endOpen = false;
   function controls(force = false) {
     if (headless) return;
     const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length;
-    const k = [ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, board.group].join('|');
+    const k = [ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, endOpen, board.group].join('|');
     if (k === key && !force) return; key = k;
     const corner = `<div class="corner">
       <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
       <button class="tvbtn" data-a="voice">${sound.voice ? 'Read aloud on' : 'Read aloud off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button>
-      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s show</button><button class="tvbtn" data-a="quizrace">Xmas Quiz</button><button class="tvbtn" data-a="snakes">Snakes &amp; Ladders</button>' : '<button class="tvbtn" data-a="new">New game</button>'}</div>`;
+      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s show</button><button class="tvbtn" data-a="quizrace">Xmas Quiz</button><button class="tvbtn" data-a="snakes">Snakes &amp; Ladders</button><button class="tvbtn" data-a="menu">Main menu</button>' : ph === 'over' ? '' : '<button class="tvbtn" data-a="new">End show</button>'}</div>`;
     if (resumeOpen && saved) { ui.innerHTML = `<div id="resume"><h2>A show is still running</h2><p>${Object.keys(saved.s.players).length} players, rung ${saved.s.ladder[Math.max(0, saved.s.step)]}. Carry on?</p><div class="row"><button class="tvbtn go" data-a="resume">Resume</button><button class="tvbtn" data-a="fresh">New game</button></div></div>`; return; }
-    if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button></div>` + corner; return; }
-    if (ph !== 'lobby') { ui.innerHTML = corner; return; }
+    if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button><button class="tvbtn" data-a="menu">Main menu</button></div>` + corner; return; }
+    if (ph !== 'lobby') {
+      ui.innerHTML = corner + (endOpen ? `<div id="resume"><h2>End this show?</h2><p>Are you sure? Everyone goes back to the lobby and tonight's scores won't count.</p><div class="row"><button class="tvbtn go" data-a="endno">Keep playing</button><button class="tvbtn" data-a="endyes">Yes, end the show</button></div></div>` : '');
+      return;
+    }
     const why = canStart(s);
     const seg = (a: string, opts: { name: string; v: number | boolean }[], cur: number | boolean) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
     ui.innerHTML = `<div class="lobbyctl thousand">
@@ -170,7 +173,10 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'sound': sound.on = !sound.on; saveSound(); break;
       case 'voice': sound.voice = !sound.voice; saveSound(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
-      case 'new': if (confirmNew()) again(); break;
+      case 'new': endOpen = true; break;
+      case 'endyes': endOpen = false; if (s.phase.k !== 'lobby' && s.phase.k !== 'over') again(); break;
+      case 'endno': endOpen = false; break;
+      case 'menu': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
       case 'snakes': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../snakes/' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
       case 'quizrace': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
       case 'watchphone': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
@@ -179,8 +185,6 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     }
     after(); controls(true);
   });
-  let armed = 0;
-  function confirmNew() { const now = Date.now(); if (now - armed < 3000) return true; armed = now; r?.toast('Press New game again to end this show'); return false; }
   if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
   if (!headless) addEventListener('keydown', e => {
     if ((e.target as HTMLElement).closest?.('input')) { if (e.key === 'Enter' && groupOpen) { board.setGroup((document.getElementById('grp') as HTMLInputElement).value); groupOpen = false; controls(true); } return; }
@@ -202,6 +206,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
         case 'start': begin(); break;
         case 'again': if (s.phase.k === 'over') again(); break;
         case 'group': board.setGroup(String(v || '')); s.v++; break;
+        case 'end': if (s.phase.k !== 'lobby') again(); break; // cancel half way: everyone back to the lobby
       }
       after();
     },

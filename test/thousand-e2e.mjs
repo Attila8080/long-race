@@ -90,6 +90,22 @@ try {
   await tv.screenshot({ path: SHOTS + '/k-6-over.png' }); await phones[2].screenshot({ path: SHOTS + '/k-6-phone-over.png' });
   const board = await tv.evaluate(() => window.__k.board.top(5));
   check(board.length === 3 && board[0].name === 'Attila', 'Hall of Fame recorded the three humans');
+  // cancelling half way: the TV asks first; a phone can leave (asked first too)
+  await tv.click('[data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby');
+  check(!!(await tv.$('[data-a=menu]')), 'TV lobby has a Main menu button');
+  await phones[0].waitForSelector('[data-a=start]'); await phones[0].click('[data-a=start]');
+  await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
+  await tv.click('[data-a=new]'); await tv.waitForSelector('[data-a=endyes]');
+  await tv.screenshot({ path: SHOTS + '/k-7-end-confirm.png' });
+  await tv.click('[data-a=endno]');
+  check((await tv.evaluate(() => window.__k.s.phase.k)) !== 'lobby' && !(await tv.$('[data-a=endyes]')), '"Keep playing" carries on');
+  await phones[1].click('[data-a=x-ask][data-k=leave]'); await phones[1].waitForSelector('[data-a=x-yes]');
+  await phones[1].screenshot({ path: SHOTS + '/k-7-phone-leave.png' });
+  await phones[1].click('[data-a=x-no]'); await phones[1].waitForSelector('[data-a=x-ask]');
+  check(true, 'a phone can ask to leave and change its mind');
+  await tv.click('[data-a=new]'); await tv.click('[data-a=endyes]');
+  await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 3000 });
+  check(true, 'ending the show part way takes everyone back to the lobby');
 } catch (e) { console.log('FAIL', e.message); fails++; }
 for (const e of errors) { console.log('page error:', e); fails++; }
 await browser.close(); relay.close?.(); web.close();
