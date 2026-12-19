@@ -7,6 +7,7 @@ import { State, newGame } from './engine';
 import { Renderer, BoardView } from './render';
 import { unlock, sound, saveSound } from './audio';
 import { LinkGuard } from './link';
+import { follow } from '../handoff';
 
 export function startWatch(codeFromUrl: string) {
   document.body.className = 'host';
@@ -34,6 +35,7 @@ export function startWatch(codeFromUrl: string) {
         case 'error': netError = e.msg; if (/No room|closed|not valid/.test(e.msg)) { c.close(); client = null; got = false; form(); } break;
         case 'msg': {
           const m = e.d as ToPhone;
+          if (follow(m, 'watch')) return; // the host moved everyone to another game
           if (m && m.t === 'state' && m.s && (m.s as any).game === '1000to1') {
             s = m.s; offset = m.now - Date.now(); netError = ''; if (m.hof) hof = m.hof; stateAt = Date.now(); hostGone = false; guard.heard();
             if (!got) { got = true; ui.innerHTML = corner(); }

@@ -7,6 +7,7 @@ import { QuizRenderer } from './render';
 import { xUnlock, xVolumes } from './xmas-audio';
 import { AudioSettings, saveAudio } from '../host/audio';
 import { siteRoot } from '../tvlock';
+import { follow } from '../handoff';
 
 export function startQuizWatch(codeFromUrl: string) {
   document.body.className = 'host';
@@ -30,6 +31,7 @@ export function startQuizWatch(codeFromUrl: string) {
         case 'gone': if (e.id === c.host) netError = 'Waiting for the host phone…'; break;
         case 'error': netError = e.msg; if (/No room|closed|not valid/.test(e.msg)) { c.close(); client = null; got = false; form(); } break;
         case 'msg': { const m = e.d as ToPhone;
+          if (follow(m, 'watch')) return; // the host moved everyone to another game
           // a code from another game: show it with that game's own TV screen
           const g = m && m.t === 'state' && m.s ? (m.s as any).game : '', dir = g === '1000to1' ? '1000/' : g === 'snakes' ? 'snakes/' : g === 'race' ? 'race/' : '';
           if (dir) { c.close(); const rq = new URLSearchParams(location.search).get('relay'); location.replace(siteRoot() + dir + '?watch=' + code + (rq ? '&relay=' + encodeURIComponent(rq) : '')); return; }

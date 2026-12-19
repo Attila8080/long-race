@@ -36,8 +36,8 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const ph = await ctx.newPage(); ph.on('pageerror', e => errors.push('phone: ' + e.message));
   await ph.goto(`http://localhost:8794/1000/?join=${code}&${R}`);
-  await ph.fill('#name', 'Ray'); await ph.click('[data-a=join]'); await ph.waitForSelector('[data-a=start]');
-  await tv.click('[data-a=bot]'); await ph.click('[data-a=start]');
+  await ph.fill('#name', 'Ray'); await ph.click('[data-a=join]'); await tv.waitForFunction(() => Object.keys(window.__k.s.players).length === 1, null, { timeout: 8000 });
+  await tv.click('[data-a=bot]'); await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'ask', null, { timeout: 15000 });
 
   // 1) closed socket, next attempt hangs

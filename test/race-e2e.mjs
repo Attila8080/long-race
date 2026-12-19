@@ -35,7 +35,7 @@ try {
     if (i < 2) await p.goto(`http://localhost:8798/race/?join=${code}&${R}`);
     else { await p.goto(`http://localhost:8798/race/?play&${R}`); for (const ch of code) await p.click(`[data-a=letter][data-l="${ch}"]`); }
     await p.fill('#name', names[i]); await p.click('[data-a=join]');
-    await p.waitForSelector('[data-a=start]'); phones.push(p);
+    await p.waitForSelector('.hint.center'); phones.push(p);
   }
   const teamOf = () => tv.evaluate(() => Object.fromEntries(Object.values(window.__k.s.players).map(p => [p.name, p.team])));
   let teams = await teamOf();
@@ -50,7 +50,7 @@ try {
   await tv.click('[data-a=time][data-v="0"]');
   await tv.waitForTimeout(600);
   await tv.screenshot({ path: SHOTS + '/r-1-tv-lobby.png' }); await phones[1].screenshot({ path: SHOTS + '/r-1-phone-lobby.png', fullPage: true });
-  await phones[2].click('[data-a=start]');
+  await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
   check((await tv.evaluate(() => window.__k.s.order.length)) === 3, 'three teams race (two people, one person, one computer)');
   // keep the test short: the clock runs out after about a minute and a half
@@ -116,13 +116,13 @@ try {
   await tv.waitForTimeout(700);
   await tv.screenshot({ path: SHOTS + '/r-12-tv-over.png' }); await phones[0].screenshot({ path: SHOTS + '/r-12-phone-over.png', fullPage: true });
   check(!!(await tv.$('[data-a=menu]')) && !!(await phones[0].$('a.othergame[href^="../"]')), 'Main menu offered on the TV and phones after the race');
-  await phones[2].click('[data-a=again]');
+  await tv.click('[data-a=again]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 4000 });
   check(true, 'Play again goes back to the lobby with the same teams');
   // the World theme, and ending a race part way through after an "are you sure?"
   await tv.click('[data-a=theme][data-v="world"]'); await tv.waitForTimeout(400);
   await tv.screenshot({ path: SHOTS + '/r-13-tv-lobby-world.png' });
-  await phones[0].click('[data-a=start]');
+  await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'roll', null, { timeout: 8000 });
   await tv.waitForTimeout(500);
   await tv.screenshot({ path: SHOTS + '/r-13-tv-world.png' }); await phones[2].screenshot({ path: SHOTS + '/r-13-phone-world.png', fullPage: true });
