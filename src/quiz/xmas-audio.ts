@@ -38,7 +38,7 @@ export function xUnlock() {
 export function xVolumes() {
   if (!ac) return;
   master.gain.value = AudioSettings.muted ? 0 : 1;
-  musicBus.gain.value = AudioSettings.music * 0.9 * (ac.currentTime < duckUntil ? 0.3 : 1);
+  musicBus.gain.value = (AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9 * (ac.currentTime < duckUntil ? 0.3 : 1);
   voiceBus.gain.value = 1;
   sfxBus.gain.value = AudioSettings.sfx;
 }
@@ -255,8 +255,8 @@ export function xVoice(id: string, delay = 0): number {
   const src = ac.createBufferSource(); src.buffer = buf; src.connect(voiceBus);
   const t = ac.currentTime + delay; src.start(t); voiceSrc = src;
   duckUntil = t + buf.duration + 0.3;
-  musicBus.gain.setTargetAtTime(AudioSettings.music * 0.9 * 0.3, t - 0.1, 0.1);
-  musicBus.gain.setTargetAtTime(AudioSettings.music * 0.9, duckUntil, 0.4);
+  musicBus.gain.setTargetAtTime((AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9 * 0.3, t - 0.1, 0.1);
+  musicBus.gain.setTargetAtTime((AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9, duckUntil, 0.4);
   return buf.duration;
 }
 

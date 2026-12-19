@@ -28,7 +28,7 @@ try {
   host.on('pageerror', e => errors.push('host: ' + e.message));
   await host.goto(`${BASE}?${R}`);
   await host.screenshot({ path: SHOTS + '/host-0-chooser.png' });
-  await host.click('#c-host');
+  await host.click('a.hosttile >> nth=0');
   await host.fill('#name', 'Attila');
   await host.click('[data-a=join]');
   await host.waitForSelector('.hostcard', { timeout: 10000 });
@@ -71,7 +71,7 @@ try {
     if (s.k === 'over') break;
     if (s.n === 2 && !tv) {
       tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } }); tv.on('pageerror', e => errors.push('tv: ' + e.message));
-      await tv.goto(`${BASE}?${R}`); await tv.click('#c-watch'); await tv.fill('#wcode', code); await tv.click('[data-a=watch]');
+      await tv.goto(`${BASE}?${R}`); await tv.click('.hubfoot a[href*="?watch"] >> nth=0'); await tv.fill('#wcode', code); await tv.click('[data-a=watch]');
       await tv.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 10000 });
       check(true, 'a TV joined part way and shows the race');
     }

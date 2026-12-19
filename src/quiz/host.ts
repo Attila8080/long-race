@@ -2,7 +2,7 @@
 // Networking, saving and the lobby buttons follow the board game's TV (src/host/main.ts).
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
-import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setBotSkill, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
+import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setBotSkill, carrySeen, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
 import { QuizRenderer } from './render';
 import { unlockFamily, unlockSaved, packPresent } from './family';
 import { familyLoaded } from './engine';
@@ -12,7 +12,7 @@ import { xUnlock, xVolumes } from './xmas-audio';
 const unlock = () => { xUnlock(); };
 void boardUnlock;
 
-const SAVE_TV = 'longrace.quiz.save.v1', SAVE_PHONE = 'longrace.quiz.phonehost.v1';
+const SAVE_TV = 'longrace.quiz.save.v1', SAVE_PHONE = 'longrace.quiz.phonehost.v1', SEEN = 'longrace.quiz.seen.v1';
 const BOT_SEED = new URLSearchParams(location.search).get('bots'); // ?bots=3: computer players, for testing and demos
 
 /** What a phone that hosts the game can do with it (see startQuizHost's headless mode). */
@@ -111,6 +111,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   function save() {
     const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') return; saveAt = now;
     try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now })); } catch { /* */ }
+    // remember which questions this screen has asked, across races and visits
+    if (s.phase.k !== 'lobby') try { localStorage.setItem(SEEN, JSON.stringify({ used: s.used, famUsed: s.famUsed, hardUsed: s.hardUsed })); } catch { /* */ }
   }
   function loadSaved(): { s: State; code: string; at: number } | null {
     try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d && d.s && d.s.quiz && Date.now() - d.at < 6 * 3600e3 && d.s.phase.k !== 'lobby' && d.s.phase.k !== 'over') return d; } catch { /* */ }
@@ -119,6 +121,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
 
   function begin() {
     if (canStart(s)) return;
+    try { carrySeen(JSON.parse(localStorage.getItem(SEEN) || 'null'), s); } catch { /* */ }
     start(s, Date.now()); r?.event('start'); after();
   }
 
@@ -128,10 +131,11 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const ph = s.phase.k;
     const inLobby = ph === 'lobby';
     const n = Object.keys(s.players).length, bots = racers(s).filter(p => p.bot).length;
-    const key = [ph, s.rounds, s.speed, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.voice, tvLocked(), resumeOpen, s.family, famOpen, famMsg].join('|');
+    const key = [ph, s.rounds, s.speed, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.musicOff, AudioSettings.voice, tvLocked(), resumeOpen, s.family, famOpen, famMsg].join('|');
     if (key === lobbyKey) return; lobbyKey = key;
     const corner = `<div class="corner">
-      <button class="tvbtn" data-a="sound">${AudioSettings.muted ? 'Sound off' : 'Sound on'}</button>
+      <button class="tvbtn ${AudioSettings.muted ? '' : 'on'}" data-a="sound">${AudioSettings.muted ? 'Sound off 🔇' : 'Sound on 🔊'}</button>
+      <button class="tvbtn ${AudioSettings.musicOff || AudioSettings.muted ? '' : 'on'}" data-a="music">${AudioSettings.musicOff ? 'Music off' : 'Music on 🎵'}</button>
       <button class="tvbtn" data-a="voice">${AudioSettings.voice ? 'Read aloud on' : 'Read aloud off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button>
       ${inLobby || ph === 'over' ? `<button class="tvbtn ${tvLocked() ? 'on' : ''}" data-a="lock" title="Keeps this screen as the TV for setup and the main menu">${tvLocked() ? 'TV locked 🔒' : 'Lock TV'}</button><button class="tvbtn" data-a="menu">Main menu</button>` : ''}
@@ -187,6 +191,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       case 'lock': setTvLock(!tvLocked()); break;
       case 'menu': toMenu(); return;
       case 'sound': AudioSettings.muted = !AudioSettings.muted; saveAudio(); xVolumes(); break;
+      case 'music': AudioSettings.musicOff = !AudioSettings.musicOff; saveAudio(); xVolumes(); break;
       case 'voice': AudioSettings.voice = !AudioSettings.voice; saveAudio(); xVolumes(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'new': if (confirmNew()) { s = rematch(s); } break;

@@ -8,7 +8,7 @@ import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
 import { PhoneFriends } from '../play/friends-ui';
 import type { HostApi } from './host';
 import { LENGTHS, courseLength, BOT_SKILL } from './engine';
-import { menuHref } from '../tvlock';
+import { menuHref, siteRoot } from '../tvlock';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { xUnlock, xVolumes, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
@@ -177,7 +177,13 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'full') { error = `This race is full (${MAX_PLAYERS} players). You can join the next one.`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s) {
             // the TV is running the board game: hand over to its phone screens
-            if (!(m.s as any).quiz) { const u = new URL(location.href); u.searchParams.set('game', 'board'); u.searchParams.set('join', code); location.replace(u.toString()); return; }
+            if (!(m.s as any).quiz) {
+              // a code from another game: go to that game's page and join there
+              const g = (m.s as any).game, dir = g === '1000to1' ? '1000/' : g === 'snakes' ? 'snakes/' : '';
+              const rq = new URLSearchParams(location.search).get('relay');
+              if (dir) { location.replace(siteRoot() + dir + '?join=' + code + (rq ? '&relay=' + encodeURIComponent(rq) : '')); return; }
+              const u = new URL(location.href); u.searchParams.set('game', 'board'); u.searchParams.set('join', code); location.replace(u.toString()); return;
+            }
             if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(); }
           }
           break;
@@ -240,7 +246,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const p = me();
     if (!p) return { key: 'wait', body: `<div class="watch"><div class="tv">📺</div><p>Saying hello to the TV…</p></div>` };
     const ph = s.phase, r = s.cur;
-    const bar = `<div class="bar" style="--team:${RACERS[p.color].color};color:${dark(p.color) ? '#1a1300' : '#fff'}"><b>${esc(p.name)}</b><span class="me">${ph.k === 'lobby' ? '' : `${p.score} steps · ${ordinal(places(s)[rid])}`}</span><button class="mute" data-a="mute" aria-label="${AudioSettings.muted ? 'Sound off' : 'Sound on'}">${AudioSettings.muted ? '🔇' : '🔊'}</button></div>`;
+    const bar = `<div class="bar" style="--team:${RACERS[p.color].color};color:${dark(p.color) ? '#1a1300' : '#fff'}"><b>${esc(p.name)}</b><span class="me">${ph.k === 'lobby' ? '' : `${p.score} steps · ${ordinal(places(s)[rid])}`}</span><button class="mute ${AudioSettings.musicOff || AudioSettings.muted ? 'off' : ''}" data-a="music" aria-label="${AudioSettings.musicOff ? 'Music off' : 'Music on'}">🎵</button><button class="mute" data-a="mute" aria-label="${AudioSettings.muted ? 'Sound off' : 'Sound on'}">${AudioSettings.muted ? '🔇' : '🔊'}</button></div>`;
     switch (ph.k) {
       case 'lobby': return lobby(p, bar);
       case 'intro': return { key: 'intro', body: bar + `<div class="prompt huge">Get ready!</div><p class="sub lg">Answer on this phone. ${s.speed ? 'Speed points are on: be quick for a bonus!' : 'Fast or slow, the points are the same.'}</p>${dadCard()}` };
@@ -404,6 +410,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     keepAwake(); soundOn();
+    if (b.dataset.a === 'music') { AudioSettings.musicOff = !AudioSettings.musicOff; saveAudio(); xVolumes(); render(true); return; }
     if (b.dataset.a === 'mute') { AudioSettings.muted = !AudioSettings.muted; saveAudio(); xVolumes(); render(true); return; }
     if (fr && b.dataset.a && fr.click(b.dataset.a, b)) return;
     const n = +(b.dataset.n || 0);

@@ -1,6 +1,6 @@
 // Quiz Race rules: whole games with computer players and pretend people on a fake clock.
 // Run: npm run quiztest
-import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, racers, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
+import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
 import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD } from '../src/quiz/content';
 import { setFamilyPack } from '../src/quiz/engine';
 import { openPack, packPresent } from '../src/quiz/family';
@@ -32,6 +32,8 @@ function play(rounds: number, bots: number, people: number, paces: number[], see
   let longestAsk = 0, askStart = 0; const hard: number[] = [];
   while (s.phase.k !== 'over' && now < 3600e3) {
     now += 100; advance(s, now);
+    { const len = courseLength(s), top = Math.max(...racers(s).map(p => p.score)), done = s.phase.k === 'reveal' || s.phase.k === 'move' ? s.round + 1 : s.round;
+      if ((s.phase.k as string) !== 'over' && (top / len > Math.max(done, 1) / rounds + 1e-9 && top / len > 0.5 || top >= len)) { check(false, `leader too far ahead: ${top}/${len} after ${done} of ${rounds}`); } }
     if (s.phase.k === 'ask' && s.cur) {
       if (!askStart) askStart = now;
       const r = s.cur; seen.add(r.style || r.kind); if (r.hard) hard.push(r.n);
@@ -48,6 +50,7 @@ function play(rounds: number, bots: number, people: number, paces: number[], see
     } else if (askStart) { longestAsk = Math.max(longestAsk, now - askStart); askStart = 0; }
   }
   check(s.phase.k === 'over', `game ${rounds}/${bots}/${people} ended`);
+  check(Math.max(...racers(s).map(p => p.score)) === courseLength(s), 'the winner reaches the finish line at the end');
   check(s.round === rounds, 'played every round');
   check(seen.size === new Set(s.schedule).size, 'every round type in the schedule: ' + [...seen].join());
   check(hard.every(n => n >= rounds / 4), 'no hard questions early on: ' + hard.join());
@@ -147,6 +150,16 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
   }
   check(m > e, `Insane gets more right than Easy (${m} vs ${e})`);
   void mad;
+}
+
+// questions asked in one race don't come back in the next
+{
+  const asked = (g: State) => { const seen: string[] = []; let now = 0; start(g, now); let n = -1;
+    while (g.phase.k !== 'over') { now += 100; advance(g, now); if (g.cur && g.cur.n !== n) { n = g.cur.n; if (g.cur.item) seen.push(g.cur.item.q); } } return seen; };
+  const a = newGame(77); setRounds(a, 20); addBot(a); addBot(a);
+  const first = asked(a); const b = rematch(a); const second = asked(b);
+  const again = second.filter(q => first.includes(q));
+  check(again.length === 0, 'no repeats in the next race: ' + again.join(' | '));
 }
 
 // the family pack: locked without the password, opens with it (any capitals or spaces), and gets asked

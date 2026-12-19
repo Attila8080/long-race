@@ -113,7 +113,15 @@ export function places(s: State): Record<string, number> {
   st.forEach((p, i) => { const q = st[i - 1]; out[p.rid] = q && q.score === p.score && q.right === p.right ? out[q.rid] : i + 1; });
   return out;
 }
-export const courseLength = (s: State) => Math.max(Math.round(s.rounds * 3.2), ...racers(s).map(p => p.score));
+/** how long the track is drawn. Scores vary a lot (speed points, double rounds), so the finish line moves with
+ * the race: the leader is never further along than the race is, and the winner reaches the line at the very end. */
+export function courseLength(s: State) {
+  const top = Math.max(0, ...racers(s).map(p => p.score));
+  if (s.phase.k === 'over') return Math.max(1, top);
+  const done = s.phase.k === 'reveal' || s.phase.k === 'move' ? s.round + 1 : s.round;
+  const base = Math.round(s.rounds * 3.2);
+  return Math.max(base, top + 1, done > 0 ? Math.ceil(top * s.rounds / done) : 0);
+}
 
 // ---------- lobby ----------
 /** returns false if the race is full */
@@ -169,7 +177,20 @@ export function canStart(s: State) {
 export function rematch(s: State): State {
   const n = newGame(); n.rounds = SCHEDULE[s.rounds] ? s.rounds : 15; n.speed = s.speed; n.joinCount = s.joinCount; n.family = s.family;
   for (const p of racers(s)) if (p.online || p.bot) n.players[p.rid] = { ...p, score: 0, prev: 0, right: 0 };
+  carrySeen(s, n);
   n.v = s.v + 1; return n;
+}
+
+/** questions already asked carry on into the next race, so the same ones don't come round again */
+export type Seen = Pick<State, 'used' | 'famUsed' | 'hardUsed'>;
+export function carrySeen(from: Partial<Seen> | null | undefined, to: State) {
+  if (!from) return;
+  const ok = (a: any) => Array.isArray(a) && a.every((x: any) => Number.isInteger(x));
+  for (const k of ['quiz', 'guess', 'order', 'crowd'] as const) {
+    if (ok(from.used?.[k])) to.used[k] = from.used![k].slice();
+    if (ok(from.famUsed?.[k])) to.famUsed[k] = from.famUsed![k].slice();
+  }
+  if (from.hardUsed) { to.hardUsed = { quiz: [], guess: [], tf: [], emoji: [], odd: [] }; for (const k of Object.keys(to.hardUsed) as (keyof NonNullable<State['hardUsed']>)[]) if (ok(from.hardUsed[k])) to.hardUsed[k] = from.hardUsed[k].slice(); }
 }
 
 // ---------- the race ----------

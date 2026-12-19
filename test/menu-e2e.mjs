@@ -41,31 +41,35 @@ try {
   await tv.click('[data-a=lock]');
   check(await tv.evaluate(() => localStorage.getItem('xmas.tvlock') === '1'), 'TV locked');
   await tv.click('.corner [data-a=menu]');
-  await tv.waitForSelector('#c-lock', { timeout: 10000 });
+  await tv.waitForSelector('.tile', { timeout: 10000 });
   await tv.screenshot({ path: SHOTS + '/menu-locked.png' });
-  const links = await tv.$$eval('a.big', as => as.map(a => a.getAttribute('href')));
-  check(links.length === 3 && links.every(h => h.includes('?tv')), 'locked menu: three games, each opens as the TV ' + links.join(' '));
+  const links = await tv.$$eval('.tile', as => as.map(a => a.getAttribute('href')));
+  check(links.length === 3 && links.every(h => h.includes('?tv')), 'TV menu: three big game tiles, each opens as the TV ' + links.join(' '));
+  check(await tv.evaluate(() => document.activeElement && document.activeElement.classList.contains('tile')), 'first tile is highlighted for the remote');
+  await tv.keyboard.press('ArrowRight');
+  check(await tv.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-i') === '1'), 'arrow keys move between tiles');
   await ph.waitForSelector('a.big[href*="menu"]', { timeout: 10000 });
   check(true, 'the phone is told the TV went to the main menu');
   // pick Xmas Quiz: straight back to its TV setup
-  await tv.click('a.big >> nth=0');
+  await tv.click('.tile >> nth=0');
   await tv.waitForFunction(() => window.__lr && window.__lr.code && window.__lr.s.phase.k === 'lobby', null, { timeout: 15000 });
   check(true, 'Xmas Quiz opens on the locked TV, ready to set up');
-  // the plain address on a locked TV skips the first question too
-  await tv.goto(`${BASE}?${R}`);
-  await tv.waitForFunction(() => window.__lr && window.__lr.s && window.__lr.s.phase.k === 'lobby', null, { timeout: 15000 });
-  check(!(await tv.$('#c-tv')), 'locked TV skips "what is this screen for"');
+  // the plain address on a TV or laptop shows the three games
+  await tv.goto(`${BASE}?${R}`); await tv.waitForSelector('.tile');
+  check((await tv.$$('.tile')).length === 3, 'plain address on a TV: the games menu');
   // unlock from the menu
   await tv.goto(`${BASE}?menu&${R}`); await tv.click('#c-lock');
   check(await tv.evaluate(() => localStorage.getItem('xmas.tvlock') === null), 'TV unlocked from the menu');
-  const links2 = await tv.$$eval('a.big', as => as.map(a => a.getAttribute('href')));
-  check(links2.every(h => !h.includes('?tv')), 'unlocked menu: plain game links');
+
   // a phone hosting on its own has Main menu in its setup
   const hp = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   hp.on('pageerror', e => errors.push('host phone: ' + e.message));
-  await hp.goto(`${BASE}?${R}`); await hp.click('#c-host'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hostcard');
+  await hp.goto(`${BASE}?${R}`);
+  await hp.screenshot({ path: SHOTS + '/menu-phone.png' });
+  check(/Join a game/.test(await hp.textContent('.big')), 'a phone sees Join a game first');
+  await hp.click('a.hosttile >> nth=0'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hostcard');
   check(!!(await hp.$('[data-a=h-menu]')), 'host phone setup has Main menu');
-  await hp.click('[data-a=h-menu]'); await hp.waitForSelector('#c-lock', { timeout: 10000 });
+  await hp.click('[data-a=h-menu]'); await hp.waitForSelector('a.hosttile', { timeout: 10000 });
   check(true, 'host phone goes to the main menu');
   check(!errors.length, 'no page errors ' + errors.join(' | '));
 } catch (e) { fails++; console.log('FAIL', e.message); }
