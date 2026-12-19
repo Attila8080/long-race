@@ -4,7 +4,7 @@
 // Players sit among the 1,000 as big coloured dots. Drawn on a 1920x1080 stage scaled to fit any screen.
 
 import qrcode from 'qrcode-generator';
-import { State, list, inPlay, standings, points, COLORS, SEATS, SAVE_FROM, STAGES, stageOf, timeFor, T } from './engine';
+import { State, list, inPlay, standings, COLORS, SEATS, SAVE_FROM, STAGES, stageOf, timeFor, T } from './engine';
 import { inputFor, type Puzzle } from './check';
 import { art, drawCover } from './art';
 import { sfx, say } from './audio';
@@ -223,7 +223,7 @@ export class Renderer {
     g.fillStyle = C.panel; rr(g, 420, 170, 1400, 680, 34); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 4; rr(g, 420, 170, 1400, 680, 34); g.stroke();
     g.fillStyle = C.gold; g.font = `700 84px ${DISP}`; g.fillText('Save or play on?', 1120, 290);
     g.fillStyle = C.cream; g.font = `600 36px ${TEXT}`;
-    g.fillText(rung === SAVE_FROM ? 'From here, one wrong answer ends your game and halves your score.' : `Next: only ${rung} in 1,000, worth ${points(rung)} points.`, 1120, 360);
+    g.fillText(rung === SAVE_FROM ? 'From here, one wrong answer ends your game and halves your score.' : `Next: only ${rung} in 1,000, worth about ${plural(s.worth[s.step] ?? 1, 'point')}.`, 1120, 360);
     const ps = inPlay(s);
     ps.forEach((p, i) => {
       const col = i % 2, row = Math.floor(i / 2), x = 560 + col * 640, y = 450 + row * 90;
@@ -243,7 +243,7 @@ export class Renderer {
     // rung chip
     g.fillStyle = C.gold; rr(g, 720, 120, 800, 80, 40); g.fill();
     g.fillStyle = C.ink; g.font = `700 44px ${DISP}`; g.fillText(r.rung === 1 ? 'Only 1 in 1,000 gets this right' : `Only ${r.rung.toLocaleString('en-GB')} in 1,000 get this right`, 1120, 176);
-    g.fillStyle = C.dim; g.font = `600 24px ${TEXT}`; g.fillText(`${STAGES[stageOf(r.rung)]} · worth ${points(r.rung)} point${points(r.rung) > 1 ? 's' : ''} · ${p.cat}`, 1120, 232);
+    g.fillStyle = C.dim; g.font = `600 24px ${TEXT}`; g.fillText(`${STAGES[stageOf(r.rung)]} · worth about ${plural(s.worth[r.n] ?? 1, 'point')} · ${p.cat}`, 1120, 232);
     // the panel
     const top = 260, hasRebus = !!p.rebus, hasChoices = how === 'choice';
     g.fillStyle = C.panel; rr(g, 400, top, 1440, 640, 34); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 4; rr(g, 400, top, 1440, 640, 34); g.stroke();
@@ -277,10 +277,11 @@ export class Renderer {
     g.fillStyle = C.gold; g.font = `700 50px ${DISP}`; fit(g, 'Answer: ' + r.puzzle.a, 960, 82, 1340);
     g.fillStyle = C.cream; g.font = `600 26px ${TEXT}`; wrap(g, r.puzzle.explain, 960, 124, 1340, 30, 2);
     // results row
-    const ps = list(s), n = Math.min(SEATS, r.rung);
+    const ps = list(s), n = Math.min(SEATS, r.k ?? r.rung);
     const lit = Math.min(n, Math.floor(n * Math.min(1, (t - this.litStart) / 2200)));
-    g.fillStyle = 'rgba(18,5,9,.88)'; rr(g, 560, 900, 800, 60, 30); g.fill();
-    g.fillStyle = C.gold; g.font = `700 34px ${DISP}`; g.fillText(`${lit.toLocaleString('en-GB')} in 1,000 get it right`, 960, 942);
+    g.fillStyle = 'rgba(18,5,9,.88)'; rr(g, 410, 900, 1100, 60, 30); g.fill();
+    g.fillStyle = C.gold; g.font = `700 34px ${DISP}`;
+    fit(g, `Tonight ${lit.toLocaleString('en-GB')} in 1,000 got it right` + (lit === n && r.pts ? ` · worth ${plural(r.pts, 'point')}` : ''), 960, 942, 1060);
     this.chips(s, rid => r.results[rid] || '', 1030, true);
     void ps; void now;
   }
@@ -351,7 +352,8 @@ export class Renderer {
       g.textAlign = 'left'; g.font = `700 ${Math.round(h * 0.62)}px ${DISP}`;
       g.fillStyle = isCur ? C.ink : past ? 'rgba(246,235,217,.35)' : stageOf(rung) === 2 ? '#ffd27a' : C.cream;
       g.fillText(rung.toLocaleString('en-GB'), 100, y);
-      g.textAlign = 'right'; g.font = `600 ${Math.round(h * 0.5)}px ${TEXT}`; g.fillText(points(rung) + ' pt' + (points(rung) > 1 ? 's' : ''), 345, y);
+      g.textAlign = 'right'; g.font = `600 ${Math.round(h * 0.5)}px ${TEXT}`; const done = s.history[i] || (s.cur && s.cur.n === i && s.phase.k === 'reveal' ? s.cur : null), pts = done?.pts ?? s.worth[i] ?? 1;
+      g.fillText(pts + ' pt' + (pts > 1 ? 's' : ''), 345, y);
       if (rung === SAVE_FROM) { g.strokeStyle = C.teal; g.lineWidth = 2; g.beginPath(); g.moveTo(84, y - h * 0.72 - 2); g.lineTo(356, y - h * 0.72 - 2); g.stroke(); }
     });
     g.textAlign = 'center';
@@ -370,7 +372,7 @@ export class Renderer {
       dot(g, x - w / 2 + 32, y - 4, 13, COLORS[p.color]);
       g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `700 24px ${TEXT}`; fit(g, p.name, x - w / 2 + 52, y + 4, w - 70);
       g.font = `600 18px ${TEXT}`; g.fillStyle = C.dim;
-      const sub = scores ? `${p.score} pts${p.status === 'in' ? (p.lives > 1 && s.cur && s.cur.rung > SAVE_FROM ? ' · ' + '♥'.repeat(p.lives) : '') : p.status === 'saved' ? ' · saved' : ' · out'}`
+      const sub = scores ? `${plural(p.score, "pt")}${p.status === 'in' ? (p.lives > 1 && s.cur && s.cur.rung > SAVE_FROM ? ' · ' + '♥'.repeat(p.lives) : '') : p.status === 'saved' ? ' · saved' : ' · out'}`
         : m === 'in' ? 'answered' : m === 'pass' ? 'passed' : p.status === 'in' ? '…' : 'watching';
       g.fillText(sub, x - w / 2 + 52, y + 28);
       g.textAlign = 'center'; g.globalAlpha = 1;
@@ -453,6 +455,12 @@ function banner(g: CanvasRenderingContext2D, a: string, b: string) {
 export function title(g: CanvasRenderingContext2D, x: number, y: number, size: number) {
   g.save(); g.font = `900 ${size}px ${DISP}`;
   const grad = g.createLinearGradient(0, y - size, 0, y); grad.addColorStop(0, '#fff3c4'); grad.addColorStop(0.5, '#E8B54A'); grad.addColorStop(1, '#8a6420');
-  g.shadowColor = 'rgba(255,200,100,.55)'; g.shadowBlur = size * 0.25; g.fillStyle = grad; g.fillText('1000 to 1', x, y);
+  // a dark outline and a soft dark shadow, so the gold stays crisp over the bright stage lights
+  g.lineJoin = 'round'; g.miterLimit = 2; g.strokeStyle = '#1a0508'; g.lineWidth = Math.max(4, size * 0.12);
+  g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = size * 0.12; g.shadowOffsetY = size * 0.04; g.strokeText('1000 to 1', x, y);
+  g.shadowColor = 'transparent'; g.fillStyle = grad; g.fillText('1000 to 1', x, y);
+  g.lineWidth = Math.max(1, size * 0.015); g.strokeStyle = 'rgba(60,30,0,.9)'; g.strokeText('1000 to 1', x, y);
   g.restore();
 }
+
+function plural(n: number, w: string) { return `${n} ${w}${n === 1 ? '' : 's'}`; }
