@@ -16,6 +16,7 @@
     "quiztest": "esbuild test/quiz.ts --bundle --platform=node --outfile=test/.quiz.mjs --format=esm --log-level=warning && node test/.quiz.mjs",
     "quize2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/quiz-e2e.mjs",
     "phonehoste2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/phonehost-e2e.mjs",
+    "thousandnete2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/thousand-reconnect-e2e.mjs",
     "thousandtest": "esbuild test/thousand.ts --bundle --platform=node --outfile=test/.thousand.mjs --format=esm --log-level=warning && node test/.thousand.mjs",
     "thousande2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/thousand-e2e.mjs",
     "thousandhoste2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/thousand-phonehost-e2e.mjs",

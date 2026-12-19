@@ -6,6 +6,7 @@ import { esc } from './host';
 import { State, newGame } from './engine';
 import { Renderer, BoardView } from './render';
 import { unlock, sound, saveSound } from './audio';
+import { LinkGuard } from './link';
 import { follow } from '../handoff';
 
 export function startWatch(codeFromUrl: string) {
@@ -21,21 +22,22 @@ export function startWatch(codeFromUrl: string) {
   const r = new Renderer(cv, () => ({ s, code: got ? code : '', joinUrl: got ? joinUrl() : '', netError, board, offset }));
   function joinUrl() { const u = new URL(location.href); u.search = ''; u.searchParams.set('join', code); const rq = new URLSearchParams(location.search).get('relay'); if (rq) u.searchParams.set('relay', rq); return u.toString(); }
 
-  function watch() {
+  let stateAt = 0, hostGone = false;
+  function watch(again = false) {
     if (!url) { netError = 'No relay address yet.'; return; }
-    client?.close(); got = false;
+    client?.close(); if (!again) got = false;
     const c = new RelayClient(url); client = c;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': case 'host': netError = ''; c.send({ t: 'watch' }); break;
+        case 'welcome': case 'host': netError = ''; stateAt = Date.now(); hostGone = e.k === 'welcome' && c.host < 0; c.send({ t: 'watch' }); break;
         case 'down': netError = 'Reconnecting…'; break;
-        case 'gone': if (e.id === c.host) netError = 'Waiting for the host phone…'; break;
+        case 'gone': if (e.id === c.host) { hostGone = true; netError = 'Waiting for the host phone…'; } break;
         case 'error': netError = e.msg; if (/No room|closed|not valid/.test(e.msg)) { c.close(); client = null; got = false; form(); } break;
         case 'msg': {
           const m = e.d as ToPhone;
           if (follow(m, 'watch')) return; // the host moved everyone to another game
           if (m && m.t === 'state' && m.s && (m.s as any).game === '1000to1') {
-            s = m.s; offset = m.now - Date.now(); netError = ''; if (m.hof) hof = m.hof;
+            s = m.s; offset = m.now - Date.now(); netError = ''; if (m.hof) hof = m.hof; stateAt = Date.now(); hostGone = false; guard.heard();
             if (!got) { got = true; ui.innerHTML = corner(); }
           }
           break;
@@ -46,6 +48,17 @@ export function startWatch(codeFromUrl: string) {
     const rq = new URLSearchParams(location.search).get('relay');
     history.replaceState(null, '', location.pathname + '?watch=' + code + (rq ? '&relay=' + rq : ''));
   }
+  // a link stuck down, or a host gone quiet (it sends the show every few seconds), gets a fresh start
+  const guard = new LinkGuard({
+    connected: () => (client ? client.connected : null),
+    restart: () => { netError = 'Reconnecting…'; watch(true); },
+    quietFor: () => (client?.connected && !hostGone ? Date.now() - stateAt : 0),
+    nudgeMs: 15000, nudge: () => client?.send({ t: 'watch' }),
+    quietMs: 30000,
+  });
+  const wake = () => client?.wake();
+  addEventListener('online', wake); addEventListener('pageshow', wake);
+
   function corner() {
     return `<div class="corner"><button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
       <button class="tvbtn" data-a="voice">${sound.voice ? 'Read aloud on' : 'Read aloud off'}</button>

@@ -270,6 +270,14 @@ function reveal(s: State, now: number) {
 }
 function knockOut(p: Player, rung: number) { p.status = 'out'; p.score = Math.floor(p.score / 2); p.endedAt = rung; }
 
+/** stop the clock for ms (the host lost the phones for a moment): every deadline moves on by that much */
+export function hold(s: State, ms: number) {
+  const ph = s.phase;
+  if (ms <= 0 || ph.k === 'lobby' || ph.k === 'over') return;
+  ph.until += ms;
+  if (ph.k === 'ask' && s.cur) { s.cur.opened += ms; s.cur.ends += ms; }
+}
+
 /** move the game on in time; returns true if anything changed */
 export function advance(s: State, now: number): boolean {
   const ph = s.phase, before = s.v;

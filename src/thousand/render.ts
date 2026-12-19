@@ -60,7 +60,12 @@ export class Renderer {
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
     this.ox = (this.cv.width - W * this.scale) / 2; this.oy = (this.cv.height - H * this.scale) / 2;
   }
-  start() { const loop = () => { this.frame(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  start() {
+    // one bad frame must never freeze the TV: log it and carry on drawing
+    let errs = 0;
+    const loop = () => { try { this.frame(); } catch (e) { if (errs++ < 5) console.error(e); } requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
   toast(t: string) { this.toastText = t; this.toastUntil = performance.now() + 3000; }
 
   frame() {
@@ -95,7 +100,8 @@ export class Renderer {
       bed(ph.k === 'lobby' ? 'murmur' : ph.k === 'decide' ? 'heart' : ph.k === 'ask' && r ? 'think' : null, level(rungNow), ph.k === 'decide' || ph.k === 'reveal');
       // last one standing: the moment only one player is left, once the show is into the last ten rungs
       const still = inPlay(s).length;
-      if (still === 1 && this.inPlayBefore > 1 && list(s).length > 1 && ph.k !== 'over' && rungNow <= SUDDEN_FROM) // only counts in the last ten { later(ph.k === 'reveal' ? REVEAL_ROLL + 3200 : 0, () => sfx('last')); this.lastStanding = performance.now() + (ph.k === 'reveal' ? REVEAL_ROLL + 3200 : 0); this.lastName = inPlay(s)[0].name; }
+      if (still === 1 && this.inPlayBefore > 1 && list(s).length > 1 && ph.k !== 'over' && rungNow <= SUDDEN_FROM) { // only counts in the last ten
+        later(ph.k === 'reveal' ? REVEAL_ROLL + 3200 : 0, () => sfx('last')); this.lastStanding = performance.now() + (ph.k === 'reveal' ? REVEAL_ROLL + 3200 : 0); this.lastName = inPlay(s)[0].name; }
       this.inPlayBefore = ph.k === 'lobby' ? 0 : still;
       if (ph.k === 'intro') { sfx('curtain'); later(600, () => sfx('start')); later(3200, () => say('Welcome to 1000 to 1. Every question has been put to a thousand people. Who will be the one?')); }
       if (ph.k === 'decide') { const rung = s.ladder[s.step]; if (rung === SAVE_FROM || rung <= SUDDEN_FROM) sfx('threshold', rung); else sfx('decide'); if (rung === SUDDEN_FROM) say('From here, you only have one life. One wrong answer and you are out. Are you sure you don\'t want to save?'); else if (rung === SAVE_FROM) say('From now on, you can save your score before every puzzle. Save, or play on?'); else say(`Next: only ${rung} in a thousand. Save or play on?`); }
