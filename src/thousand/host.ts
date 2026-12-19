@@ -89,7 +89,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     }
     const pr = peers.get(from); if (!pr || !s.players[pr]) return;
     switch (m.t) {
-      case 'color': nextColor(s, pr); break;
+      case 'color': nextColor(s, pr); if (!headless) sfx('color'); break;
       case 'start': begin(); break;
       case 'again': if (s.phase.k === 'over') again(); break;
       case 'ans': answer(s, pr, +m.n, m.v, now); break;
@@ -126,59 +126,68 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   }
 
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
-  let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false, endOpen = false;
+  let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false, endOpen = false, optsOpen = false;
   function controls(force = false) {
     if (headless) return;
     const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length;
-    const k = [ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, endOpen, board.group].join('|');
+    const k = [ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, endOpen, optsOpen, board.group].join('|');
     if (k === key && !force) return; key = k;
-    const corner = `<div class="corner">
-      <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
-      <button class="tvbtn" data-a="voice">${sound.voice ? 'Read aloud on' : 'Read aloud off'}</button>
-      <button class="tvbtn" data-a="full">Full screen</button>
-      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s show</button><button class="tvbtn" data-a="quizrace">Xmas Quiz</button><button class="tvbtn" data-a="snakes">Snakes &amp; Ladders</button><button class="tvbtn" data-a="menu">Main menu</button>' : ph === 'over' ? '' : '<button class="tvbtn" data-a="new">End show</button>'}</div>`;
+    const seg = (a: string, opts: { name: string; v: number | boolean }[], cur: number | boolean) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
+    // a small, quiet corner: everything else lives under Options
+    const corner = `<div class="corner${ph === 'lobby' || ph === 'over' ? '' : ' top'}">
+      <button class="tvbtn" data-a="opts">Options</button>
+      ${ph === 'lobby' || ph === 'over' ? '<button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="menu">Main menu</button>' : '<button class="tvbtn" data-a="new">End show</button>'}</div>`;
+    const onOff = (a: string, on: boolean) => seg(a, [{ name: 'On', v: true }, { name: 'Off', v: false }], on);
+    const options = !optsOpen ? '' : `<div id="resume" class="kopts"><h2>Options</h2>
+      ${ph === 'lobby' ? `
+      <div class="seg"><span>Time to answer</span>${seg('timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}</div>
+      <div class="seg"><span>Lives (until rung 10)</span>${seg('lives', [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), st.lives)}</div>
+      <div class="seg"><span>Computer players</span>${seg('skill', SKILLS.map((k, i) => ({ name: k.name, v: i })), st.skill)}</div>
+      <div class="seg"><span>Hall of Fame group</span><button class="tvbtn" data-a="group">${esc(board.group)} ✎</button></div>` : ''}
+      <div class="seg"><span>Sound</span>${onOff('sound', sound.on)}</div>
+      <div class="seg"><span>Read puzzles aloud</span>${onOff('voice', sound.voice)}</div>
+      <div class="seg"><span>Screen</span><button class="tvbtn" data-a="full">Full screen</button></div>
+      ${ph === 'lobby' ? '<div class="seg"><span>A phone is hosting?</span><button class="tvbtn" data-a="watchphone">Show its show here</button></div>' : ''}
+      <div class="row"><button class="tvbtn go" data-a="optsclose">Done</button></div></div>`;
     if (resumeOpen && saved) { ui.innerHTML = `<div id="resume"><h2>A show is still running</h2><p>${Object.keys(saved.s.players).length} players, rung ${saved.s.ladder[Math.max(0, saved.s.step)]}. Carry on?</p><div class="row"><button class="tvbtn go" data-a="resume">Resume</button><button class="tvbtn" data-a="fresh">New game</button></div></div>`; return; }
-    if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button><button class="tvbtn" data-a="menu">Main menu</button></div>` + corner; return; }
+    if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button><button class="tvbtn" data-a="menu">Main menu</button></div>` + corner + options; return; }
     if (ph !== 'lobby') {
-      ui.innerHTML = corner + (endOpen ? `<div id="resume"><h2>End this show?</h2><p>Are you sure? Everyone goes back to the lobby and tonight's scores won't count.</p><div class="row"><button class="tvbtn go" data-a="endno">Keep playing</button><button class="tvbtn" data-a="endyes">Yes, end the show</button></div></div>` : '');
+      ui.innerHTML = corner + options + (endOpen ? `<div id="resume"><h2>End this show?</h2><p>Are you sure? Everyone goes back to the lobby and tonight's scores won't count.</p><div class="row"><button class="tvbtn go" data-a="endno">Keep playing</button><button class="tvbtn" data-a="endyes">Yes, end the show</button></div></div>` : '');
       return;
     }
     const why = canStart(s);
-    const seg = (a: string, opts: { name: string; v: number | boolean }[], cur: number | boolean) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
     ui.innerHTML = `<div class="lobbyctl thousand">
-        <div class="seg"><span>Game</span>${seg('quick', [{ name: 'Full · 27 rungs', v: false }, { name: 'Quick · 14 rungs', v: true }], st.quick)}</div>
-        <div class="seg"><span>Time</span>${seg('timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}</div>
-        <div class="seg"><span>Lives</span>${seg('lives', [1, 2, 3].map(v => ({ name: String(v), v })), st.lives)}</div>
-        <div class="seg"><span>Computer players</span>${n < MAX_PLAYERS ? '<button class="tvbtn" data-a="bot">+ Add</button>' : ''}${bots ? '<button class="tvbtn" data-a="nobot">− Remove</button>' : ''}${bots ? seg('skill', SKILLS.map((k, i) => ({ name: k.name, v: i })), st.skill) : ''}</div>
-        <div class="seg"><span>Hall of Fame</span><button class="tvbtn" data-a="group">${esc(board.group)} ✎</button></div>
+        <div class="seg">${seg('quick', [{ name: 'Full show · 27 rungs', v: false }, { name: 'Quick show · 14 rungs', v: true }], st.quick)}</div>
+        <div class="seg"><span>Computer players</span><button class="tvbtn" data-a="nobot" ${bots ? '' : 'disabled'}>−</button><b class="kcount">${bots}</b><button class="tvbtn" data-a="bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+</button></div>
         <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Raise the curtain</button>
-      </div>` + corner + (groupOpen ? `<div id="resume"><h2>Hall of Fame group</h2><p>Scores are kept per group on this TV.</p><input id="grp" class="faminp" maxlength="24" value="${esc(board.group)}"><div class="row"><button class="tvbtn go" data-a="grpok">Save</button><button class="tvbtn" data-a="grpcancel">Cancel</button></div></div>` : '');
+        <p class="ksum">${st.lives} ${st.lives === 1 ? 'life' : 'lives'} · ${TIMINGS[st.timing].name.toLowerCase()} timer${bots ? ' · ' + SKILLS[st.skill].name.toLowerCase() + ' computers' : ''} · <a data-a="opts">change in Options</a></p>
+      </div>` + corner + options + (groupOpen ? `<div id="resume"><h2>Hall of Fame group</h2><p>Scores are kept per group on this TV.</p><input id="grp" class="faminp" maxlength="24" value="${esc(board.group)}"><div class="row"><button class="tvbtn go" data-a="grpok">Save</button><button class="tvbtn" data-a="grpcancel">Cancel</button></div></div>` : '');
   }
   ui.addEventListener('click', e => {
     unlock();
-    const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b || b.disabled) return;
+    const b = (e.target as HTMLElement).closest('button,a[data-a]') as HTMLButtonElement | null; if (!b || b.disabled) return;
     const v = b.dataset.v;
     switch (b.dataset.a) {
+      case 'opts': optsOpen = true; break;
+      case 'optsclose': optsOpen = false; break;
       case 'quick': setSetting(s, 'quick', v === 'true'); break;
       case 'timing': setSetting(s, 'timing', +v!); break;
       case 'lives': setSetting(s, 'lives', +v!); break;
       case 'skill': setSetting(s, 'skill', +v!); break;
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
-      case 'group': groupOpen = true; controls(true); (document.getElementById('grp') as HTMLInputElement | null)?.focus(); return;
+      case 'group': groupOpen = true; optsOpen = false; controls(true); (document.getElementById('grp') as HTMLInputElement | null)?.focus(); return;
       case 'grpok': board.setGroup((document.getElementById('grp') as HTMLInputElement).value); groupOpen = false; break;
       case 'grpcancel': groupOpen = false; break;
       case 'start': begin(); break;
       case 'again': again(); break;
-      case 'sound': sound.on = !sound.on; saveSound(); break;
-      case 'voice': sound.voice = !sound.voice; saveSound(); break;
+      case 'sound': sound.on = v === 'true'; saveSound(); break;
+      case 'voice': sound.voice = v === 'true'; saveSound(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'new': endOpen = true; break;
       case 'endyes': endOpen = false; if (s.phase.k !== 'lobby' && s.phase.k !== 'over') again(); break;
       case 'endno': endOpen = false; break;
       case 'menu': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
-      case 'snakes': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../snakes/' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
-      case 'quizrace': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
       case 'watchphone': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
       case 'resume': if (saved) { s = saved.s; s.v += 1000; resumeOpen = false; connect(saved.code); } break;
       case 'fresh': resumeOpen = false; try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); break;

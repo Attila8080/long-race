@@ -30,6 +30,27 @@ ok(clean('The Milky Way!') === 'milkyway' && wordsToNumber('one hundred and one'
 const forgive = PUZZLES.find(p => inputFor(p) === 'typed' && p.a.length >= 9 && /^[A-Za-z ]+$/.test(p.a))!;
 ok(isRight(forgive, forgive.a.slice(0, -1) + 'x'), 'one typo forgiven on a long typed answer: ' + forgive.a);
 
+// computer players by skill (full ladder, 3 lives, one bot alone): how far they get
+{
+  const reach = (skill: number, rung: number) => {
+    let ok = 0; const N = 300;
+    for (let g = 0; g < N; g++) {
+      const s = newGame(1000 + g * 7 + skill); setSetting(s, 'skill', skill); addBot(s, 0); setSetting(s, 'skill', skill); start(s, 0);
+      let t = 0, best = 1000;
+      while (s.phase.k !== 'over' && t < 5e6) { t += 500; advance(s, t); if (s.cur && s.phase.k === 'reveal') { const p = list(s)[0]; if (p.status === 'in') best = Math.min(best, s.cur.rung); } }
+      const p = list(s)[0]; if (p.status === 'in' || best <= rung || p.endedAt <= rung && p.status === 'out') ok++;
+    }
+    return ok / N;
+  };
+  const ins5 = reach(3, 5), hard10 = reach(2, 10), norm10 = reach(1, 10), easy100 = reach(0, 100);
+  console.log(`  bots reaching: Insane->5 ${(ins5 * 100).toFixed(0)}%, Hard->10 ${(hard10 * 100).toFixed(0)}%, Normal->10 ${(norm10 * 100).toFixed(0)}%, Easy->100 ${(easy100 * 100).toFixed(0)}%`);
+  ok(ins5 >= 0.9 && hard10 >= 0.6 && norm10 < 0.4 && easy100 < 0.6, 'computer skills land where Attila wants them');
+}
+// a puzzle whose question only makes sense with its options must keep them, even low down the ladder
+{
+  const bad = PUZZLES.filter(p => p.type === 'choice' && inputFor(p) !== 'choice' && /\bthese\b|odd one out|which came first/i.test(p.q));
+  ok(!bad.length, 'no "which of these" puzzle loses its options: ' + bad.map(p => p.id).join(','));
+}
 // points: a perfect game is exactly 1,000, shared by the odds, at least 1 a rung
 for (const L of [LADDER, QUICK]) {
   const w = nominal(L);

@@ -34,3 +34,19 @@ body.phone.kphone{background:radial-gradient(120% 70% at 50% 0%,#4a0a16 0%,#1205
 #hostui .thousand .tvbtn.on{background:#E8B54A;color:#2a1205}
 #hostui .thousand .tvbtn.go{background:#E8B54A;color:#2a1205;font-size:clamp(16px,1.4vw,30px);margin-top:.4vh}
 #resume{background:#2a0b12!important;border-color:#E8B54A!important}
+
+#hostui .thousand .kcount{min-width:2em;text-align:center;color:#F6EBD9;font:700 clamp(14px,1.2vw,24px) Fredoka,sans-serif}
+#hostui .thousand .ksum{margin:.2vh 0 0;color:#c9b79c;font:600 clamp(11px,.85vw,18px) Nunito,sans-serif;text-align:center}
+#hostui .thousand .ksum a{color:#E8B54A;text-decoration:underline;cursor:pointer}
+#hostui .kopts{display:flex;flex-direction:column;gap:1vh;align-items:stretch;min-width:44vw}
+#hostui .kopts h2{margin:0 0 .5vh}
+#hostui .kopts .seg{display:flex;gap:.5vw;align-items:center;justify-content:flex-start}
+#hostui .kopts .seg span{min-width:13em;text-align:right;color:#c9b79c;font:700 clamp(12px,1vw,20px) Nunito,sans-serif;margin-right:.6vw}
+#hostui .kopts .tvbtn{font-size:clamp(12px,1vw,20px);padding:.35em .9em;background:#2a0b12;border-color:rgba(232,181,74,.3);color:#F6EBD9}
+#hostui .kopts .tvbtn.on,#hostui .kopts .tvbtn.go{background:#E8B54A;color:#2a1205}
+#hostui .kopts .row{margin-top:1vh}
+.kbar span .hearts{display:inline;flex:none;font:700 18px Nunito,sans-serif;color:#ff5a6e;letter-spacing:2px}
+.card.warn{border:2px solid #ff5a6e;background:rgba(120,14,30,.55)}
+.card.warn .prompt{color:#ff8a9a}
+/* during a show the small buttons sit top right, clear of the player panels (and of TV overscan) */
+#hostui .corner.top{top:1.5vh;bottom:auto;right:1.5vw}

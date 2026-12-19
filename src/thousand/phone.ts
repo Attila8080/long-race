@@ -5,7 +5,7 @@
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone, HostApi } from './host';
 import { esc } from './host';
-import { State, Player, list, COLORS, COLOR_NAMES, SAVE_FROM, MAX_PLAYERS, STAGES, stageOf, standings, inPlay, TIMINGS, SKILLS } from './engine';
+import { State, Player, list, COLORS, COLOR_NAMES, SAVE_FROM, SUDDEN_FROM, MAX_PLAYERS, STAGES, stageOf, standings, inPlay, TIMINGS, SKILLS } from './engine';
 import qrcode from 'qrcode-generator';
 import { inputFor, tilesFor, clean, cleanNumber } from './check';
 import { artFile } from './art';
@@ -90,7 +90,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
 
   function bar(p: Player) {
     const rung = s!.step >= 0 ? s!.ladder[Math.min(s!.step, s!.ladder.length - 1)] : 1000;
-    const st = p.status === 'in' ? (rung > SAVE_FROM ? '♥'.repeat(Math.max(0, p.lives)) : 'playing on') : p.status === 'saved' ? 'saved' : 'out';
+    const st = p.status === 'in' ? `<b class="hearts">${'♥'.repeat(Math.max(0, p.lives))}</b>${rung <= SUDDEN_FROM ? ' last life' : ''}` : p.status === 'saved' ? 'saved' : 'out';
     return `<div class="kbar" style="--c:${COLORS[p.color]}"><i class="kdot"></i><b>${esc(p.name)}</b><span>${s!.phase.k === 'lobby' ? '' : `${p.score} pts · ${st}`}</span></div>`;
   }
 
@@ -145,7 +145,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         body: bar(p) + (host ? hostPanel() + '<button class="big" data-a="start">Raise the curtain<small>Everyone in? On with the show!</small></button>' : '') + `<div class="card center"><p class="sub">Your seat in the theatre</p><div class="bigdot" style="--c:${COLORS[p.color]}"></div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} dot</p>
           <button class="big alt toggle" data-a="color">Change colour</button></div>
           <div class="card rules"><b>How it works</b><p>${s.ladder.length} puzzles, from ones 900 in 1,000 people get right down to ones only 1 in 1,000 gets. Harder rungs are worth more, and getting every one right scores a perfect 1,000. How many really got each one right is only revealed on the night, so the points move a little from show to show.</p>
-          <p>You have ${s.settings.lives} ${s.settings.lives === 1 ? 'life' : 'lives'} until rung 100. After that, before every puzzle you choose: <b>save</b> your score, or <b>play on</b>. A wrong answer then ends your game and halves your score. You get one pass.</p></div>
+          <p>You have ${s.settings.lives} ${s.settings.lives === 1 ? 'life' : 'lives'}. A wrong answer costs one; lose them all and you\u2019re out, with your score halved. From rung 100, before every puzzle you choose: <b>save</b> your score, or <b>play on</b>. From rung 10 everyone is down to <b>one life</b>. You get one pass.</p></div>
           ${host ? '' : '<button class="big" data-a="start">Raise the curtain</button>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'You or anyone else can start.' : 'Anyone can start.'}</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Find your dot</div><p class="sub lg">You're sitting among 1,000 people in the theatre on the TV. The show is about to start.</p>` };
@@ -155,11 +155,11 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         const c = ph.choice[rid];
         return {
           key: 'decide' + s.step + (c || ''),
-          body: bar(p) + `<p class="sub">${rung === SAVE_FROM ? 'From here, one wrong answer ends your game.' : 'Next puzzle'}</p>
+          body: bar(p) + (rung === SUDDEN_FROM && !c ? `<div class="card center warn"><p class="prompt">Only ONE life from here</p><p class="sub">One wrong answer and you\u2019re out, with your score halved. Are you sure you don\u2019t want to save?</p></div>` : `<p class="sub">${rung === SAVE_FROM ? 'From now on you can bank your score before every puzzle.' : 'Next puzzle'}</p>`) + `
             <div class="prompt huge">Only ${rung} in 1,000</div><p class="sub lg">worth about ${s.worth[s.step] ?? 1} points · <span id="clock" class="clock"></span></p>
             ${c ? `<div class="card center"><p class="prompt">${c === 'save' ? `You saved ${p.score} points` : 'You\u2019re playing on!'}</p><p class="sub">Waiting for the others…</p></div>`
               : `<button class="big alt" data-a="save">Save my ${p.score} points<small>and stop playing</small></button>
-                 <button class="big" data-a="go">Play on<small>${p.passUsed ? 'wrong answer: out, score halved' : 'you still have your pass'}</small></button>`}`,
+                 <button class="big" data-a="go">Play on<small>${p.lives <= 1 || rung <= SUDDEN_FROM ? 'last life: a wrong answer puts you out, score halved' : `${p.lives} lives left`}${p.passUsed ? '' : ' · you still have your pass'}</small></button>`}`,
         };
       }
       case 'ask': return ask(p);
@@ -187,7 +187,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
       <label class="fld">Game</label>${seg('h-quick', [{ name: 'Full', small: '27 rungs', v: false }, { name: 'Quick', small: '14 rungs', v: true }], st.quick)}
       <label class="fld">Time to answer</label>${seg('h-timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}
-      <label class="fld">Lives before rung 100</label>${seg('h-lives', [1, 2, 3].map(v => ({ name: String(v), v })), st.lives)}
+      <label class="fld">Lives (until rung 10)</label>${seg('h-lives', [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), st.lives)}
       <label class="fld">Computer players</label>
       <div class="seg"><button data-a="h-nobot" ${bots ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
       ${bots ? seg('h-skill', SKILLS.map((k, i) => ({ name: k.name, v: i })), st.skill) : ''}
