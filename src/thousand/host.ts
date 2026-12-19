@@ -26,8 +26,9 @@ export interface HostApi {
 
 /** what phones may see: during a question, no answers (theirs or the puzzle's) */
 export function forPhones(s: State): State {
-  if (s.phase.k !== 'ask' || !s.cur) return s;
-  const c = JSON.parse(JSON.stringify(s)) as State;
+  if (s.phase.k !== 'ask' || !s.cur) return { ...s, plan: [] }; // tonight's figures stay on the host
+  const c = JSON.parse(JSON.stringify({ ...s, plan: [] })) as State;
+  c.cur!.k = 0; c.cur!.pts = 0; // revealed with the answer
   const p = c.cur!.puzzle; if (p.type === 'tiles') p.tiles = tilesFor(s.cur.puzzle); p.a = ''; p.accept = []; p.explain = '';
   for (const k of Object.keys(c.cur!.answers)) { const a = c.cur!.answers[k]; a.v = null; a.ok = false; }
   return c;
@@ -135,7 +136,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
       <button class="tvbtn" data-a="voice">${sound.voice ? 'Read aloud on' : 'Read aloud off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button>
-      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s show</button>' : '<button class="tvbtn" data-a="new">New game</button>'}</div>`;
+      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s show</button><button class="tvbtn" data-a="quizrace">Xmas Quiz</button><button class="tvbtn" data-a="snakes">Snakes &amp; Ladders</button>' : '<button class="tvbtn" data-a="new">New game</button>'}</div>`;
     if (resumeOpen && saved) { ui.innerHTML = `<div id="resume"><h2>A show is still running</h2><p>${Object.keys(saved.s.players).length} players, rung ${saved.s.ladder[Math.max(0, saved.s.step)]}. Carry on?</p><div class="row"><button class="tvbtn go" data-a="resume">Resume</button><button class="tvbtn" data-a="fresh">New game</button></div></div>`; return; }
     if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button></div>` + corner; return; }
     if (ph !== 'lobby') { ui.innerHTML = corner; return; }
@@ -170,6 +171,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'voice': sound.voice = !sound.voice; saveSound(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'new': if (confirmNew()) again(); break;
+      case 'snakes': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../snakes/' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
+      case 'quizrace': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
       case 'watchphone': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
       case 'resume': if (saved) { s = saved.s; s.v += 1000; resumeOpen = false; connect(saved.code); } break;
       case 'fresh': resumeOpen = false; try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); break;

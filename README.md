@@ -9,6 +9,12 @@ Add computer players from the TV lobby, or open the TV with `?bots=3`.
 
 **The original board game** below is still here: open the TV with `?game=board`.
 
+**Dad's Snakes & Ladders (third game, its own page `/snakes/`):** classic 100-square snakes and ladders for up to
+8 players, with phones as the dice. `?` squares ask everyone a question (the lander goes forward or back 3, everyone
+else who is right earns a brain; 3 brains buy a joker), `★` squares give a joker, `!` squares are one of Dad's surprises.
+Jokers change a throw: choose your number, two dice, nudge ±1, throw again, snake shield, swap places. Dad's 8-bit
+head zooms in and talks (art/D*, audio/H*). Code in `src/snakes/`. Tests: `npm run snakestest`, `npm run snakese2e`.
+
 
 A family board-game race around the world on Christmas Eve. The TV shows the board; everyone plays on
 their own phone (no app, just the camera and Safari). Mixed-age teams fly brass sky-sleighs to their three

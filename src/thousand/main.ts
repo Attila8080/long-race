@@ -23,10 +23,15 @@ function chooser() {
     <button class="big" id="c-join">Join a show<small>The host shows a 4-letter code</small></button>
     <button class="big alt" id="c-host">Host a show on this phone<small>No TV needed. You play too</small></button>
     <button class="big alt" id="c-tv">Use this screen as the TV<small>Host the show here</small></button>
-    <button class="big alt" id="c-watch">Show a phone's show here<small>For a TV, when a phone is hosting</small></button></div>`);
+    <button class="big alt" id="c-watch">Show a phone's show here<small>For a TV, when a phone is hosting</small></button>
+    <a class="big alt othergame" href="${quizRaceHref()}">Play Xmas Quiz instead<small>The Christmas quiz race to the North Pole</small></a>
+    <a class="big alt othergame" href="${quizRaceHref('snakes/')}">Play Dad's Snakes &amp; Ladders<small>Up to 8 players, with questions and jokers</small></a></div>`);
   const go = (path: string, then: () => void) => { const r = q.get('relay'); history.replaceState(null, '', path + (r ? '&relay=' + encodeURIComponent(r) : '')); document.body.innerHTML = ''; then(); };
   document.getElementById('c-join')!.onclick = () => go('?play', () => startPhone(''));
   document.getElementById('c-host')!.onclick = () => go('?host', hostPhone);
   document.getElementById('c-tv')!.onclick = () => go('?tv', () => startHost());
   document.getElementById('c-watch')!.onclick = () => go('?watch', () => startWatch(''));
 }
+
+/** the other game on this site, one level up */
+export function quizRaceHref(path = '') { const r = q.get('relay'); return '../' + path + (r ? '?relay=' + encodeURIComponent(r) : ''); }

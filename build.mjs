@@ -29,4 +29,13 @@ const page2 = html.replace(/<title>[^<]*<\/title>/, '<title>1000 to 1</title>')
   .replace('</head>', () => '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,600&display=swap" rel="stylesheet">\n<style>' + readFileSync('src/thousand/style.css', 'utf8') + '</style>\n</head>');
 mkdirSync('dist/1000', { recursive: true });
 writeFileSync('dist/1000/index.html', page2.replace('/*BUNDLE*/', () => js2));
+// Dad's Snakes and Ladders: a third game on its own page, /snakes/ (same relay, art and audio folders)
+const r3 = await build({ entryPoints: ['src/snakes/main.ts'], bundle: true, format: 'iife', target: 'es2020', minify: process.argv.includes('--min'), write: false,
+  define: { __RELAY_URL__: JSON.stringify(relay), __ART__: JSON.stringify(art), __AUDIO__: JSON.stringify(audio) } });
+const js3 = r3.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const page3 = html.replace(/<title>[^<]*<\/title>/, "<title>Dad's Snakes & Ladders</title>")
+  .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="Dad\'s Snakes and Ladders: up to 8 players, phones are the dice, with questions, jokers and Dad\'s 8-bit head.">')
+  .replace('</head>', () => '<style>' + readFileSync('src/snakes/style.css', 'utf8') + '</style>\n</head>');
+mkdirSync('dist/snakes', { recursive: true });
+writeFileSync('dist/snakes/index.html', page3.replace('/*BUNDLE*/', () => js3));
 console.log('built', (js.length / 1024).toFixed(1) + ' KB', relay ? 'relay ' + relay : '(no relay: set RELAY_URL or add ?relay= to the page address)', art.length + ' art files', audio.length + ' audio files');
