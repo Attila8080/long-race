@@ -8,6 +8,7 @@ import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
 import { PhoneFriends } from '../play/friends-ui';
 import type { HostApi } from './host';
 import { LENGTHS, courseLength, BOT_SKILL } from './engine';
+import { menuHref } from '../tvlock';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { xUnlock, xVolumes, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
@@ -45,7 +46,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }) : null;
 
   // hosting on this phone: join our own room as soon as it is open
-  let wantJoin = false, famMsg = '', hostTick = '';
+  let wantJoin = false, famMsg = '', hostTick = '', bye = false;
   if (host) {
     host.onChange = () => {
       if (host.code && code !== host.code) { code = host.code; codeFromUrl = code; }
@@ -172,6 +173,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
+          if (m.t === 'bye') { bye = true; joined = false; s = null; c.close(); client = null; render(true); break; }
           if (m.t === 'full') { error = `This race is full (${MAX_PLAYERS} players). You can join the next one.`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s) {
             // the TV is running the board game: hand over to its phone screens
@@ -213,6 +215,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }
 
   function screen(): { key: string; body: string } {
+    if (bye) return { key: 'bye', body: `<div class="watch"><div class="tv">📺</div><p>The host has gone back to the main menu.</p></div><a class="big" href="${esc(menuHref())}">Main menu<small>Pick the next game, then join with its code</small></a>` };
     if (!joined || !s) {
       const needCode = !host && (!codeFromUrl || !!error);
       return {
@@ -254,7 +257,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'over': {
         const pl = places(s)[rid];
         return { key: 'over' + pl, body: bar + `<div class="prompt huge">${pl === 1 ? '🏆 You won!' : 'You came ' + ordinal(pl)}</div><p class="sub lg">${p.score} steps</p>${dadCard()}${raceStrip()}
-          <button class="big" data-a="again">Race again</button>${foot()}` };
+          <button class="big" data-a="again">Back to setup<small>Same players, pick the next race</small></button>${host ? '<button class="big alt toggle" data-a="h-menu">Main menu</button>' : ''}${foot()}` };
       }
     }
   }
@@ -290,6 +293,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       <label class="fld">Family questions</label>
       ${st.family ? `<div class="seg"><span class="cnt on">On ✓</span><button data-a="h-famoff">Turn off</button></div>`
         : `<div class="seg"><input id="fampass" class="inp" autocomplete="off" placeholder="password"><button data-a="h-fam">Unlock</button></div>${famMsg ? `<p class="err">${esc(famMsg)}</p>` : ''}`}
+      <button class="big alt toggle" data-a="h-menu">Main menu<small>Pick a different game</small></button>
       <p class="hint">This phone runs the game: keep it on and on this page. A TV is optional: open the game on it and choose "Show a race".</p></div>`;
   }
 
@@ -409,6 +413,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-famoff': host?.act('familyOff'); return;
       case 'h-speed': host?.act('speed'); return;
+      case 'h-menu': host?.act('menu'); return;
       case 'h-skill': host?.skill(b.dataset.r || ''); return;
       case 'h-fam': {
         const v = (document.getElementById('fampass') as HTMLInputElement | null)?.value || '';

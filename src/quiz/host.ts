@@ -6,6 +6,7 @@ import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, star
 import { QuizRenderer } from './render';
 import { unlockFamily, unlockSaved, packPresent } from './family';
 import { familyLoaded } from './engine';
+import { tvLocked, setTvLock, menuHref } from '../tvlock';
 import { unlock as boardUnlock, AudioSettings, saveAudio } from '../host/audio';
 import { xUnlock, xVolumes } from './xmas-audio';
 const unlock = () => { xUnlock(); };
@@ -17,7 +18,7 @@ const BOT_SEED = new URLSearchParams(location.search).get('bots'); // ?bots=3: c
 /** What a phone that hosts the game can do with it (see startQuizHost's headless mode). */
 export interface HostApi {
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
-  act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'familyOff' | 'speed', n?: number): void;
+  act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'familyOff' | 'speed' | 'menu', n?: number): void;
   skill(rid: string): void;
   family(password: string): Promise<string>; // '' when unlocked, else what went wrong
   onChange: () => void;
@@ -127,14 +128,15 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const ph = s.phase.k;
     const inLobby = ph === 'lobby';
     const n = Object.keys(s.players).length, bots = racers(s).filter(p => p.bot).length;
-    const key = [ph, s.rounds, s.speed, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.voice, resumeOpen, s.family, famOpen, famMsg].join('|');
+    const key = [ph, s.rounds, s.speed, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.voice, tvLocked(), resumeOpen, s.family, famOpen, famMsg].join('|');
     if (key === lobbyKey) return; lobbyKey = key;
     const corner = `<div class="corner">
       <button class="tvbtn" data-a="sound">${AudioSettings.muted ? 'Sound off' : 'Sound on'}</button>
       <button class="tvbtn" data-a="voice">${AudioSettings.voice ? 'Read aloud on' : 'Read aloud off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button>
+      ${inLobby || ph === 'over' ? `<button class="tvbtn ${tvLocked() ? 'on' : ''}" data-a="lock" title="Keeps this screen as the TV for setup and the main menu">${tvLocked() ? 'TV locked 🔒' : 'Lock TV'}</button><button class="tvbtn" data-a="menu">Main menu</button>` : ''}
       ${inLobby ? '' : '<button class="tvbtn" data-a="new">New game</button>'}</div>`;
-    if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Race again</button></div>` + corner; return; }
+    if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Back to setup</button><button class="tvbtn" data-a="menu">Main menu</button></div>` + corner; return; }
     if (!inLobby) { ui.innerHTML = corner + resumeHtml(); return; }
     const why = canStart(s);
     ui.innerHTML = `<div class="lobbyctl quiz">
@@ -182,6 +184,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       case 'famok': tryFamily(); return;
       case 'famcancel': famOpen = false; break;
       case 'again': s = rematch(s); break;
+      case 'lock': setTvLock(!tvLocked()); break;
+      case 'menu': toMenu(); return;
       case 'sound': AudioSettings.muted = !AudioSettings.muted; saveAudio(); xVolumes(); break;
       case 'voice': AudioSettings.voice = !AudioSettings.voice; saveAudio(); xVolumes(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
@@ -191,6 +195,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     }
     lobbyKey = ''; after(); renderLobby();
   });
+  // back to the main menu of all three games: tell the phones first
+  function toMenu() { try { client?.send({ t: 'bye' } as ToPhone); } catch { /* */ } try { localStorage.removeItem(SAVE); } catch { /* */ } setTimeout(() => { location.href = menuHref(); }, 250); }
   let newArmed = 0;
   function confirmNew() { const now = Date.now(); if (now - newArmed < 3000) return true; newArmed = now; r?.toast('Press New game again to end this race'); return false; }
   if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => unlock(), { passive: true });
@@ -212,6 +218,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
         case 'nobot': removeBot(s); break;
         case 'start': begin(); break;
         case 'again': if (s.phase.k === 'over') s = rematch(s); break;
+        case 'menu': toMenu(); return;
         case 'familyOff': s.family = false; s.v++; break;
       }
       after();

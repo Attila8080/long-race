@@ -12,4 +12,5 @@ export type ToHost =
 
 export type ToPhone =
   | { t: 'state'; s: State; now: number }
-  | { t: 'full' };
+  | { t: 'full' }
+  | { t: 'bye' };   // the host went back to the main menu
