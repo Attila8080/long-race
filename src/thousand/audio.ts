@@ -1,45 +1,189 @@
-// 1000 to 1: small synthesised sounds (no files needed) and the TV reading puzzles aloud.
-// Suno music can replace these later: drop T-files into audio/ (see art.ts for the naming).
+// 1000 to 1: the theatre's sound, all synthesised (no files needed), and the TV reading puzzles aloud.
+// Everything runs through a hall reverb so it sounds like a big room. Two kinds of sound:
+//  - sfx(): one-off moments (fanfare, drum roll, cymbal, crowd "ooh", applause, lock-in blips ...)
+//  - bed(): a quiet loop under a phase (house murmur in the lobby, thinking pulse, heartbeat at decisions)
+// Music: drop Suno tracks into audio/ and they replace the quiet synth loops (they're looped, quietly):
+//   T6_house  in the lobby (the theatre filling up)     T7_think  under the questions
+//   T8_final  under the last ten rungs (10 down to 1)   (.mp3 or .m4a)
+declare const __AUDIO__: string[];
+const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
+const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id) || '';
 
-let ac: AudioContext | null = null;
+let ac: AudioContext | null = null, out: GainNode | null = null, verb: ConvolverNode | null = null;
 export const sound = { on: true, voice: true };
 try { const v = JSON.parse(localStorage.getItem('thousand.sound') || 'null'); if (v) Object.assign(sound, v); } catch { /* */ }
-export function saveSound() { try { localStorage.setItem('thousand.sound', JSON.stringify(sound)); } catch { /* */ } }
+export function saveSound() { try { localStorage.setItem('thousand.sound', JSON.stringify(sound)); } catch { /* */ } if (!sound.on) bed(null); }
 
 export function unlock() {
-  try { if (!ac) ac = new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch { /* no audio */ }
+  try {
+    if (!ac) {
+      ac = new AudioContext();
+      out = ac.createGain(); out.gain.value = 0.9; out.connect(ac.destination);
+      // a hall: 2.6 s of decaying stereo noise as the impulse
+      verb = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 2.6), ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+      verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.32; verb.connect(wet).connect(out);
+    }
+    if (ac.state === 'suspended') ac.resume();
+  } catch { /* no audio */ }
 }
+/** where a sound goes: straight out, and a share into the hall */
+function dest(node: AudioNode, room = 1) {
+  node.connect(out!);
+  if (verb && room > 0) { const s = ac!.createGain(); s.gain.value = room; node.connect(s).connect(verb); }
+}
+const live = () => !!ac && !!out && sound.on;
 
-function tone(f: number, at: number, len: number, type: OscillatorType = 'sine', vol = 0.15) {
-  if (!ac || !sound.on) return;
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
-  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.05);
+function tone(f: number, at: number, len: number, type: OscillatorType = 'sine', vol = 0.15, room = 1, glide = 0) {
+  if (!live()) return;
+  const o = ac!.createOscillator(), g = ac!.createGain(), t = ac!.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (glide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * glide), t + len);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+  o.connect(g); dest(g, room); o.start(t); o.stop(t + len + 0.05);
 }
-function noise(at: number, len: number, vol: number, freq: number, q = 0.7) {
-  if (!ac || !sound.on) return;
-  const n = Math.floor(ac.sampleRate * len), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime + at;
-  src.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
-  src.connect(f).connect(g).connect(ac.destination); src.start(t);
+/** a brass-like note: detuned saws through a lowpass that opens as it speaks */
+function brass(f: number, at: number, len: number, vol = 0.07) {
+  if (!live()) return;
+  const t = ac!.currentTime + at, lp = ac!.createBiquadFilter(), g = ac!.createGain();
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(300, t); lp.frequency.linearRampToValueAtTime(2400, t + 0.08); lp.frequency.exponentialRampToValueAtTime(900, t + len);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+  for (const d of [-7, 0, 6]) { const o = ac!.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + len + 0.05); }
+  lp.connect(g); dest(g, 0.9);
 }
-
-export type Sfx = 'join' | 'start' | 'tick' | 'ask' | 'right' | 'wrong' | 'gasp' | 'applause' | 'save' | 'stage' | 'final';
-export function sfx(k: Sfx) {
-  switch (k) {
-    case 'join': tone(660, 0, 0.15, 'triangle'); tone(990, 0.1, 0.2, 'triangle'); break;
-    case 'start': [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.12, 0.5, 'triangle', 0.12)); break;
-    case 'tick': tone(1400, 0, 0.05, 'square', 0.05); break;
-    case 'ask': tone(220, 0, 0.6, 'sawtooth', 0.05); tone(330, 0, 0.6, 'sine', 0.08); break;
-    case 'right': tone(784, 0, 0.25, 'triangle'); tone(1175, 0.12, 0.4, 'triangle'); break;
-    case 'wrong': tone(180, 0, 0.45, 'sawtooth', 0.08); break;
-    case 'gasp': noise(0, 0.7, 0.35, 900, 0.5); break;
-    case 'applause': for (let i = 0; i < 40; i++) noise(i * 0.05 + Math.random() * 0.05, 0.08, 0.25, 2500 + Math.random() * 2000, 1.5); break;
-    case 'save': [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.4, 'sine', 0.1)); break;
-    case 'stage': [196, 247, 294, 392].forEach((f, i) => tone(f, i * 0.18, 1.2, 'triangle', 0.08)); break;
-    case 'final': [262, 330, 392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 1.5, 'triangle', 0.07)); break;
+function noise(at: number, len: number, vol: number, freq: number, q = 0.7, type: BiquadFilterType = 'bandpass', room = 1, fade = true) {
+  if (!live()) return;
+  const n = Math.max(1, Math.floor(ac!.sampleRate * len)), b = ac!.createBuffer(1, n, ac!.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (fade ? 1 - i / n : 1);
+  const src = ac!.createBufferSource(), f = ac!.createBiquadFilter(), g = ac!.createGain(), t = ac!.currentTime + at;
+  src.buffer = b; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+  src.connect(f).connect(g); dest(g, room); src.start(t);
+}
+/** a timpani hit: a falling low sine with a soft thud */
+function timp(f: number, at: number, vol = 0.3) { tone(f, at, 1.4, 'sine', vol, 0.8, 0.85); noise(at, 0.12, vol * 0.6, 160, 1, 'lowpass'); }
+function cymbal(at: number, vol = 0.22) { noise(at, 2.2, vol, 7000, 0.4, 'highpass'); noise(at, 0.4, vol * 0.8, 4500, 0.8); }
+function snareRoll(at: number, len: number, vol = 0.12) {
+  for (let i = 0, n = Math.floor(len / 0.045); i < n; i++) noise(at + i * 0.045, 0.06, vol * (0.45 + 0.55 * (i / n)), 2200, 0.9);
+}
+/** a crowd making a vowel together: many voices, each its own pitch, through the vowel's two formants */
+function crowd(at: number, len: number, vowel: 'oo' | 'aw' | 'ah', vol = 0.06, rise = 1) {
+  if (!live()) return;
+  const F = { oo: [320, 800], aw: [600, 900], ah: [750, 1200] }[vowel], t = ac!.currentTime + at;
+  const g = ac!.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.25); g.gain.setValueAtTime(vol, t + len * 0.55); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+  const f1 = ac!.createBiquadFilter(), f2 = ac!.createBiquadFilter(); f1.type = f2.type = 'bandpass'; f1.frequency.value = F[0]; f2.frequency.value = F[1]; f1.Q.value = 6; f2.Q.value = 8;
+  f1.connect(g); f2.connect(g); dest(g, 1.2);
+  for (let i = 0; i < 14; i++) {
+    const o = ac!.createOscillator(), base = 110 + Math.random() * 170; o.type = 'sawtooth';
+    o.frequency.setValueAtTime(base, t); o.frequency.linearRampToValueAtTime(base * rise, t + len);
+    o.detune.value = (Math.random() - 0.5) * 40; o.connect(f1); o.connect(f2); o.start(t + Math.random() * 0.08); o.stop(t + len + 0.1);
   }
+}
+function applause(at: number, len: number, vol = 0.2) {
+  const n = Math.floor(len * 70);
+  for (let i = 0; i < n; i++) { const fade = i / n > 0.7 ? (1 - i / n) / 0.3 : 1; noise(at + Math.random() * len, 0.05, vol * fade * (0.5 + Math.random() * 0.5), 1800 + Math.random() * 2800, 1.4, 'bandpass', 0.7); }
+}
+
+// ---------- music files (optional) ----------
+const buffers = new Map<string, AudioBuffer | null>();
+let musicId = '', musicSrc: AudioBufferSourceNode | null = null, musicGain: GainNode | null = null;
+function loadMusic(id: string, then: () => void) {
+  const f = fileFor(id); if (!f || !ac) return;
+  if (buffers.get(id)) { then(); return; }
+  if (buffers.has(id)) return; buffers.set(id, null);
+  fetch('../audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => ac!.decodeAudioData(b)).then(buf => { buffers.set(id, buf); then(); }).catch(() => {});
+}
+/** play a music file on a loop (fading from whatever was playing); '' fades out. Returns false if there is no such file */
+export function music(id: string, vol = 0.32): boolean {
+  if (id && !fileFor(id)) return false;
+  if (id === musicId) return true;
+  musicId = id;
+  if (musicGain && ac) { const g = musicGain, s = musicSrc; g.gain.setTargetAtTime(0, ac.currentTime, 0.5); setTimeout(() => { try { s?.stop(); } catch { /* */ } }, 2500); musicGain = null; musicSrc = null; }
+  if (!id || !live()) return true;
+  loadMusic(id, () => {
+    if (musicId !== id || !live() || musicSrc) return;
+    const src = ac!.createBufferSource(), g = ac!.createGain(); src.buffer = buffers.get(id)!; src.loop = true;
+    g.gain.setValueAtTime(0, ac!.currentTime); g.gain.linearRampToValueAtTime(vol, ac!.currentTime + 2);
+    src.connect(g).connect(out!); src.start(); musicSrc = src; musicGain = g;
+  });
+  return true;
+}
+
+export type Sfx = 'join' | 'start' | 'tick' | 'ask' | 'right' | 'wrong' | 'gasp' | 'applause' | 'save' | 'stage' | 'final'
+  | 'lock' | 'pass' | 'drumroll' | 'reveal' | 'twinkle' | 'ooh' | 'aww' | 'out' | 'cheer' | 'decide' | 'curtain' | 'color'
+  | 'threshold' | 'last';
+/** n: how big the moment is (twinkle: step 0..1; applause/cheer: 0..1 size) */
+export function sfx(k: Sfx, n = 1) {
+  switch (k) {
+    case 'join': timp(98, 0, 0.12); tone(660, 0.02, 0.15, 'triangle', 0.1); tone(990, 0.12, 0.3, 'triangle', 0.1); break;
+    case 'color': tone(880, 0, 0.12, 'triangle', 0.08); tone(1320, 0.06, 0.15, 'triangle', 0.06); break;
+    case 'curtain': noise(0, 2.4, 0.12, 500, 0.4, 'lowpass', 0.6, false); timp(73, 0.3, 0.25); break;
+    case 'start': // the show begins: timpani, brass fanfare, cymbal, a cheer
+      timp(65, 0, 0.35); timp(98, 0.25, 0.3);
+      [[392, 0.45], [523, 0.65], [659, 0.85], [784, 1.05]].forEach(([f, at]) => { brass(f, at, 0.5); brass(f / 2, at, 0.5, 0.05); });
+      brass(784, 1.3, 1.4, 0.08); brass(523, 1.3, 1.4, 0.06); brass(392, 1.3, 1.4, 0.06); cymbal(1.3); applause(1.4, 2.5, 0.14); break;
+    case 'tick': tone(1500, 0, 0.05, 'square', 0.05, 0.2); tone(750, 0, 0.08, 'sine', 0.05, 0.2); break;
+    case 'ask': brass(220, 0, 0.7, 0.05); tone(330, 0, 0.8, 'sine', 0.07); tone(440, 0.15, 0.9, 'triangle', 0.05); break;
+    case 'stage': // a new stage: low brass swell and timpani
+      timp(55, 0, 0.35); [[196, 0], [247, 0.25], [294, 0.5], [392, 0.75]].forEach(([f, at]) => brass(f, at, 1.4, 0.06)); cymbal(0.75, 0.14); break;
+    case 'final': timp(49, 0, 0.4); [262, 330, 392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3 + i * 0.1, 1.6, 'triangle', 0.06)); cymbal(1.0, 0.18); break;
+    case 'lock': tone(1046, 0, 0.09, 'triangle', 0.09, 0.4); tone(1568, 0.05, 0.12, 'triangle', 0.07, 0.4); break;
+    case 'pass': tone(523, 0, 0.18, 'sine', 0.08); tone(392, 0.1, 0.25, 'sine', 0.08); break;
+    case 'drumroll': snareRoll(0, 1.1, 0.13); timp(65, 0, 0.12); break;
+    case 'reveal': cymbal(0, 0.2); timp(82, 0, 0.3); break;
+    case 'twinkle': tone(700 + n * 1400, 0, 0.18, 'triangle', 0.035, 1.2); break;
+    case 'right': tone(784, 0, 0.25, 'triangle', 0.12); tone(988, 0.1, 0.3, 'triangle', 0.12); tone(1175, 0.2, 0.5, 'triangle', 0.12); break;
+    case 'wrong': brass(147, 0, 0.5, 0.07); brass(139, 0.4, 0.8, 0.07); break;
+    case 'out': // the sad trombone: four falling notes, the last one wobbling
+      [[233, 0], [220, 0.35], [208, 0.7]].forEach(([f, at]) => brass(f, at, 0.4, 0.07)); brass(196, 1.05, 1.3, 0.07); break;
+    case 'gasp': crowd(0, 0.9, 'ah', 0.05, 1.25); noise(0, 0.6, 0.12, 900, 0.5); break;
+    case 'ooh': crowd(0, 1.4, 'oo', 0.06, 1.35); break;
+    case 'aww': crowd(0, 1.5, 'aw', 0.06, 0.75); break;
+    case 'cheer': crowd(0, 1.2, 'ah', 0.05 * Math.max(0.4, n), 1.15); applause(0.1, 1.5 + n, 0.12 + 0.1 * n); break;
+    case 'applause': applause(0, 4, 0.22); crowd(0.2, 1.6, 'ah', 0.05, 1.1); break;
+    case 'save': // a till and a bell: banked!
+      noise(0, 0.08, 0.15, 3000, 2); tone(2093, 0.05, 0.9, 'sine', 0.1); tone(2637, 0.05, 0.9, 'sine', 0.06); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.15 + i * 0.08, 0.4, 'sine', 0.08)); break;
+    case 'decide': timp(73, 0, 0.18); tone(147, 0.05, 1.2, 'sine', 0.08); break;
+    case 'threshold': { // a dramatic sting at 100, at 10 and at every rung below: n = the rung
+      const big = n === 100 || n === 10 || n === 1, lift = n <= 10 ? (10 - n) * 0.06 : 0, f = (x: number) => x * (1 + lift);
+      timp(55, 0, 0.35); snareRoll(0, big ? 1.2 : 0.6, 0.1);
+      const at = big ? 1.2 : 0.6;
+      [[f(147), 0], [f(175), 0], [f(220), 0]].forEach(([x]) => brass(x, at, big ? 1.8 : 1.1, 0.07)); // minor stab
+      timp(49, at, 0.4); cymbal(at, big ? 0.22 : 0.14);
+      if (big) { brass(f(294), at + 0.5, 1.6, 0.06); brass(f(349), at + 0.5, 1.6, 0.05); }
+      break;
+    }
+    case 'last': // the last one standing
+      timp(65, 0, 0.3); [392, 494, 587, 784].forEach((x, i) => brass(x, 0.2 + i * 0.16, 0.9, 0.06)); cymbal(0.7, 0.18); crowd(0.6, 1.6, 'oo', 0.05, 1.3); break;
+  }
+}
+
+// ---------- beds: quiet loops under a phase ----------
+type Bed = 'murmur' | 'think' | 'heart' | null;
+let bedNow: Bed = null, bedTimer: any = null, bedLevel = 0;
+/** level: how tense (0 the Hundreds, 1 the Tens, 2 the Ones) */
+export function bed(b: Bed, level = 0, keepMusic = false) {
+  if (b === bedNow && level === bedLevel) return;
+  bedNow = b; bedLevel = level; clearInterval(bedTimer); bedTimer = null;
+  // a music file, where there is one, replaces the synth loop
+  const file = b === 'murmur' ? 'T6_house' : b === 'think' ? (level >= 2 && fileFor('T8_final') ? 'T8_final' : 'T7_think') : '';
+  if (file && music(file, b === 'murmur' ? 0.35 : 0.28)) return;
+  if (!keepMusic) music('');
+  else if (musicId) { if (b) { /* the heartbeat plays over the music */ } }
+  if (!b) return;
+  let beat = 0;
+  const step = () => {
+    if (!live() || document.hidden) return;
+    if (b === 'murmur') { if (beat % 3 === 0) crowd(0, 2.4, (['ah', 'aw', 'oo'] as const)[Math.floor(Math.random() * 3)], 0.012, 0.9 + Math.random() * 0.2); noise(0, 1.2, 0.02, 400, 0.5, 'bandpass', 1.4); }
+    if (b === 'think') { // a soft pulse that gets busier further down the ladder
+      const root = [110, 98, 82][level] || 110;
+      tone(root, 0, 0.35, 'sine', 0.1, 0.4); if (beat % 2 === 1) tone(root * 1.5, 0, 0.2, 'triangle', 0.03, 0.6);
+      if (level >= 1 && beat % 4 === 2) tone(root * 4, 0, 0.12, 'triangle', 0.025, 0.8);
+      if (level >= 2) noise(0, 0.05, 0.03, 6000, 1, 'highpass', 0.3);
+    }
+    if (b === 'heart') { tone(60, 0, 0.18, 'sine', 0.22, 0.2); tone(55, 0.22, 0.2, 'sine', 0.16, 0.2); }
+    beat++;
+  };
+  const ms = b === 'murmur' ? 1200 : b === 'heart' ? 900 : [600, 500, 420][level] || 600;
+  step(); bedTimer = setInterval(step, ms);
 }
 
 let voice: SpeechSynthesisVoice | null = null;

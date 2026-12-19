@@ -42,8 +42,9 @@ try {
   await phones[1].click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
   await tv.waitForTimeout(400); await tv.screenshot({ path: SHOTS + '/k-2-intro.png' });
-  const shot = new Set(); let guard = 0, inputs = new Set();
-  while (guard++ < 600) {
+  const shot = new Set(); let guard = 0, inputs = new Set(); const t0 = Date.now();
+  await tv.evaluate(() => { window.__frames = 0; const f = () => { window.__frames++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  while (guard++ < 3000 && Date.now() - t0 < 300000) {
     const st = await tv.evaluate(() => { const s = window.__k.s; return { k: s.phase.k, step: s.step, rung: s.ladder[s.step], how: s.cur && s.cur.puzzle.type, low: s.cur && s.cur.puzzle.lowRungInput, a: s.cur && s.cur.puzzle.a, choices: s.cur && s.cur.puzzle.choices, players: Object.values(s.players).map(p => ({ n: p.name, st: p.status, sc: p.score })) }; });
     if (st.k === 'over') break;
     if (st.k === 'decide' && !shot.has('d' + st.step)) {
@@ -79,11 +80,11 @@ try {
     }
     await tv.waitForTimeout(200);
   }
-  const fin = await tv.evaluate(() => window.__k.s);
+  const fin = await tv.evaluate(() => window.__k.s); const fps = await tv.evaluate(() => window.__frames) / ((Date.now() - t0) / 1000); console.log('     ended at', fin.phase.k, 'step', fin.step, 'loops', guard, 'secs', Math.round((Date.now() - t0) / 1000), 'TV fps', fps.toFixed(1));
   check(fin.phase.k === 'over', 'the show reached the end');
   const ps = Object.values(fin.players), g = ps.find(p => p.name === 'Grandma'), l = ps.find(p => p.name === 'Leo'), a = ps.find(p => p.name === 'Attila');
   check(g.status === 'saved' && g.endedAt <= 20 && g.endedAt > 1, `Grandma saved (${g.status} at ${g.endedAt}, ${g.score})`);
-  check(l.status === 'out', `Leo knocked out (${l.status} at ${l.endedAt}, ${l.score})`);
+  check(l.status === 'out' && l.endedAt <= 100, `Leo knocked out (${l.status} at ${l.endedAt}, ${l.score})`);
   check(a.status === 'saved' && a.best === 1 && a.score > g.score, `Attila cleared the 1 rung (${a.score})`);
   console.log('inputs seen:', [...inputs].join(', '));
   await tv.waitForTimeout(800);

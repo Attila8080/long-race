@@ -49,14 +49,14 @@ try {
   check(true, 'show started from the host phone');
 
   let tv = null, reloaded = false; const done = new Set(); const t0 = Date.now();
-  while (Date.now() - t0 < 300000) {
+  while (Date.now() - t0 < 520000) {
     let st;
     try { st = await host.evaluate(() => { const s = window.__k && window.__k.s; return s && window.__k.code && { k: s.phase.k, step: s.step, rung: s.ladder[s.step], a: s.cur && s.cur.puzzle.a, choices: s.cur && s.cur.puzzle.choices }; }); } catch { st = null; }
     if (!st) { await new Promise(r => setTimeout(r, 300)); continue; }
     if (st.k === 'over') break;
     if (st.step === 2 && !tv) {
       tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } }); tv.on('pageerror', e => errors.push('tv: ' + e.message));
-      await tv.goto(`${BASE}?tv&${R}`); await tv.waitForSelector('[data-a=watchphone]'); await tv.click('[data-a=watchphone]');
+      await tv.goto(`${BASE}?tv&${R}`); await tv.waitForSelector('[data-a=opts]'); await tv.click('[data-a=opts]'); await tv.click('[data-a=watchphone]');
       await tv.waitForSelector('#wcode'); await tv.fill('#wcode', code); await tv.click('[data-a=watch]');
       await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 10000 });
       check(true, 'a TV joined part way and shows the show');

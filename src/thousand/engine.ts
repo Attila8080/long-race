@@ -4,8 +4,9 @@
 // Scoring: each puzzle has an estimate (est). Tonight's real figure is drawn around it at random (see
 // tonight()), and a rung is worth its odds (1 / how many got it right), scaled so that getting every rung
 // right scores exactly 1,000. So the points change a little from game to game.
-// Lives protect you in the Hundreds. From rung 100 on, before every rung you choose: save your score
-// and stop, or play on, where a wrong answer ends your game and halves your score. One pass per game.
+// A wrong answer costs a life; losing your last one ends your game and halves your score. From rung 100
+// on, before every rung you choose: save your score and stop, or play on. From rung 10 (the last ten)
+// everyone is down to one life. One pass per game, from rung 100.
 
 import type { Puzzle } from './check';
 import { isRight, inputFor } from './check';
@@ -19,7 +20,9 @@ export const SEATS = 1000;
 export const COLORS = ['#E8453C', '#2F9BFF', '#3FD06B', '#FFB020', '#B566FF', '#FF6FB5', '#2FE0D0', '#F4F1EA'];
 export const COLOR_NAMES = ['Red', 'Blue', 'Green', 'Amber', 'Violet', 'Pink', 'Teal', 'White'];
 export const TIMINGS = [{ name: 'Quick', k: 0.7 }, { name: 'Standard', k: 1 }, { name: 'Leisurely', k: 1.5 }];
-export const SKILLS = [{ name: 'Easy', k: 0.6 }, { name: 'Normal', k: 1 }, { name: 'Hard', k: 1.6 }, { name: 'Insane', k: 3 }];
+/** computer players: c = the "1 in 1,000" level where they get half right. Easy usually goes in the Hundreds,
+ *  Normal in the Tens, Hard usually reaches the last ten, Insane almost always reaches the last five */
+export const SKILLS = [{ name: 'Easy', c: 400 }, { name: 'Normal', c: 45 }, { name: 'Hard', c: 9 }, { name: 'Insane', c: 1 }];
 const BOT_NAMES = ['Ada', 'Turing', 'Hypatia', 'Newton', 'Curie', 'Darwin', 'Tesla', 'Austen'];
 export const T = { intro: 6000, decide: 12000, reveal: 9000, grace: 700 };
 
@@ -63,6 +66,8 @@ export const nominal = (ladder: number[]) => shareOut(ladder);
 export const baseTime = (rung: number) => (rung >= 600 ? 20 : rung >= 300 ? 25 : rung >= 100 ? 30 : rung >= 40 ? 40 : rung >= 10 ? 45 : 60);
 /** from this rung on, players choose to save or play on, and a wrong answer ends their game */
 export const SAVE_FROM = 100;
+/** lives protect you down to here; from this rung on everyone has one life left (sudden death) */
+export const SUDDEN_FROM = 10;
 export const stageOf = (rung: number) => (rung >= 100 ? 0 : rung >= 10 ? 1 : 2);
 export const STAGES = ['The Hundreds', 'The Tens', 'The Ones'];
 
@@ -100,7 +105,7 @@ export interface State {
 export interface Plan { pid: string; k: number; pts: number }
 
 export function newGame(seed = Date.now() % 2147483647): State {
-  return { v: 1, game: '1000to1', phase: { k: 'lobby' }, players: {}, settings: { quick: false, timing: 1, lives: 2, skill: 1 },
+  return { v: 1, game: '1000to1', phase: { k: 'lobby' }, players: {}, settings: { quick: false, timing: 1, lives: 3, skill: 1 },
     ladder: LADDER, step: -1, cur: null, used: [], history: [], seed: seed || 1, plan: [], worth: nominal(LADDER) };
 }
 
@@ -216,6 +221,7 @@ function nextStep(s: State, now: number) {
   s.step++;
   if (s.step >= s.ladder.length || !inPlay(s).length) { finish(s); return; }
   const rung = rungNow(s);
+  if (rung <= SUDDEN_FROM) for (const p of inPlay(s)) p.lives = Math.min(p.lives, 1); // the last ten: one life each
   if (rung <= SAVE_FROM && inPlay(s).length) { s.phase = { k: 'decide', until: now + T.decide, choice: {} }; s.cur = null; s.v++; return; }
   openRung(s, now);
 }
@@ -254,8 +260,7 @@ function reveal(s: State, now: number) {
     if (a?.pass) { p.passUsed = true; r.results[p.rid] = 'pass'; continue; }
     if (a?.ok) { p.score += r.pts; p.right++; p.best = r.rung; r.results[p.rid] = 'right'; if (r.rung === last) { p.status = 'saved'; p.endedAt = r.rung; } continue; }
     r.results[p.rid] = a ? 'wrong' : 'none';
-    if (r.rung > SAVE_FROM) { p.lives--; if (p.lives <= 0) knockOut(p, r.rung); }
-    else knockOut(p, r.rung);
+    p.lives--; if (p.lives <= 0 || r.rung <= SUDDEN_FROM) knockOut(p, r.rung);
   }
   // the 1,000 seats: exactly tonight's figure light up
   const n = Math.min(SEATS, r.k), lit = new Set<number>();
@@ -287,8 +292,9 @@ export function advance(s: State, now: number): boolean {
 // ---------- computer players ----------
 /** chance a bot gets a puzzle right: the share who get it right (k in 1,000), scaled by skill, kept sensible */
 export function botChance(k: number, skill: number) {
-  const share = k / 1000;
-  return Math.max(0.0005, Math.min(0.97, 1 - Math.pow(1 - share, SKILLS[skill].k)));
+  // a logistic curve in log-odds of the figure: near-certain well above c, 50% at c, falling away below it
+  const x = 3 * Math.log(Math.max(0.5, k) / SKILLS[skill].c);
+  return Math.max(0.002, Math.min(0.995, 1 / (1 + Math.exp(-x))));
 }
 function botsAnswer(s: State, now: number) {
   const r = s.cur!; if (!r) return;
@@ -315,7 +321,8 @@ function botsDecide(s: State) {
   for (const p of inPlay(s)) {
     if (!p.bot || ph.choice[p.rid]) continue;
     const c = botChance(rung, p.skill), gain = s.worth[s.step] ?? 1, risk = p.score / 2; // bots only know the label, like everyone
-    ph.choice[p.rid] = (p.passUsed ? c * gain - (1 - c) * risk : 1) >= 0 || p.score === 0 ? 'go' : 'save';
+    const lastLife = p.lives <= 1 || rung <= SUDDEN_FROM;
+    ph.choice[p.rid] = (p.passUsed && lastLife ? c * gain - (1 - c) * risk : 1) >= 0 || p.score === 0 ? 'go' : 'save';
     s.v++;
   }
 }
