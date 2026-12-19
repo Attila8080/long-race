@@ -23,10 +23,18 @@ function chooser() {
     <button class="big" id="c-join">Join a game<small>The host shows a 4-letter code</small></button>
     <button class="big alt" id="c-host">Host a game on this phone<small>No TV needed. You play too</small></button>
     <button class="big alt" id="c-tv">Use this screen as the TV<small>Show the board here</small></button>
-    <button class="big alt" id="c-watch">Show a phone's game here<small>For a TV, when a phone is hosting</small></button></div>`);
+    <button class="big alt" id="c-watch">Show a phone's game here<small>For a TV, when a phone is hosting</small></button>
+    ${otherGames()}</div>`);
   const go = (path: string, then: () => void) => { const r = q.get('relay'); history.replaceState(null, '', path + (r ? '&relay=' + encodeURIComponent(r) : '')); document.body.innerHTML = ''; then(); };
   document.getElementById('c-join')!.onclick = () => go('?play', () => startPhone(''));
   document.getElementById('c-host')!.onclick = () => go('?host', hostPhone);
   document.getElementById('c-tv')!.onclick = () => go('?tv', () => startHost());
   document.getElementById('c-watch')!.onclick = () => go('?watch', () => startWatch(''));
+}
+
+/** the other games on this site: Xmas Quiz one level up, 1000 to 1 next door */
+export function otherGames(cls = 'big alt othergame') {
+  const r = new URLSearchParams(location.search).get('relay'), rq = r ? '?relay=' + encodeURIComponent(r) : '';
+  return `<a class="${cls}" href="../${rq}">Play Xmas Quiz instead<small>The Christmas quiz race to the North Pole</small></a>
+    <a class="${cls}" href="../1000/${rq}">Play 1000 to 1 instead<small>Our puzzle show: how many in 1,000 would get it right?</small></a>`;
 }

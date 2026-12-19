@@ -48,7 +48,11 @@ function tvChooser() {
   document.getElementById('c-watch')!.onclick = () => go('?watch', () => startQuizWatch(''));
   document.getElementById('c-join')!.onclick = () => go('?play', () => phone(''));
 }
-// the other game on this site: 1000 to 1, a theatre puzzle show on its own path (/1000/)
-function otherGame() { const r = new URLSearchParams(location.search).get('relay'); return `<a class="big alt othergame" href="1000/${r ? '?relay=' + encodeURIComponent(r) : ''}">Play 1000 to 1 instead<small>Our puzzle show: how many in 1,000 would get it right?</small></a>`; }
+// the other games on this site, each on its own path: 1000 to 1 (/1000/) and Dad's Snakes & Ladders (/snakes/)
+function otherGame() {
+  const r = new URLSearchParams(location.search).get('relay'), rq = r ? '?relay=' + encodeURIComponent(r) : '';
+  return `<a class="big alt othergame" href="1000/${rq}">Play 1000 to 1 instead<small>Our puzzle show: how many in 1,000 would get it right?</small></a>
+    <a class="big alt othergame" href="snakes/${rq}">Play Dad's Snakes &amp; Ladders<small>Up to 8 players, with questions and jokers</small></a>`;
+}
 function go(path: string, then: () => void) { history.replaceState(null, '', path + extra()); document.body.innerHTML = ''; then(); }
 function extra() { const r = q.get('relay'); return (r ? '&relay=' + encodeURIComponent(r) : '') + (board ? '&game=board' : ''); }

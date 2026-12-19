@@ -130,7 +130,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
       <button class="tvbtn" data-a="music">${sound.music ? 'Music on' : 'Music off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button>
-      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s game</button>' : '<button class="tvbtn" data-a="new">New game</button>'}</div>`;
+      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s game</button><button class="tvbtn" data-a="game" data-v="../">Xmas Quiz</button><button class="tvbtn" data-a="game" data-v="../1000/">1000 to 1</button>' : '<button class="tvbtn" data-a="new">New game</button>'}</div>`;
     if (resumeOpen && saved) { ui.innerHTML = `<div id="resume"><h2>A game is still going</h2><p>${Object.keys(saved.s.players).length} players. Carry on?</p><div class="row"><button class="tvbtn go" data-a="resume">Resume</button><button class="tvbtn" data-a="fresh">New game</button></div></div>`; return; }
     if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button></div>` + corner; return; }
     if (ph !== 'lobby') { ui.innerHTML = corner; return; }
@@ -161,6 +161,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'music': sound.music = !sound.music; saveSound(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'new': if (confirmNew()) again(); break;
+      case 'game': { const rq = new URLSearchParams(location.search).get('relay'); location.href = v + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
       case 'watchphone': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
       case 'resume': if (saved) { s = wake(saved.s); resumeOpen = false; connect(saved.code); } break;
       case 'fresh': resumeOpen = false; try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); break;
