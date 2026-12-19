@@ -1,5 +1,5 @@
 // 1000 to 1: rules and marking, run in Node. npm run thousandtest
-import { newGame, addPlayer, addBot, start, advance, answer, decide, points, LADDER, PUZZLES, SAVE_FROM, list, setSetting, pickPuzzle, T } from '../src/thousand/engine';
+import { newGame, addPlayer, addBot, start, advance, answer, decide, LADDER, QUICK, shareOut, nominal, tonight, skewZ, PERFECT, PUZZLES, SAVE_FROM, list, setSetting, pickPuzzle, T } from '../src/thousand/engine';
 import { isRight, inputFor, clean, tilesFor, wordsToNumber } from '../src/thousand/check';
 
 let fails = 0;
@@ -30,8 +30,24 @@ ok(clean('The Milky Way!') === 'milkyway' && wordsToNumber('one hundred and one'
 const forgive = PUZZLES.find(p => inputFor(p) === 'typed' && p.a.length >= 9 && /^[A-Za-z ]+$/.test(p.a))!;
 ok(isRight(forgive, forgive.a.slice(0, -1) + 'x'), 'one typo forgiven on a long typed answer: ' + forgive.a);
 
-// points
-ok(points(900) === 1 && points(100) === 10 && points(10) === 100 && points(1) === 1000, 'points are the odds');
+// points: a perfect game is exactly 1,000, shared by the odds, at least 1 a rung
+for (const L of [LADDER, QUICK]) {
+  const w = nominal(L);
+  ok(w.reduce((a, b) => a + b, 0) === PERFECT && w.every(x => x >= 1), `a perfect ${L.length}-rung game scores ${PERFECT} (${w.join(',')})`);
+  ok(w.every((x, i) => !i || x >= w[i - 1]), 'lower rungs are never worth less');
+}
+{ const r = shareOut([3, 1, 999]); ok(r.reduce((a, b) => a + b, 0) === PERFECT && r[1] > r[0] && r[0] > r[2], 'shareOut follows the odds: ' + r); }
+// tonight's figure: narrow, skewed low. A 900 puzzle averages about 900, rarely as low as 800, almost never above 950
+{
+  let u = 12345; const rand = () => { u = (u * 16807) % 2147483647; return (u - 1) / 2147483646; };
+  const N = 20000, ks = Array.from({ length: N }, () => tonight(900, skewZ(rand(), rand())));
+  const mean = ks.reduce((a, b) => a + b, 0) / N, low = ks.filter(k => k <= 820).length / N, high = ks.filter(k => k >= 950).length / N;
+  const sorted = ks.slice().sort((a, b) => a - b), p5 = sorted[Math.floor(N * 0.05)], p95 = sorted[Math.floor(N * 0.95)];
+  console.log(`  est 900 -> mean ${mean.toFixed(0)}, 5-95% ${p5}-${p95}, <=820 ${(low * 100).toFixed(1)}%, >=950 ${(high * 100).toFixed(1)}%`);
+  ok(mean > 880 && mean < 905 && low > 0.002 && low < 0.06 && high < 0.01 && p95 - 900 < 900 - p5, 'tonight() is narrow and skewed towards fewer right');
+  const k98 = Array.from({ length: 2000 }, () => tonight(980, skewZ(rand(), rand()))); ok(Math.min(...k98) > 930 && Math.max(...k98) < 990, 'a 98% puzzle stays in the 90s');
+  const k1 = Array.from({ length: 2000 }, () => tonight(1, skewZ(rand(), rand()))); ok(k1.every(k => k >= 1 && k <= 2), 'a 1 in 1,000 stays 1 or 2');
+}
 
 // a whole game: one human who always answers right, saving at rung 50; bots fill in
 let now = 1_000_000;
@@ -60,9 +76,11 @@ while (s.phase.k !== 'over' && guard++ < 5000) {
 }
 ok(s.phase.k === 'over', 'the game ends');
 const g = s.players.h1, l = s.players.h2;
-const expectG = LADDER.filter(r => r > 50).reduce((a, r) => a + points(r), 0);
+ok(s.plan.length === LADDER.length && s.plan.reduce((a, p) => a + p.pts, 0) === PERFECT && s.plan.every((p, i) => !i || p.k <= s.plan[i - 1].k), 'tonight\'s plan: one puzzle a rung, points sum to 1,000, figures never rise');
+const ptsAt = (r: number) => s.plan[LADDER.indexOf(r)].pts;
+const expectG = LADDER.filter(r => r > 50).reduce((a, r) => a + ptsAt(r), 0);
 ok(g.status === 'saved' && g.score === expectG && g.endedAt === 50, `Grandma saved at 50 with ${expectG} (got ${g.score}, ${g.status} at ${g.endedAt})`);
-const leoBefore = LADDER.filter(r => r > 80 && r !== 400).reduce((a, r) => a + points(r), 0);
+const leoBefore = LADDER.filter(r => r > 80 && r !== 400).reduce((a, r) => a + ptsAt(r), 0);
 ok(l.status === 'out' && l.endedAt === 80 && l.score === Math.floor(leoBefore / 2), `Leo out at 80, score halved (${l.score} vs ${Math.floor(leoBefore / 2)})`);
 
 // pass: allowed from rung 100, once, never on the 1
@@ -79,6 +97,8 @@ while (s2.phase.k !== 'over' && t < 3e6) {
 }
 ok(passes === 1 && s2.players.a.passUsed, 'exactly one pass, used at the first rung that allows it');
 ok(s2.players.a.status === 'saved' && s2.players.a.best === 1, 'a perfect player finishes the 1 rung');
+const passedPts = s2.history.find(r => r.results.a === 'pass')!.pts;
+ok(s2.players.a.score === PERFECT - passedPts, `all right but one pass scores 1,000 minus that rung (${s2.players.a.score})`);
 void SAVE_FROM; void pickPuzzle; void T;
 
 console.log(fails ? `${fails} FAILED` : 'all 1000 to 1 checks passed');

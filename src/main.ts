@@ -31,6 +31,7 @@ function chooser() {
     <button class="big" id="c-join">Join a race<small>Someone else is hosting</small></button>
     ${board ? '' : '<button class="big alt" id="c-host">Host a race on this phone<small>Start a new race. No TV needed</small></button>'}
     <button class="big alt" id="c-tv">Use this screen as the TV<small>Show the race on a big screen</small></button>
+    ${board ? '' : otherGame()}
     <p class="foot">Tip: if someone shows you a QR code, scan it with your camera to jump straight in.</p></div>`);
   document.getElementById('c-join')!.onclick = () => go('?play', () => phone(''));
   document.getElementById('c-host')?.addEventListener('click', () => go('?host', hostPhone));
@@ -42,10 +43,12 @@ function tvChooser() {
   document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>The Long Race</h1><p>Quiz Race to the North Pole</p></div>
     <button class="big" id="c-tv">Start a race on this screen<small>This screen runs the race; everyone plays on their phones</small></button>
     <button class="big alt" id="c-watch">Show a race a phone is hosting<small>Type the code from the host's phone</small></button>
-    <button class="big alt toggle" id="c-join">Play on this device instead</button></div>`);
+    <button class="big alt toggle" id="c-join">Play on this device instead</button>${otherGame()}</div>`);
   document.getElementById('c-tv')!.onclick = () => go('?tv', tv);
   document.getElementById('c-watch')!.onclick = () => go('?watch', () => startQuizWatch(''));
   document.getElementById('c-join')!.onclick = () => go('?play', () => phone(''));
 }
+// the other game on this site: 1000 to 1, a theatre puzzle show on its own path (/1000/)
+function otherGame() { const r = new URLSearchParams(location.search).get('relay'); return `<a class="big alt othergame" href="1000/${r ? '?relay=' + encodeURIComponent(r) : ''}">Play 1000 to 1 instead<small>Our puzzle show: how many in 1,000 would get it right?</small></a>`; }
 function go(path: string, then: () => void) { history.replaceState(null, '', path + extra()); document.body.innerHTML = ''; then(); }
 function extra() { const r = q.get('relay'); return (r ? '&relay=' + encodeURIComponent(r) : '') + (board ? '&game=board' : ''); }

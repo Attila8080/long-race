@@ -1,6 +1,9 @@
 // 1000 to 1: the rules. No DOM here, so it runs on the TV and in Node tests alike.
 // 27 rungs, each labelled with how many people in 1,000 we expect to get it right: 900 down to 100 in
-// hundreds, 90 down to 10 in tens, then 9 down to 1. A right answer scores the odds (1000 / rung).
+// hundreds, 90 down to 10 in tens, then 9 down to 1.
+// Scoring: each puzzle has an estimate (est). Tonight's real figure is drawn around it at random (see
+// tonight()), and a rung is worth its odds (1 / how many got it right), scaled so that getting every rung
+// right scores exactly 1,000. So the points change a little from game to game.
 // Lives protect you in the Hundreds. From rung 100 on, before every rung you choose: save your score
 // and stop, or play on, where a wrong answer ends your game and halves your score. One pass per game.
 
@@ -20,8 +23,42 @@ export const SKILLS = [{ name: 'Easy', k: 0.6 }, { name: 'Normal', k: 1 }, { nam
 const BOT_NAMES = ['Ada', 'Turing', 'Hypatia', 'Newton', 'Curie', 'Darwin', 'Tesla', 'Austen'];
 export const T = { intro: 6000, decide: 12000, reveal: 9000, grace: 700 };
 
-/** points for getting a rung right: its odds, 1 for 900 up to 1,000 for 1 */
-export const points = (rung: number) => Math.max(1, Math.round(1000 / rung));
+// ---------- how many got it right tonight, and what each rung is worth ----------
+/** a perfect game (every rung right) scores exactly this */
+export const PERFECT = 1000;
+/** how far tonight's figure strays from the estimate, in log-odds. 0.3 keeps it narrow: a 900 puzzle is
+ *  usually 86-93% and only rarely drops to about 80% */
+export const SPREAD = 0.3;
+/** negative skew: a bad night (far fewer get it right) is likelier than a freakishly good one */
+export const SKEW = -4;
+const logit = (p: number) => Math.log(p / (1 - p)), expit = (x: number) => 1 / (1 + Math.exp(-x));
+/** a skew-normal draw with mean 0 and spread 1, from two uniform numbers in (0, 1) */
+export function skewZ(u1: number, u2: number, alpha = SKEW) {
+  const r = Math.sqrt(-2 * Math.log(Math.max(1e-12, u1))), z0 = r * Math.cos(2 * Math.PI * u2), z1 = r * Math.sin(2 * Math.PI * u2);
+  const d = alpha / Math.sqrt(1 + alpha * alpha), x = d * Math.abs(z0) + Math.sqrt(1 - d * d) * z1;
+  const mean = d * Math.sqrt(2 / Math.PI), sd = Math.sqrt(1 - 2 * d * d / Math.PI);
+  return Math.max(-3.5, Math.min(3, (x - mean) / sd));
+}
+/** how many in 1,000 got it right tonight: the estimate moved by z spreads in log-odds (1 to 999) */
+export function tonight(est: number, z: number) {
+  const p = Math.min(0.999, Math.max(0.0005, est / 1000));
+  return Math.max(1, Math.min(999, Math.round(1000 * expit(logit(p) + SPREAD * z))));
+}
+/** split PERFECT points across rungs in proportion to their odds (1/k), at least 1 each, summing exactly */
+export function shareOut(ks: number[]): number[] {
+  const w = ks.map(k => 1 / Math.max(1, k)), sum = w.reduce((a, b) => a + b, 0);
+  const raw = w.map(x => (PERFECT * x) / sum), pts = raw.map(x => Math.max(1, Math.floor(x)));
+  let left = PERFECT - pts.reduce((a, b) => a + b, 0);
+  const order = raw.map((x, i) => i).sort((a, b) => (raw[b] - Math.floor(raw[b])) - (raw[a] - Math.floor(raw[a])) || raw[b] - raw[a]);
+  for (let j = 0; left > 0; j = (j + 1) % order.length) { pts[order[j]]++; left--; }
+  for (let i = pts.length - 1; left < 0; i = (i - 1 + pts.length) % pts.length) if (pts[i] > 1 && raw[i] > 1) { pts[i]--; left++; }
+  // rounding can leave a harder rung a point behind an easier one: hand the same points out in order of odds
+  const byOdds = w.map((x, i) => i).sort((a, b) => w[a] - w[b] || a - b), sorted = pts.slice().sort((a, b) => a - b), out = pts.slice();
+  byOdds.forEach((i, j) => { out[i] = sorted[j]; });
+  return out;
+}
+/** what each rung of a ladder is worth if tonight goes exactly to the labels (shown before a rung is played) */
+export const nominal = (ladder: number[]) => shareOut(ladder);
 /** seconds to answer, before the host's timing setting */
 export const baseTime = (rung: number) => (rung >= 600 ? 20 : rung >= 300 ? 25 : rung >= 100 ? 30 : rung >= 40 ? 40 : rung >= 10 ? 45 : 60);
 /** from this rung on, players choose to save or play on, and a wrong answer ends their game */
@@ -39,6 +76,7 @@ export interface Player {
 export interface Answer { v: unknown; ok: boolean; at: number; pass?: boolean }
 export interface Round {
   n: number; rung: number; pid: string; puzzle: Puzzle;
+  k: number; pts: number; // how many in 1,000 got it right tonight, and what it is worth (hidden from phones until the reveal)
   opened: number; ends: number;
   answers: Record<string, Answer>;
   results: Record<string, 'right' | 'wrong' | 'pass' | 'none' | 'crowd-right' | 'crowd-wrong'>;
@@ -56,11 +94,14 @@ export interface State {
   v: number; game: '1000to1'; phase: Phase; players: Record<string, Player>;
   settings: Settings; ladder: number[]; step: number; cur: Round | null; used: string[]; history: Round[];
   seed: number;
+  plan: Plan[]; // tonight's puzzle, figure and points for every rung, drawn when the show starts (never sent to phones)
+  worth: number[]; // what each rung is worth on paper (from the labels), shown before it is played
 }
+export interface Plan { pid: string; k: number; pts: number }
 
 export function newGame(seed = Date.now() % 2147483647): State {
   return { v: 1, game: '1000to1', phase: { k: 'lobby' }, players: {}, settings: { quick: false, timing: 1, lives: 2, skill: 1 },
-    ladder: LADDER, step: -1, cur: null, used: [], history: [], seed: seed || 1 };
+    ladder: LADDER, step: -1, cur: null, used: [], history: [], seed: seed || 1, plan: [], worth: nominal(LADDER) };
 }
 
 function rnd(s: State) { s.seed = (s.seed * 16807) % 2147483647; return (s.seed - 1) / 2147483646; }
@@ -108,7 +149,7 @@ export function setSetting(s: State, k: keyof Settings, v: number | boolean) {
   (s.settings as any)[k] = v;
   if (k === 'lives') for (const p of list(s)) p.lives = +v;
   if (k === 'skill') for (const p of list(s)) if (p.bot) p.skill = +v;
-  s.ladder = s.settings.quick ? QUICK : LADDER; s.v++;
+  s.ladder = s.settings.quick ? QUICK : LADDER; s.worth = nominal(s.ladder); s.v++;
 }
 export function canStart(s: State): string { return list(s).length ? '' : 'Waiting for players to join'; }
 
@@ -117,6 +158,7 @@ export function start(s: State, now: number) {
   s.ladder = s.settings.quick ? QUICK : LADDER;
   for (const p of list(s)) Object.assign(p, { status: 'in', lives: s.settings.lives, score: 0, passUsed: false, right: 0, best: 0, crowd: 0, endedAt: 0 });
   s.step = -1; s.cur = null; s.history = [];
+  s.worth = nominal(s.ladder); s.plan = makePlan(s);
   s.phase = { k: 'intro', until: now + T.intro }; s.v++;
 }
 
@@ -145,13 +187,26 @@ export function pickPuzzle(s: State, rung: number, pool = PUZZLES): Puzzle {
   return p;
 }
 
+/** pick every rung's puzzle and draw tonight's figures. Figures never rise down the ladder, so a lower
+ *  rung is never worth less than the one above it */
+export function makePlan(s: State): Plan[] {
+  const picks = s.ladder.map(r => pickPuzzle(s, r));
+  const ks: number[] = [];
+  picks.forEach((p, i) => { const k = tonight(p.est ?? s.ladder[i], skewZ(rnd(s), rnd(s))); ks.push(i ? Math.min(k, ks[i - 1]) : k); });
+  const pts = shareOut(ks);
+  return picks.map((p, i) => ({ pid: p.id, k: ks[i], pts: pts[i] }));
+}
+const BY_ID = new Map(PUZZLES.map(p => [p.id, p]));
+
 // ---------- the game loop ----------
 const rungNow = (s: State) => s.ladder[s.step];
 export const timeFor = (s: State, rung: number) => baseTime(rung) * TIMINGS[s.settings.timing].k * 1000;
 
 function openRung(s: State, now: number) {
-  const rung = rungNow(s), puzzle = pickPuzzle(s, rung);
-  s.cur = { n: s.step, rung, pid: puzzle.id, puzzle, opened: now, ends: now + timeFor(s, rung), answers: {}, results: {}, lit: [] };
+  const rung = rungNow(s), plan = s.plan?.[s.step];
+  const puzzle = (plan && BY_ID.get(plan.pid)) || pickPuzzle(s, rung);
+  const k = plan ? plan.k : rung, pts = plan ? plan.pts : s.worth?.[s.step] ?? 1;
+  s.cur = { n: s.step, rung, pid: puzzle.id, puzzle, k, pts, opened: now, ends: now + timeFor(s, rung), answers: {}, results: {}, lit: [] };
   s.phase = { k: 'ask', until: s.cur.ends + T.grace };
   s.v++;
 }
@@ -197,13 +252,13 @@ function reveal(s: State, now: number) {
     const a = r.answers[p.rid];
     if (p.status !== 'in') { if (a) { r.results[p.rid] = a.ok ? 'crowd-right' : 'crowd-wrong'; if (a.ok) p.crowd++; } continue; }
     if (a?.pass) { p.passUsed = true; r.results[p.rid] = 'pass'; continue; }
-    if (a?.ok) { p.score += points(r.rung); p.right++; p.best = r.rung; r.results[p.rid] = 'right'; if (r.rung === last) { p.status = 'saved'; p.endedAt = r.rung; } continue; }
+    if (a?.ok) { p.score += r.pts; p.right++; p.best = r.rung; r.results[p.rid] = 'right'; if (r.rung === last) { p.status = 'saved'; p.endedAt = r.rung; } continue; }
     r.results[p.rid] = a ? 'wrong' : 'none';
     if (r.rung > SAVE_FROM) { p.lives--; if (p.lives <= 0) knockOut(p, r.rung); }
     else knockOut(p, r.rung);
   }
-  // the 1,000 seats: exactly `rung` of them light up (at most the whole house)
-  const n = Math.min(SEATS, r.rung), lit = new Set<number>();
+  // the 1,000 seats: exactly tonight's figure light up
+  const n = Math.min(SEATS, r.k), lit = new Set<number>();
   while (lit.size < n) lit.add(Math.floor(rnd(s) * SEATS));
   r.lit = [...lit];
   s.phase = { k: 'reveal', until: now + T.reveal }; s.v++;
@@ -230,9 +285,9 @@ export function advance(s: State, now: number): boolean {
 }
 
 // ---------- computer players ----------
-/** chance a bot gets this rung right: the rung's share, scaled by skill, kept sensible */
-export function botChance(rung: number, skill: number) {
-  const share = rung / 1000;
+/** chance a bot gets a puzzle right: the share who get it right (k in 1,000), scaled by skill, kept sensible */
+export function botChance(k: number, skill: number) {
+  const share = k / 1000;
   return Math.max(0.0005, Math.min(0.97, 1 - Math.pow(1 - share, SKILLS[skill].k)));
 }
 function botsAnswer(s: State, now: number) {
@@ -243,7 +298,7 @@ function botsAnswer(s: State, now: number) {
     const h = [...(p.rid + r.n)].reduce((a, c) => (a * 33 + c.charCodeAt(0)) >>> 0, 5);
     const at = r.opened + (r.ends - r.opened) * (0.2 + (h % 600) / 1000);
     if (now < at) continue;
-    const chance = botChance(r.rung, p.skill);
+    const chance = botChance(r.k, p.skill);
     if (p.status === 'in' && !p.passUsed && r.rung <= SAVE_FROM && r.rung !== s.ladder[s.ladder.length - 1] && chance < 0.25 && (h % 3 === 0)) { answer(s, p.rid, r.n, null, now, true); continue; }
     const right = rnd(s) < chance;
     answer(s, p.rid, r.n, right ? rightValue(r.puzzle) : wrongValue(r.puzzle, h), now);
@@ -259,7 +314,7 @@ function botsDecide(s: State) {
   const rung = rungNow(s);
   for (const p of inPlay(s)) {
     if (!p.bot || ph.choice[p.rid]) continue;
-    const c = botChance(rung, p.skill), gain = points(rung), risk = p.score / 2;
+    const c = botChance(rung, p.skill), gain = s.worth[s.step] ?? 1, risk = p.score / 2; // bots only know the label, like everyone
     ph.choice[p.rid] = (p.passUsed ? c * gain - (1 - c) * risk : 1) >= 0 || p.score === 0 ? 'go' : 'save';
     s.v++;
   }
