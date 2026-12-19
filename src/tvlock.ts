@@ -4,7 +4,9 @@ const KEY = 'xmas.tvlock';
 export function tvLocked() { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } }
 export function setTvLock(on: boolean) { try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch { /* private mode */ } }
 /** the site's top folder, from any of the three game pages */
-export function siteRoot() { return location.pathname.replace(/(1000|snakes|race)\/(index\.html)?$/, '').replace(/index\.html$/, ''); }
+export function siteRoot() { return rootOf(location.pathname); }
+/** '/long-race/snakes/' -> '/long-race/'. Only a whole folder name counts, so the site's own '/long-race/' stays put. */
+export function rootOf(path: string) { return path.replace(/index\.html$/, '').replace(/\/(1000|snakes|race)\/$/, '/'); }
 function relayQ(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
 /** the main menu with all four games */
 export function menuHref() { return siteRoot() + '?menu' + relayQ('&'); }

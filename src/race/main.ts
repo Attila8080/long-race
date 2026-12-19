@@ -7,6 +7,8 @@ import { startHost } from './host';
 import { startPhone } from './phone';
 import { startWatch } from './watch';
 import { tvLocked } from '../tvlock';
+import { installRemote } from '../remote';
+installRemote();
 
 const q = new URLSearchParams(location.search);
 const code = q.get('join') || q.get('room');

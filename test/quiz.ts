@@ -3,6 +3,7 @@
 import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
 import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD } from '../src/quiz/content';
 import { setFamilyPack } from '../src/quiz/engine';
+import { rootOf } from '../src/tvlock';
 import { openPack, packPresent } from '../src/quiz/family';
 
 let fails = 0;
@@ -18,6 +19,9 @@ for (const q of TF) check(q.a.length === 2 && (q.ok === 0 || q.ok === 1), 'true/
 for (const g of GUESS_HARD) check(Number.isInteger(g.ans) && g.ans >= 0, 'guess ' + g.q);
 const allQ = [...QUIZ, ...QUIZ_HARD, ...TF, ...EMOJI, ...ODD].map(q => q.q);
 check(new Set(allQ).size === allQ.length, 'no repeated quiz questions');
+// the site lives at /long-race/: finding the top folder must not eat the 'race' in 'long-race'
+for (const [p, want] of [['/long-race/', '/long-race/'], ['/long-race/index.html', '/long-race/'], ['/long-race/race/', '/long-race/'], ['/long-race/snakes/', '/long-race/'], ['/long-race/1000/index.html', '/long-race/'], ['/', '/'], ['/race/', '/']])
+  check(rootOf(p) === want, `site root of ${p} is ${rootOf(p)}, want ${want}`);
 console.log('new content:', QUIZ_HARD.length, 'hard quiz', GUESS_HARD.length, 'hard guess', TF.length, 'true/false', EMOJI.length, 'emoji', ODD.length, 'odd one out');
 const eras = { then: 0, now: 0, any: 0 }; for (const q of QUIZ) eras[q.era]++;
 console.log('content:', QUIZ.length, 'quiz', eras, GUESS.length, 'guess', ORDER.length, 'order', CROWD.length, 'crowd');
