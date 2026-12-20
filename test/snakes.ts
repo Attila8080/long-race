@@ -115,5 +115,12 @@ const P = (s: State): any => s.phase; // the phase, without TypeScript narrowing
 // the table is full at 8
 { const s = newGame(3); for (let i = 0; i < 10; i++) addPlayer(s, 'p' + i, 'P' + i); ok(list(s).length === MAX_PLAYERS, '8 players at most'); }
 
+// Dad's head and commentary can be switched off by the host
+for (const on of [true, false]) {
+  const s = newGame(77); let now = 1e6; addBot(s, now); addBot(s, now); setSetting(s, 'dad', on); start(s, now);
+  let seen = false, guard = 0;
+  while (s.phase.k !== 'over' && guard++ < 200000) { now += 5; advance(s, now); if (s.dad) seen = true; }
+  ok(seen === on, on ? 'Dad pops up when on' : 'Dad never pops up when switched off');
+}
 console.log(fails ? fails + ' FAILED' : 'snakes: all good');
 process.exit(fails ? 1 : 0);

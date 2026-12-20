@@ -76,7 +76,7 @@ export type Phase =
   | { k: 'miniResult'; game: MiniGame; scores: number[]; first: number[]; second: number[]; until: number }
   | { k: 'over'; winner: number; byTime: boolean };
 
-export interface Settings { length: number; time: number; level: number; theme: ThemeChoice; minis: boolean; skill: number }
+export interface Settings { length: number; time: number; level: number; theme: ThemeChoice; minis: boolean; skill: number; dad?: boolean } // dad: Dad's head and commentary (on unless false)
 export interface State {
   v: number; game: 'race'; theme: Theme;
   phase: Phase; settings: Settings;
@@ -173,6 +173,7 @@ export function setSetting<K extends keyof Settings>(s: State, k: K, v: Settings
   if (s.phase.k !== 'lobby') return;
   s.settings[k] = v;
   if (k === 'theme') s.theme = themeFor(v as ThemeChoice);
+  if (k === 'dad' && v === false) s.dad = null;
   if (k === 'skill') for (const t of s.teams) if (t.bot) t.skill = v as number;
   bump(s);
 }
@@ -280,6 +281,7 @@ function companion(s: State, team: number, m: Moment, now: number) {
 }
 /** Dad's head pops up. His voice plays on the phone of the team's captain (or the first player, for everyone) */
 function dad(s: State, team: number, mood: Mood, now: number) {
+  if (s.settings.dad === false) return;
   const rid = team >= 0 ? captain(s, team)?.rid || '' : humans(s).find(p => p.online)?.rid || '';
   s.dad = { n: (s.dad?.n || 0) + 1, team, rid, mood, at: now };
 }

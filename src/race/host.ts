@@ -7,6 +7,7 @@ import { Renderer } from './render';
 import { unlock, AudioSettings, saveAudio } from './tv-audio';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
 import { Bouncer, kickHtml } from '../kick';
+import { dadOn, saveDad } from '../dadpref';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -38,6 +39,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const ui = document.createElement('div'); ui.id = 'hostui'; if (!headless) document.body.appendChild(ui);
 
   let s: State = newGame();
+  if (!dadOn()) s.settings.dad = false; // the host's last Dad on/off choice sticks, across all the games
   const RID = headless ? 'race.phonehost.rid' : 'race.host.rid';
   // arriving from another game: take over the same room, so everyone's phone comes straight in
   const hand = takeHandoff('race/');
@@ -150,6 +152,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       <button class="tvbtn" data-a="sound">${AudioSettings.muted ? 'Sound off' : 'Sound on'}</button>
       <button class="tvbtn" data-a="music">${AudioSettings.musicOff ? 'Music off' : 'Music on'}</button>
       <button class="tvbtn" data-a="voice">${AudioSettings.voice ? 'Voices on' : 'Voices off'}</button>
+      ${ph === 'lobby' ? `<button class="tvbtn" data-a="dad" data-v="${st.dad === false}">${st.dad === false ? 'Dad off' : 'Dad on 👨'}</button>` : ''}
       <button class="tvbtn" data-a="full">Full screen</button>
       ${ph === 'lobby' ? `<button class="tvbtn" data-a="watchphone">Show a phone's game</button><button class="tvbtn" data-a="menu">Main menu</button>`
         : ph === 'over' ? '' : '<button class="tvbtn" data-a="end">End game</button>'}<button class="tvbtn" data-a="switchask">Switch game</button></div>`;
@@ -180,6 +183,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'level': setSetting(s, 'level', +v); break;
       case 'theme': setSetting(s, 'theme', v as ThemeChoice); break;
       case 'minis': setSetting(s, 'minis', v === 'true'); break;
+      case 'dad': setSetting(s, 'dad', v === 'true'); saveDad(v === 'true'); break;
       case 'botskill': cycleSkill(s, +v); break;
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
@@ -214,7 +218,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
     act(a, k, v) {
       switch (a) {
-        case 'set': if (typeof k === 'string') setSetting(s, k, v as never); break;
+        case 'set': if (typeof k === 'string') { setSetting(s, k, v as never); if (k === 'dad') saveDad(v !== false); } break;
         case 'botskill': cycleSkill(s, +(k as number)); break;
         case 'bot': addBot(s); break;
         case 'nobot': removeBot(s); break;

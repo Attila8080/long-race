@@ -105,5 +105,12 @@ for (const len of [0, 1, 2]) for (const teams of [2, 4, 8]) {
   ok(['choose', 'moving'].includes(s.phase.k), 'flying or choosing');
 }
 
+// Dad's head and commentary can be switched off by the host
+for (const on of [true, false]) {
+  const s = newGame(78); addBot(s); addBot(s); setSetting(s, 'dad', on); let now = 1e6; start(s, now);
+  let seen = false, guard = 0;
+  while (s.phase.k !== 'over' && guard++ < 400000) { now += 4; advance(s, now); if (s.dad) seen = true; }
+  ok(seen === on, on ? 'Dad pops up when on' : 'Dad never pops up when switched off');
+}
 console.log(fails ? `${fails} failures` : 'all race tests passed');
 if (fails) process.exit(1);
