@@ -1,5 +1,5 @@
 // 1000 to 1: rules and marking, run in Node. npm run thousandtest
-import { newGame, addPlayer, addBot, start, advance, answer, decide, LADDER, QUICK, shareOut, nominal, tonight, skewZ, PERFECT, PUZZLES, SAVE_FROM, list, setSetting, pickPuzzle, T } from '../src/thousand/engine';
+import { newGame, addPlayer, addBot, start, advance, answer, decide, LADDER, QUICK, shareOut, nominal, tonight, skewZ, PERFECT, PUZZLES, SAVE_FROM, list, setSetting, pickPuzzle, T, timeFor, baseTime } from '../src/thousand/engine';
 import { isRight, inputFor, clean, tilesFor, wordsToNumber } from '../src/thousand/check';
 
 let fails = 0;
@@ -123,4 +123,14 @@ ok(s2.players.a.score === PERFECT - passedPts, `all right but one pass scores 1,
 void SAVE_FROM; void pickPuzzle; void T;
 
 console.log(fails ? `${fails} FAILED` : 'all 1000 to 1 checks passed');
+// timer options: Rising follows the rung, a fixed choice holds until rung 10, the last ten have their own time
+{
+  const g = newGame(5);
+  ok(g.settings.timing === 0 && g.settings.last === 60, 'default timer: rising, 60s for the last ten');
+  ok(timeFor(g, 900) === baseTime(900) * 1000 && timeFor(g, 20) === baseTime(20) * 1000, 'rising timer follows the rung');
+  ok(timeFor(g, 10) === 60000 && timeFor(g, 1) === 60000, 'last ten: 60s');
+  setSetting(g, 'timing', 3); setSetting(g, 'last', 30);
+  ok(timeFor(g, 900) === 20000 && timeFor(g, 20) === 20000 && timeFor(g, 11) === 20000, '20s up to the last ten');
+  ok(timeFor(g, 10) === 30000 && timeFor(g, 5) === 30000, 'last ten: 30s');
+}
 if (fails) process.exit(1);

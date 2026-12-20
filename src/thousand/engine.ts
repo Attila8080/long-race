@@ -19,7 +19,10 @@ export const MAX_PLAYERS = 8;
 export const SEATS = 1000;
 export const COLORS = ['#E8453C', '#2F9BFF', '#3FD06B', '#FFB020', '#B566FF', '#FF6FB5', '#2FE0D0', '#F4F1EA'];
 export const COLOR_NAMES = ['Red', 'Blue', 'Green', 'Amber', 'Violet', 'Pink', 'Teal', 'White'];
-export const TIMINGS = [{ name: 'Quick', k: 0.7 }, { name: 'Standard', k: 1 }, { name: 'Leisurely', k: 1.5 }];
+/** time to answer above rung 10: Rising (more time as the puzzles get harder, 20 s to 45 s) or a fixed number of seconds */
+export const TIMINGS = [{ name: 'Rising', s: 0 }, { name: '10s', s: 10 }, { name: '15s', s: 15 }, { name: '20s', s: 20 }, { name: '30s', s: 30 }];
+/** time to answer in the last ten rungs, whatever was chosen above */
+export const LAST_TEN = [30, 60];
 /** computer players: c = the "1 in 1,000" level where they get half right. Easy usually goes in the Hundreds,
  *  Normal in the Tens, Hard usually reaches the last ten, Insane almost always reaches the last five */
 export const SKILLS = [{ name: 'Easy', c: 400 }, { name: 'Normal', c: 45 }, { name: 'Hard', c: 9 }, { name: 'Insane', c: 1 }];
@@ -94,7 +97,7 @@ export type Phase =
   | { k: 'ask'; until: number }
   | { k: 'reveal'; until: number }
   | { k: 'over' };
-export interface Settings { quick: boolean; timing: number; lives: number; skill: number }
+export interface Settings { quick: boolean; timing: number; lives: number; skill: number; last: number }
 export interface State {
   v: number; game: '1000to1'; phase: Phase; players: Record<string, Player>;
   settings: Settings; ladder: number[]; step: number; cur: Round | null; used: string[]; history: Round[];
@@ -105,7 +108,7 @@ export interface State {
 export interface Plan { pid: string; k: number; pts: number }
 
 export function newGame(seed = Date.now() % 2147483647): State {
-  return { v: 1, game: '1000to1', phase: { k: 'lobby' }, players: {}, settings: { quick: false, timing: 1, lives: 3, skill: 1 },
+  return { v: 1, game: '1000to1', phase: { k: 'lobby' }, players: {}, settings: { quick: false, timing: 0, lives: 3, skill: 1, last: 60 },
     ladder: LADDER, step: -1, cur: null, used: [], history: [], seed: seed || 1, plan: [], worth: nominal(LADDER) };
 }
 
@@ -205,7 +208,8 @@ const BY_ID = new Map(PUZZLES.map(p => [p.id, p]));
 
 // ---------- the game loop ----------
 const rungNow = (s: State) => s.ladder[s.step];
-export const timeFor = (s: State, rung: number) => baseTime(rung) * TIMINGS[s.settings.timing].k * 1000;
+export const timeFor = (s: State, rung: number) =>
+  (rung <= SUDDEN_FROM ? s.settings.last || 60 : TIMINGS[s.settings.timing]?.s || baseTime(rung)) * 1000;
 
 function openRung(s: State, now: number) {
   const rung = rungNow(s), plan = s.plan?.[s.step];

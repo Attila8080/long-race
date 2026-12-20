@@ -50,3 +50,6 @@ body.phone.kphone{background:radial-gradient(120% 70% at 50% 0%,#4a0a16 0%,#1205
 .card.warn .prompt{color:#ff8a9a}
 /* during a show the small buttons sit top right, clear of the player panels (and of TV overscan) */
 #hostui .corner.top{top:1.5vh;bottom:auto;right:1.5vw}
+
+/* the little theatre on phones when there is no TV */
+.kphone .minihouse{display:block;width:100%;margin:14px 0 6px;border-radius:14px}

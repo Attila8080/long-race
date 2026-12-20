@@ -1,7 +1,7 @@
 // 1000 to 1 on the TV: holds the one true game, talks to the phones through the relay, and draws the theatre.
 // Networking and saving follow Quiz Race's TV (src/quiz/host.ts), which this deliberately leaves alone.
 import { RelayClient, relayUrl, newRid } from '../net/relay';
-import { T, State, newGame, advance, hold, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, removePlayer, MAX_PLAYERS, TIMINGS, SKILLS } from './engine';
+import { T, State, newGame, advance, hold, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, removePlayer, MAX_PLAYERS, TIMINGS, LAST_TEN, SKILLS } from './engine';
 import { Renderer } from './render';
 import { Board, Entry } from './board';
 import { unlock, sound, saveSound, sfx } from './audio';
@@ -18,14 +18,15 @@ export type ToHost =
   | { t: 'watch' }
   | { t: 'alive' }; // a phone saying it is still there, so the host can tell its own link has died
 /** hof: the Hall of Fame on the device running the game, so a watching TV can show it */
-export type ToPhone = { t: 'state'; s: State; now: number; hof?: HofView } | { t: 'full' };
+/** tv: a big screen shows the show (the TV host, or a TV watching a phone host); without one, phones draw a little theatre */
+export type ToPhone = { t: 'state'; s: State; now: number; hof?: HofView; tv?: boolean } | { t: 'full' };
 export interface HofView { group: string; top: Entry[] }
 
 /** What a phone that hosts the show can do with it (see startHost's headless mode). */
 export interface HostApi {
   switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean; readonly group: string;
-  act(a: 'quick' | 'timing' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group' | 'end', v?: number | boolean | string): void;
+  act(a: 'quick' | 'timing' | 'last' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group' | 'end', v?: number | boolean | string): void;
   kick(rid: string): void; // remove a player from the game
   onChange: () => void;
 }
@@ -55,6 +56,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const hand = takeHandoff('1000/');
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
+  const watchers = new Set<number>(); // TVs watching a phone-hosted show
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
   function kickPlayer(prid: string) {
     const p = s.players[prid]; if (!p || p.bot) return;
@@ -84,7 +86,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       switch (e.k) {
         case 'welcome': code = e.code; netError = ''; heardAt = Date.now(); guard.heard(); sendState(); save(); controls(true); api.onChange(); break; // back: everyone gets the show as it is now
         case 'peer': heardAt = Date.now(); break;
-        case 'gone': { const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
+        case 'gone': { if (watchers.delete(e.id)) sendState(); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
         case 'down': netError = 'Reconnecting…'; api.onChange(); break;
         case 'error': if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); } else netError = e.msg; break;
         case 'msg': heardAt = Date.now(); guard.heard(); onMsg(e.from, e.d as ToHost); break;
@@ -111,7 +113,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function onMsg(from: number, m: ToHost) {
     if (!m || typeof m !== 'object') return;
     const now = Date.now();
-    if (m.t === 'watch') { sendState(from); return; } // a TV that only shows the show
+    if (m.t === 'watch') { const first = !watchers.size; watchers.add(from); if (first) sendState(); else sendState(from); return; } // a TV that only shows the show
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
       if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
@@ -133,7 +135,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let lastSent = 0, timer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now(), hof: { group: board.group, top: board.top(10) } };
+    const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now(), hof: { group: board.group, top: board.top(10) }, tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {
@@ -175,7 +177,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const onOff = (a: string, on: boolean) => seg(a, [{ name: 'On', v: true }, { name: 'Off', v: false }], on);
     const options = !optsOpen ? '' : `<div id="resume" class="kopts"><h2>Options</h2>
       ${ph === 'lobby' ? `
-      <div class="seg"><span>Time to answer</span>${seg('timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}</div>
+      <div class="seg"><span>Time to answer (until rung 10)</span>${seg('timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}</div>
+      <div class="seg"><span>Last ten rungs</span>${seg('last', LAST_TEN.map(v => ({ name: v + 's', v })), st.last || 60)}</div>
       <div class="seg"><span>Lives (until rung 10)</span>${seg('lives', [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), st.lives)}</div>
       <div class="seg"><span>Computer players</span>${seg('skill', SKILLS.map((k, i) => ({ name: k.name, v: i })), st.skill)}</div>
       ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
@@ -196,7 +199,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
         <div class="seg">${seg('quick', [{ name: 'Full show · 27 rungs', v: false }, { name: 'Quick show · 14 rungs', v: true }], st.quick)}</div>
         <div class="seg"><span>Computer players</span><button class="tvbtn" data-a="nobot" ${bots ? '' : 'disabled'}>−</button><b class="kcount">${bots}</b><button class="tvbtn" data-a="bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+</button></div>
         <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Raise the curtain</button>
-        <p class="ksum">${st.lives} ${st.lives === 1 ? 'life' : 'lives'} · ${TIMINGS[st.timing].name.toLowerCase()} timer${bots ? ' · ' + SKILLS[st.skill].name.toLowerCase() + ' computers' : ''} · <a data-a="opts">change in Options</a></p>
+        <p class="ksum">${st.lives} ${st.lives === 1 ? 'life' : 'lives'} · ${timerText(st)}${bots ? ' · ' + SKILLS[st.skill].name.toLowerCase() + ' computers' : ''} · <a data-a="opts">change in Options</a></p>
       </div>` + corner + options + (groupOpen ? `<div id="resume"><h2>Hall of Fame group</h2><p>Scores are kept per group on this TV.</p><input id="grp" class="faminp" maxlength="24" value="${esc(board.group)}"><div class="row"><button class="tvbtn go" data-a="grpok">Save</button><button class="tvbtn" data-a="grpcancel">Cancel</button></div></div>` : '');
   }
   ui.addEventListener('click', e => {
@@ -212,6 +215,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'quick': setSetting(s, 'quick', v === 'true'); break;
       case 'timing': setSetting(s, 'timing', +v!); break;
       case 'lives': setSetting(s, 'lives', +v!); break;
+      case 'last': setSetting(s, 'last', +v!); break;
       case 'skill': setSetting(s, 'skill', +v!); break;
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
@@ -251,6 +255,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
         case 'quick': setSetting(s, 'quick', !!v); break;
         case 'timing': setSetting(s, 'timing', +(v as number)); break;
         case 'lives': setSetting(s, 'lives', +(v as number)); break;
+        case 'last': setSetting(s, 'last', +(v as number)); break;
         case 'skill': setSetting(s, 'skill', +(v as number)); break;
         case 'bot': addBot(s); break;
         case 'nobot': removeBot(s); break;
@@ -290,6 +295,12 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   r?.start();
   (window as any).__k = { get s() { return s; }, get code() { return code; }, board, push: () => { s.v++; after(); }, get link() { return client; }, get netError() { return netError; } }; // for automated tests
   return api;
+}
+
+/** e.g. "20s timer, 60s for the last ten" */
+export function timerText(st: State['settings']) {
+  const t = TIMINGS[st.timing] || TIMINGS[0];
+  return `${t.s ? t.s + 's' : 'rising'} timer, ${st.last || 60}s for the last ten`;
 }
 
 export function esc(t: string) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!)); }

@@ -5,12 +5,13 @@
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone, HostApi } from './host';
 import { esc } from './host';
-import { State, Player, list, COLORS, COLOR_NAMES, SAVE_FROM, SUDDEN_FROM, MAX_PLAYERS, STAGES, stageOf, standings, inPlay, TIMINGS, SKILLS } from './engine';
+import { State, Player, list, COLORS, COLOR_NAMES, SAVE_FROM, SUDDEN_FROM, MAX_PLAYERS, STAGES, stageOf, standings, inPlay, TIMINGS, LAST_TEN, SKILLS } from './engine';
 import qrcode from 'qrcode-generator';
 import { inputFor, tilesFor, clean, cleanNumber } from './check';
 import { artFile } from './art';
 import { unlock, sfx } from './audio';
 import { LinkGuard } from './link';
+import { MiniHouse } from './mini';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import { kickHtml } from '../kick';
 const DIR = '1000/'; // this game's folder
@@ -66,7 +67,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       switch (e.k) {
         case 'welcome': if (!joined && !s) sfx('join'); joined = true; error = ''; status.hidden = true; stateAt = Date.now(); hostGone = c.host < 0; send({ t: 'hello', rid, name }); break;
         case 'host': hostGone = false; stateAt = Date.now(); send({ t: 'hello', rid, name }); status.hidden = true; break;
-        case 'gone': if (e.id === c.host) { hostGone = true; status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
+        case 'gone': if (e.id === c.host) { hostGone = true; status.textContent = tv ? 'Waiting for the TV…' : 'Waiting for the host…'; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
@@ -76,7 +77,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== '1000to1') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
             stateAt = Date.now(); hostGone = false; guard.heard(); status.hidden = true;
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); checkPending(); render(); }
+            const tvNow = m.tv !== false, tvChanged = tvNow !== tv; tv = tvNow;
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); mini.set(s, rid); checkPending(); render(tvChanged); }
+            else if (tvChanged) render(true);
           }
           break;
         }
@@ -103,6 +106,16 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   setInterval(() => { if (joined && client?.connected) send({ t: 'alive' }); }, 8000);
   (window as any).__ps = () => (s ? s.step : -1); // for automated tests
 
+  // ---------- the little theatre (no TV in the room) ----------
+  let tv = true; // the host says whether a big screen shows the show
+  const mini = new MiniHouse();
+  function placeMini() {
+    if (tv || !joined || !s || confirming || switchOpen) { mini.el.remove(); return; }
+    // under what the player needs now, above the End / Leave button and the Switch game link
+    const before = app.querySelector('.exit') || app.querySelector('[data-a=h-switch]')?.parentElement;
+    if (before?.parentElement) before.parentElement.insertBefore(mini.el, before); else app.appendChild(mini.el);
+  }
+
   // ---------- screens ----------
   // the host phone can move everyone to another game
   let switchOpen = false, kickAsk = '';
@@ -115,7 +128,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     const v = withSwitch(withExit(screen()));
     if (!force && v.key === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement) && v.key.startsWith(lastKey.split('#')[0])) { tick(); return; }
-    lastKey = v.key; app.innerHTML = v.body; tick();
+    lastKey = v.key; app.innerHTML = v.body; tick(); placeMini();
     const ti = document.getElementById('typed') as HTMLInputElement | null; if (ti) { ti.value = draft; ti.focus(); }
   }
   // the clock, without redrawing the screen
@@ -187,7 +200,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           <p>You have ${s.settings.lives} ${s.settings.lives === 1 ? 'life' : 'lives'}. A wrong answer costs one; lose them all and you\u2019re out, with your score halved. From rung 100, before every puzzle you choose: <b>save</b> your score, or <b>play on</b>. From rung 10 everyone is down to <b>one life</b>. You get one pass.</p></div>
           ${host ? '' : '<p class="hint center">Waiting for the host to raise the curtain…</p>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'Only you can start the show.' : 'The host starts the show.'}</p>`,
       };
-      case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Find your dot</div><p class="sub lg">You're sitting among 1,000 people in the theatre on the TV. The show is about to start.</p>` };
+      case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Find your dot</div><p class="sub lg">You're sitting among 1,000 people in the theatre ${tv ? 'on the TV' : 'below'}. The show is about to start.</p>` };
       case 'decide': {
         const rung = s.ladder[s.step];
         if (p.status !== 'in') return { key: 'decide-watch' + p.status, body: bar(p) + watching(p) };
@@ -225,7 +238,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     return `<div class="card hostcard"><label class="fld">You're hosting. Others scan this or type the code.</label>
       <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
       <label class="fld">Game</label>${seg('h-quick', [{ name: 'Full', small: '27 rungs', v: false }, { name: 'Quick', small: '14 rungs', v: true }], st.quick)}
-      <label class="fld">Time to answer</label>${seg('h-timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}
+      <label class="fld">Time to answer (until rung 10)</label>${seg('h-timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}
+      <label class="fld">Time in the last ten rungs</label>${seg('h-last', LAST_TEN.map(v => ({ name: v + 's', v })), st.last || 60)}
       <label class="fld">Lives (until rung 10)</label>${seg('h-lives', [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), st.lives)}
       <label class="fld">Computer players</label>
       <div class="seg"><button data-a="h-nobot" ${bots ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
@@ -237,7 +251,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
 
   function watching(p: Player) {
-    return `<div class="card center"><p class="prompt">${p.status === 'saved' ? `You saved ${p.score} points` : 'You\u2019re out'}</p><p class="sub">You can still play along for fun. Watch the TV.</p></div>`;
+    return `<div class="card center"><p class="prompt">${p.status === 'saved' ? `You saved ${p.score} points` : 'You\u2019re out'}</p><p class="sub">You can still play along for fun.${tv ? ' Watch the TV.' : ''}</p></div>`;
   }
 
   function ask(p: Player): { key: string; body: string } {
@@ -245,7 +259,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (draftStep !== r.n) { draftStep = r.n; draft = ''; tilesUsed = []; }
     const head = `<div class="kchip">Only ${r.rung} in 1,000 · about ${s!.worth[r.n] ?? 1} pts · <span id="clock" class="clock"></span></div>
       ${crowd ? '<p class="sub">Playing along for fun</p>' : ''}<div class="kq">${esc(pz.q)}</div>${pz.rebus ? `<div class="krebus">${rebusHtml(pz.rebus)}</div>` : ''}`;
-    if (sentStep === r.n || r.answers[rid]) return { key: 'sent' + r.n, body: bar(p) + head + `<div class="card center"><p class="prompt">${sentText === 'PASS' || r.answers[rid]?.pass ? 'You passed' : 'Locked in'}</p>${sentText && sentText !== 'PASS' ? `<p class="kans">${esc(sentText)}</p>` : ''}<p class="sub">Look at the TV…</p></div>` };
+    if (sentStep === r.n || r.answers[rid]) return { key: 'sent' + r.n, body: bar(p) + head + `<div class="card center"><p class="prompt">${sentText === 'PASS' || r.answers[rid]?.pass ? 'You passed' : 'Locked in'}</p>${sentText && sentText !== 'PASS' ? `<p class="kans">${esc(sentText)}</p>` : ''}<p class="sub">${tv ? 'Look at the TV…' : 'Waiting for the others…'}</p></div>` };
     if (hostNow() > r.ends) return { key: 'late' + r.n, body: bar(p) + head + `<div class="card center"><p class="prompt">Time's up</p></div>` };
     const canPass = !crowd && !p.passUsed && r.rung <= SAVE_FROM && r.rung !== s!.ladder[s!.ladder.length - 1];
     const passBtn = canPass ? `<button class="big alt toggle" data-a="pass">Use my pass</button>` : '';
@@ -299,6 +313,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-quick': host?.act('quick', b.dataset.v === 'true'); return;
       case 'h-timing': host?.act('timing', +b.dataset.v!); return;
       case 'h-lives': host?.act('lives', +b.dataset.v!); return;
+      case 'h-last': host?.act('last', +b.dataset.v!); return;
       case 'h-skill': host?.act('skill', +b.dataset.v!); return;
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;
