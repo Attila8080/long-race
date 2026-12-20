@@ -51,7 +51,7 @@ export function startPhone(codeFromUrl: string) {
         case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
         case 'gone': if (e.id === c.host) { status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
-        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
+        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': { const m = e.d as ToPhone; if (m && m.t === 'state' && m.s && (!s || m.s.v >= s.v || m.s.v < s.v - 500)) { s = m.s; offset = m.now - Date.now(); render(); } break; }
       }
     };

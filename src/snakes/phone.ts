@@ -12,6 +12,7 @@ import { unlock, sfx, voice, preload, hasAudio } from './audio';
 import { drawBoard, drawTokens } from './board';
 import { lineFor, allVoiceIds, faceAt, faceLength, drawFace, faceImg, talkFor, FACE_W, FACE_H } from './dad';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
+import { kickHtml } from '../kick';
 const DIR = 'snakes/'; // this game's folder
 
 const RID = 'snakes.rid', NAME = 'snakes.name';
@@ -57,7 +58,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
         case 'gone': if (e.id === c.host) { status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
-        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
+        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
@@ -116,7 +117,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
 
   // ---------- screens ----------
   // the host phone can move everyone to another game
-  let switchOpen = false;
+  let switchOpen = false, kickAsk = '';
   function withSwitch(v: { key: string; body: string }) {
     if (!host || !joined || !s) return v;
     return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
@@ -274,9 +275,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   function menuLink() { const r = new URLSearchParams(location.search).get('relay'); return `<a class="big alt othergame" href="../${r ? '?relay=' + encodeURIComponent(r) : ''}">Main menu<small>All the games</small></a>`; }
   const key = (st: State) => st.turn.pid + ':' + (st.phase as any).until;
 
-  function hostKey() { const h = host!; return JSON.stringify(h.s.settings) + list(h.s).filter(x => x.bot).map(x => x.skill).join() + list(h.s).length + h.code; }
+  function hostKey() { const h = host!; return JSON.stringify(h.s.settings) + list(h.s).filter(x => x.bot).map(x => x.skill).join() + list(h.s).map(x => x.rid + x.name).join(',') + kickAsk + h.code; }
   function hostPanel() {
-    const h = host!, st = h.s.settings, n = list(h.s).length, bots = list(h.s).filter(x => x.bot);
+    const h = host!, st = h.s.settings, n = list(h.s).length, bots = list(h.s).filter(x => x.bot), people = list(h.s).filter(x => !x.bot && x.rid !== rid);
     const u = new URL(location.href); u.search = ''; u.searchParams.set('join', h.code);
     const rq = new URLSearchParams(location.search).get('relay'); if (rq) u.searchParams.set('relay', rq);
     let qr = '';
@@ -290,6 +291,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       <label class="fld">Computer players</label>
       <div class="seg"><button data-a="h-nobot" ${bots.length ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots.length}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
       ${bots.length ? `<p class="hint">Tap a computer to change how good it is at questions.</p><div class="seg wrap">${bots.map(b => `<button data-a="h-botskill" data-v="${esc(b.rid)}">${esc(b.name)}<small>${SKILLS[b.skill].name}</small></button>`).join('')}</div>` : ''}
+      ${people.length ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(people, kickAsk, '', 'h-')}</div>` : ''}
       <p class="hint">Keep this phone on and on this page. A TV is optional: open the game on it and choose "Show a phone's game here".</p></div>`;
   }
 
@@ -308,6 +310,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-botskill': host?.act('botskill', b.dataset.v); return;
+      case 'h-kick': kickAsk = b.dataset.r || ''; render(true); return;
+      case 'h-kickno': kickAsk = ''; render(true); return;
+      case 'h-kickyes': kickAsk = ''; host?.kick(b.dataset.r || ''); render(true); return;
       case 'end': ending = true; render(true); return;
       case 'endno': ending = false; render(true); return;
       case 'endyes': ending = false; host?.act('end'); render(true); return;

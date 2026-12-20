@@ -77,7 +77,10 @@ export class RelayClient {
           // a room that is gone or full will not come back by retrying
           if (/No room|closed|not valid|full|Removed|left the game/.test(m.msg)) this.fatal = true;
           this.onEvent(m); break;
-        case 'm': this.onEvent({ k: 'msg', from: m.f, d: m.d }); break;
+        case 'm':
+          // a phone or watching TV listens to the host only (the relay already enforces this; belt and braces)
+          if (this.you !== this.host && m.f !== this.host) break;
+          this.onEvent({ k: 'msg', from: m.f, d: m.d }); break;
       }
     };
     ws.onclose = () => {

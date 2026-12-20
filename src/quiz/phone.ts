@@ -14,6 +14,7 @@ import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { xUnlock, xVolumes, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
 import { AudioSettings, saveAudio } from '../host/audio';
+import { kickHtml } from '../kick';
 import { Reaction, lineFor, revealMood, verdict, allVoiceIds } from './dad';
 
 const RID = 'longrace.rid', NAME = 'longrace.name';
@@ -49,6 +50,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }) : null;
 
   // hosting on this phone: join our own room as soon as it is open
+  let kickAsk = '';
   let switchOpen = false, wantJoin = false, famMsg = '', hostTick = '', bye = false, optsOpen = false, endAsk = false;
   if (host) {
     host.onChange = () => {
@@ -173,7 +175,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
         case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
         case 'gone': if (e.id === c.host) { status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
-        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
+        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
@@ -315,6 +317,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       <div class="seg addbots">${BOT_SKILL.map((k, i) => `<button data-a="h-bot" data-n="${i}" ${n < MAX_PLAYERS ? '' : 'disabled'}>${k.name}</button>`).join('')}</div>
       ${bots.length ? `<div class="seg"><button data-a="h-nobot">− Remove the last one</button><span class="cnt">${bots.length}</span></div>
         <p class="hint">Tap a computer to change its level.</p><div class="bots">${bots.map(x => `<button class="botk" data-a="h-skill" data-r="${esc(x.rid)}" style="--c:${RACERS[x.color].color}"><b>${esc(x.name)}</b><span>${BOT_SKILL[x.skill || 0].name}</span></button>`).join('')}</div>` : ''}
+      ${host && racers(st).some(x => !x.bot && x.rid !== rid) ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(racers(st).filter(x => !x.bot && x.rid !== rid), kickAsk, '', 'h-')}</div>` : ''}
       <label class="fld">Speed points (fastest right +2, next +1)</label>
       <div class="seg"><span class="cnt ${st.speed ? 'on' : ''}">${st.speed ? 'On ⚡' : 'Off'}</span><button data-a="h-speed">${st.speed ? 'Turn off' : 'Turn on'}</button></div>
       <label class="fld">Family questions</label>
@@ -462,6 +465,9 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-speed': ctl('speed'); return;
       case 'h-menu': host?.act('menu'); return;
       case 'h-skill': ctl('skill', undefined, b.dataset.r || ''); return;
+      case 'h-kick': kickAsk = b.dataset.r || ''; render(true); return;
+      case 'h-kickno': kickAsk = ''; render(true); return;
+      case 'h-kickyes': kickAsk = ''; host?.kick(b.dataset.r || ''); render(true); return;
       case 'h-fam': {
         const v = (document.getElementById('fampass') as HTMLInputElement | null)?.value || '';
         b.disabled = true; famMsg = ''; ctl('family', undefined, undefined, v); return;

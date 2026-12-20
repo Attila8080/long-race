@@ -6,6 +6,7 @@ import { LENGTHS, TIMES, LEVELS, SKILLS, THEME_CHOICES, type ThemeChoice } from 
 import { Renderer } from './render';
 import { unlock, AudioSettings, saveAudio } from './tv-audio';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
+import { Bouncer, kickHtml } from '../kick';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -19,6 +20,7 @@ export interface HostApi {
   switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
   act(a: 'set' | 'botskill' | 'bot' | 'nobot' | 'start' | 'again' | 'end', k?: keyof Settings | number, v?: number | boolean | string): void;
+  kick(rid: string): void; // remove a player from the game
   onChange: () => void;
 }
 
@@ -41,6 +43,14 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const hand = takeHandoff('race/');
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
+  const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
+  function kickPlayer(prid: string) {
+    if (!s.players[prid]) return;
+    bouncer.remove(prid);
+    if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false);
+    after();
+  }
+  let kickAsk = '';
   let code = '', netError = '';
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
@@ -77,6 +87,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (m.t === 'watch') { sendState(from); return; }
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32);
+      if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
       if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
       peers.set(from, prid);
       sendState(from); after(); return;
@@ -131,7 +142,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (headless) return;
     const ph = s.phase.k, st = s.settings, bots = s.teams.filter(t => t.bot);
     if (ph === 'lobby' || ph === 'over') endOpen = false;
-    const k = [switchOpen, ph, JSON.stringify(st), humans(s).length, bots.map(b => b.id + ':' + b.skill).join(), AudioSettings.muted, AudioSettings.musicOff, AudioSettings.voice, resumeOpen, endOpen].join('|');
+    const people = humans(s);
+    const k = [kickAsk, people.map(p => p.rid + p.name).join(','), switchOpen, ph, JSON.stringify(st), humans(s).length, bots.map(b => b.id + ':' + b.skill).join(), AudioSettings.muted, AudioSettings.musicOff, AudioSettings.voice, resumeOpen, endOpen].join('|');
     if (k === key && !force) return; key = k;
     const rq = new URLSearchParams(location.search).get('relay');
     const corner = `<div class="corner">
@@ -153,6 +165,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
         <div class="seg"><span>Questions</span>${seg('level', LEVELS.map((l, i) => ({ name: l, v: i })), st.level)}${seg('time', TIMES.map((t, i) => ({ name: `${t.s}s`, v: i })), st.time)}</div>
         <div class="seg"><span>Theme</span>${seg('theme', THEME_CHOICES.map(t => ({ name: t.name, v: t.v })), st.theme)}<span class="sm">Challenges</span>${seg('minis', [{ name: 'On', v: true }, { name: 'Off', v: false }], st.minis)}</div>
         <div class="seg"><span>Computer teams</span>${bots.length < 8 ? '<button class="tvbtn" data-a="bot">+ Add</button>' : ''}${bots.length ? '<button class="tvbtn" data-a="nobot">− Remove</button>' : ''}${bots.map(b => `<button class="tvbtn" data-a="botskill" data-v="${b.id}">${b.name}: ${SKILLS[b.skill].name}</button>`).join('')}</div>
+        ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
         <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Start the race</button>
       </div>` + corner;
     void rq;
@@ -170,6 +183,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'botskill': cycleSkill(s, +v); break;
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
+      case 'kick': kickAsk = b.dataset.r || ''; break;
+      case 'kickno': kickAsk = ''; break;
+      case 'kickyes': kickAsk = ''; kickPlayer(b.dataset.r || ''); break;
       case 'start': begin(); break;
       case 'again': again(); break;
       case 'sound': AudioSettings.muted = !AudioSettings.muted; saveAudio(); break;
@@ -209,6 +225,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       after();
     },
     switchTo(dir) { switchTo(dir); },
+    kick(rid) { kickPlayer(rid); },
     onChange: () => {},
   };
 

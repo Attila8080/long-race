@@ -1,13 +1,14 @@
 // 1000 to 1 on the TV: holds the one true game, talks to the phones through the relay, and draws the theatre.
 // Networking and saving follow Quiz Race's TV (src/quiz/host.ts), which this deliberately leaves alone.
 import { RelayClient, relayUrl, newRid } from '../net/relay';
-import { T, State, newGame, advance, hold, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, MAX_PLAYERS, TIMINGS, SKILLS } from './engine';
+import { T, State, newGame, advance, hold, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, removePlayer, MAX_PLAYERS, TIMINGS, SKILLS } from './engine';
 import { Renderer } from './render';
 import { Board, Entry } from './board';
 import { unlock, sound, saveSound, sfx } from './audio';
 import { tilesFor } from './check';
 import { LinkGuard } from './link';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
+import { Bouncer, kickHtml } from '../kick';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -25,6 +26,7 @@ export interface HostApi {
   switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean; readonly group: string;
   act(a: 'quick' | 'timing' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group' | 'end', v?: number | boolean | string): void;
+  kick(rid: string): void; // remove a player from the game
   onChange: () => void;
 }
 
@@ -53,6 +55,13 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const hand = takeHandoff('1000/');
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
+  const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
+  function kickPlayer(prid: string) {
+    const p = s.players[prid]; if (!p || p.bot) return;
+    bouncer.remove(prid);
+    if (s.phase.k === 'lobby') removePlayer(s, prid); else setOnline(s, prid, false);
+    after();
+  }
   let code = '', netError = '';
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
@@ -105,6 +114,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (m.t === 'watch') { sendState(from); return; } // a TV that only shows the show
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
+      if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
       if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
       peers.set(from, prid); if (isNew && !headless) sfx('join');
       sendState(from); after(); return;
@@ -147,14 +157,14 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   }
 
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
-  let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false, endOpen = false, optsOpen = false;
+  let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false, endOpen = false, optsOpen = false, kickAsk = '';
   // everyone moves to another game together, in the same room
   let switchOpen = false;
   function switchTo(dir: string) { try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m as any), dir, code, rid, headless, () => { const c = client; client = null; c?.close(); }); } // client = null: the link guard lets it go
   function controls(force = false) {
     if (headless) return;
-    const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length;
-    const k = [switchOpen, ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, endOpen, optsOpen, board.group].join('|');
+    const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length, people = list(s).filter(p => !p.bot);
+    const k = [kickAsk, people.map(p => p.rid + p.name).join(','), switchOpen, ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, endOpen, optsOpen, board.group].join('|');
     if (k === key && !force) return; key = k;
     const seg = (a: string, opts: { name: string; v: number | boolean }[], cur: number | boolean) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
     // a small, quiet corner: everything else lives under Options
@@ -168,6 +178,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       <div class="seg"><span>Time to answer</span>${seg('timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}</div>
       <div class="seg"><span>Lives (until rung 10)</span>${seg('lives', [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), st.lives)}</div>
       <div class="seg"><span>Computer players</span>${seg('skill', SKILLS.map((k, i) => ({ name: k.name, v: i })), st.skill)}</div>
+      ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
       <div class="seg"><span>Hall of Fame group</span><button class="tvbtn" data-a="group">${esc(board.group)} ✎</button></div>` : ''}
       <div class="seg"><span>Sound</span>${onOff('sound', sound.on)}</div>
       <div class="seg"><span>Read puzzles aloud</span>${onOff('voice', sound.voice)}</div>
@@ -194,7 +205,10 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const v = b.dataset.v;
     switch (b.dataset.a) {
       case 'opts': optsOpen = true; break;
-      case 'optsclose': optsOpen = false; break;
+      case 'optsclose': optsOpen = false; kickAsk = ''; break;
+      case 'kick': kickAsk = b.dataset.r || ''; break;
+      case 'kickno': kickAsk = ''; break;
+      case 'kickyes': kickAsk = ''; kickPlayer(b.dataset.r || ''); break;
       case 'quick': setSetting(s, 'quick', v === 'true'); break;
       case 'timing': setSetting(s, 'timing', +v!); break;
       case 'lives': setSetting(s, 'lives', +v!); break;
@@ -248,6 +262,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       after();
     },
     switchTo(dir) { switchTo(dir); },
+    kick(rid) { kickPlayer(rid); },
     onChange: () => {},
   };
 

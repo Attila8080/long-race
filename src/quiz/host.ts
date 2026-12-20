@@ -8,6 +8,7 @@ import { unlockFamily, unlockSaved, packPresent } from './family';
 import { familyLoaded } from './engine';
 import { tvLocked, setTvLock, menuHref } from '../tvlock';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
+import { Bouncer, kickHtml } from '../kick';
 import { unlock as boardUnlock, AudioSettings, saveAudio } from '../host/audio';
 import { xUnlock, xVolumes } from './xmas-audio';
 const unlock = () => { xUnlock(); };
@@ -21,6 +22,7 @@ export interface HostApi {
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
   act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'familyOff' | 'speed' | 'menu' | 'level' | 'ramp' | 'end', n?: number): void;
   skill(rid: string): void;
+  kick(rid: string): void; // remove a player from the game
   switchTo(dir: string): void; // everyone moves to another game together
   family(password: string): Promise<string>; // '' when unlocked, else what went wrong
   onChange: () => void;
@@ -40,6 +42,13 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   const hand = takeHandoff('');
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>(); // relay connection id -> player rid
+  const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
+  function kickPlayer(prid: string) {
+    const p = s.players[prid]; if (!p || p.bot) return;
+    bouncer.remove(prid);
+    if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false);
+    after();
+  }
   let code = '';
   let netError = '';
   const url = relayUrl(location.search);
@@ -82,6 +91,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     if (m.t === 'watch') { sendState(from); return; } // a TV that only shows the race
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
+      if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
       if (!addPlayer(s, prid, String(m.name || '').slice(0, 16))) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
       peers.set(from, prid);
       if (isNew) r?.event('join');
@@ -158,7 +168,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     return `${LENGTHS.find(l => l.n === s.rounds)?.name || ''} race · ${s.rounds} rounds · ${LEVELS[s.level || 0]} questions${s.ramp === false ? '' : ', harder as it goes'} · speed points ${s.speed ? 'on' : 'off'} · family ${s.family ? 'on' : 'off'} · ${bots.length ? bots.length + ' computer' + (bots.length > 1 ? 's' : '') : 'no computers'}`;
   }
   // every game choice in one place
-  let optsOpen = false;
+  let optsOpen = false, kickAsk = '';
   function optsHtml() {
     if (!optsOpen || s.phase.k !== 'lobby') return '';
     const n = Object.keys(s.players).length, bots = racers(s).filter(p => p.bot);
@@ -169,6 +179,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       ${row('Speed points', `<button class="tvbtn ${s.speed ? 'on' : ''}" data-a="speed">${s.speed ? 'On ⚡ fastest right +2, next +1' : 'Off'}</button>`)}
       ${row('Family questions', `<button class="tvbtn ${s.family ? 'on' : ''}" data-a="family">${s.family ? 'On ✓' : 'Off (password)'}</button>`)}
       ${row('Add a computer', n < MAX_PLAYERS ? BOT_SKILL.map((k, i) => `<button class="tvbtn" data-a="bot" data-n="${i}">+ ${k.name}</button>`).join('') : 'The race is full')}
+      ${racers(s).some(p => !p.bot) ? row('Remove a player', kickHtml(racers(s).filter(p => !p.bot), kickAsk, 'tvbtn')) : ''}
       ${bots.length ? row('Computers (click to change)', bots.map(p => `<button class="tvbtn" data-a="skill" data-r="${p.rid}">${p.name}: ${BOT_SKILL[p.skill || 0].name}</button>`).join('') + '<button class="tvbtn" data-a="nobot">− Remove one</button>') : ''}
       <div class="row"><button class="tvbtn go" data-a="optsdone">Done</button></div></div>`;
   }
@@ -200,7 +211,10 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       case 'len': setRounds(s, +b.dataset.n!); break;
       case 'speed': setSpeed(s, !s.speed); break;
       case 'opts': optsOpen = true; break;
-      case 'optsdone': optsOpen = false; break;
+      case 'optsdone': optsOpen = false; kickAsk = ''; break;
+      case 'kick': kickAsk = b.dataset.r || ''; break;
+      case 'kickno': kickAsk = ''; break;
+      case 'kickyes': kickAsk = ''; kickPlayer(b.dataset.r || ''); break;
       case 'level': setLevel(s, +(b.dataset.n || 0)); break;
       case 'ramp': setRamp(s, s.ramp === false); break;
       case 'skill': { const p = s.players[b.dataset.r || '']; if (p) setBotSkill(s, p.rid, ((p.skill || 0) + 1) % BOT_SKILL.length); break; }
@@ -243,6 +257,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   let resumed = false;
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
+    kick(rid) { kickPlayer(rid); },
     skill(rid) { const p = s.players[rid]; if (p) { setBotSkill(s, rid, ((p.skill || 0) + 1) % BOT_SKILL.length); after(); } },
     act(a, n) {
       switch (a) {

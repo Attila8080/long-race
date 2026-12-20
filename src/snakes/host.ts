@@ -5,6 +5,7 @@ import { T, State, newGame, advance, addPlayer, setOnline, nextColor, start, can
 import { Renderer } from './render';
 import { unlock, sound, saveSound, sfx } from './audio';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
+import { Bouncer, kickHtml } from '../kick';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -21,6 +22,7 @@ export interface HostApi {
   switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
   act(a: 'time' | 'jokers' | 'skill' | 'botskill' | 'bot' | 'nobot' | 'start' | 'again' | 'end', v?: number | boolean | string): void;
+  kick(rid: string): void; // remove a player from the game
   onChange: () => void;
 }
 
@@ -44,6 +46,14 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const hand = takeHandoff('snakes/');
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
+  const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
+  function kickPlayer(prid: string) {
+    const p = s.players[prid]; if (!p || p.bot) return;
+    bouncer.remove(prid);
+    if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false);
+    after();
+  }
+  let kickAsk = '';
   let code = '', netError = '';
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
@@ -80,6 +90,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (m.t === 'watch') { sendState(from); return; } // a TV that only shows the game
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
+      if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
       if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
       peers.set(from, prid); if (isNew && !headless) sfx('join');
       sendState(from); after(); return;
@@ -129,9 +140,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function switchTo(dir: string) { try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
   function controls(force = false) {
     if (headless) return;
-    const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot);
+    const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot), people = list(s).filter(p => !p.bot);
     if (ph === 'lobby' || ph === 'over') endOpen = false;
-    const k = [switchOpen, ph, JSON.stringify(st), n, bots.map(b => b.skill).join(), sound.on, sound.music, resumeOpen, endOpen].join('|');
+    const k = [kickAsk, people.map(p => p.rid + p.name).join(','), switchOpen, ph, JSON.stringify(st), n, bots.map(b => b.skill).join(), sound.on, sound.music, resumeOpen, endOpen].join('|');
     if (k === key && !force) return; key = k;
     const corner = `<div class="corner">
       <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
@@ -150,6 +161,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
         <div class="seg"><span>Question time</span>${seg('time', TIMES.map((t, i) => ({ name: `${t.name} ${t.s}s`, v: i })), st.time)}</div>
         <div class="seg"><span>Jokers to start</span>${seg('jokers', [0, 1, 2].map(v => ({ name: String(v), v })), st.jokers)}</div>
         <div class="seg"><span>Computer players</span>${n < MAX_PLAYERS ? '<button class="tvbtn" data-a="bot">+ Add</button>' : ''}${bots.length ? '<button class="tvbtn" data-a="nobot">− Remove</button>' : ''}${bots.map(b => `<button class="tvbtn" data-a="botskill" data-v="${b.rid}">${b.name}: ${SKILLS[b.skill].name}</button>`).join('')}</div>
+        ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
         <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Start the game</button>
       </div>` + corner;
   }
@@ -163,6 +175,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'botskill': cycleSkill(s, v!); break;
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
+      case 'kick': kickAsk = b.dataset.r || ''; break;
+      case 'kickno': kickAsk = ''; break;
+      case 'kickyes': kickAsk = ''; kickPlayer(b.dataset.r || ''); break;
       case 'start': begin(); break;
       case 'again': again(); break;
       case 'sound': sound.on = !sound.on; saveSound(); break;
@@ -203,6 +218,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       after();
     },
     switchTo(dir) { switchTo(dir); },
+    kick(rid) { kickPlayer(rid); },
     onChange: () => {},
   };
 
