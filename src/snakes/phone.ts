@@ -288,6 +288,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
       <label class="fld">Time for questions</label>${seg('h-time', TIMES.map((t, i) => ({ name: t.name, small: t.s + ' seconds', v: i })), st.time)}
       <label class="fld">Jokers to start with</label>${seg('h-jokers', [0, 1, 2].map(v => ({ name: String(v), v })), st.jokers)}
+      <label class="fld">Dad's head and commentary</label>${seg('h-dad', [{ name: 'On', v: true }, { name: 'Off', v: false }], st.dad !== false)}
       <label class="fld">Computer players</label>
       <div class="seg"><button data-a="h-nobot" ${bots.length ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots.length}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
       ${bots.length ? `<p class="hint">Tap a computer to change how good it is at questions.</p><div class="seg wrap">${bots.map(b => `<button data-a="h-botskill" data-v="${esc(b.rid)}">${esc(b.name)}<small>${SKILLS[b.skill].name}</small></button>`).join('')}</div>` : ''}
@@ -307,6 +308,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
       case 'h-time': host?.act('time', +b.dataset.v!); return;
       case 'h-jokers': host?.act('jokers', +b.dataset.v!); return;
+      case 'h-dad': host?.act('dad', b.dataset.v === 'true'); return;
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-botskill': host?.act('botskill', b.dataset.v); return;

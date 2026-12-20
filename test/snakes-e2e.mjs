@@ -42,6 +42,9 @@ try {
   await tv.waitForTimeout(600);
   await tv.screenshot({ path: SHOTS + '/s-1-lobby.png' }); await phones[0].screenshot({ path: SHOTS + '/s-1-phone-lobby.png' });
   check((await tv.evaluate(() => Object.keys(window.__k.s.players).length)) === 4, 'four players in');
+  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__k.s.settings.dad === false, null, { timeout: 4000 });
+  check(true, 'the TV can switch Dad off');
+  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__k.s.settings.dad !== false, null, { timeout: 4000 });
   await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
   await tv.waitForTimeout(500); await tv.screenshot({ path: SHOTS + '/s-2-intro.png' });

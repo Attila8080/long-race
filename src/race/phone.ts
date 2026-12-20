@@ -367,6 +367,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       <label class="fld">Questions</label>${seg('level', LEVELS.map((l, i) => ({ name: l, v: i })), st.level)}${seg('time', TIMES.map((t, i) => ({ name: t.name, small: t.s + 's', v: i })), st.time)}
       <label class="fld">Theme</label>${seg('theme', THEME_CHOICES.map(t => ({ name: t.name, v: t.v })), st.theme)}
       <label class="fld">Challenges every 2 rounds</label>${seg('minis', [{ name: 'On', v: true }, { name: 'Off', v: false }], st.minis)}
+      <label class="fld">Dad's head and commentary</label>${seg('dad', [{ name: 'On', v: true }, { name: 'Off', v: false }], st.dad !== false)}
       <label class="fld">Computer teams</label>
       <div class="seg"><button data-a="h-nobot" ${bots.length ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots.length}</span><button data-a="h-bot" ${bots.length < 8 ? '' : 'disabled'}>+ Add</button></div>
       ${bots.length ? `<p class="hint">Tap a computer team to change how good it is at questions.</p><div class="seg wrap">${bots.map(b => `<button data-a="h-botskill" data-v="${b.id}">${esc(botName(b))}<small>${SKILLS[b.skill].name}</small></button>`).join('')}</div>` : ''}
@@ -384,7 +385,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-switch': switchOpen = !switchOpen; render(true); return;
       case 'switchno': switchOpen = false; render(true); return;
       case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
-      case 'hset': { const k = b.dataset.k!, v = b.dataset.v!; host?.act('set', k as any, k === 'theme' ? v : k === 'minis' ? v === 'true' : +v); return; }
+      case 'hset': { const k = b.dataset.k!, v = b.dataset.v!; host?.act('set', k as any, k === 'theme' ? v : k === 'minis' || k === 'dad' ? v === 'true' : +v); return; }
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;
       case 'h-botskill': host?.act('botskill', +b.dataset.v!); return;

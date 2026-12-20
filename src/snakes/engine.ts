@@ -66,7 +66,7 @@ export type Phase =
   | { k: 'reveal'; until: number; n: number; q: number; answers: Record<string, { v: number; at: number }>; ok: boolean; right: string[]; earned: string[] }
   | { k: 'note'; until: number; icon: string; text: string; then: Then }
   | { k: 'over'; winner: string };
-export interface Settings { time: number; jokers: number; skill: number }
+export interface Settings { time: number; jokers: number; skill: number; dad?: boolean } // dad: Dad's head and commentary (on unless false)
 export interface State {
   v: number; game: 'snakes'; phase: Phase; players: Record<string, Player>; settings: Settings;
   order: string[]; turn: { pid: string; again: number; six: boolean }; qn: number; used: number[];
@@ -115,6 +115,7 @@ export function nextColor(s: State, rid: string) {
 export function setSetting(s: State, k: keyof Settings, v: number | boolean) {
   if (s.phase.k !== 'lobby') return;
   (s.settings as any)[k] = v;
+  if (k === 'dad' && v === false) s.dad = null;
   if (k === 'skill') for (const p of list(s)) if (p.bot) p.skill = +v;
   s.v++;
 }
@@ -131,7 +132,7 @@ function dealJoker(s: State): Joker {
 function giveJoker(s: State, p: Player): Joker | null { if (p.jokers.length >= MAX_HAND) return null; const j = dealJoker(s); p.jokers.push(j); return j; }
 function useJoker(p: Player, j: Joker) { const i = p.jokers.indexOf(j); if (i < 0) return false; p.jokers.splice(i, 1); return true; }
 function log(s: State, t: string) { s.log.push(t); if (s.log.length > 6) s.log.shift(); }
-function dad(s: State, pid: string, mood: Mood, now: number) { s.dad = { n: (s.dad?.n || 0) + 1, pid, mood, at: now }; }
+function dad(s: State, pid: string, mood: Mood, now: number) { if (s.settings.dad === false) return; s.dad = { n: (s.dad?.n || 0) + 1, pid, mood, at: now }; }
 
 export function start(s: State, now: number) {
   if (s.phase.k !== 'lobby' || !list(s).length) return;

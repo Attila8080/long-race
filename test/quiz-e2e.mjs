@@ -55,6 +55,9 @@ try {
   await tv.click('[data-a=len][data-n="10"]'); await tv.click('[data-a=bot][data-n="0"]'); await tv.click('[data-a=bot][data-n="3"]');
   await tv.waitForFunction(() => window.__lr.s.rounds === 10 && Object.values(window.__lr.s.players).filter(p => p.bot).length === 2, null, { timeout: 8000 });
   check(true, 'the TV set the race length and added two computers');
+  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__lr.s.dad === false, null, { timeout: 5000 });
+  check(true, 'the TV can switch Dad off');
+  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__lr.s.dad !== false, null, { timeout: 5000 });
   await tv.screenshot({ path: SHOTS + '/quiz-0-tv-options.png' });
   check(!(await tv.$('[data-a=family]')), 'no family questions button any more');
   await tv.waitForTimeout(600);
