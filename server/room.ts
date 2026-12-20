@@ -10,6 +10,7 @@
 //  - the host can drop and come back too: a connection that brings the host's rid becomes host again,
 //    and the room waits HOST_GRACE_MS for it before closing
 //  - a message with a numeric "to" goes only to that connection (secret cards, per-phone views)
+//  - only the host talks to everyone: anything another connection sends goes to the host alone
 
 export const CODE_ALPHABET = 'ACDEFGHJKMNPQRTUVWXY'; // keep in sync with src/net/relay.ts
 export const CODE_LEN = 4;
@@ -90,6 +91,13 @@ export class Room {
     this.lastActive = now;
     if (d.k === 'kick') { if (id === this.host && d.id !== id && this.peers.has(d.id)) this.kick(d.id, 'Removed by the host'); return; }
     if (d.k === 'ping') { this.sendTo(p, { k: 'pong', t: d.t }); return; }
+    // players' phones and watching TVs only ever talk to the host: whatever they send goes to the host alone,
+    // so nobody in the room can fake the host's screens, send phones away, or message another phone
+    if (id !== this.host) {
+      const h = this.peers.get(this.host);
+      if (h) this.sendTo(h, { k: 'm', f: id, d });
+      return;
+    }
     if (typeof d.to === 'number') {
       const q = this.peers.get(d.to);
       if (q && q.id !== id) this.sendTo(q, { k: 'm', f: id, d });

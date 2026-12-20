@@ -40,6 +40,22 @@ try {
   await new Promise(r => setTimeout(r, 100));
   check(!phones[1].msgs.some(m => m.k === 'm' && m.d.t === 'secret'), 'a message with "to" reaches only that phone');
 
+  // phones only ever reach the host: a phone can't pretend to be the TV to the other phones
+  phones[1].send({ t: 'state', fake: true });
+  phones[1].send({ t: 'goto', to: phones[2].msgs.find(m => m.k === 'welcome').you });
+  await host.wait(m => m.k === 'm' && m.d.fake === true);
+  await new Promise(r => setTimeout(r, 100));
+  check(!phones[2].msgs.some(m => m.k === 'm' && (m.d.fake || m.d.t === 'goto')), "a phone's messages reach only the host, never other phones");
+
+  // the host can remove a player
+  const p5w = phones[5].msgs.find(m => m.k === 'welcome');
+  phones[6].send({ k: 'kick', id: p5w.you });
+  await new Promise(r => setTimeout(r, 100));
+  check(phones[5].ws.readyState === WebSocket.OPEN, 'a phone cannot remove another phone');
+  host.send({ k: 'kick', id: p5w.you });
+  const ke = await phones[5].wait(m => m.k === 'error');
+  check(/Removed/.test(ke.msg), 'the host can remove a player');
+
   // a phone drops (screen lock) and comes back with the same key, while the game is running
   await phones[3].close();
   const back = conn(`code=${code}&name=P3&rid=phone3`);

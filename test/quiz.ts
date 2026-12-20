@@ -2,9 +2,7 @@
 // Run: npm run quiztest
 import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
 import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD } from '../src/quiz/content';
-import { setFamilyPack } from '../src/quiz/engine';
 import { rootOf } from '../src/tvlock';
-import { openPack, packPresent } from '../src/quiz/family';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) { fails++; console.log('FAIL', msg); } };
@@ -185,23 +183,6 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
   const first = asked(a); const b = rematch(a); const second = asked(b);
   const again = second.filter(q => first.includes(q));
   check(again.length === 0, 'no repeats in the next race: ' + again.join(' | '));
-}
-
-// the family pack: locked without the password, opens with it (any capitals or spaces), and gets asked
-{
-  check(await openPack('wrong password') === null, 'family pack stays locked with a wrong password');
-  const pack = await openPack('Fog On The Tyne');
-  if (!packPresent()) console.log('(no family pack sealed in yet: skipping its checks)');
-  else check(!!pack && pack.quiz.length > 5 && pack.crowd.length > 2, 'family pack opens with the password');
-  if (pack) {
-    for (const q of pack.quiz) check(q.a.length === 4 && q.ok >= 0 && q.ok < 4, 'family quiz ' + q.q);
-    setFamilyPack(pack);
-    let now = 0, fam = 0, quiz = 0;
-    const t = newGame(22); t.family = true; addBot(t); addBot(t); start(t, now); let seen = -1;
-    while (t.phase.k !== 'over') { now += 100; advance(t, now); if (t.cur && t.cur.n !== seen) { seen = t.cur.n; if (t.cur.kind === 'quiz') { quiz++; if (t.cur.item.cat === 'Family') fam++; } } }
-    check(fam >= 2 && fam < quiz, `family questions mixed in (${fam} of ${quiz} quiz rounds)`);
-    setFamilyPack(null);
-  }
 }
 
 // joke answers: some quiz rounds swap a wrong answer for a joke; it never replaces the right one and scores nothing

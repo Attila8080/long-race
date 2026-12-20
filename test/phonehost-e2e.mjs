@@ -40,12 +40,6 @@ try {
   await host.click('[data-a=h-len][data-n="10"]');
   await host.click('[data-a=h-bot][data-n="2"]');
   check(await host.evaluate(() => Object.values(window.__lr.s.players).some(p => p.bot && p.skill === 2)), 'a Hard computer was added');
-  // family pack, if one is sealed in
-  await host.fill('#fampass', process.env.FAMILY_PASS || '');
-  await host.click('[data-a=h-fam]');
-  await host.waitForTimeout(2500);
-  const fam = await host.evaluate(() => window.__lr.s.family);
-  console.log('     family pack:', fam ? 'on' : 'not available');
 
   const names = ['Ann', 'Bob', 'Cat'];
   const phones = [host];

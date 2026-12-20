@@ -12,6 +12,7 @@ import { artFile } from './art';
 import { unlock, sfx } from './audio';
 import { LinkGuard } from './link';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
+import { kickHtml } from '../kick';
 const DIR = '1000/'; // this game's folder
 
 const RID = 'thousand.rid', NAME = 'thousand.name';
@@ -67,7 +68,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         case 'host': hostGone = false; stateAt = Date.now(); send({ t: 'hello', rid, name }); status.hidden = true; break;
         case 'gone': if (e.id === c.host) { hostGone = true; status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
-        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
+        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
@@ -104,7 +105,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
 
   // ---------- screens ----------
   // the host phone can move everyone to another game
-  let switchOpen = false;
+  let switchOpen = false, kickAsk = '';
   function withSwitch(v: { key: string; body: string }) {
     if (!host || !joined || !s) return v;
     return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
@@ -212,9 +213,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
 
   // the host's own controls, shown in the lobby of the phone that runs the show
-  function hostKey() { const h = host!; return JSON.stringify(h.s.settings) + list(h.s).filter(x => x.bot).length + list(h.s).length + h.group + h.code; }
+  function hostKey() { const h = host!; return JSON.stringify(h.s.settings) + list(h.s).filter(x => x.bot).length + list(h.s).map(x => x.rid + x.name).join(',') + kickAsk + h.group + h.code; }
   function hostPanel() {
-    const h = host!, st = h.s.settings, n = list(h.s).length, bots = list(h.s).filter(x => x.bot).length;
+    const h = host!, st = h.s.settings, n = list(h.s).length, bots = list(h.s).filter(x => x.bot).length, people = list(h.s).filter(x => !x.bot && x.rid !== rid);
     const u = new URL(location.href); u.search = ''; u.searchParams.set('join', h.code);
     const rq = new URLSearchParams(location.search).get('relay'); if (rq) u.searchParams.set('relay', rq);
     let qr = '';
@@ -229,6 +230,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       <label class="fld">Computer players</label>
       <div class="seg"><button data-a="h-nobot" ${bots ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
       ${bots ? seg('h-skill', SKILLS.map((k, i) => ({ name: k.name, v: i })), st.skill) : ''}
+      ${people.length ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(people, kickAsk, '', 'h-')}</div>` : ''}
       <label class="fld">Hall of Fame group (scores are kept on this phone)</label>
       <div class="seg"><input id="hgroup" class="inp" maxlength="24" autocomplete="off" value="${esc(groupDraft ?? h.group)}"><button data-a="h-group">Save</button></div>
       <p class="hint">Keep this phone on and on this page. A TV is optional: open the game on it and choose "Show a phone's show here".</p></div>`;
@@ -300,6 +302,9 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-skill': host?.act('skill', +b.dataset.v!); return;
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;
+      case 'h-kick': kickAsk = b.dataset.r || ''; render(true); return;
+      case 'h-kickno': kickAsk = ''; render(true); return;
+      case 'h-kickyes': kickAsk = ''; host?.kick(b.dataset.r || ''); render(true); return;
       case 'h-group': host?.act('group', groupDraft ?? host.group); groupDraft = null; render(true); return;
       case 'color': send({ t: 'color' }); return;
       // only the host (or the TV) starts the show or plays again
