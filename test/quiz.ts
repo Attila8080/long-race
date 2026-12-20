@@ -1,6 +1,6 @@
 // Quiz Race rules: whole games with computer players and pretend people on a fake clock.
 // Run: npm run quiztest
-import { newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
+import { setDad, newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
 import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD } from '../src/quiz/content';
 import { rootOf } from '../src/tvlock';
 
@@ -211,5 +211,11 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
   check(jokes > quizzes * 0.2 && jokes < quizzes * 0.5, `about a third of quiz rounds have a joke (${jokes} of ${quizzes})`);
 }
 
+{ // Dad's head and commentary: on by default, the host can switch it off, and it stays off for the next race
+  const g = newGame(); check(g.dad !== false, 'Dad is on by default');
+  setDad(g, false); check(g.dad === false, 'the host can switch Dad off');
+  check(rematch(g).dad === false, 'Dad stays off for the next race');
+  setDad(g, true); check(g.dad === true, 'and back on');
+}
 console.log(fails ? `${fails} FAILED` : 'all quiz checks passed');
 process.exit(fails ? 1 : 0);

@@ -126,6 +126,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }
   /** Dad's reaction for this player right now, or null */
   function reaction(): Reaction | null {
+    if (s && s.dad === false) return null; // the host switched Dad off
     const p = me(); if (!s || !p) return null;
     const r = s.cur, ph = s.phase.k;
     if (ph === 'intro') return lineFor('hello', rid + s.rnd, hasAudio);
@@ -304,7 +305,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   // every game choice behind one Options button: on the host phone, or on the first phone in when a TV hosts
   function optionsCard() {
     const st = s!, bots = racers(st).filter(x => x.bot), n = racers(st).length;
-    const sum = `${LENGTHS.find(l => l.n === st.rounds)?.name || ''} · ${st.rounds} rounds · ${LEVELS[st.level || 0]}${st.ramp === false ? '' : ', harder as it goes'} · speed ${st.speed ? 'on' : 'off'} · ${bots.length} computer${bots.length === 1 ? '' : 's'}`;
+    const sum = `${LENGTHS.find(l => l.n === st.rounds)?.name || ''} · ${st.rounds} rounds · ${LEVELS[st.level || 0]}${st.ramp === false ? '' : ', harder as it goes'} · speed ${st.speed ? 'on' : 'off'} · Dad ${st.dad !== false ? 'on' : 'off'} · ${bots.length} computer${bots.length === 1 ? '' : 's'}`;
     const head = host ? '' : '<label class="fld">You were first in, so you pick the options</label>';
     if (!optsOpen) return `<div class="card">${head}<button class="big alt toggle" data-a="h-opts">⚙ Options<small>${esc(sum)}</small></button></div>`;
     return `<div class="card hostcard">${head}<label class="fld">How long?</label>
@@ -320,6 +321,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       ${host && racers(st).some(x => !x.bot && x.rid !== rid) ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(racers(st).filter(x => !x.bot && x.rid !== rid), kickAsk, '', 'h-')}</div>` : ''}
       <label class="fld">Speed points (fastest right +2, next +1)</label>
       <div class="seg"><span class="cnt ${st.speed ? 'on' : ''}">${st.speed ? 'On ⚡' : 'Off'}</span><button data-a="h-speed">${st.speed ? 'Turn off' : 'Turn on'}</button></div>
+      <label class="fld">Dad: floating head and commentary on the phones</label>
+      <div class="seg"><span class="cnt ${st.dad !== false ? 'on' : ''}">${st.dad !== false ? 'On 👨' : 'Off'}</span><button data-a="h-dad">${st.dad !== false ? 'Turn off' : 'Turn on'}</button></div>
       <button class="big" data-a="h-opts">Done</button></div>`;
   }
   /** a setup change: straight to the game on the host phone, or sent to the TV from the first phone in */
@@ -458,6 +461,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-bot': ctl('bot', n); return;
       case 'h-nobot': ctl('nobot'); return;
       case 'h-speed': ctl('speed'); return;
+      case 'h-dad': ctl('dad'); return;
       case 'h-menu': host?.act('menu'); return;
       case 'h-skill': ctl('skill', undefined, b.dataset.r || ''); return;
       case 'h-kick': kickAsk = b.dataset.r || ''; render(true); return;

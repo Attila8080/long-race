@@ -96,6 +96,7 @@ export interface State {
   hardUsed?: { quiz: number[]; guess: number[]; tf: number[]; emoji: number[]; odd: number[]; qx?: number[]; gx?: number[] };
   level?: number;    // question level 0-2 (Easy, Normal, Hard)
   ramp?: boolean;    // harder as it goes (on unless switched off)
+  dad?: boolean;     // Dad's floating head and voice lines on the phones (on unless switched off)
 }
 
 export function newGame(seed = (Date.now() ^ (Math.random() * 1e9)) | 0): State {
@@ -173,6 +174,8 @@ export function removeBot(s: State) {
 export function setBotSkill(s: State, rid: string, n: number) { const p = s.players[rid]; if (p && p.bot && s.phase.k === 'lobby' && n >= 0 && n < BOT_SKILL.length && (p.skill || 0) !== n) { p.skill = n | 0; bump(s); } }
 export function setLevel(s: State, n: number) { if (s.phase.k === 'lobby' && n >= 0 && n < LEVELS.length && (s.level || 0) !== n) { s.level = n | 0; bump(s); } }
 export function setRamp(s: State, on: boolean) { if (s.phase.k === 'lobby' && (s.ramp !== false) !== on) { s.ramp = on; bump(s); } }
+/** Dad's head and commentary on the phones; on by default */
+export function setDad(s: State, on: boolean) { if (s.phase.k === 'lobby' && (s.dad !== false) !== on) { s.dad = on; bump(s); } }
 export function setSpeed(s: State, on: boolean) { if (s.phase.k === 'lobby' && !!s.speed !== on) { s.speed = on; bump(s); } }
 export function setRounds(s: State, n: number) { if (s.phase.k === 'lobby' && SCHEDULE[n]) { s.rounds = n; bump(s); } }
 export function canStart(s: State) {
@@ -183,7 +186,7 @@ export function canStart(s: State) {
 }
 /** back to the lobby with the same people, scores cleared */
 export function rematch(s: State): State {
-  const n = newGame(); n.rounds = SCHEDULE[s.rounds] ? s.rounds : 15; n.speed = s.speed; n.level = s.level; n.ramp = s.ramp; n.joinCount = s.joinCount; n.family = s.family;
+  const n = newGame(); n.rounds = SCHEDULE[s.rounds] ? s.rounds : 15; n.speed = s.speed; n.level = s.level; n.ramp = s.ramp; n.dad = s.dad; n.joinCount = s.joinCount; n.family = s.family;
   for (const p of racers(s)) if (p.online || p.bot) n.players[p.rid] = { ...p, score: 0, prev: 0, right: 0 };
   carrySeen(s, n);
   n.v = s.v + 1; return n;

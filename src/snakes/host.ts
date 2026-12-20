@@ -6,6 +6,7 @@ import { Renderer } from './render';
 import { unlock, sound, saveSound, sfx } from './audio';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
 import { Bouncer, kickHtml } from '../kick';
+import { dadOn, saveDad } from '../dadpref';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -21,7 +22,7 @@ export type ToPhone = { t: 'state'; s: State; now: number } | { t: 'full' };
 export interface HostApi {
   switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
-  act(a: 'time' | 'jokers' | 'skill' | 'botskill' | 'bot' | 'nobot' | 'start' | 'again' | 'end', v?: number | boolean | string): void;
+  act(a: 'time' | 'jokers' | 'dad' | 'skill' | 'botskill' | 'bot' | 'nobot' | 'start' | 'again' | 'end', v?: number | boolean | string): void;
   kick(rid: string): void; // remove a player from the game
   onChange: () => void;
 }
@@ -41,6 +42,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const ui = document.createElement('div'); ui.id = 'hostui'; if (!headless) document.body.appendChild(ui);
 
   let s: State = newGame();
+  if (!dadOn()) s.settings.dad = false; // the host's last Dad on/off choice sticks, across all the games
   const RID = headless ? 'snakes.phonehost.rid' : 'snakes.host.rid';
   // arriving from another game: take over the same room, so everyone's phone comes straight in
   const hand = takeHandoff('snakes/');
@@ -147,6 +149,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const corner = `<div class="corner">
       <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
       <button class="tvbtn" data-a="music">${sound.music ? 'Music on' : 'Music off'}</button>
+      ${ph === 'lobby' ? `<button class="tvbtn" data-a="dad" data-v="${st.dad === false}">${st.dad === false ? 'Dad off' : 'Dad on 👨'}</button>` : ''}
       <button class="tvbtn" data-a="full">Full screen</button>
       ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s game</button><button class="tvbtn" data-a="game" data-v="../">Main menu</button><button class="tvbtn" data-a="game" data-v="../1000/">1000 to 1</button>'
         : ph === 'over' ? '' : '<button class="tvbtn" data-a="end">End game</button>'}<button class="tvbtn" data-a="switchask">Switch game</button></div>`;
@@ -172,6 +175,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     switch (b.dataset.a) {
       case 'time': setSetting(s, 'time', +v!); break;
       case 'jokers': setSetting(s, 'jokers', +v!); break;
+      case 'dad': setSetting(s, 'dad', v === 'true'); saveDad(v === 'true'); break;
       case 'botskill': cycleSkill(s, v!); break;
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
@@ -207,6 +211,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       switch (a) {
         case 'time': setSetting(s, 'time', +(v as number)); break;
         case 'jokers': setSetting(s, 'jokers', +(v as number)); break;
+        case 'dad': setSetting(s, 'dad', !!v); saveDad(!!v); break;
         case 'skill': setSetting(s, 'skill', +(v as number)); break;
         case 'botskill': cycleSkill(s, String(v)); break;
         case 'bot': addBot(s); break;
