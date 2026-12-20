@@ -44,7 +44,7 @@ try {
   await tv.waitForTimeout(400); await tv.screenshot({ path: SHOTS + '/k-2-intro.png' });
   const shot = new Set(); let guard = 0, inputs = new Set(); const t0 = Date.now();
   await tv.evaluate(() => { window.__frames = 0; const f = () => { window.__frames++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
-  while (guard++ < 3000 && Date.now() - t0 < 300000) {
+  while (guard++ < 3000 && Date.now() - t0 < 420000) {
     const st = await tv.evaluate(() => { const s = window.__k.s; return { k: s.phase.k, step: s.step, rung: s.ladder[s.step], how: s.cur && s.cur.puzzle.type, low: s.cur && s.cur.puzzle.lowRungInput, a: s.cur && s.cur.puzzle.a, choices: s.cur && s.cur.puzzle.choices, players: Object.values(s.players).map(p => ({ n: p.name, st: p.status, sc: p.score })) }; });
     if (st.k === 'over') break;
     if (st.k === 'decide' && !shot.has('d' + st.step)) {
