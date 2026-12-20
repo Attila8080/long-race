@@ -21,7 +21,6 @@ let fails = 0;
 const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fails++; };
 const errors = [];
 const R = 'relay=ws://localhost:8787';
-let hasPack = false;
 try {
   const tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   tv.on('pageerror', e => errors.push('tv: ' + e.message));
@@ -57,19 +56,7 @@ try {
   await tv.waitForFunction(() => window.__lr.s.rounds === 10 && Object.values(window.__lr.s.players).filter(p => p.bot).length === 2, null, { timeout: 8000 });
   check(true, 'the TV set the race length and added two computers');
   await tv.screenshot({ path: SHOTS + '/quiz-0-tv-options.png' });
-  // the family pack: a wrong password is refused, the right one unlocks it
-  await tv.click('[data-a=family]');
-  await tv.fill('#fampass', 'sunderland');
-  await tv.click('[data-a=famok]');
-  await tv.waitForSelector('.fammsg', { timeout: 15000 });
-  hasPack = !!process.env.FAMILY_PASS && !/No family pack/.test(await tv.textContent('.fammsg'));
-  if (hasPack) {
-    await tv.fill('#fampass', process.env.FAMILY_PASS || '');
-    await tv.screenshot({ path: SHOTS + '/quiz-1-family-password.png' });
-    await tv.click('[data-a=famok]');
-    await tv.waitForFunction(() => window.__lr.s.family === true, null, { timeout: 15000 });
-    check(true, 'family pack unlocked with the password');
-  } else { console.log('(no family pack sealed in yet)'); await tv.click('[data-a=famcancel]'); }
+  check(!(await tv.$('[data-a=family]')), 'no family questions button any more');
   await tv.waitForTimeout(600);
   const st = await tv.evaluate(() => window.__lr.s);
   check(Object.keys(st.players).length === 6, 'six racers in the lobby');
@@ -117,7 +104,7 @@ try {
   }
   const end = await tv.evaluate(() => window.__lr.s);
   check(end.phase.k === 'over', 'race finished (' + end.phase.k + ') in ' + Math.round((Date.now() - t0) / 1000) + 's');
-  if (hasPack) check(famSeen > 0, 'family questions came up (' + famSeen + ')');
+  check(famSeen === 0, 'no family questions came up');
   check(kinds.size === 7, 'all seven round types in a Short race played: ' + [...kinds].join(', '));
   check(Object.values(end.players).some(p => p.score > 0), 'sleighs moved');
   await tv.waitForTimeout(1500);
