@@ -44,8 +44,15 @@ try {
   check(await pack(tv) === 'gl', 'Global pack picked in the quiz options');
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-global.png' });
   await tv.click('[data-a=optsdone]');
+  // 1000 to 1: follows the choice too, and its own Options can change it
+  await tv.click('[data-a=switchask]'); await tv.click('[data-a=switch][data-v="1000/"]');
+  await tv.waitForURL(u => new URL(u).pathname === '/1000/', { timeout: 10000 }); await until(tv, () => code(tv), 20000);
+  check(await pack(tv) === 'gl', 'still the Global pack after moving to /1000/');
+  await tv.click('[data-a=opts]'); check(!!(await tv.$('[data-a=pack][data-v=gl].on')), 'and it shows as picked');
+  await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-1000.png' });
+  await tv.click('[data-a=pack][data-v=us]'); check(await pack(tv) === 'us', 'US pack picked in the 1000 to 1 options');
   // a hosting phone picks its own
-  for (const [dir, sel] of [['', 'h-pack'], ['snakes/', 'h-pack'], ['race/', 'hset']]) {
+  for (const [dir, sel] of [['', 'h-pack'], ['snakes/', 'h-pack'], ['race/', 'hset'], ['1000/', 'h-pack']]) {
     const hp = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })).newPage(); hp.on('pageerror', e => errors.push('phone: ' + e.message));
     await hp.goto(`${BASE}${dir}?host&${R}`); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode', { timeout: 10000 });
     if (!dir) await hp.click('[data-a=h-opts]');

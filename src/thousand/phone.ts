@@ -14,6 +14,7 @@ import { LinkGuard } from './link';
 import { MiniHouse } from './mini';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import { kickHtml } from '../kick';
+import { PACKS, packOf } from '../pack';
 const DIR = '1000/'; // this game's folder
 
 const RID = 'thousand.rid', NAME = 'thousand.name';
@@ -233,11 +234,12 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     const rq = new URLSearchParams(location.search).get('relay'); if (rq) u.searchParams.set('relay', rq);
     let qr = '';
     try { const q = qrcode(0, 'M'); q.addData(u.toString()); q.make(); qr = q.createDataURL(6, 2); } catch { /* */ }
-    const seg = (a: string, opts: { name: string; small?: string; v: number | boolean }[], cur: number | boolean) =>
+    const seg = (a: string, opts: { name: string; small?: string; v: number | boolean | string }[], cur: number | boolean | string) =>
       `<div class="seg">${opts.map(o => `<button class="${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}${o.small ? `<small>${o.small}</small>` : ''}</button>`).join('')}</div>`;
     return `<div class="card hostcard"><label class="fld">You're hosting. Others scan this or type the code.</label>
       <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
       <label class="fld">Game</label>${seg('h-quick', [{ name: 'Full', small: '27 rungs', v: false }, { name: 'Quick', small: '14 rungs', v: true }], st.quick)}
+      <label class="fld">Question pack</label>${seg('h-pack', PACKS.map(p => ({ name: p.name, v: p.v })), packOf(st.pack))}
       <label class="fld">Time to answer (until rung 10)</label>${seg('h-timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}
       <label class="fld">Time in the last ten rungs</label>${seg('h-last', LAST_TEN.map(v => ({ name: v + 's', v })), st.last || 60)}
       <label class="fld">Lives (until rung 10)</label>${seg('h-lives', [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), st.lives)}
@@ -311,6 +313,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         localStorage.setItem(NAME, name); error = ''; codeFromUrl = code; join(); return;
       }
       case 'h-quick': host?.act('quick', b.dataset.v === 'true'); return;
+      case 'h-pack': host?.act('pack', b.dataset.v!); return;
       case 'h-timing': host?.act('timing', +b.dataset.v!); return;
       case 'h-lives': host?.act('lives', +b.dataset.v!); return;
       case 'h-last': host?.act('last', +b.dataset.v!); return;
