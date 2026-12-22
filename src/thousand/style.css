@@ -42,7 +42,7 @@ body.phone.kphone{background:radial-gradient(120% 70% at 50% 0%,#4a0a16 0%,#1205
 #hostui .kopts h2{margin:0 0 .5vh}
 #hostui .kopts .seg{display:flex;gap:.5vw;align-items:center;justify-content:flex-start}
 #hostui .kopts .seg span{min-width:13em;text-align:right;color:#c9b79c;font:700 clamp(12px,1vw,20px) Nunito,sans-serif;margin-right:.6vw}
-#hostui .kopts .tvbtn{font-size:clamp(12px,1vw,20px);padding:.35em .9em;background:#2a0b12;border-color:rgba(232,181,74,.3);color:#F6EBD9}
+#hostui .kopts .tvbtn{min-height:0;line-height:1.2;font-size:clamp(12px,1vw,20px);padding:.55em .9em;background:#2a0b12;border-color:rgba(232,181,74,.3);color:#F6EBD9}
 #hostui .kopts .tvbtn.on,#hostui .kopts .tvbtn.go{background:#E8B54A;color:#2a1205}
 #hostui .kopts .row{margin-top:1vh}
 .kbar span .hearts{display:inline;flex:none;font:700 18px Nunito,sans-serif;color:#ff5a6e;letter-spacing:2px}

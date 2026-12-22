@@ -10,8 +10,9 @@
 
 import type { Puzzle } from './check';
 import { isRight, inputFor } from './check';
-import PUZZLES_JSON from './puzzles.json';
-export const PUZZLES = PUZZLES_JSON as unknown as Puzzle[];
+import { PUZZLES, BY_ID, wording, inPack, ownPuzzle } from './packs';
+import { LOCAL_SHARE, type Pack } from '../pack';
+export { PUZZLES };
 
 export const LADDER = [900, 800, 700, 600, 500, 400, 300, 200, 100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 export const QUICK = [900, 700, 500, 300, 100, 80, 60, 40, 20, 10, 7, 5, 3, 1];
@@ -97,7 +98,7 @@ export type Phase =
   | { k: 'ask'; until: number }
   | { k: 'reveal'; until: number }
   | { k: 'over' };
-export interface Settings { quick: boolean; timing: number; lives: number; skill: number; last: number }
+export interface Settings { quick: boolean; timing: number; lives: number; skill: number; last: number; pack?: Pack } // pack: regional question pack (UK if missing)
 export interface State {
   v: number; game: '1000to1'; phase: Phase; players: Record<string, Player>;
   settings: Settings; ladder: number[]; step: number; cur: Round | null; used: string[]; history: Round[];
@@ -152,7 +153,7 @@ export function nextColor(s: State, rid: string) {
   for (let i = 1; i <= COLORS.length; i++) { const c = (p.color + i) % COLORS.length; if (!used.has(c)) { p.color = c; break; } }
   s.v++;
 }
-export function setSetting(s: State, k: keyof Settings, v: number | boolean) {
+export function setSetting(s: State, k: keyof Settings, v: number | boolean | string) {
   if (s.phase.k !== 'lobby') return;
   (s.settings as any)[k] = v;
   if (k === 'lives') for (const p of list(s)) p.lives = +v;
@@ -181,9 +182,11 @@ export function rematch(s: State): State {
 }
 
 // ---------- choosing puzzles ----------
-export function pickPuzzle(s: State, rung: number, pool = PUZZLES): Puzzle {
+export function pickPuzzle(s: State, rung: number, pool = inPack(s.settings.pack)): Puzzle {
   const fresh = (r: number) => pool.filter(p => p.rung === r && !s.used.includes(p.id));
   let cands = fresh(rung);
+  // about half from the pack's own puzzles while it has new ones, half from the ones that work anywhere
+  const own = rnd(s) < LOCAL_SHARE, half = cands.filter(p => ownPuzzle(p, s.settings.pack) === own); if (half.length) cands = half;
   if (!cands.length) { // borrow from the nearest rungs, then allow repeats
     const near = [...LADDER].sort((a, b) => Math.abs(Math.log(a / rung)) - Math.abs(Math.log(b / rung)));
     for (const r of near) { cands = fresh(r); if (cands.length) break; }
@@ -204,7 +207,6 @@ export function makePlan(s: State): Plan[] {
   const pts = shareOut(ks);
   return picks.map((p, i) => ({ pid: p.id, k: ks[i], pts: pts[i] }));
 }
-const BY_ID = new Map(PUZZLES.map(p => [p.id, p]));
 
 // ---------- the game loop ----------
 const rungNow = (s: State) => s.ladder[s.step];
@@ -213,7 +215,7 @@ export const timeFor = (s: State, rung: number) =>
 
 function openRung(s: State, now: number) {
   const rung = rungNow(s), plan = s.plan?.[s.step];
-  const puzzle = (plan && BY_ID.get(plan.pid)) || pickPuzzle(s, rung);
+  const puzzle = wording((plan && BY_ID.get(plan.pid)) || pickPuzzle(s, rung), s.settings.pack);
   const k = plan ? plan.k : rung, pts = plan ? plan.pts : s.worth?.[s.step] ?? 1;
   s.cur = { n: s.step, rung, pid: puzzle.id, puzzle, k, pts, opened: now, ends: now + timeFor(s, rung), answers: {}, results: {}, lit: [] };
   s.phase = { k: 'ask', until: s.cur.ends + T.grace };

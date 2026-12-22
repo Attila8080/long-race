@@ -1,5 +1,8 @@
 // 1000 to 1: rules and marking, run in Node. npm run thousandtest
 import { newGame, addPlayer, addBot, start, advance, answer, decide, LADDER, QUICK, shareOut, nominal, tonight, skewZ, PERFECT, PUZZLES, SAVE_FROM, list, setSetting, pickPuzzle, T, timeFor, baseTime } from '../src/thousand/engine';
+import { wording, inPack, ownPuzzle } from '../src/thousand/packs';
+import { GL } from '../src/thousand/regional';
+import type { Pack } from '../src/pack';
 import { isRight, inputFor, clean, tilesFor, wordsToNumber } from '../src/thousand/check';
 
 let fails = 0;
@@ -50,6 +53,39 @@ ok(isRight(forgive, forgive.a.slice(0, -1) + 'x'), 'one typo forgiven on a long 
 {
   const bad = PUZZLES.filter(p => p.type === 'choice' && inputFor(p) !== 'choice' && /\bthese\b|odd one out|which came first/i.test(p.q));
   ok(!bad.length, 'no "which of these" puzzle loses its options: ' + bad.map(p => p.id).join(','));
+}
+// regional packs: every puzzle still works in its pack's words, and each pack has its own at every rung
+{
+  ok(new Set(PUZZLES.map(p => p.id)).size === PUZZLES.length && new Set(PUZZLES.map(p => p.q + p.a)).size === PUZZLES.length, 'no puzzle is in the list twice');
+  for (const [pack, total, each] of [['uk', 40, 1], ['us', 60, 2], ['gl', 100, 2]] as [Pack, number, number][]) {
+    const pool = inPack(pack), own = pool.filter(p => ownPuzzle(p, pack));
+    console.log(`  ${pack}: ${pool.length} puzzles, ${own.length} of its own`);
+    ok(own.length >= total && pool.length >= 550, `${pack} has enough puzzles`);
+    for (const r of LADDER) ok(own.filter(p => p.rung === r).length >= each, `${pack} has its own puzzles at rung ${r}`);
+    for (const p of pool) {
+      const before = JSON.stringify(p), w = wording(p, pack), how = inputFor(w);
+      ok(JSON.stringify(p) === before, `${p.id} is not changed by its ${pack} wording`);
+      ok(isRight(w, how === 'choice' ? w.choices!.indexOf(w.a) : w.a), `${p.id} accepts its own answer in ${pack} words (${w.a})`);
+      if (w.choices) ok(w.choices.includes(w.a) && new Set(w.choices).size === w.choices.length, `${p.id} has four different ${pack} choices`);
+      const text = [w.q, w.a, w.explain, w.cat, ...(w.choices || [])].join(' ');
+      if (pack === 'us') ok(!/£|\bpence\b|\b\d+p\b|colour|metre|\blitre|\bmaths\b|favourite|\bcentre\b|theatre/i.test(text), `${p.id} reads as American: ${text}`);
+      if (pack === 'gl') ok(!/£|\bpence\b|\b\d+p\b/.test(text), `${p.id} has no British money: ${text}`);
+    }
+    // whole games: only this pack's puzzles, about half of them its own, and no repeats
+    let mine = 0, all = 0;
+    for (let i = 0; i < 40; i++) {
+      const g = newGame(500 + i); addPlayer(g, 'a', 'A', 0); setSetting(g, 'pack', pack); start(g, 0);
+      const ids = g.plan.map(x => x.pid), ps = ids.map(id => PUZZLES.find(p => p.id === id)!);
+      ok(new Set(ids).size === ids.length && ps.every(p => pool.includes(p)), `a ${pack} game only asks ${pack} puzzles, once each`);
+      all += ps.length; mine += ps.filter(p => ownPuzzle(p, pack)).length;
+    }
+    ok(mine / all > 0.4 && mine / all < 0.6, `about half of a ${pack} game is its own (${(mine / all * 100).toFixed(0)}%)`);
+  }
+  const lines = GL.split('\n').filter(Boolean), count: Record<string, number> = {}; let at = '';
+  for (const l of lines) { if (l[0] === '#') at = l.slice(2); else count[at] = (count[at] || 0) + 1; }
+  ok(count['south asia'] === 20 && count.asia === 20 && count['south america'] === 20 && count.world === 40, 'Global is a fifth India and neighbours, a fifth the rest of Asia, a fifth South America: ' + JSON.stringify(count));
+  const g = newGame(9); addPlayer(g, 'a', 'A', 0); setSetting(g, 'pack', 'us'); start(g, 0); setSetting(g, 'pack', 'gl');
+  ok(g.settings.pack === 'us', 'the pack cannot change during a show');
 }
 // points: a perfect game is exactly 1,000, shared by the odds, at least 1 a rung
 for (const L of [LADDER, QUICK]) {

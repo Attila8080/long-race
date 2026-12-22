@@ -7,6 +7,7 @@ import { Board, Entry } from './board';
 import { unlock, sound, saveSound, sfx } from './audio';
 import { tilesFor } from './check';
 import { LinkGuard } from './link';
+import { PACKS, packOf, packName, packPref, savePack } from '../pack';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
 import { Bouncer, kickHtml } from '../kick';
 
@@ -26,7 +27,7 @@ export interface HofView { group: string; top: Entry[] }
 export interface HostApi {
   switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean; readonly group: string;
-  act(a: 'quick' | 'timing' | 'last' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group' | 'end', v?: number | boolean | string): void;
+  act(a: 'pack' | 'quick' | 'timing' | 'last' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group' | 'end', v?: number | boolean | string): void;
   kick(rid: string): void; // remove a player from the game
   onChange: () => void;
 }
@@ -50,6 +51,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const ui = document.createElement('div'); ui.id = 'hostui'; if (!headless) document.body.appendChild(ui);
 
   let s: State = newGame();
+  s.settings.pack = packPref(); // the host's last question pack sticks, across all the games
   const board = new Board();
   const RID = headless ? 'thousand.phonehost.rid' : 'thousand.host.rid';
   // arriving from another game: take over the same room, so everyone's phone comes straight in
@@ -158,6 +160,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     return null;
   }
 
+  /** the question pack, remembered for every game on this screen */
+  function choosePack(v: unknown) { if (s.phase.k === 'lobby') { setSetting(s, 'pack', packOf(v)); savePack(packOf(v)); } }
+
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
   let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false, endOpen = false, optsOpen = false, kickAsk = '';
   // everyone moves to another game together, in the same room
@@ -168,7 +173,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length, people = list(s).filter(p => !p.bot);
     const k = [kickAsk, people.map(p => p.rid + p.name).join(','), switchOpen, ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, endOpen, optsOpen, board.group].join('|');
     if (k === key && !force) return; key = k;
-    const seg = (a: string, opts: { name: string; v: number | boolean }[], cur: number | boolean) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
+    const seg = (a: string, opts: { name: string; v: number | boolean | string }[], cur: number | boolean | string) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
     // a small, quiet corner: everything else lives under Options
     const corner = `<div class="corner${ph === 'lobby' || ph === 'over' ? '' : ' top'}">
       <button class="tvbtn" data-a="opts">Options</button>
@@ -177,6 +182,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const onOff = (a: string, on: boolean) => seg(a, [{ name: 'On', v: true }, { name: 'Off', v: false }], on);
     const options = !optsOpen ? '' : `<div id="resume" class="kopts"><h2>Options</h2>
       ${ph === 'lobby' ? `
+      <div class="seg"><span>Question pack</span>${seg('pack', PACKS.map(p => ({ name: p.name, v: p.v })), packOf(st.pack))}</div>
       <div class="seg"><span>Time to answer (until rung 10)</span>${seg('timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}</div>
       <div class="seg"><span>Last ten rungs</span>${seg('last', LAST_TEN.map(v => ({ name: v + 's', v })), st.last || 60)}</div>
       <div class="seg"><span>Lives (until rung 10)</span>${seg('lives', [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), st.lives)}</div>
@@ -199,7 +205,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
         <div class="seg">${seg('quick', [{ name: 'Full show · 27 rungs', v: false }, { name: 'Quick show · 14 rungs', v: true }], st.quick)}</div>
         <div class="seg"><span>Computer players</span><button class="tvbtn" data-a="nobot" ${bots ? '' : 'disabled'}>−</button><b class="kcount">${bots}</b><button class="tvbtn" data-a="bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+</button></div>
         <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Raise the curtain</button>
-        <p class="ksum">${st.lives} ${st.lives === 1 ? 'life' : 'lives'} · ${timerText(st)}${bots ? ' · ' + SKILLS[st.skill].name.toLowerCase() + ' computers' : ''} · <a data-a="opts">change in Options</a></p>
+        <p class="ksum">${packName(st.pack)} questions · ${st.lives} ${st.lives === 1 ? 'life' : 'lives'} · ${timerText(st)}${bots ? ' · ' + SKILLS[st.skill].name.toLowerCase() + ' computers' : ''} · <a data-a="opts">change in Options</a></p>
       </div>` + corner + options + (groupOpen ? `<div id="resume"><h2>Hall of Fame group</h2><p>Scores are kept per group on this TV.</p><input id="grp" class="faminp" maxlength="24" value="${esc(board.group)}"><div class="row"><button class="tvbtn go" data-a="grpok">Save</button><button class="tvbtn" data-a="grpcancel">Cancel</button></div></div>` : '');
   }
   ui.addEventListener('click', e => {
@@ -214,6 +220,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'kickyes': kickAsk = ''; kickPlayer(b.dataset.r || ''); break;
       case 'quick': setSetting(s, 'quick', v === 'true'); break;
       case 'timing': setSetting(s, 'timing', +v!); break;
+      case 'pack': choosePack(v); break;
       case 'lives': setSetting(s, 'lives', +v!); break;
       case 'last': setSetting(s, 'last', +v!); break;
       case 'skill': setSetting(s, 'skill', +v!); break;
@@ -254,6 +261,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       switch (a) {
         case 'quick': setSetting(s, 'quick', !!v); break;
         case 'timing': setSetting(s, 'timing', +(v as number)); break;
+        case 'pack': choosePack(v); break;
         case 'lives': setSetting(s, 'lives', +(v as number)); break;
         case 'last': setSetting(s, 'last', +(v as number)); break;
         case 'skill': setSetting(s, 'skill', +(v as number)); break;
