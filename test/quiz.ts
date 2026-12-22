@@ -2,6 +2,7 @@
 // Run: npm run quiztest
 import { setDad, setPack, newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
 import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD, QUIZ_EXPERT, GUESS_EXPERT } from '../src/quiz/content';
+import * as GLOBAL from '../src/quiz/content-gl';
 import { PACKS, fits, isLocal, local, type Pack } from '../src/pack';
 import { jokesFor } from '../src/quiz/jokes';
 import { rootOf } from '../src/tvlock';
@@ -253,6 +254,22 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
     check((rematch(g).pack || 'uk') === p, 'the pack stays for the next race');
     setPack(g, p === 'us' ? 'uk' : 'us'); check((g.pack || 'uk') === p, 'the pack cannot change mid-game');
   }
+}
+// Global is truly global: about a fifth each for India and its neighbours, the rest of Asia, and South America
+{
+  const count: Record<string, number> = {}; let total = 0;
+  for (const text of Object.values(GLOBAL) as string[]) { let at = ''; for (const l of text.split('\n')) if (l[0] === '#') at = l.slice(2); else if (l.trim()) { count[at] = (count[at] || 0) + 1; total++; } }
+  console.log('global:', total, count);
+  check(total === 500, 'Global has 500 questions');
+  for (const r of ['south asia', 'asia', 'south america']) check(count[r] / total >= 0.19 && count[r] / total <= 0.23, `${r} has about a fifth of Global: ${count[r]}`);
+  check(Object.keys(count).length === 4, 'every Global question has a region');
+  let feast = 0, n = 0; const seen: Record<string, number> = {};
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = newGame(seed * 29); setRounds(g, 20); setPack(g, 'gl'); setLevel(g, 0); addBot(g); addBot(g); let now = 0, at = -1; start(g, now);
+    while (g.phase.k !== 'over') { now += 100; advance(g, now); if (g.cur && g.cur.n !== at) { at = g.cur.n; const it: any = g.cur.item; if (g.cur.kind === 'quiz' && !g.cur.style) { n++; seen[it.cat] = (seen[it.cat] || 0) + 1; if (/^(Christmas|Festivals|Faiths|Holidays)$/.test(it.cat)) feast++; } } }
+  }
+  console.log(`global quiz rounds: ${feast} of ${n} about Christmas, festivals or faiths (Christmas ${seen.Christmas})`);
+  check(feast / n > 0.45 && seen.Christmas > (feast - seen.Christmas), 'Global leans to Christmas, with other festivals mixed in');
 }
 console.log(fails ? `${fails} FAILED` : 'all quiz checks passed');
 process.exit(fails ? 1 : 0);

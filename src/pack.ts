@@ -4,6 +4,7 @@ export type Pack = 'uk' | 'us' | 'gl';
 export const PACKS: { v: Pack; name: string; icon: string }[] = [
   { v: 'uk', name: 'UK', icon: '🇬🇧' },
   { v: 'us', name: 'US', icon: '🇺🇸' },
+  { v: 'gl', name: 'Global', icon: '🌍' },
 ];
 export const DEFAULT_PACK: Pack = 'uk';
 export const packOf = (v: unknown): Pack => PACKS.find(p => p.v === v)?.v || DEFAULT_PACK;
@@ -29,7 +30,8 @@ const US_WORDS: [RegExp, string][] = [
   [/metre(s?)\b/g, 'meter$1'], [/\b([Tt])heatre/g, '$1heater'], [/\bAluminium/g, 'Aluminum'], [/\baluminium/g, 'aluminum'],
   [/\bgrey\b/g, 'gray'], [/\bCluedo\b/g, 'Clue'], [/\bSledging\b/g, 'Sledding'], [/\b([Jj])umper\b/g, 'sweater'],
   [/\bThe washing-up\b/g, 'The dishes'], [/\b([Nn])eighbour/g, '$1eighbor'], [/\bfootballer/g, 'soccer player'], [/\bfootball\b/g, 'soccer'],
-  [/\bon the pitch\b/g, 'on the field'], [/\bspelt\b/g, 'spelled'],
+  [/colours\b/g, 'colors'], [/\b([Cc])entre\b/g, '$1enter'], [/\btonnes\b/g, 'metric tons'], [/\bmaths\b/g, 'math'], [/\bsynchronised\b/g, 'synchronized'], [/\bfactorises\b/g, 'factorizes'],
+  [/\bFull stops\b/g, 'Periods'], [/\bon the pitch\b/g, 'on the field'], [/\bspelt\b/g, 'spelled'],
 ];
 /** plain text in the pack's spelling (questions shared between packs are written in British English) */
 export function words(text: string, p?: Pack): string {
