@@ -66,7 +66,7 @@ export type Phase =
   | { k: 'reveal'; until: number; n: number; q: number; answers: Record<string, { v: number; at: number }>; ok: boolean; right: string[]; earned: string[] }
   | { k: 'note'; until: number; icon: string; text: string; then: Then }
   | { k: 'over'; winner: string };
-export interface Settings { time: number; jokers: number; skill: number; dad?: boolean } // dad: Dad's head and commentary (on unless false)
+export interface Settings { time: number; jokers: number; skill: number; dad?: boolean } // dad: Dad's head and commentary (new games start with it off)
 export interface State {
   v: number; game: 'snakes'; phase: Phase; players: Record<string, Player>; settings: Settings;
   order: string[]; turn: { pid: string; again: number; six: boolean }; qn: number; used: number[];
@@ -77,7 +77,7 @@ export interface State {
 }
 
 export function newGame(seed = Date.now() % 2147483647): State {
-  return { v: 1, game: 'snakes', phase: { k: 'lobby' }, players: {}, settings: { time: 1, jokers: 1, skill: 1 },
+  return { v: 1, game: 'snakes', phase: { k: 'lobby' }, players: {}, settings: { time: 1, jokers: 1, skill: 1, dad: false },
     order: [], turn: { pid: '', again: 0, six: false }, qn: 0, used: [], dad: null, log: [], seed: seed || 1 };
 }
 function rnd(s: State) { s.seed = (s.seed * 16807) % 2147483647; return (s.seed - 1) / 2147483646; }

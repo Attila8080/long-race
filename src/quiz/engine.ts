@@ -96,12 +96,12 @@ export interface State {
   hardUsed?: { quiz: number[]; guess: number[]; tf: number[]; emoji: number[]; odd: number[]; qx?: number[]; gx?: number[] };
   level?: number;    // question level 0-2 (Easy, Normal, Hard)
   ramp?: boolean;    // harder as it goes (on unless switched off)
-  dad?: boolean;     // Dad's floating head and voice lines on the phones (on unless switched off)
+  dad?: boolean;     // Dad's floating head and voice lines on the phones (off unless the host switches it on)
 }
 
 export function newGame(seed = (Date.now() ^ (Math.random() * 1e9)) | 0): State {
   return { quiz: true, v: 1, rnd: (Math.abs(seed) % 2147483646) + 1, rounds: 15, schedule: [], round: 0, cur: null,
-    phase: { k: 'lobby' }, players: {}, joinCount: 0, used: { quiz: [], guess: [], order: [], crowd: [] }, famUsed: { quiz: [], guess: [], order: [], crowd: [] }, family: false, famTurn: 0, eraTurn: 0 };
+    phase: { k: 'lobby' }, players: {}, joinCount: 0, used: { quiz: [], guess: [], order: [], crowd: [] }, famUsed: { quiz: [], guess: [], order: [], crowd: [] }, family: false, famTurn: 0, eraTurn: 0, dad: false };
 }
 const bump = (s: State) => { s.v++; };
 function rand(s: State) { s.rnd = (s.rnd * 16807) % 2147483647; return (s.rnd - 1) / 2147483646; }
