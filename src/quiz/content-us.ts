@@ -213,7 +213,7 @@ t|History|Which president resigned in 1974 after Watergate?|Richard Nixon|Gerald
 t|History|In the Civil War, what did the breakaway Southern states call themselves?|The Confederacy|The Federation|The Union|The Commonwealth
 t|History|Who was the first American woman in space?|Sally Ride|Mae Jemison|Christa McAuliffe|Valentina Tereshkova
 a|History|Harriet Tubman helped people escape slavery on what secret network?|The Underground Railroad|The Oregon Trail|The Freedom Ferry|The Pony Express
-a|History|Which 1803 deal doubled the size of the United States?|The Louisiana Purchase|The Gadsden Purchase|The Treaty of Paris|The Florida Exchange
+a|History|Which 1803 deal roughly doubled the size of the United States?|The Louisiana Purchase|The Gadsden Purchase|The Treaty of Paris|The Florida Exchange
 n|History|Who became the first woman Vice President of the United States?|Kamala Harris|Hillary Clinton|Geraldine Ferraro|Nancy Pelosi
 a|History|How many years is one term for a US president?|Four|Five|Six|Two
 a|History|What are the first ten amendments to the Constitution called?|The Bill of Rights|The Federalist Papers|The Articles|The Preamble
