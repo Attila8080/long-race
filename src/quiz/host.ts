@@ -35,8 +35,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   const SAVE = headless ? SAVE_PHONE : SAVE_TV;
 
   let s: State = newGame();
-  // Dad's head and commentary: the host's last choice sticks, across all the games
-  if (!dadOn()) s.dad = false;
+  // Dad's head and commentary: off unless the host switches it on; the last choice sticks, across all the games
+  s.dad = dadOn();
   const RID = headless ? 'longrace.phonehost.rid' : 'longrace.host.rid';
   // arriving from another game: take over the same room, so everyone's phone comes straight in
   const hand = takeHandoff('');
