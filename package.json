@@ -27,7 +27,8 @@
     "snakese2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/snakes-e2e.mjs",
     "racetest": "esbuild test/race.ts --bundle --platform=node --outfile=test/.race.mjs --format=esm --log-level=warning && node test/.race.mjs",
     "racee2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/race-e2e.mjs",
-    "kicke2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/kick-e2e.mjs"
+    "kicke2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/kick-e2e.mjs",
+    "packe2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/pack-e2e.mjs"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",

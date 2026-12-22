@@ -3,8 +3,10 @@
 // Fair for ages 17 to 80: speed only scores if the host switches speed points on, each player picks their own answer time (pace),
 // questions take turns between "then", "now" and timeless, and whoever is last gets a tailwind.
 
-import { QUIZ, GUESS, ORDER, CROWD, RACERS, JOKES, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD, QUIZ_EXPERT, GUESS_EXPERT, Era, Quiz, Guess, Order, Crowd } from './content';
-import './content-more';
+import { QUIZ, GUESS, ORDER, CROWD, RACERS, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD, QUIZ_EXPERT, GUESS_EXPERT, Era, Quiz, Guess, Order, Crowd } from './content';
+import './bank';
+import { fits, isLocal, local, packOf, LOCAL_SHARE, DEFAULT_PACK, type Pack } from '../pack';
+import { jokesFor } from './jokes';
 /** a round's question: one of the four shapes, read according to the round's kind */
 export type Item = Quiz & Guess & Order & Crowd;
 
@@ -97,6 +99,7 @@ export interface State {
   level?: number;    // question level 0-2 (Easy, Normal, Hard)
   ramp?: boolean;    // harder as it goes (on unless switched off)
   dad?: boolean;     // Dad's floating head and voice lines on the phones (off unless the host switches it on)
+  pack?: Pack;       // regional question pack (UK if missing)
 }
 
 export function newGame(seed = (Date.now() ^ (Math.random() * 1e9)) | 0): State {
@@ -176,6 +179,8 @@ export function setLevel(s: State, n: number) { if (s.phase.k === 'lobby' && n >
 export function setRamp(s: State, on: boolean) { if (s.phase.k === 'lobby' && (s.ramp !== false) !== on) { s.ramp = on; bump(s); } }
 /** Dad's head and commentary on the phones; on by default */
 export function setDad(s: State, on: boolean) { if (s.phase.k === 'lobby' && (s.dad !== false) !== on) { s.dad = on; bump(s); } }
+/** the regional question pack: UK, US or Global */
+export function setPack(s: State, p: Pack) { if (s.phase.k === 'lobby' && (s.pack || DEFAULT_PACK) !== packOf(p)) { s.pack = packOf(p); bump(s); } }
 export function setSpeed(s: State, on: boolean) { if (s.phase.k === 'lobby' && !!s.speed !== on) { s.speed = on; bump(s); } }
 export function setRounds(s: State, n: number) { if (s.phase.k === 'lobby' && SCHEDULE[n]) { s.rounds = n; bump(s); } }
 export function canStart(s: State) {
@@ -186,7 +191,7 @@ export function canStart(s: State) {
 }
 /** back to the lobby with the same people, scores cleared */
 export function rematch(s: State): State {
-  const n = newGame(); n.rounds = SCHEDULE[s.rounds] ? s.rounds : 15; n.speed = s.speed; n.level = s.level; n.ramp = s.ramp; n.dad = s.dad; n.joinCount = s.joinCount; n.family = s.family;
+  const n = newGame(); n.rounds = SCHEDULE[s.rounds] ? s.rounds : 15; n.speed = s.speed; n.level = s.level; n.ramp = s.ramp; n.dad = s.dad; n.pack = s.pack; n.joinCount = s.joinCount; n.family = s.family;
   for (const p of racers(s)) if (p.online || p.bot) n.players[p.rid] = { ...p, score: 0, prev: 0, right: 0 };
   carrySeen(s, n);
   n.v = s.v + 1; return n;
@@ -225,9 +230,17 @@ export function levelFor(s: State): number {
 /** Anti-repeat: take a question this screen hasn't asked yet (the history is kept across races). Only when a pool
  * runs dry do the oldest-asked half come back, so recent questions stay away for as long as possible. */
 function fromPool(s: State, used: number[], pool: { era?: Era }[], useEra: boolean): number | null {
-  if (!pool.length) return null;
-  let free = pool.map((_, i) => i).filter(i => !used.includes(i));
-  if (!free.length) { used.splice(0, Math.ceil(used.length / 2)); free = pool.map((_, i) => i).filter(i => !used.includes(i)); }
+  const pack = packOf(s.pack), all = pool.map((_, i) => i).filter(i => fits(pool[i], pack));
+  if (!all.length) return null;
+  let free = all.filter(i => !used.includes(i));
+  if (!free.length) {
+    // forget the oldest half of this pack's questions; other packs' history stays
+    const mine = used.filter(i => all.includes(i)), old = new Set(mine.slice(0, Math.ceil(mine.length / 2)));
+    used.splice(0, used.length, ...used.filter(i => !old.has(i)));
+    free = all.filter(i => !used.includes(i));
+  }
+  // about half from the pack's own questions, half from the ones that work anywhere
+  const own = rand(s) < LOCAL_SHARE, half = free.filter(i => isLocal(pool[i], pack) === own); if (half.length) free = half;
   if (useEra) { const era = (['then', 'now', 'any'] as Era[])[s.eraTurn++ % 3], fit = free.filter(i => pool[i].era === era); if (fit.length) free = fit; }
   const i = free[ri(s, free.length)]; used.push(i); return i;
 }
@@ -244,18 +257,18 @@ function pick(s: State, kind: 'quiz' | 'guess' | 'order' | 'crowd'): { idx: numb
   // the question level for this point in the race
   if (kind === 'quiz' || kind === 'guess') {
     const lv = levelFor(s), u = extraUsed(s);
-    if (lv === 2) { const pool = kind === 'quiz' ? QUIZ_EXPERT : GUESS_EXPERT, i = fromPool(s, u[kind === 'quiz' ? 'qx' : 'gx'] ||= [], pool, true); if (i !== null) return { idx: i, item: pool[i] as Item, level: 2 }; }
-    if (lv >= 1) { const pool = kind === 'quiz' ? QUIZ_HARD : GUESS_HARD, i = fromPool(s, u[kind], pool, true); if (i !== null) return { idx: i, item: pool[i] as Item, level: 1 }; }
+    if (lv === 2) { const pool = kind === 'quiz' ? QUIZ_EXPERT : GUESS_EXPERT, i = fromPool(s, u[kind === 'quiz' ? 'qx' : 'gx'] ||= [], pool, true); if (i !== null) return { idx: i, item: local(pool[i], s.pack) as Item, level: 2 }; }
+    if (lv >= 1) { const pool = kind === 'quiz' ? QUIZ_HARD : GUESS_HARD, i = fromPool(s, u[kind], pool, true); if (i !== null) return { idx: i, item: local(pool[i], s.pack) as Item, level: 1 }; }
   }
   const pool: { era?: Era; q: string }[] = kind === 'quiz' ? QUIZ : kind === 'guess' ? GUESS : kind === 'order' ? ORDER : CROWD;
   const i = fromPool(s, s.used[kind], pool, kind === 'quiz' || kind === 'guess')!;
-  return { idx: i, item: pool[i] as Item, level: 0 };
+  return { idx: i, item: local(pool[i], s.pack) as Item, level: 0 };
 }
 
 /** a question from one of the extra round pools (True or False, Emoji, Odd One Out) */
 function pickFrom(s: State, key: 'tf' | 'emoji' | 'odd', pool: { era?: Era }[]): { idx: number; item: Item } | null {
   const i = fromPool(s, extraUsed(s)[key], pool, true);
-  return i === null ? null : { idx: i, item: pool[i] as Item };
+  return i === null ? null : { idx: i, item: local(pool[i], s.pack) as Item };
 }
 
 export function deadline(s: State, p: Racer, kind: Kind) { return Math.round(PACES[p.pace].s * KIND_TIME[kind] * 1000); }
@@ -276,7 +289,7 @@ function openRound(s: State, now: number) {
   // now and then a wrong answer becomes a joke answer
   if (kind === 'quiz' && !style && got.idx >= 0 && rand(s) < JOKE_CHANCE) {
     const q = r.item, wrong = [0, 1, 2, 3].filter(i => i !== q.ok), w = wrong[ri(s, wrong.length)];
-    const a = q.a.slice(); a[w] = JOKES[ri(s, JOKES.length)];
+    const a = q.a.slice(), jokes = jokesFor(s.pack); a[w] = jokes[ri(s, jokes.length)];
     r.item = { ...q, a }; r.joke = w;
   }
   for (const p of a) r.ends[p.rid] = now + T.title + deadline(s, p, kind);

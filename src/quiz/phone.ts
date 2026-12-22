@@ -15,6 +15,7 @@ import { artFile } from './art';
 import { xUnlock, xVolumes, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
 import { AudioSettings, saveAudio } from '../host/audio';
 import { kickHtml } from '../kick';
+import { PACKS, packOf, packName, words } from '../pack';
 import { Reaction, lineFor, revealMood, verdict, allVoiceIds } from './dad';
 
 const RID = 'longrace.rid', NAME = 'longrace.name';
@@ -305,11 +306,13 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   // every game choice behind one Options button: on the host phone, or on the first phone in when a TV hosts
   function optionsCard() {
     const st = s!, bots = racers(st).filter(x => x.bot), n = racers(st).length;
-    const sum = `${LENGTHS.find(l => l.n === st.rounds)?.name || ''} · ${st.rounds} rounds · ${LEVELS[st.level || 0]}${st.ramp === false ? '' : ', harder as it goes'} · speed ${st.speed ? 'on' : 'off'} · Dad ${st.dad !== false ? 'on' : 'off'} · ${bots.length} computer${bots.length === 1 ? '' : 's'}`;
+    const sum = `${LENGTHS.find(l => l.n === st.rounds)?.name || ''} · ${st.rounds} rounds · ${packName(st.pack)} pack · ${LEVELS[st.level || 0]}${st.ramp === false ? '' : ', harder as it goes'} · speed ${st.speed ? 'on' : 'off'} · Dad ${st.dad !== false ? 'on' : 'off'} · ${bots.length} computer${bots.length === 1 ? '' : 's'}`;
     const head = host ? '' : '<label class="fld">You were first in, so you pick the options</label>';
     if (!optsOpen) return `<div class="card">${head}<button class="big alt toggle" data-a="h-opts">⚙ Options<small>${esc(sum)}</small></button></div>`;
     return `<div class="card hostcard">${head}<label class="fld">How long?</label>
       <div class="seg">${LENGTHS.map(l => `<button class="${st.rounds === l.n ? 'on' : ''}" data-a="h-len" data-n="${l.n}">${l.name}<small>${l.n} rounds</small></button>`).join('')}</div>
+      <label class="fld">Question pack</label>
+      <div class="seg">${PACKS.map(x => `<button class="${packOf(st.pack) === x.v ? 'on' : ''}" data-a="h-pack" data-v="${x.v}">${x.name}</button>`).join('')}</div>
       <label class="fld">Questions</label>
       <div class="seg">${LEVELS.map((l, i) => `<button class="${(st.level || 0) === i ? 'on' : ''}" data-a="h-level" data-n="${i}">${l}</button>`).join('')}</div>
       <div class="seg"><span class="cnt ${st.ramp === false ? '' : 'on'}">${st.ramp === false ? 'Same all race' : 'Harder as it goes ✓'}</span><button data-a="h-ramp">${st.ramp === false ? 'Turn on' : 'Turn off'}</button></div>
@@ -344,7 +347,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       <div class="card"><label class="fld">How long do you want to answer each question?</label>
         <div class="paces">${PACES.map((x, i) => `<button class="pace ${p.pace === i ? 'on' : ''}" data-a="pace" data-n="${i}"><b>${x.name}</b><span>${x.s} seconds</span></button>`).join('')}</div>
         <p class="hint">${s!.speed ? 'Speed points are on: the fastest right answers get +2 and +1.' : 'No points for speed, so pick whatever feels comfy.'}</p></div>
-      <button class="big alt toggle" data-a="color"><span class="swatch" style="background:${RACERS[p.color].color}"></span>Change my colour</button>
+      <button class="big alt toggle" data-a="color"><span class="swatch" style="background:${RACERS[p.color].color}"></span>${words('Change my colour', st.pack)}</button>
       <div class="card"><label class="fld">In the race (${racers(st).length} of ${MAX_PLAYERS})</label><div class="who">${[p, ...others].map(x => `<span style="--c:${RACERS[x.color].color}">${esc(x.name)}</span>`).join('')}</div></div>
       <button class="big alt toggle" data-a="share">Share the room link</button>
       ${host ? '<button class="big alt toggle" data-a="h-menu">Main menu<small>Pick a different game</small></button>' : ''}
@@ -462,6 +465,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-nobot': ctl('nobot'); return;
       case 'h-speed': ctl('speed'); return;
       case 'h-dad': ctl('dad'); return;
+      case 'h-pack': host?.pack(packOf(b.dataset.v)); return;
       case 'h-menu': host?.act('menu'); return;
       case 'h-skill': ctl('skill', undefined, b.dataset.r || ''); return;
       case 'h-kick': kickAsk = b.dataset.r || ''; render(true); return;
