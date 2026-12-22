@@ -2,11 +2,12 @@
 // Networking, saving and the lobby buttons follow the board game's TV (src/host/main.ts).
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
-import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setDad, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
+import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setPack, setDad, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
 import { QuizRenderer } from './render';
 import { tvLocked, setTvLock, menuHref } from '../tvlock';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
 import { dadOn, saveDad } from '../dadpref';
+import { PACKS, packPref, savePack, packOf, packName, type Pack } from '../pack';
 import { Bouncer, kickHtml } from '../kick';
 import { unlock as boardUnlock, AudioSettings, saveAudio } from '../host/audio';
 import { xUnlock, xVolumes } from './xmas-audio';
@@ -21,6 +22,7 @@ export interface HostApi {
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
   act(a: 'len' | 'bot' | 'nobot' | 'start' | 'again' | 'speed' | 'dad' | 'menu' | 'level' | 'ramp' | 'end', n?: number): void;
   skill(rid: string): void;
+  pack(p: Pack): void; // the regional question pack
   kick(rid: string): void; // remove a player from the game
   switchTo(dir: string): void; // everyone moves to another game together
   onChange: () => void;
@@ -37,6 +39,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   let s: State = newGame();
   // Dad's head and commentary: the host's last choice sticks, across all the games
   if (!dadOn()) s.dad = false;
+  s.pack = packPref(); // and so does the question pack
   const RID = headless ? 'longrace.phonehost.rid' : 'longrace.host.rid';
   // arriving from another game: take over the same room, so everyone's phone comes straight in
   const hand = takeHandoff('');
@@ -144,7 +147,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const ph = s.phase.k;
     const inLobby = ph === 'lobby';
     const n = Object.keys(s.players).length, bots = racers(s).filter(p => p.bot).length;
-    const key = [switchOpen, endAsk, ph, s.rounds, s.speed, s.dad, s.level, s.ramp, optsOpen, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.musicOff, AudioSettings.voice, tvLocked(), resumeOpen].join('|');
+    const key = [switchOpen, endAsk, ph, s.rounds, s.speed, s.dad, s.pack, s.level, s.ramp, optsOpen, racers(s).map(p => p.bot ? p.skill : '').join(), n, bots, canStart(s), AudioSettings.muted, AudioSettings.musicOff, AudioSettings.voice, tvLocked(), resumeOpen].join('|');
     if (key === lobbyKey) return; lobbyKey = key;
     const corner = `<div class="corner">
       <button class="tvbtn ${AudioSettings.muted ? '' : 'on'}" data-a="sound">${AudioSettings.muted ? 'Sound off 🔇' : 'Sound on 🔊'}</button>
@@ -165,7 +168,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   }
   function optSummary() {
     const bots = racers(s).filter(p => p.bot);
-    return `${LENGTHS.find(l => l.n === s.rounds)?.name || ''} race · ${s.rounds} rounds · ${LEVELS[s.level || 0]} questions${s.ramp === false ? '' : ', harder as it goes'} · speed points ${s.speed ? 'on' : 'off'} · Dad ${s.dad !== false ? 'on' : 'off'} · ${bots.length ? bots.length + ' computer' + (bots.length > 1 ? 's' : '') : 'no computers'}`;
+    return `${LENGTHS.find(l => l.n === s.rounds)?.name || ''} race · ${s.rounds} rounds · ${packName(s.pack)} pack · ${LEVELS[s.level || 0]} questions${s.ramp === false ? '' : ', harder as it goes'} · speed points ${s.speed ? 'on' : 'off'} · Dad ${s.dad !== false ? 'on' : 'off'} · ${bots.length ? bots.length + ' computer' + (bots.length > 1 ? 's' : '') : 'no computers'}`;
   }
   // every game choice in one place
   let optsOpen = false, kickAsk = '';
@@ -175,6 +178,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const row = (label: string, body: string) => `<div class="optrow"><b>${label}</b><div>${body}</div></div>`;
     return `<div id="resume" class="optpanel"><h2>Options</h2>
       ${row('Race length', LENGTHS.map(l => `<button class="tvbtn ${s.rounds === l.n ? 'on' : ''}" data-a="len" data-n="${l.n}">${l.name} · ${l.n}</button>`).join(''))}
+      ${row('Question pack', PACKS.map(p => `<button class="tvbtn ${packOf(s.pack) === p.v ? 'on' : ''}" data-a="pack" data-v="${p.v}">${p.name}</button>`).join(''))}
       ${row('Questions', LEVELS.map((l, i) => `<button class="tvbtn ${(s.level || 0) === i ? 'on' : ''}" data-a="level" data-n="${i}">${l}</button>`).join('') + `<button class="tvbtn ${s.ramp === false ? '' : 'on'}" data-a="ramp">${s.ramp === false ? 'Same all race' : 'Harder as it goes ✓'}</button>`)}
       ${row('Speed points', `<button class="tvbtn ${s.speed ? 'on' : ''}" data-a="speed">${s.speed ? 'On ⚡ fastest right +2, next +1' : 'Off'}</button>`)}
       ${row('Dad (head and voice on the phones)', `<button class="tvbtn ${s.dad !== false ? 'on' : ''}" data-a="dad">${s.dad !== false ? 'On 👨 floating head and commentary' : 'Off'}</button>`)}
@@ -183,6 +187,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       ${bots.length ? row('Computers (click to change)', bots.map(p => `<button class="tvbtn" data-a="skill" data-r="${p.rid}">${p.name}: ${BOT_SKILL[p.skill || 0].name}</button>`).join('') + '<button class="tvbtn" data-a="nobot">− Remove one</button>') : ''}
       <div class="row"><button class="tvbtn go" data-a="optsdone">Done</button></div></div>`;
   }
+  function choosePack(v: unknown) { setPack(s, packOf(v)); savePack(packOf(s.pack)); }
   let resumeOpen = false, saved: ReturnType<typeof loadSaved> = null;
   function resumeHtml() {
     if (!resumeOpen || !saved) return '';
@@ -196,6 +201,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       case 'len': setRounds(s, +b.dataset.n!); break;
       case 'speed': setSpeed(s, !s.speed); break;
       case 'dad': setDad(s, s.dad === false); saveDad(s.dad !== false); break;
+      case 'pack': choosePack(b.dataset.v); break;
       case 'opts': optsOpen = true; break;
       case 'optsdone': optsOpen = false; kickAsk = ''; break;
       case 'kick': kickAsk = b.dataset.r || ''; break;
@@ -241,6 +247,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
     kick(rid) { kickPlayer(rid); },
     skill(rid) { const p = s.players[rid]; if (p) { setBotSkill(s, rid, ((p.skill || 0) + 1) % BOT_SKILL.length); after(); } },
+    pack(p: Pack) { choosePack(p); after(); },
     act(a, n) {
       switch (a) {
         case 'len': setRounds(s, n || 15); break;

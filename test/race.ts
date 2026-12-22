@@ -1,6 +1,7 @@
 // The Long Race (game four): rules, run in Node. npm run racetest
-import { citiesFor, newGame, addPlayer, addBot, removeBot, start, advance, act, pickTeam, setSetting, rematch, standings, remaining, playersOf, captain, pool, Q, T, MAX_PLAYERS, MAX_TEAM, MAX_GIFTS, board, State } from '../src/race/engine';
+import { citiesFor, newGame, addPlayer, addBot, removeBot, start, advance, act, pickTeam, setSetting, rematch, standings, remaining, playersOf, captain, pool, wording, Q, T, MAX_PLAYERS, MAX_TEAM, MAX_GIFTS, board, State } from '../src/race/engine';
 import { LENGTHS, themeFor, card, EVENTS, LINES, TEAMS } from '../src/race/content';
+import { PACKS, fits } from '../src/pack';
 
 let fails = 0;
 const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log('FAIL', m); } };
@@ -15,6 +16,13 @@ ok(themeFor('auto', new Date(2027, 6, 1)) === 'world', 'auto is World in July');
 for (const lv of [0, 1, 2]) for (const th of ['xmas', 'world'] as const) {
   const p = pool(lv, th); ok(p.length >= 40, `level ${lv} ${th} has ${p.length} questions`);
   if (th === 'world') ok(!p.some(i => /christmas|santa|reindeer/i.test(Q[i].q)), 'world pool has no Christmas questions');
+}
+for (const pk of PACKS) for (const lv of [0, 1, 2]) for (const th of ['xmas', 'world'] as const) {
+  const p = pool(lv, th, pk.v); ok(p.length >= 90 && p.every(i => fits(Q[i], pk.v)), `${pk.name} pack, level ${lv} ${th}: ${p.length} questions, all from the pack`);
+}
+{
+  const s = newGame(11); setSetting(s, 'pack', 'us'); ok(rematch(s).settings.pack === 'us', 'the pack stays for the next race');
+  const i = Q.findIndex(q => /colour are holly/.test(q.q)); ok(/color/.test(wording(s, i).q) && /colour/.test(Q[i].q), 'US spelling, and the bank is not changed');
 }
 for (const q of Q) ok(q.ok >= 0 && q.ok < q.a.length, 'answer in range: ' + q.q);
 

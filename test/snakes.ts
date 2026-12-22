@@ -1,5 +1,6 @@
 // Dad's Snakes and Ladders: rules, run in Node. npm run snakestest
 import { newGame, addPlayer, addBot, start, advance, roll, change, swap, answer, walk, list, LADDERS, SNAKES, QUESTION, JOKER_SQ, EVENT_SQ, SIZE, Q, MAX_HAND, MAX_PLAYERS, T, State, setSetting, rematch, squareKind } from '../src/snakes/engine';
+import { PACKS, fits, isLocal } from '../src/pack';
 
 let fails = 0;
 const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log('FAIL', m); } };
@@ -121,6 +122,16 @@ for (const on of [true, false]) {
   let seen = false, guard = 0;
   while (s.phase.k !== 'over' && guard++ < 200000) { now += 5; advance(s, now); if (s.dad) seen = true; }
   ok(seen === on, on ? 'Dad pops up when on' : 'Dad never pops up when switched off');
+}
+// regional packs: only questions from the chosen pack, about half of them its own
+for (const pk of PACKS) {
+  let asked = 0, own = 0;
+  for (let seed = 1; seed <= 15; seed++) {
+    const s = newGame(seed * 131); let now = 1e6, n = 0, guard = 0; addBot(s, now); addBot(s, now); setSetting(s, 'pack', pk.v); start(s, now);
+    while (s.phase.k !== 'over' && guard++ < 200000) { now += 20; advance(s, now); if (s.phase.k === 'quiz' && s.phase.n !== n) { n = s.phase.n; asked++; const q = Q[s.phase.q]; ok(fits(q, pk.v), pk.name + ' game asked: ' + q.q); if (isLocal(q, pk.v)) own++; } }
+    ok(rematch(s).settings.pack === pk.v, 'the pack stays for the next game');
+  }
+  ok(own > asked * 0.3 && own < asked * 0.7, `${pk.name}: ${own} of ${asked} questions were its own`);
 }
 console.log(fails ? fails + ' FAILED' : 'snakes: all good');
 process.exit(fails ? 1 : 0);

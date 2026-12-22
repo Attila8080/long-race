@@ -7,7 +7,9 @@
 // Rolling a 6 gives another go (up to three in a row). First to square 100 wins, and you need the exact number
 // (or a ladder) to get there. Throw too many and you choose: stay where you are, or count forward to 100 and back.
 
+import '../quiz/bank';
 import { QUIZ, QUIZ_HARD, type Quiz } from '../quiz/content';
+import { fits, isLocal, local, packOf, LOCAL_SHARE, type Pack } from '../pack';
 
 export const Q: Quiz[] = [...QUIZ, ...QUIZ_HARD];
 const HARD_FROM = QUIZ.length; // questions from here on are the hard ones, used high up the board
@@ -66,7 +68,7 @@ export type Phase =
   | { k: 'reveal'; until: number; n: number; q: number; answers: Record<string, { v: number; at: number }>; ok: boolean; right: string[]; earned: string[] }
   | { k: 'note'; until: number; icon: string; text: string; then: Then }
   | { k: 'over'; winner: string };
-export interface Settings { time: number; jokers: number; skill: number; dad?: boolean } // dad: Dad's head and commentary (on unless false)
+export interface Settings { time: number; jokers: number; skill: number; dad?: boolean; pack?: Pack } // dad: Dad's head and commentary (on unless false)
 export interface State {
   v: number; game: 'snakes'; phase: Phase; players: Record<string, Player>; settings: Settings;
   order: string[]; turn: { pid: string; again: number; six: boolean }; qn: number; used: number[];
@@ -112,7 +114,7 @@ export function nextColor(s: State, rid: string) {
   for (let i = 1; i <= COLORS.length; i++) { const c = (p.color + i) % COLORS.length; if (!used.has(c)) { p.color = c; break; } }
   s.v++;
 }
-export function setSetting(s: State, k: keyof Settings, v: number | boolean) {
+export function setSetting(s: State, k: keyof Settings, v: number | boolean | Pack) {
   if (s.phase.k !== 'lobby') return;
   (s.settings as any)[k] = v;
   if (k === 'dad' && v === false) s.dad = null;
@@ -295,10 +297,17 @@ function finish(s: State, p: Player, now: number) {
 
 // ---------- questions ----------
 export const timeFor = (s: State) => TIMES[s.settings.time].s * 1000;
+/** a question as this game's pack words it */
+export const wording = (s: State, q: number): Quiz => local(Q[q], s.settings.pack);
 function pickQ(s: State, hard: boolean): number {
-  const lo = hard ? HARD_FROM : 0, hi = hard ? Q.length : HARD_FROM;
-  for (let i = 0; i < 60; i++) { const q = lo + Math.floor(rnd(s) * (hi - lo)); if (!s.used.includes(q)) { s.used.push(q); if (s.used.length > 200) s.used.shift(); return q; } }
-  return lo + Math.floor(rnd(s) * (hi - lo));
+  const pack = packOf(s.settings.pack), lo = hard ? HARD_FROM : 0, hi = hard ? Q.length : HARD_FROM, all: number[] = [];
+  for (let i = lo; i < hi; i++) if (fits(Q[i], pack)) all.push(i);
+  let free = all.filter(i => !s.used.includes(i)); if (!free.length) free = all;
+  // about half from the pack's own questions, half from the ones that work anywhere
+  const own = rnd(s) < LOCAL_SHARE, half = free.filter(i => isLocal(Q[i], pack) === own); if (half.length) free = half;
+  const q = free[Math.floor(rnd(s) * free.length)];
+  s.used.push(q); if (s.used.length > 200) s.used.shift();
+  return q;
 }
 function ask(s: State, now: number) {
   const p = current(s)!, q = pickQ(s, p.pos >= 60 && rnd(s) < 0.6), until = now + timeFor(s);

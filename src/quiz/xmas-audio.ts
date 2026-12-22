@@ -5,6 +5,7 @@
 // Phones play their own quiet jingle (J1-J4 files, else a different carol per phone) and Dad's voice clips (H*).
 // Volume, mute and read-aloud settings are shared with the board game (AudioSettings).
 
+import { packPref } from '../pack';
 import { AudioSettings } from '../host/audio';
 
 declare const __AUDIO__: string[];
@@ -269,7 +270,7 @@ function pickVoices() {
     voices = all.sort((a, b) => score(b) - score(a));
   } catch { voices = []; }
 }
-const score = (v: SpeechSynthesisVoice) => (/natural|enhanced|premium|neural/i.test(v.name) ? 4 : 0) + (/en-GB/i.test(v.lang) ? 2 : 0) + (/Daniel|Serena|Kate|Google UK|Samantha/i.test(v.name) ? 1 : 0);
+const score = (v: SpeechSynthesisVoice) => (/natural|enhanced|premium|neural/i.test(v.name) ? 4 : 0) + ((packPref() === 'us' ? /en-US/i : /en-GB/i).test(v.lang) ? 2 : 0) + (/Daniel|Serena|Kate|Google UK|Samantha/i.test(v.name) ? 1 : 0);
 try { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; } catch { /* no speech */ }
 export function xSay(text: string) {
   if (!AudioSettings.voice || AudioSettings.muted) return;

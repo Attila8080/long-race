@@ -1,7 +1,9 @@
 // Quiz Race rules: whole games with computer players and pretend people on a fake clock.
 // Run: npm run quiztest
-import { setDad, newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
-import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD } from '../src/quiz/content';
+import { setDad, setPack, newGame, addBot, addPlayer, start, advance, answer, setPace, setRounds, setSpeed, setBotSkill, setLevel, setRamp, LEVELS, racers, courseLength, State, standings, places, PACES, KIND_TIME, DEFAULT_PACE, validAnswer, setOnline, MAX_PLAYERS, rematch } from '../src/quiz/engine';
+import { QUIZ, GUESS, ORDER, CROWD, TF, EMOJI, ODD, QUIZ_HARD, GUESS_HARD, QUIZ_EXPERT, GUESS_EXPERT } from '../src/quiz/content';
+import { PACKS, fits, isLocal, local, type Pack } from '../src/pack';
+import { jokesFor } from '../src/quiz/jokes';
 import { rootOf } from '../src/tvlock';
 
 let fails = 0;
@@ -12,10 +14,10 @@ for (const q of QUIZ) { check(q.a.length === 4 && q.ok >= 0 && q.ok < 4 && new S
 for (const o of ORDER) check(o.items.length === 4 && new Set(o.items).size === 4, 'order ' + o.q);
 for (const c of CROWD) check(c.a.length === 4, 'crowd ' + c.q);
 for (const g of GUESS) check(Number.isInteger(g.ans) && g.ans >= 0, 'guess ' + g.q);
-for (const q of [...EMOJI, ...ODD, ...QUIZ_HARD]) { check(q.a.length === 4 && q.ok >= 0 && q.ok < 4 && new Set(q.a).size === 4, 'quiz ' + q.q); }
+for (const q of [...EMOJI, ...ODD, ...QUIZ_HARD, ...QUIZ_EXPERT]) { check(q.a.length === 4 && q.ok >= 0 && q.ok < 4 && new Set(q.a).size === 4, 'quiz ' + q.q); }
 for (const q of TF) check(q.a.length === 2 && (q.ok === 0 || q.ok === 1), 'true/false ' + q.q);
-for (const g of GUESS_HARD) check(Number.isInteger(g.ans) && g.ans >= 0, 'guess ' + g.q);
-const allQ = [...QUIZ, ...QUIZ_HARD, ...TF, ...EMOJI, ...ODD].map(q => q.q);
+for (const g of [...GUESS_HARD, ...GUESS_EXPERT]) check(Number.isInteger(g.ans) && g.ans >= 0, 'guess ' + g.q);
+const allQ = [...QUIZ, ...QUIZ_HARD, ...QUIZ_EXPERT, ...TF, ...EMOJI, ...ODD].map(q => q.q);
 check(new Set(allQ).size === allQ.length, 'no repeated quiz questions');
 // the site lives at /long-race/: finding the top folder must not eat the 'race' in 'long-race'
 for (const [p, want] of [['/long-race/', '/long-race/'], ['/long-race/index.html', '/long-race/'], ['/long-race/race/', '/long-race/'], ['/long-race/snakes/', '/long-race/'], ['/long-race/1000/index.html', '/long-race/'], ['/', '/'], ['/race/', '/']])
@@ -216,6 +218,40 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
   setDad(g, false); check(g.dad === false, 'the host can switch Dad off');
   check(rematch(g).dad === false, 'Dad stays off for the next race');
   setDad(g, true); check(g.dad === true, 'and back on');
+}
+
+// regional packs: enough questions in each, only that pack's questions are asked, and the wording fits
+{
+  const POOLS: Record<string, any[]> = { QUIZ, QUIZ_HARD, QUIZ_EXPERT, GUESS, GUESS_HARD, GUESS_EXPERT, TF, EMOJI, ODD, ORDER, CROWD };
+  const own: Record<string, number> = {};
+  for (const { v: p } of PACKS) {
+    let line = '';
+    for (const [name, pool] of Object.entries(POOLS)) {
+      const n = pool.filter(q => fits(q, p)).length, mine = pool.filter(q => isLocal(q, p)).length;
+      own[p] = (own[p] || 0) + mine; line += ` ${name} ${n} (${mine})`;
+      check(n >= (/GUESS_/.test(name) ? 15 : 24), `${p} has enough in ${name}: ${n}`);
+      for (const q of pool) if (fits(q, p)) {
+        const x = local(q, p);
+        check(x.a === undefined || x.a.length === q.a.length && new Set(x.a).size === x.a.length && x.ok === q.ok, `${p} wording keeps the answers: ${q.q}`);
+        check(!/undefined|\|/.test(JSON.stringify(x)), 'clean text: ' + q.q);
+        if (p === 'us') check(!/colour|favourite|metres?\b|theatre|aluminium|°C|£/i.test(JSON.stringify(x)), 'US wording: ' + JSON.stringify(x));
+      }
+    }
+    console.log('pack', p, own[p], 'of its own:' + line);
+  }
+  const all = Object.values(POOLS).flat(), text = (q: any) => q.q + (q.items || q.a || '');
+  check(all.length === new Set(all.map(text)).size, 'no question written twice');
+  for (const { v: p } of PACKS) for (let seed = 1; seed <= 12; seed++) {
+    const g = newGame(seed * 17); setRounds(g, 20); setPack(g, p); setLevel(g, seed % 3); addBot(g); addBot(g);
+    const ok = new Set(all.filter(q => fits(q, p)).map(q => text({ ...local(q, p), a: undefined })));
+    let now = 0, n = -1; start(g, now);
+    while (g.phase.k !== 'over') { now += 100; advance(g, now); if (g.cur && g.cur.n !== n) { n = g.cur.n; const it: any = g.cur.item; if (it) {
+      check(ok.has(text({ ...it, a: undefined })), `${p} game asked a question from another pack: ${it.q}`);
+      if (g.cur.joke !== undefined) check(jokesFor(p).includes(it.a[g.cur.joke]), 'joke answer from the right list');
+    } } }
+    check((rematch(g).pack || 'uk') === p, 'the pack stays for the next race');
+    setPack(g, p === 'us' ? 'uk' : 'us'); check((g.pack || 'uk') === p, 'the pack cannot change mid-game');
+  }
 }
 console.log(fails ? `${fails} FAILED` : 'all quiz checks passed');
 process.exit(fails ? 1 : 0);

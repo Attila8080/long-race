@@ -5,7 +5,7 @@
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone, HostApi } from './host';
 import { esc } from './host';
-import { State, Player, list, current, Q, JOKERS, COLORS, COLOR_NAMES, MAX_PLAYERS, TIMES, SKILLS, walk, LADDERS, SNAKES, squareKind, standings, MAX_HAND, SIZE, type Joker, type Change } from './engine';
+import { State, Player, list, current, wording, JOKERS, COLORS, COLOR_NAMES, MAX_PLAYERS, TIMES, SKILLS, walk, LADDERS, SNAKES, squareKind, standings, MAX_HAND, SIZE, type Joker, type Change } from './engine';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { unlock, sfx, voice, preload, hasAudio } from './audio';
@@ -13,6 +13,7 @@ import { drawBoard, drawTokens } from './board';
 import { lineFor, allVoiceIds, faceAt, faceLength, drawFace, faceImg, talkFor, FACE_W, FACE_H } from './dad';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import { kickHtml } from '../kick';
+import { PACKS, packOf, words } from '../pack';
 const DIR = 'snakes/'; // this game's folder
 
 const RID = 'snakes.rid', NAME = 'snakes.name';
@@ -203,7 +204,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         key: 'lobby' + p.color + list(s).length + p.name + (host ? hostKey() : ''),
         body: bar(p) + (host ? hostPanel() + '<button class="big" data-a="start">Start the game<small>Everyone in? Off we go!</small></button>' : '') + `
           <div class="card center"><div class="bigtok" style="--c:${COLORS[p.color]}">${esc(p.name.slice(0, 1).toUpperCase())}</div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} counter</p>
-          <button class="big alt toggle" data-a="color">Change colour</button></div>
+          <button class="big alt toggle" data-a="color">${words('Change colour', s!.settings.pack)}</button></div>
           <div class="card rules"><b>How it works</b>
           <p>Take turns to throw the die on your phone. Ladders take you up, snakes bring you down. A 6 gives you another go. First to square 100 wins, but you need the exact number (or a ladder) to get there. Throw too many and you choose: stay where you are, or count forward to 100 and back.</p>
           <p><b>?</b> squares ask everyone a question: whoever landed there goes forward 3 if right, back 3 if wrong. Everyone else who gets it right earns a 🧠 brain. 3 brains buy a joker.</p>
@@ -245,14 +246,14 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'move': return { key: 'move' + ph.started, body: bar(p) + `<p class="whose" style="--c:${COLORS[cur?.color || 0]}">${mine ? 'You' : esc(cur?.name || '')}: ${ph.from || 'start'} → ${ph.path[ph.path.length - 1] || ph.from}${ph.slide ? (ph.slide.kind === 'ladder' ? ` 🪜 up to ${ph.slide.to}` : ` 🐍 down to ${ph.slide.to}`) : ph.shielded ? ' 🛡️ shield!' : ''}</p><!--DAD-->${board}` };
       case 'note': return { key: 'note' + ph.until, body: bar(p) + `<div class="note"><i>${ph.icon}</i><p>${esc(ph.text)}</p></div><!--DAD-->${board}${hand(p, false)}` };
       case 'quiz': {
-        const q = Q[ph.q], done = !!ph.answers[rid] || answered === ph.n;
+        const q = wording(s!, ph.q), done = !!ph.answers[rid] || answered === ph.n;
         const stake = mine ? 'Right: forward 3. Wrong: back 3.' : `For ${esc(cur?.name || '')}'s square. You can win a 🧠 brain.`;
         if (done) return { key: 'q-done' + ph.n, body: bar(p) + `<div class="locked">✓ Locked in</div><p class="sub lg">${stake}</p><p class="sub"><span data-until="${ph.until}" data-fmt="{s}s left"></span></p>${board}` };
         return { key: 'q' + ph.n, body: bar(p) + `<p class="sub">${stake} · <span data-until="${ph.until}" data-fmt="{s}s"></span></p><div class="q">${esc(q.q)}</div>
           <div class="opts">${q.a.map((a, i) => `<button class="opt" data-a="ans" data-n="${i}"><i>${'ABCD'[i]}</i>${esc(a)}</button>`).join('')}</div>` };
       }
       case 'reveal': {
-        const q = Q[ph.q], right = ph.right.includes(rid), had = !!ph.answers[rid];
+        const q = wording(s!, ph.q), right = ph.right.includes(rid), had = !!ph.answers[rid];
         const head = right ? (mine ? '✅ Right! Forward 3' : ph.earned.includes(rid) ? '✅ Right! New joker!' : '✅ Right! +1 🧠') : !had ? '⏰ No answer' : '❌ Not this time';
         return { key: 'rev' + ph.n, body: bar(p) + `<div class="prompt huge">${head}</div><p class="sub lg">The answer: <b>${esc(q.a[q.ok])}</b></p>${!mine ? `<p class="sub">${esc(cur?.name || '')} ${ph.ok ? 'goes forward 3' : 'goes back 3'}</p>` : ''}<!--DAD-->${board}` };
       }
@@ -282,11 +283,12 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     const rq = new URLSearchParams(location.search).get('relay'); if (rq) u.searchParams.set('relay', rq);
     let qr = '';
     try { const q = qrcode(0, 'M'); q.addData(u.toString()); q.make(); qr = q.createDataURL(6, 2); } catch { /* */ }
-    const seg = (a: string, opts: { name: string; small?: string; v: number | boolean }[], cur: number | boolean) =>
+    const seg = (a: string, opts: { name: string; small?: string; v: number | boolean | string }[], cur: number | boolean | string) =>
       `<div class="seg">${opts.map(o => `<button class="${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}${o.small ? `<small>${o.small}</small>` : ''}</button>`).join('')}</div>`;
     return `<div class="card hostcard"><label class="fld">You're hosting. Others scan this or type the code.</label>
       <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
       <label class="fld">Time for questions</label>${seg('h-time', TIMES.map((t, i) => ({ name: t.name, small: t.s + ' seconds', v: i })), st.time)}
+      <label class="fld">Question pack</label>${seg('h-pack', PACKS.map(p => ({ name: p.name, v: p.v })), packOf(st.pack))}
       <label class="fld">Jokers to start with</label>${seg('h-jokers', [0, 1, 2].map(v => ({ name: String(v), v })), st.jokers)}
       <label class="fld">Dad's head and commentary</label>${seg('h-dad', [{ name: 'On', v: true }, { name: 'Off', v: false }], st.dad !== false)}
       <label class="fld">Computer players</label>
@@ -308,6 +310,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
       case 'h-time': host?.act('time', +b.dataset.v!); return;
       case 'h-jokers': host?.act('jokers', +b.dataset.v!); return;
+      case 'h-pack': host?.act('pack', b.dataset.v); return;
       case 'h-dad': host?.act('dad', b.dataset.v === 'true'); return;
       case 'h-bot': host?.act('bot'); return;
       case 'h-nobot': host?.act('nobot'); return;

@@ -13,17 +13,18 @@
 
 import { board, dist, tourLength, CITY_INFO } from './map';
 import { TEAMS, GIFTS, EVENTS, LINES, MERIDIAN, LENGTHS, TIMES, SKILLS, themeFor, card as eventCard, type Moment, type MeridianMoment, type GiftId, type Theme, type ThemeChoice } from './content';
-import '../quiz/content-more';
+import '../quiz/bank';
+import { fits, isLocal, local, packOf, LOCAL_SHARE, type Pack } from '../pack';
 import { QUIZ, QUIZ_HARD, QUIZ_EXPERT, type Quiz } from '../quiz/content';
 
 // ---------- questions: Easy, Normal and Hard pools from the Xmas Quiz, four answers each ----------
 export const Q: Quiz[] = [...QUIZ, ...QUIZ_HARD, ...QUIZ_EXPERT];
 const XMAS = /christmas|xmas|santa|reindeer|rudolph|sleigh|elf|elves|nativity|advent|mince pie|cracker|carol|scrooge|tinsel|mistletoe|stocking|snowman|frosty|grinch|nutcracker|boxing day|turkey|yule|noel|bethlehem|wise men|holly|ivy/i;
 const tier = (i: number) => (i < QUIZ.length ? 0 : i < QUIZ.length + QUIZ_HARD.length ? 1 : 2);
-export function pool(level: number, theme: Theme): number[] {
+export function pool(level: number, theme: Theme, pack?: Pack): number[] {
   const out: number[] = [];
   Q.forEach((q, i) => {
-    if (tier(i) !== level || q.a.length < 2 || q.a.length > 4) return;
+    if (tier(i) !== level || !fits(q, packOf(pack)) || q.a.length < 2 || q.a.length > 4) return;
     if (theme === 'world' && (q.cat === 'Christmas' || XMAS.test(q.q + ' ' + q.a.join(' ')))) return;
     out.push(i);
   });
@@ -76,7 +77,7 @@ export type Phase =
   | { k: 'miniResult'; game: MiniGame; scores: number[]; first: number[]; second: number[]; until: number }
   | { k: 'over'; winner: number; byTime: boolean };
 
-export interface Settings { length: number; time: number; level: number; theme: ThemeChoice; minis: boolean; skill: number; dad?: boolean } // dad: Dad's head and commentary (on unless false)
+export interface Settings { length: number; time: number; level: number; theme: ThemeChoice; minis: boolean; skill: number; dad?: boolean; pack?: Pack } // dad: Dad's head and commentary (on unless false)
 export interface State {
   v: number; game: 'race'; theme: Theme;
   phase: Phase; settings: Settings;
@@ -521,9 +522,14 @@ function back(t: Team, n: number) {
 
 // ---------- question spaces: the whole team answers ----------
 export const timeFor = (s: State) => TIMES[s.settings.time].s * 1000;
+/** a question as this game's pack words it */
+export const wording = (s: State, q: number): Quiz => local(Q[q], s.settings.pack);
 function pickQ(s: State): number {
-  const p = pool(s.settings.level, s.theme), fresh = p.filter(i => !s.used.includes(i));
-  const q = fresh.length ? pick(s, fresh) : pick(s, p);
+  const pack = packOf(s.settings.pack), p = pool(s.settings.level, s.theme, pack);
+  let fresh = p.filter(i => !s.used.includes(i)); if (!fresh.length) fresh = p;
+  // about half from the pack's own questions, half from the ones that work anywhere
+  const own = rand(s) < LOCAL_SHARE, half = fresh.filter(i => isLocal(Q[i], pack) === own); if (half.length) fresh = half;
+  const q = pick(s, fresh);
   s.used.push(q); if (s.used.length > 300) s.used.shift();
   return q;
 }

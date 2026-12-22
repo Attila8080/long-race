@@ -3,7 +3,7 @@
 // Drawn on a 1920x1080 stage scaled to fit any screen.
 
 import qrcode from 'qrcode-generator';
-import { State, list, current, Q, JOKERS, COLORS, walk, LADDERS, SNAKES, standings, T, TIMES, SIZE, type Joker } from './engine';
+import { State, list, current, wording, JOKERS, COLORS, walk, LADDERS, SNAKES, standings, T, TIMES, SIZE, type Joker } from './engine';
 import { drawBoard, drawTokens, drawDie, cellXY, rr } from './board';
 import { art, drawCover } from './art';
 import { sfx, playMusic, JINGLES, hasAudio } from './audio';
@@ -210,7 +210,7 @@ export class Renderer {
 
   quiz(s: State, now: number) {
     const g = this.g, ph = s.phase; if (ph.k !== 'quiz' && ph.k !== 'reveal') return;
-    const q = Q[ph.q], p = current(s)!, rev = ph.k === 'reveal';
+    const q = wording(s, ph.q), p = current(s)!, rev = ph.k === 'reveal';
     const x = BX + 40, y = BY + 120, w = BS - 80, h = 700;
     g.fillStyle = 'rgba(14,26,51,.95)'; rr(g, x, y, w, h, 30); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 4; g.stroke();
     g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `700 28px ${DISP}`;

@@ -8,6 +8,7 @@ import { unlock, AudioSettings, saveAudio } from './tv-audio';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
 import { Bouncer, kickHtml } from '../kick';
 import { dadOn, saveDad } from '../dadpref';
+import { PACKS, packPref, savePack, packOf, packName } from '../pack';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -40,6 +41,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
 
   let s: State = newGame();
   if (!dadOn()) s.settings.dad = false; // the host's last Dad on/off choice sticks, across all the games
+  s.settings.pack = packPref(); // and so does the question pack
   const RID = headless ? 'race.phonehost.rid' : 'race.host.rid';
   // arriving from another game: take over the same room, so everyone's phone comes straight in
   const hand = takeHandoff('race/');
@@ -166,7 +168,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     ui.innerHTML = `<div class="lobbyctl race">
         <div class="seg"><span>Length</span>${seg('length', LENGTHS.map((l, i) => ({ name: `${l.name} ~${l.mins} min`, v: i })), st.length)}</div>
         <div class="seg"><span>Questions</span>${seg('level', LEVELS.map((l, i) => ({ name: l, v: i })), st.level)}${seg('time', TIMES.map((t, i) => ({ name: `${t.s}s`, v: i })), st.time)}</div>
-        <div class="seg"><span>Theme</span>${seg('theme', THEME_CHOICES.map(t => ({ name: t.name, v: t.v })), st.theme)}<span class="sm">Challenges</span>${seg('minis', [{ name: 'On', v: true }, { name: 'Off', v: false }], st.minis)}</div>
+        <div class="seg"><span>Question pack</span>${seg('pack', PACKS.map(p => ({ name: p.name, v: p.v })), packOf(st.pack))}<span class="sm">Challenges</span>${seg('minis', [{ name: 'On', v: true }, { name: 'Off', v: false }], st.minis)}</div>
+        <div class="seg"><span>Theme</span>${seg('theme', THEME_CHOICES.map(t => ({ name: t.name, v: t.v })), st.theme)}</div>
         <div class="seg"><span>Computer teams</span>${bots.length < 8 ? '<button class="tvbtn" data-a="bot">+ Add</button>' : ''}${bots.length ? '<button class="tvbtn" data-a="nobot">− Remove</button>' : ''}${bots.map(b => `<button class="tvbtn" data-a="botskill" data-v="${b.id}">${b.name}: ${SKILLS[b.skill].name}</button>`).join('')}</div>
         ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
         <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Start the race</button>
@@ -184,6 +187,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'theme': setSetting(s, 'theme', v as ThemeChoice); break;
       case 'minis': setSetting(s, 'minis', v === 'true'); break;
       case 'dad': setSetting(s, 'dad', v === 'true'); saveDad(v === 'true'); break;
+      case 'pack': choosePack(v); break;
       case 'botskill': cycleSkill(s, +v); break;
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
@@ -212,13 +216,14 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
   if (!headless) addEventListener('keydown', e => { if (e.key === 'Enter' && s.phase.k === 'lobby') begin(); });
 
+  function choosePack(v: unknown) { setSetting(s, 'pack', packOf(v)); savePack(packOf(s.settings.pack)); }
   // ---------- the phone host's controls ----------
   let resumed = false;
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
     act(a, k, v) {
       switch (a) {
-        case 'set': if (typeof k === 'string') { setSetting(s, k, v as never); if (k === 'dad') saveDad(v !== false); } break;
+        case 'set': if (typeof k === 'string') { setSetting(s, k, v as never); if (k === 'dad') saveDad(v !== false); if (k === 'pack') choosePack(v); } break;
         case 'botskill': cycleSkill(s, +(k as number)); break;
         case 'bot': addBot(s); break;
         case 'nobot': removeBot(s); break;

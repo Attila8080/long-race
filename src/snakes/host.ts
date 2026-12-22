@@ -7,6 +7,7 @@ import { unlock, sound, saveSound, sfx } from './audio';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
 import { Bouncer, kickHtml } from '../kick';
 import { dadOn, saveDad } from '../dadpref';
+import { PACKS, packPref, savePack, packOf, packName } from '../pack';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -22,7 +23,7 @@ export type ToPhone = { t: 'state'; s: State; now: number } | { t: 'full' };
 export interface HostApi {
   switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
-  act(a: 'time' | 'jokers' | 'dad' | 'skill' | 'botskill' | 'bot' | 'nobot' | 'start' | 'again' | 'end', v?: number | boolean | string): void;
+  act(a: 'time' | 'jokers' | 'dad' | 'pack' | 'skill' | 'botskill' | 'bot' | 'nobot' | 'start' | 'again' | 'end', v?: number | boolean | string): void;
   kick(rid: string): void; // remove a player from the game
   onChange: () => void;
 }
@@ -43,6 +44,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
 
   let s: State = newGame();
   if (!dadOn()) s.settings.dad = false; // the host's last Dad on/off choice sticks, across all the games
+  s.settings.pack = packPref(); // and so does the question pack
   const RID = headless ? 'snakes.phonehost.rid' : 'snakes.host.rid';
   // arriving from another game: take over the same room, so everyone's phone comes straight in
   const hand = takeHandoff('snakes/');
@@ -159,10 +161,10 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (endOpen) { ui.innerHTML = `<div id="resume"><h2>End this game?</h2><p>Everyone goes back to the lobby, and this game can't be picked up again.</p><div class="row"><button class="tvbtn" data-a="endno">Keep playing</button><button class="tvbtn go" data-a="endyes">Yes, end it</button></div></div>` + corner; return; }
     if (ph !== 'lobby') { ui.innerHTML = corner; return; }
     const why = canStart(s);
-    const seg = (a: string, opts: { name: string; v: number | boolean }[], cur: number | boolean) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
+    const seg = (a: string, opts: { name: string; v: number | boolean | string }[], cur: number | boolean | string) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
     ui.innerHTML = `<div class="lobbyctl snakes">
         <div class="seg"><span>Question time</span>${seg('time', TIMES.map((t, i) => ({ name: `${t.name} ${t.s}s`, v: i })), st.time)}</div>
-        <div class="seg"><span>Jokers to start</span>${seg('jokers', [0, 1, 2].map(v => ({ name: String(v), v })), st.jokers)}</div>
+        <div class="seg"><span>Jokers to start</span>${seg('jokers', [0, 1, 2].map(v => ({ name: String(v), v })), st.jokers)}<span>Question pack</span>${seg('pack', PACKS.map(p => ({ name: p.name, v: p.v })), packOf(st.pack))}</div>
         <div class="seg"><span>Computer players</span>${n < MAX_PLAYERS ? '<button class="tvbtn" data-a="bot">+ Add</button>' : ''}${bots.length ? '<button class="tvbtn" data-a="nobot">− Remove</button>' : ''}${bots.map(b => `<button class="tvbtn" data-a="botskill" data-v="${b.rid}">${b.name}: ${SKILLS[b.skill].name}</button>`).join('')}</div>
         ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
         <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Start the game</button>
@@ -176,6 +178,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'time': setSetting(s, 'time', +v!); break;
       case 'jokers': setSetting(s, 'jokers', +v!); break;
       case 'dad': setSetting(s, 'dad', v === 'true'); saveDad(v === 'true'); break;
+      case 'pack': choosePack(v); break;
       case 'botskill': cycleSkill(s, v!); break;
       case 'bot': addBot(s); break;
       case 'nobot': removeBot(s); break;
@@ -203,6 +206,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
   if (!headless) addEventListener('keydown', e => { if (e.key === 'Enter' && s.phase.k === 'lobby') begin(); });
 
+  function choosePack(v: unknown) { setSetting(s, 'pack', packOf(v)); savePack(packOf(s.settings.pack)); }
   // ---------- the phone host's controls ----------
   let resumed = false;
   const api: HostApi = {
@@ -212,6 +216,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
         case 'time': setSetting(s, 'time', +(v as number)); break;
         case 'jokers': setSetting(s, 'jokers', +(v as number)); break;
         case 'dad': setSetting(s, 'dad', !!v); saveDad(!!v); break;
+        case 'pack': choosePack(v); break;
         case 'skill': setSetting(s, 'skill', +(v as number)); break;
         case 'botskill': cycleSkill(s, String(v)); break;
         case 'bot': addBot(s); break;

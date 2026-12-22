@@ -3,7 +3,7 @@
 // stage scaled to fit the screen. Adapted from the Dec 16 board game's TV (src/host/render.ts), which is left alone.
 
 import qrcode from 'qrcode-generator';
-import { State, board, T, stormOdds, standings, playersOf, cityName, canStart, Phase, Q, remaining, captain, isActive, botName, miniScores, cur } from './engine';
+import { State, board, T, stormOdds, standings, playersOf, cityName, canStart, Phase, wording, remaining, captain, isActive, botName, miniScores, cur } from './engine';
 import { W, H, wraps } from './map';
 import { TEAMS, GIFTS, WORDS, LENGTHS, SKILLS, card as eventCard, type Theme } from './content';
 import { setMusic, sfx, speak, AudioSettings, type MusicMode } from './tv-audio';
@@ -442,7 +442,7 @@ export class Renderer {
         break;
       }
       case 'question': {
-        const q = Q[ph.q], t = s.teams[ph.team], reveal = ph.step === 'reveal';
+        const q = wording(s, ph.q), t = s.teams[ph.team], reveal = ph.step === 'reveal';
         panel(g, 330, 270, 1260, 560, t.color);
         center(g, `${t.name}: answer right for 2 more spaces`, 330, 28, C.dim);
         g.fillStyle = C.snow; g.font = `700 44px ${DISP}`; g.textAlign = 'center'; wrap(g, q.q, 960, 400, 1160, 52, 2, 'center');
@@ -521,7 +521,7 @@ export class Renderer {
       });
       return;
     }
-    const q = Q[ph.q[ph.qi]];
+    const q = wording(s, ph.q[ph.qi]);
     center(g, `Question ${ph.qi + 1} of ${ph.q.length}`, 160, 30, C.dim);
     g.fillStyle = C.snow; g.font = `700 56px ${DISP}`; g.textAlign = 'center'; wrap(g, q.q, 960, 260, 1500, 66, 2, 'center');
     q.a.forEach((a, i) => {
