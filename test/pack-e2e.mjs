@@ -40,6 +40,10 @@ try {
     check(await pack(tv) === 'us', `still the US pack after moving to /${dir}`); check(await dad(tv) === false, 'and Dad still off');
     if (dir) { await tv.waitForTimeout(600); await tv.screenshot({ path: `test/shots/pack-tv-${dir.slice(0, -1)}.png` }); check(!!(await tv.$('[data-a=pack][data-v=us].on')), 'and it shows as picked'); }
   }
+  await tv.click('[data-a=opts]'); await tv.click('[data-a=pack][data-v=gl]');
+  check(await pack(tv) === 'gl', 'Global pack picked in the quiz options');
+  await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-global.png' });
+  await tv.click('[data-a=optsdone]');
   // a hosting phone picks its own
   for (const [dir, sel] of [['', 'h-pack'], ['snakes/', 'h-pack'], ['race/', 'hset']]) {
     const hp = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })).newPage(); hp.on('pageerror', e => errors.push('phone: ' + e.message));

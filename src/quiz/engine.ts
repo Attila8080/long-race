@@ -229,6 +229,7 @@ export function levelFor(s: State): number {
 }
 /** Anti-repeat: take a question this screen hasn't asked yet (the history is kept across races). Only when a pool
  * runs dry do the oldest-asked half come back, so recent questions stay away for as long as possible. */
+const FEAST = /^(Christmas|Festivals|Holidays|Faiths)$/;
 function fromPool(s: State, used: number[], pool: { era?: Era }[], useEra: boolean): number | null {
   const pack = packOf(s.pack), all = pool.map((_, i) => i).filter(i => fits(pool[i], pack));
   if (!all.length) return null;
@@ -241,6 +242,8 @@ function fromPool(s: State, used: number[], pool: { era?: Era }[], useEra: boole
   }
   // about half from the pack's own questions, half from the ones that work anywhere
   const own = rand(s) < LOCAL_SHARE, half = free.filter(i => isLocal(pool[i], pack) === own); if (half.length) free = half;
+  // Xmas Quiz on Global: half the multiple-choice questions are about Christmas, other festivals and faiths, while fresh ones last
+  if (pack === 'gl' && useEra && rand(s) < 0.5) { const feast = free.filter(i => FEAST.test((pool[i] as { cat?: string }).cat || '')); if (feast.length) free = feast; }
   if (useEra) { const era = (['then', 'now', 'any'] as Era[])[s.eraTurn++ % 3], fit = free.filter(i => pool[i].era === era); if (fit.length) free = fit; }
   const i = free[ri(s, free.length)]; used.push(i); return i;
 }

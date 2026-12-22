@@ -1,10 +1,10 @@
 // Compact question lists for the regional packs: one question a line, parts split by |, right answer first.
-// The right answer is then moved to a place worked out from the question itself, the same on every screen.
+// Lines starting with # are notes. The right answer is then moved to a place worked out from the question itself, the same on every screen.
 import type { Quiz, Guess, Order, Crowd, Era } from './content';
 import { tag, type Pack } from '../pack';
 
 const ERA: Record<string, Era> = { t: 'then', n: 'now', a: 'any' };
-const lines = (text: string) => text.split('\n').map(l => l.trim()).filter(Boolean).map(l => l.split('|').map(x => x.trim()));
+const lines = (text: string) => text.split('\n').map(l => l.trim()).filter(l => l && l[0] !== '#').map(l => l.split('|').map(x => x.trim()));
 function add<T extends object>(pool: T[], pack: Pack, q: T) { tag(q, pack); pool.push(q); }
 function seat(q: string, a: string[]): { a: string[]; ok: number } {
   const h = [...q].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7), ok = (h >>> 3) % a.length, wrong = a.slice(1);

@@ -4,3 +4,4 @@ import './content-more';
 import './regions';
 import './content-us';
 import './content-uk';
+import './content-gl';
