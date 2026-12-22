@@ -113,7 +113,8 @@ for (const len of [0, 1, 2]) for (const teams of [2, 4, 8]) {
   ok(['choose', 'moving'].includes(s.phase.k), 'flying or choosing');
 }
 
-// Dad's head and commentary can be switched off by the host
+// Dad's head and commentary: off by default, and the host can switch it on
+ok(newGame(1).settings.dad === false, 'Dad is off by default');
 for (const on of [true, false]) {
   const s = newGame(78); addBot(s); addBot(s); setSetting(s, 'dad', on); let now = 1e6; start(s, now);
   let seen = false, guard = 0;

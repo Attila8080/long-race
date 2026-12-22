@@ -213,11 +213,12 @@ for (const [rounds, bots, people, paces] of [[10, 3, 0, [1]], [15, 2, 3, [0, 1, 
   check(jokes > quizzes * 0.2 && jokes < quizzes * 0.5, `about a third of quiz rounds have a joke (${jokes} of ${quizzes})`);
 }
 
-{ // Dad's head and commentary: on by default, the host can switch it off, and it stays off for the next race
-  const g = newGame(); check(g.dad !== false, 'Dad is on by default');
-  setDad(g, false); check(g.dad === false, 'the host can switch Dad off');
+{ // Dad's head and commentary: off by default, the host can switch it on, and the choice carries to the next race
+  const g = newGame(); check(g.dad === false, 'Dad is off by default');
   check(rematch(g).dad === false, 'Dad stays off for the next race');
-  setDad(g, true); check(g.dad === true, 'and back on');
+  setDad(g, true); check(g.dad === true, 'the host can switch Dad on');
+  check(rematch(g).dad === true, 'Dad stays on for the next race');
+  setDad(g, false); check(g.dad === false, 'and back off');
 }
 
 // regional packs: enough questions in each, only that pack's questions are asked, and the wording fits

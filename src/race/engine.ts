@@ -77,7 +77,7 @@ export type Phase =
   | { k: 'miniResult'; game: MiniGame; scores: number[]; first: number[]; second: number[]; until: number }
   | { k: 'over'; winner: number; byTime: boolean };
 
-export interface Settings { length: number; time: number; level: number; theme: ThemeChoice; minis: boolean; skill: number; dad?: boolean; pack?: Pack } // dad: Dad's head and commentary (on unless false)
+export interface Settings { length: number; time: number; level: number; theme: ThemeChoice; minis: boolean; skill: number; dad?: boolean; pack?: Pack } // dad: Dad's head and commentary (new games start with it off)
 export interface State {
   v: number; game: 'race'; theme: Theme;
   phase: Phase; settings: Settings;
@@ -114,7 +114,7 @@ function freshTeam(id: number): Team {
   };
 }
 export function newGame(seed = (Date.now() ^ (Math.random() * 1e9)) | 0): State {
-  const settings: Settings = { length: 1, time: 1, level: 0, theme: 'auto', minis: true, skill: 1 };
+  const settings: Settings = { length: 1, time: 1, level: 0, theme: 'auto', minis: true, skill: 1, dad: false };
   return {
     v: 1, game: 'race', theme: themeFor('auto'), phase: { k: 'lobby' }, settings,
     round: 0, turn: 0, order: [], teams: TEAMS.map((_, i) => freshTeam(i)), players: {},

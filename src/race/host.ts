@@ -40,7 +40,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const ui = document.createElement('div'); ui.id = 'hostui'; if (!headless) document.body.appendChild(ui);
 
   let s: State = newGame();
-  if (!dadOn()) s.settings.dad = false; // the host's last Dad on/off choice sticks, across all the games
+  s.settings.dad = dadOn(); // off to begin with; the host's last Dad on/off choice sticks, across all the games
   s.settings.pack = packPref(); // and so does the question pack
   const RID = headless ? 'race.phonehost.rid' : 'race.host.rid';
   // arriving from another game: take over the same room, so everyone's phone comes straight in

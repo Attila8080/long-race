@@ -50,9 +50,9 @@ try {
   await tv.click('[data-a=time][data-v="0"]');
   await tv.waitForTimeout(600);
   await tv.screenshot({ path: SHOTS + '/r-1-tv-lobby.png' }); await phones[1].screenshot({ path: SHOTS + '/r-1-phone-lobby.png', fullPage: true });
-  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__k.s.settings.dad === false, null, { timeout: 4000 });
-  check(true, 'the TV can switch Dad off');
-  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__k.s.settings.dad !== false, null, { timeout: 4000 });
+  check((await tv.evaluate(() => window.__k.s.settings.dad)) === false, 'Dad is off by default');
+  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__k.s.settings.dad === true, null, { timeout: 4000 });
+  check(true, 'the TV can switch Dad on');
   await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
   check((await tv.evaluate(() => window.__k.s.order.length)) === 3, 'three teams race (two people, one person, one computer)');

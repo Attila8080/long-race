@@ -116,7 +116,8 @@ const P = (s: State): any => s.phase; // the phase, without TypeScript narrowing
 // the table is full at 8
 { const s = newGame(3); for (let i = 0; i < 10; i++) addPlayer(s, 'p' + i, 'P' + i); ok(list(s).length === MAX_PLAYERS, '8 players at most'); }
 
-// Dad's head and commentary can be switched off by the host
+// Dad's head and commentary: off by default, and the host can switch it on
+ok(newGame(1).settings.dad === false, 'Dad is off by default');
 for (const on of [true, false]) {
   const s = newGame(77); let now = 1e6; addBot(s, now); addBot(s, now); setSetting(s, 'dad', on); start(s, now);
   let seen = false, guard = 0;

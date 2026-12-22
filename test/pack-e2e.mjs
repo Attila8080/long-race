@@ -19,6 +19,7 @@ let fails = 0; const errors = [];
 const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fails++; };
 const R = 'relay=ws://localhost:8895', BASE = 'http://localhost:8896/';
 const pack = p => p.evaluate(() => { const h = window.__lr || window.__k; return h ? (h.s.settings ? h.s.settings.pack : h.s.pack) : null; }).catch(() => null);
+const dad = p => p.evaluate(() => { const h = window.__lr || window.__k; return h.s.settings ? h.s.settings.dad : h.s.dad; }).catch(() => null);
 const code = p => p.evaluate(() => (window.__lr || window.__k || {}).code || null).catch(() => null);
 async function until(p, fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { const v = await fn(); if (v) return v; await p.waitForTimeout(250); } return null; }
 const phoneCtx = () => browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -28,7 +29,7 @@ try {
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 })).newPage();
   tv.on('pageerror', e => errors.push('tv: ' + e.message));
   await tv.goto(`${BASE}?tv&${R}`); await until(tv, () => code(tv));
-  check(await pack(tv) === 'uk', 'the UK pack to start with');
+  check(await pack(tv) === 'uk', 'the UK pack to start with'); check(await dad(tv) === false, 'and Dad off to start with');
   await tv.click('[data-a=opts]'); await tv.click('[data-a=pack][data-v=us]');
   check(await pack(tv) === 'us', 'US pack picked in the quiz options');
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-quiz.png' });
@@ -36,7 +37,7 @@ try {
   for (const dir of ['snakes/', 'race/', '']) {
     await tv.click('[data-a=switchask]'); await tv.click(`[data-a=switch][data-v="${dir}"]`);
     await tv.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 10000 }); await until(tv, () => code(tv), 20000);
-    check(await pack(tv) === 'us', `still the US pack after moving to /${dir}`);
+    check(await pack(tv) === 'us', `still the US pack after moving to /${dir}`); check(await dad(tv) === false, 'and Dad still off');
     if (dir) { await tv.waitForTimeout(600); await tv.screenshot({ path: `test/shots/pack-tv-${dir.slice(0, -1)}.png` }); check(!!(await tv.$('[data-a=pack][data-v=us].on')), 'and it shows as picked'); }
   }
   // a hosting phone picks its own
