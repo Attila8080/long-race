@@ -2,10 +2,13 @@
 // Your cards are never on the Play screen unless you have to show one, so a phone left on the table gives little away.
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { SUSPECTS, ROOMS, KINDS, KIND_NAMES, cardIcon, cardName, kindOf, route } from './board';
-import type { View } from './engine';
+import { SUSPECTS, ROOMS, KINDS, KIND_NAMES, HAUNTS, R0, cardName, kindOf, ways, type Way } from './board';
+import { T, type View } from './engine';
 import { SCENE } from './scene';
+import { suspicions } from './brain';
 import { sounds } from './sound';
+import { phonePictures } from './art';
+import { board } from './pocket';
 
 type Tab = 'play' | 'cards' | 'notes' | 'log';
 const MARKS = ['', '✗', '?', '★'];
@@ -13,15 +16,15 @@ const btn = (a: string, text: string, cls = 'big', data = '') => `<button class=
 
 export class ManorPhone implements PhoneGame<View> {
   start = SCENE;
-  tab: Tab = 'play'; grid = false; pickS = -1; pickW = -1; accusing = false; pickR = -1; sure = false; sent = ''; turnKey = '';
+  tab: Tab = 'play'; grid = false; pickS = -1; pickW = -1; accusing = false; pickR = -1; sure = false; sent = ''; turnKey = ''; wait = false; big = false; now = 0; scroll: [number, number] | null = null;
   rules = `<p><b>Who</b> killed Lord Mistletoe, <b>with what</b>, and <b>where</b>? One card of each is sealed in the envelope. The rest are dealt out.</p>
     <p><b>On your turn</b> walk to a room and put a theory to the table. The next player who holds one of those cards secretly shows it to you, so you can cross it off.</p>
     <p><b>When you're sure,</b> accuse. Right, and you win. Wrong, and you're out.</p>`;
 
   lobby(v: View, c: PhoneCtx) {
-    const me = v.players.find(p => p.rid === c.rid); if (!me) return '';
+    phonePictures(); const me = v.players.find(p => p.rid === c.rid); if (!me) return '';
     const u = SUSPECTS[me.suspect];
-    return `<div class="title"><p>${esc(me.name)}, you are</p><h1 class="ptitle">${u.name}</h1></div><div class="mbadge" style="--c:${u.color}">${u.icon}</div>${btn('suspect', 'Be someone else', 'big alt')}
+    return `<div class="title"><p>${esc(me.name)}, you are</p><h1 class="ptitle">${u.name}</h1></div><div class="mbadge pic p${me.suspect}" style="--c:${u.color}"></div>${btn('suspect', 'Be someone else', 'big alt')}
       <div class="card"><label class="fld">At the table</label><div class="mwho">${v.players.map(p => `<span style="--c:${SUSPECTS[p.suspect].color};--i:${SUSPECTS[p.suspect].ink}">${esc(p.name)}</span>`).join('')}</div></div>`;
   }
 
@@ -30,33 +33,46 @@ export class ManorPhone implements PhoneGame<View> {
     if (was) sounds(v, was, me.i);
     if (!was || was.gid !== v.gid) { this.tab = 'play'; clean(v.gid); }
     const k = v.turns + ':' + v.phase.k; if (k !== this.turnKey) { this.turnKey = k; this.pickS = this.pickW = this.pickR = -1; this.accusing = this.sure = false; this.sent = ''; }
+    // the TV tells the ending first
+    if (v.phase.k === 'over' && v.phase.why === 'solved' && !this.told(v, c.now())) setTimeout(() => c.render(), Math.max(60, v.phase.at + T.howl - c.now() + 60));
     const need = (x: View | null) => !!x && !!x.you && (x.you.must.length > 0 || (x.turn === x.you.i && x.phase.k === 'turn' && !x.players[x.you.i].out));
     if (need(v) && !(need(was) && was!.turns === v.turns)) { this.tab = 'play'; try { navigator.vibrate?.(200); } catch { /* */ } }
     void c;
   }
 
+  told(v: View, now: number) { const p = v.phase; return p.k !== 'over' || p.why !== 'solved' || now >= p.at + T.howl; }
+
   screen(v: View, c: PhoneCtx) {
-    this.load(v);
+    this.now = c.now(); this.wait = !this.told(v, this.now);
+    this.load(v); phonePictures();
     const me = v.you; if (!me) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
     const p = v.players[me.i], u = SUSPECTS[p.suspect], ph = v.phase;
     const mine = v.turn === me.i && ph.k !== 'over', act = me.must.length > 0 || (mine && ['turn', 'rolled', 'theory', 'end'].includes(ph.k));
     const tabs = ([['play', 'Play'], ['cards', 'Cards'], ['notes', 'Notebook'], ['log', 'Theories']] as [Tab, string][]).map(([t, n]) => `<button class="${this.tab === t ? 'on' : ''}" data-a="g-tab" data-t="${t}">${n}${t === 'play' && act && this.tab !== 'play' ? '<i></i>' : ''}</button>`).join('');
     const nag = act && this.tab !== 'play' ? btn('tab', me.must.length ? 'You have to show a card' : "It's your move", 'mnag', 'data-t="play"') : '';
-    const bar = `<div class="mbar" style="--c:${u.color}"><i>${u.icon}</i><b>${esc(p.name)}</b><span>${p.out ? 'Out of the hunt' : u.name}</span></div><nav class="mtabs">${tabs}</nav>${nag}`;
+    const bar = `<div class="mbar" style="--c:${u.color}"><i class="pic p${p.suspect}"></i><b>${esc(p.name)}</b><span>${p.out ? 'Out of the hunt' : u.name}</span></div><nav class="mtabs">${tabs}</nav>${nag}`;
     const body = this.tab === 'cards' ? this.cards(v) : this.tab === 'notes' ? this.notes(v) : this.tab === 'log' ? this.log(v) : this.play(v);
     // the other tabs only redraw when what they show changes, so reading and note-taking are not disturbed
     const at = 'at' in ph ? ph.at : 0, base = [this.tab, act, p.out].join();
-    const key = this.tab === 'play' ? [base, v.v, ph.k, at, this.pickS, this.pickW, this.pickR, this.accusing, this.sure, this.sent].join('|') : [base, v.theories.length, me.seen.length, me.gave.length, v.theories.map(t => t.passed.length + t.by).join(), this.grid].join('|');
+    const key = this.tab === 'play' ? [base, v.v, ph.k, at, this.pickS, this.pickW, this.pickR, this.accusing, this.sure, this.sent, this.wait, this.big, me.rest > this.now, ph.k === 'move' ? Math.floor((this.now - ph.at) / T.hop) : ''].join('|') : [base, v.theories.length, me.seen.length, me.gave.length, v.theories.map(t => t.passed.length + t.by).join(), this.grid].join('|');
     void c; return { key, body: bar + body };
   }
 
   // ---------- Play ----------
+  house(v: View, picks: Way[] = []) { return board(v, v.players[v.you!.i].suspect, this.now, picks, this.big); }
+  /** a bigger board is wider than the phone: start with your own piece in the middle, then stay where it was left */
+  drawn(el: HTMLElement) {
+    const w = el.querySelector('.mwin.wide') as HTMLElement | null; if (!w) { this.scroll = null; return; }
+    if (this.scroll) [w.scrollLeft, w.scrollTop] = this.scroll; else { const m = el.querySelector('.mtok.me') as HTMLElement | null; if (m) { w.scrollLeft = m.offsetLeft - w.clientWidth / 2; w.scrollTop = m.offsetTop - w.clientHeight / 2; } }
+    w.addEventListener('scroll', () => { this.scroll = [w.scrollLeft, w.scrollTop]; });
+  }
   play(v: View): string {
     const me = v.you!, ph = v.phase, p = v.players[me.i], cur = v.players[v.turn], who = esc(cur.name), mine = v.turn === me.i, at = v.places[p.suspect];
     const clock = v.until ? `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>` : '';
     const t = v.theories[v.theories.length - 1];
     if (me.must.length) return this.sent ? wait('Showing it…') : `<div class="prompt">${who} asked about these. Show one:</div><div class="mhand">${me.must.map(c => card(c, `data-a="g-show" data-c="${c}"`)).join('')}</div><p class="sub">Only ${who} will see it.</p>${clock}`;
-    if (ph.k === 'over') return `<div class="prompt huge">${ph.winner === p.rid ? 'You cracked it!' : ph.winner ? esc(v.players.find(q => q.rid === ph.winner)!.name) + ' wins' : 'The murderer got away'}</div><p class="sub lg">What was in the envelope:</p><div class="mhand">${(v.envelope || []).map(c => card(c)).join('')}</div>`;
+    if (this.wait) return wait('…');
+    if (ph.k === 'over') return `<div class="prompt huge">${ph.winner === p.rid ? 'You cracked it!' : ph.winner ? esc(v.players.find(q => q.rid === ph.winner)!.name) + ' wins' : 'The murderer got away'}</div><p class="sub lg">What was in the envelope:</p><div class="mhand small">${(v.envelope || []).map(c => card(c)).join('')}</div>${(v.held || []).length ? `<p class="sub lg">Who held what:</p><div class="mlog held">${v.held!.map((h, i) => `<div style="--c:${SUSPECTS[v.players[i].suspect].color}"><b>${i === me.i ? 'You' : esc(v.players[i].name)}</b><span>${h.map(c => `<i class="pic mini p${c}" title="${cardName(c)}"></i>`).join('')}</span></div>`).join('')}</div>` : ''}`;
     if (ph.k === 'intro') return `<div class="prompt huge">Lord Mistletoe is dead</div><p class="sub lg">These are your cards. None of them did it. Keep them to yourself.</p><div class="mhand small">${me.hand.map(c => card(c)).join('')}</div>`;
     if (mine && this.sent) return wait('One moment…');
     if (mine && this.accusing && (ph.k === 'turn' || ph.k === 'end')) return this.accuse();
@@ -64,34 +80,41 @@ export class ManorPhone implements PhoneGame<View> {
     if (mine) switch (ph.k) {
       case 'turn': {
         const tun = at < 100 ? ROOMS[at].tunnel : undefined, any = v.settings.walk === 'any';
-        return `<div class="prompt huge">Your turn</div><p class="sub lg">${at < 100 ? `You're in the ${ROOMS[at].name}.` : "You're in the corridor."}</p>
+        return `<div class="prompt huge">Your turn</div><p class="sub lg">${at < 100 ? `You're in the ${ROOMS[at].name}.` : "You're in the corridor."}</p>${this.house(v)}
           ${p.dragged && at < 100 ? btn('do', `Stay for a theory here<small>Someone brought you to the ${ROOMS[at].name}</small>`, 'big', 'data-k="stay"') : ''}
           ${btn('do', any ? 'Go to another room' : '🎲 Roll the dice', 'big', 'data-k="roll"')}
           ${tun !== undefined ? btn('do', `Take the secret tunnel<small>To the ${ROOMS[tun].name}</small>`, 'big alt', 'data-k="tunnel"') : ''}${accuse}${clock}`;
       }
       case 'rolled': {
-        const rooms = ROOMS.map((r, i) => ({ r, i, d: route(at, i).length })).filter(x => x.i !== at).sort((a, b) => a.d - b.d), near = rooms.filter(x => x.d <= ph.steps), far = rooms.filter(x => x.d > ph.steps);
-        const row = (x: typeof rooms[0], ok: boolean) => btn('go', `<i>${x.r.icon}</i><b>${x.r.name}</b><span>${ok ? 'Go in' : `${x.d - ph.steps} short`}</span>`, 'mroom' + (ok ? ' ok' : ''), `data-r="${x.i}"`);
-        return `<div class="prompt huge">${ph.dice.length ? `You rolled ${ph.steps}` : 'Where to?'}</div>${near.length ? near.map(x => row(x, true)).join('') : '<p class="sub lg">No room in reach this time.</p>'}${far.length ? `<p class="sub">Or walk towards:</p>${far.map(x => row(x, false)).join('')}` : ''}${clock}`;
+        const rooms = ways(at, ph.steps), near = rooms.filter(x => x.ok), far = rooms.filter(x => !x.ok);
+        const row = (x: Way) => btn('go', `<i class="pic p${R0 + x.r}"></i><b>${ROOMS[x.r].name}</b><span>${x.note}</span>`, 'mroom' + (x.ok ? ' ok' : ''), `data-r="${x.r}"`);
+        return `<div class="prompt huge">${ph.dice.length ? `You rolled ${ph.steps}` : 'Where to?'}</div><p class="sub lg">Tap a room on the board, or choose below.</p>${this.house(v, rooms)}${near.length ? near.map(row).join('') : '<p class="sub lg">No room in reach this time.</p>'}${far.length ? `<p class="sub">Or walk towards:</p>${far.map(row).join('')}` : ''}${clock}`;
       }
       case 'theory': return `<div class="prompt">It happened in the ${ROOMS[at].name}…</div>${this.chooser(0, this.pickS, 's')}${this.chooser(1, this.pickW, 'w')}
           <button class="big mstick" data-a="g-theory" ${this.pickS < 0 || this.pickW < 0 ? 'disabled' : ''}>${this.pickS < 0 ? 'Choose who' : this.pickW < 0 ? 'Choose what with' : `${SUSPECTS[this.pickS].name}, ${cardName(this.pickW)}: ask!`}</button>${clock}`;
       case 'end': {
         const s = me.seen.find(x => x.n === v.theories.length - 1);
-        return (s ? `<div class="prompt">${esc(v.players[s.by].name)} shows you</div><div class="mhand">${card(s.c)}</div><p class="sub lg">So it's innocent. Crossed off in your notebook.</p>` : `<div class="prompt huge">Nobody could show a card!</div><p class="sub lg">Any of the three you don't hold yourself is in the envelope.</p>`) + btn('do', 'End my turn', 'big', 'data-k="end"') + accuse + clock;
+        return (s ? `<div class="prompt">${esc(v.players[s.by].name)} shows you</div><div class="mhand mflip">${card(s.c)}</div><p class="sub lg">So it's innocent. Crossed off in your notebook.</p>` : `<div class="prompt huge">Nobody could show a card!</div><p class="sub lg">Any of the three you don't hold yourself is in the envelope.</p>`) + btn('do', 'End my turn', 'big', 'data-k="end"') + accuse + clock;
       }
     }
     // everybody else's turn, and the parts told on the TV
     const g = t && me.gave.find(x => x.n === v.theories.length - 1);
     const line = ph.k === 'accuse' ? `${mine ? 'You make' : who + ' makes'} an accusation!` : ph.k === 'wrong' ? (mine ? 'Wrong. You\'re out.' : `${who} got it wrong.`)
-      : ph.k === 'ask' || ph.k === 'show' ? `${mine ? 'Your' : who + "'s"} theory` : ph.k === 'end' ? (t && t.by >= 0 ? (g ? `You showed ${who}` : `${esc(v.players[t.by].name)} showed ${who} a card`) : `Nobody could help ${who}`) : ph.k === 'move' ? `${mine ? 'You\'re' : who + ' is'} on the move` : `${who}'s turn`;
+      : ph.k === 'ask' || ph.k === 'show' ? `${mine ? 'Your' : who + "'s"} theory` : ph.k === 'end' ? (t && t.by >= 0 ? (g ? `You showed ${who}` : `${esc(v.players[t.by].name)} showed ${who} a card`) : `Nobody could help ${who}`) : ph.k === 'rolled' ? (ph.dice.length ? `${who} rolled ${ph.steps}` : `${who}'s turn`) : ph.k === 'move' ? `${mine ? 'You\'re' : who + ' is'} on the move` : `${who}'s turn`;
     const show = ph.k === 'accuse' || ph.k === 'wrong' ? ph.cards : (ph.k === 'ask' || ph.k === 'show' || ph.k === 'end') && t ? (g && ph.k === 'end' ? [g.c] : t.cards) : [];
-    const extra = ph.k === 'wrong' && mine ? 'Keep your phone handy: you still have to show cards when asked.' : ph.k === 'ask' && t ? (ph.i < v.players.length ? `Asking ${esc(v.players[(t.who + ph.i) % v.players.length].name)}…` : '') : ph.k === 'show' ? `${esc(v.players.find(q => q.rid === ph.by)!.name)} has something to show` : ph.k === 'turn' ? 'A good moment to look at your notebook.' : '';
-    return `<div class="prompt huge">${line}</div>${show.length ? `<div class="mhand small">${show.map(c => card(c)).join('')}</div>` : ''}<p class="sub lg">${extra}</p>`;
+    const extra = ph.k === 'wrong' && mine ? 'You still have to show cards when asked. The rest of the time, you can haunt the house.' : ph.k === 'ask' && t ? (ph.i < v.players.length ? `Asking ${esc(v.players[(t.who + ph.i) % v.players.length].name)}…` : '') : ph.k === 'show' ? `${esc(v.players.find(q => q.rid === ph.by)!.name)} has something to show` : ph.k === 'turn' ? 'A good moment to look at your notebook.' : '';
+    return `<div class="prompt huge">${line}</div>${show.length ? `<div class="mhand small">${show.map(c => card(c)).join('')}</div>` : ''}<p class="sub lg">${extra}</p>${this.ghost(v)}${ph.k === 'accuse' || ph.k === 'wrong' ? '' : this.house(v)}`;
   }
+  /** out of the hunt, but not out of the house */
+  ghost(v: View) {
+    const me = v.you!, k = v.phase.k; if (!v.players[me.i].out || k === 'accuse' || k === 'wrong' || k === 'over') return ''; const rest = me.rest > this.now;
+    return `<div class="card mghost"><b>You're a ghost now</b><p>Haunt the TV while the others play.</p><div class="mpicks">${HAUNTS.map((h, i) => `<button class="mpick" data-a="g-haunt" data-c="${i}" ${rest ? 'disabled' : ''}>${h[0]}</button>`).join('')}</div>${rest ? `<p class="timer" data-until="${me.rest}" data-fmt="Gathering your strength… {s}s"></p>` : ''}</div>`;
+  }
+  /** what could still be in the envelope, going by your own cards, what you were shown, and your crosses */
+  left(v: View) { const n = suspicions(v, 0).map(a => a.filter(c => this.marks[c] !== 1).length), w = (k: number, one: string, many: string) => `<b>${n[k]}</b> ${n[k] === 1 ? one : many}`; return `<p class="mleft">Still possible: ${w(0, 'person', 'people')}, ${w(1, 'weapon', 'weapons')}, ${w(2, 'room', 'rooms')}</p>`; }
   chooser(kind: number, picked: number, k: string) {
     const [a, b] = KINDS[kind]; let h = '';
-    for (let c = a; c < b; c++) h += `<button class="mpick ${picked === c ? 'on' : ''}" data-a="g-pick" data-k="${k}" data-c="${c}"><i>${cardIcon(c)}</i>${cardName(c)}${this.known(c) ? '<em>✗</em>' : ''}</button>`;
+    for (let c = a; c < b; c++) h += `<button class="mpick ${picked === c ? 'on' : ''}" data-a="g-pick" data-k="${k}" data-c="${c}"><i class="pic p${c}"></i>${cardName(c)}${this.known(c) ? '<em>✗</em>' : ''}</button>`;
     return `<label class="fld">${KIND_NAMES[kind]}</label><div class="mpicks">${h}</div>`;
   }
   accuse() {
@@ -125,14 +148,14 @@ export class ManorPhone implements PhoneGame<View> {
       let h = `<tr class="h"><th>${KIND_NAMES[k]}</th>${this.grid ? others.map(p => `<th><span style="--c:${SUSPECTS[v.players[p].suspect].color};--i:${SUSPECTS[v.players[p].suspect].ink}">${esc(v.players[p].name.slice(0, 2))}</span></th>`).join('') : '<th></th>'}<th></th></tr>`;
       for (let c = a; c < b; c++) {
         const o = this.owner(v, c), m = o >= 0 ? '✗' : MARKS[this.marks[c] || 0];
-        h += `<tr class="${o >= 0 ? 'done' : m === '✗' ? 'mine' : ''}"><td class="n">${cardIcon(c)} ${cardName(c)}</td>`;
+        h += `<tr class="${o >= 0 ? 'done' : m === '✗' ? 'mine' : ''}"><td class="n"><div><i class="pic mini p${c}"></i><span>${cardName(c)}</span></div></td>`;
         if (this.grid) h += others.map(p => { const [x, fixed] = cellOf(c, p); return `<td>${fixed ? `<b>${x}</b>` : `<button data-a="g-mark" data-c="${c}:${p}">${x || '&nbsp;'}</button>`}</td>`; }).join('');
         else h += `<td class="o">${o === me.i ? 'yours' : o >= 0 ? esc(v.players[o].name) : ''}</td>`;
         h += `<td class="m">${o >= 0 ? '<b>✗</b>' : `<button data-a="g-mark" data-c="${c}" aria-label="Mark ${cardName(c)}">${m || '&nbsp;'}</button>`}</td></tr>`;
       }
       return h;
     }).join('');
-    return `<div class="seg"><button class="${this.grid ? '' : 'on'}" data-a="g-grid" data-g="0">Simple</button><button class="${this.grid ? 'on' : ''}" data-a="g-grid" data-g="1">Who has what</button></div>
+    return `<div class="seg"><button class="${this.grid ? '' : 'on'}" data-a="g-grid" data-g="0">Simple</button><button class="${this.grid ? 'on' : ''}" data-a="g-grid" data-g="1">Who has what</button></div>${help ? this.left(v) : ''}
       <table class="mbook ${this.grid ? 'grid' : ''}">${rows}</table><p class="hint">Tap a box for ✗ no, ? maybe, ★ I think so. Cards you hold or were shown are crossed off for you${this.grid && help ? ', and so is anyone who had nothing to show' : ''}.</p>`;
   }
 
@@ -149,6 +172,8 @@ export class ManorPhone implements PhoneGame<View> {
     const d = b.dataset, n = +(d.c || 0); this.load(v);
     switch (a) {
       case 'g-tab': this.tab = d.t as Tab; scrollTo(0, 0); return true;
+      case 'g-big': this.big = !this.big; this.scroll = null; return true;
+      case 'g-haunt': c.send({ k: 'haunt', what: n }); return true;
       case 'g-suspect': c.send({ k: 'suspect' }); return false;
       case 'g-do': this.go(c, { k: d.k }); return true;
       case 'g-go': this.go(c, { k: 'go', room: +d.r! }); return true;
@@ -171,8 +196,8 @@ export class ManorPhone implements PhoneGame<View> {
 const wait = (t: string) => `<div class="prompt huge">${t}</div>`;
 const uniq = (a: number[]) => a.filter((x, i) => a.indexOf(x) === i);
 function card(c: number, data = '', note = '') {
-  const k = kindOf(c), col = k === 0 ? SUSPECTS[c].color : k === 1 ? '#4a3552' : '#35506b', tag = data ? 'button' : 'div';
-  return `<${tag} class="mcard" ${data}><i style="background:${col}">${cardIcon(c)}</i><small>${note || KIND_NAMES[k]}</small><b>${cardName(c)}</b></${tag}>`;
+  const k = kindOf(c), tag = data ? 'button' : 'div';
+  return `<${tag} class="mcard" ${data}><i class="pic p${c}"></i><small>${note || KIND_NAMES[k]}</small><b>${cardName(c)}</b></${tag}>`;
 }
 /** old games' notes are not worth keeping */
 function clean(gid: string) { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i) || ''; if (/^mystery\.notes\./.test(k) && k !== 'mystery.notes.' + gid) localStorage.removeItem(k); } } catch { /* */ } }
