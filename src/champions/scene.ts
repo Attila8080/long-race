@@ -1,5 +1,6 @@
 // Champions' pictures: Attila's stage, four ways. The first is the start screen; the others stand behind the game on the TV,
 // dimmed so that the words are easy to read. Without the files, a plain stage is painted instead.
+import { TUNES } from './sound';
 import { sceneUrl, type StartScene } from '../party/start';
 type G2 = CanvasRenderingContext2D;
 function paint(g: G2) {
@@ -9,7 +10,7 @@ function paint(g: G2) {
   ([[590, '#e8322a'], [1330, '#2f6bff']] as [number, string][]).forEach(([x, c]) => { g.fillStyle = c; g.beginPath(); g.moveTo(x - 75, 560); g.lineTo(x + 75, 560); g.lineTo(x + 50, 735); g.lineTo(x - 50, 735); g.fill(); });
 }
 export const SCENE: StartScene = {
-  art: 'S2_champions', paint,
+  art: 'S2_champions', paint, music: TUNES.theme,
   how: [['Vote', 'You only see the category. Each side secretly picks a champion.'], ['Bet', 'Everyone else secretly bets on the head to head. Even against their own side.'], ['Play the board', 'The winner\'s side finds the top answers. Three strikes and the others can steal.'], ['Be the star', 'One side wins, and so does the player with the most points of their own.']],
 };
 /** how dark each picture is made, and what its own name adds to the first one's */

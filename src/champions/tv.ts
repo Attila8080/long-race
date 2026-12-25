@@ -3,7 +3,7 @@ import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { TvGame, TvInfo } from '../party/types';
 import { FINAL_N, ICONS, T, DUEL, type PubPlayer, type View } from './engine';
 import { colour, SOLO } from './phone';
-import { sounds, music, LAND } from './sound';
+import { sounds, tune, LAND } from './sound';
 import { SCENE, backdrop } from './scene';
 
 const C = { bg: '#0e0c2b', dark: '#07061a', panel: '#1a1742', slot: '#2a2560', gold: '#ffc95c', snow: '#fff8ec', dim: '#b9b4dc', ink: '#0e0c2b', red: '#e8321f', A: SOLO[0], B: SOLO[1] };
@@ -13,9 +13,8 @@ const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3));
 const cap = (t: string) => t.slice(0, 1).toUpperCase() + t.slice(1);
 
 export class ChampionsTv implements TvGame<View> {
-  start = SCENE; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = [];
+  start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = [];
   draw(g: G2, v: View, i: TvInfo) {
-    music(v);
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.before = v; }
     const ph = v.phase, now = i.now, show = ph.k === 'picked' || ph.k === 'bet' || ph.k === 'ready';
     g.drawImage(backdrop(show ? 'duel' : ['intro', 'round', 'vote', 'finalintro'].includes(ph.k) ? 'round' : ph.k === 'lobby' ? 'start' : 'board'), 0, 0, W, H);
