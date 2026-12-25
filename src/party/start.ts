@@ -10,6 +10,8 @@ export interface StartScene {
   art: string;
   /** the stand-in, painted once on a 1920x1080 canvas */
   paint(g: CanvasRenderingContext2D): void;
+  /** its tune: names in audio/, best first */
+  music?: string[];
   /** falling snow in front of the picture */
   snow?: boolean;
   /** How to play on the TV: a few short steps, each [heading, sentence] */
@@ -26,6 +28,9 @@ export function sceneUrl(s: StartScene, scale = 1): string {
 /** the picture across the top of a phone page, fading into it */
 export function phoneHero(s?: StartScene) { return s ? `<div class="phero" style="background-image:url('${sceneUrl(s, 0.6)}')"></div>` : ''; }
 
+/** the start screen on show, if there is one */
+export let showing: StartScene | null = null;
+
 export function showStart(s: StartScene, title: string, tagline: string, before: HTMLElement, play: () => void) {
   const el = document.createElement('div'); el.id = 'start';
   el.innerHTML = `<div class="spic" style="background-image:url('${sceneUrl(s)}')"></div><div class="sshade"></div><canvas class="ssnow"></canvas><div class="sbody"></div>`;
@@ -37,11 +42,11 @@ export function showStart(s: StartScene, title: string, tagline: string, before:
   };
   el.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button'); if (!b) return;
-    if (b.dataset.s === 'play') { on = false; el.parentNode!.removeChild(el); before.style.display = ''; play(); }
+    if (b.dataset.s === 'play') { on = false; showing = null; el.parentNode!.removeChild(el); before.style.display = ''; play(); }
     else if (b.dataset.s === 'back') front('[data-s=how]');
     else { body.innerHTML = `<h2>How to play</h2><ol>${s.how.map(h => `<li><b>${h[0]}</b>${h[1]}</li>`).join('')}</ol><button data-s="back">Back</button>`; (body.querySelector('button') as HTMLElement).focus(); }
   });
-  let on = true; front();
+  let on = true; showing = s; front();
   if (!s.snow || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const c = el.querySelector('canvas')!, g = c.getContext('2d')!; c.width = 960; c.height = 540;
   const flakes = Array.from({ length: 110 }, (_, i) => ({ x: Math.random() * 960, y: Math.random() * 540, r: 0.6 + (i % 5) * 0.35, w: Math.random() * 7 }));

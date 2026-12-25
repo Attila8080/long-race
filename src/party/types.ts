@@ -55,6 +55,8 @@ export interface TvInfo { code: string; joinUrl: string; now: number; dt: number
 export interface TvGame<V extends PartyView = any> {
   /** the picture and words this screen opens with, before the lobby */
   start?: StartScene;
+  /** the tune for this moment: names in audio/, best first, so a missing file falls back to the next */
+  music?(v: V): string[];
   draw(g: CanvasRenderingContext2D, v: V, info: TvInfo): void }
 
 export interface PhoneCtx { rid: string; now(): number; send(action: any): void; render(): void }

@@ -1,10 +1,10 @@
-/* The start screen and the phone's picture header. Each game sets --gold, --ink, --snow, --bg and --disp (its title lettering). */
+/* The start screen and the phone's picture header. Each game sets --gold, --ink, --snow, --bg and --disp (its title lettering); --starttop moves the words down, clear of something in the picture. */
 #start{position:fixed;left:0;top:0;width:100%;height:100%;z-index:4;overflow:hidden;background:var(--bg);color:var(--snow)}
 #start .spic,#start .sshade,#start .ssnow{position:absolute;left:0;top:0;width:100%;height:100%}
 #start .spic{background-size:cover;background-position:right center;animation:drift 40s ease-out both;transform-origin:72% 60%}
 @keyframes drift{from{transform:scale(1.07)}to{transform:none}}
 #start .sshade{background:linear-gradient(90deg,rgba(8,6,20,.82) 0%,rgba(8,6,20,.55) 28%,rgba(8,6,20,0) 52%)}
-#start .sbody{position:absolute;left:6vw;top:0;height:100%;width:40vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+#start .sbody{position:absolute;left:6vw;top:0;height:100%;width:40vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-top:var(--starttop,0);box-sizing:border-box}
 #start h1{font:400 7vw/.98 var(--disp);color:var(--gold);max-width:36vw;text-shadow:0 .3vw 1.4vw rgba(0,0,0,.7)}
 #start h2{font:400 3.6vw/1 var(--disp);color:var(--gold);margin-bottom:2vh}
 #start .stag{font-size:1.7vw;margin:2.4vh 0 5vh;max-width:30vw;text-shadow:0 1px 6px #000}

@@ -198,7 +198,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   else connect();
   controls(true);
   // the start screen comes first, unless there is a game to carry on or people already on their way here
-  if (tv && tv.start && ui && !hand && !panel && seed === null) showStart(tv.start, G.title, G.tagline, ui, () => { unlock(); (ui!.querySelector('[data-a=bot]') as HTMLElement | null)?.focus(); });
+  if (tv && tv.start && ui && !hand && !panel && seed === null) { unlock(); showStart(tv.start, G.title, G.tagline, ui, () => { unlock(); (ui!.querySelector('[data-a=bot]') as HTMLElement | null)?.focus(); }); }
   setInterval(() => { G.advance(s, Date.now()); after(); }, 50);
   (window as any).__k = { get s() { return s; }, get code() { return code; } }; // for automated tests
   return api;
