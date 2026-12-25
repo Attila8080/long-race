@@ -1,10 +1,11 @@
 // Thin Ice on the TV: the lake from shore to shore, with whoever is crossing standing on it. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
+import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
-import { CREAK, HOLD, ICONS, LIVES, type PubPlayer, type View } from './engine';
+import { CALL, CREAK, HOLD, LIVES, type PubPlayer, type View } from './engine';
 import { colOf, laneOf } from './lake';
 import { Before, SOLO, colour, creaking, letter } from './phone';
-import { sounds, tune } from './sound';
+import { sounds, tune, air } from './sound';
 import { SCENE, backdrop, crack, outline, rnd, trace, water } from './scene';
 
 const C = { panel: 'rgba(8,34,56,.9)', gold: '#ffcf6e', snow: '#f1faff', dim: '#a9cbdc', ink: '#06182c', mint: '#7dffcf', bad: '#ff8a78' };
@@ -15,7 +16,7 @@ const clamp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 type P = { x: number; y: number };
 
 export class IceTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; old = new Before(); shapes = new Map<string, [number, number][]>(); fits = new Map<string, number>();
+  start = SCENE; music = tune; air = air; before: View | null = null; old = new Before(); shapes = new Map<string, [number, number][]>(); fits = new Map<string, number>();
   from: P = { x: 60, y: 480 }; now: P = { x: 60, y: 480 }; walkAt = -1e9; spot = ''; flakes = Array.from({ length: 90 }, (_, i) => ({ x: rnd(i, 1) * W, y: rnd(i, 2) * H, r: 1.4 + rnd(i, 3) * 3 }));
   /** on a phone with no TV: the ice around whoever is crossing, near enough to read, and the whole lake once they are off it */
   frame(v: View, me: Watcher): Rect | null {
@@ -31,7 +32,7 @@ export class IceTv implements TvGame<View> {
       case 'over': g.drawImage(backdrop('_last', 0.3), 0, 0, W, H); this.snow(g, i.dt); this.over(g, v, t); return;
       case 'intro': g.drawImage(backdrop('_shore', 0.45), 0, 0, W, H); this.snow(g, i.dt); this.title(g, v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, 'Thin Ice', 'If it\'s true, the ice will hold. If it\'s a lie, it won\'t.', t); return;
       case 'subject': case 'vote': case 'picked': g.drawImage(backdrop('_shore', 0.45), 0, 0, W, H); this.snow(g, i.dt); this.pills(g, v); this.subject(g, v, now, t); return;
-      case 'finalintro': g.drawImage(backdrop('_last', 0.4), 0, 0, W, H); this.snow(g, i.dt); this.title(g, 'The last crossing', 'Everybody on the ice', `Three floes in every row. Only one is true. Made it across before? You have a life to spare.${v.solo ? '' : ' One dry pair of feet scores for the whole side.'}`, t); return;
+      case 'finalintro': g.drawImage(backdrop('_last', 0.4), 0, 0, W, H); this.snow(g, i.dt); this.title(g, 'The last crossing', 'Everybody on the ice', `Three floes in every row. Only one is true. Made it across before? You have a life to spare.${v.solo ? '' : ' Every right answer scores for your side.'}`, t); return;
       case 'final': case 'finalshow': g.drawImage(backdrop('_last', 0.55), 0, 0, W, H); this.snow(g, i.dt); this.pills(g, v, creaking(v, now)); this.last(g, v, now, t); return;
       default: g.drawImage(water(), 0, 0); this.lake(g, v, now, t); this.pills(g, v); this.shore(g, v, now, t);
     }
@@ -47,10 +48,10 @@ export class IceTv implements TvGame<View> {
   subject(g: G2, v: View, now: number, t: number) {
     const c = v.trip!, k = v.phase.k, s = v.sides.find(x => x.id === c.side); this.title(g, c.cat, `Crossing ${c.n + 1} of ${c.of}`, '', k === 'subject' ? t : 9e9);
     g.textAlign = 'center'; g.fillStyle = C.snow; shade(g, 0.8);
-    if (k === 'picked') { const p = v.players.find(q => q.rid === c.who)!, a = ease(t / 600); shade(g, 0); badge(g, p, colour(v, p), MID, 760 + (1 - a) * 400, 110); shade(g, 0.8); g.fillStyle = C.snow; g.font = `64px ${DISP}`; g.textAlign = 'center'; g.fillText(`${p.name} is crossing`, MID, 960, 1400); shade(g, 0); return; }
+    if (k === 'picked') { const p = v.players.find(q => q.rid === c.who)!, a = ease(t / 600); shade(g, 0); badge(g, p.icon, colour(v, p), MID, 760 + (1 - a) * 400, 110); shade(g, 0.8); g.fillStyle = C.snow; g.font = `64px ${DISP}`; g.textAlign = 'center'; g.fillText(`${p.name} is crossing`, MID, 960, 1400); shade(g, 0); return; }
     g.font = `800 42px ${TEXT}`; g.fillText(c.up.length < 2 ? (s ? `${s.name} to cross` : 'One more to cross') : s ? `${s.name}, who should cross? Vote on your phones.` : 'Who should cross? Vote on your phones.', MID, 640, 1500); shade(g, 0);
     if (k !== 'vote') return;
-    const vs = s ? v.players.filter(p => p.side === s.id) : v.players, w = 170; vs.forEach((p, i) => { const x = MID + (i - (vs.length - 1) / 2) * w, on = c.done.includes(p.rid); g.globalAlpha = on ? 1 : 0.55; badge(g, p, colour(v, p), x, 780, 56); g.globalAlpha = 1; g.textAlign = 'center'; g.font = `800 26px ${TEXT}`; g.fillStyle = on ? C.gold : C.snow; g.fillText(on ? `${p.name} ✓` : p.name, x, 870, w - 12); });
+    const vs = s ? v.players.filter(p => p.side === s.id) : v.players, w = 170; vs.forEach((p, i) => { const x = MID + (i - (vs.length - 1) / 2) * w, on = c.done.includes(p.rid); g.globalAlpha = on ? 1 : 0.55; badge(g, p.icon, colour(v, p), x, 780, 56); g.globalAlpha = 1; g.textAlign = 'center'; g.font = `800 26px ${TEXT}`; g.fillStyle = on ? C.gold : C.snow; g.fillText(on ? `${p.name} ✓` : p.name, x, 870, w - 12); });
     this.clock(g, v, now, MID, 990, 76);
   }
   clock(g: G2, v: View, now: number, x: number, y: number, size: number) { const left = Math.max(0, v.until - now) / 1000; g.textAlign = 'center'; g.fillStyle = left < 10 ? C.bad : C.gold; g.font = `${size}px ${DISP}`; g.fillText(String(Math.ceil(left)), x, y); }
@@ -98,7 +99,7 @@ export class IceTv implements TvGame<View> {
     const a = ease((now - this.walkAt) / (ph.k === 'ashore' ? 1500 : 480)), x = this.from.x + (goal.x - this.from.x) * a, y = this.from.y + (goal.y - this.from.y) * a - Math.sin(clamp(a) * Math.PI) * 46; this.now = { x, y };
     const sunk = (ph.k === 'ashore' && (c.why === 'fell' || c.why === 'time')), shake = wait ? Math.sin(now / 28) * 4 : 0; if (sunk) { const p = c.at < 0 ? { x: 240, y: 480 } : this.floeAt(c.at, c.cols); this.splash(g, p.x, p.y, t, 5); if (t > 500) return; }
     if (ph.k === 'ashore' && c.why === 'sleigh') { g.font = '96px sans-serif'; g.textAlign = 'center'; g.save(); g.translate(x, y + 30); g.scale(-1, 1); g.fillText('🛷', 0, 20); g.restore(); }
-    badge(g, who, colour(v, who), x + shake, y + (ph.k === 'choose' ? Math.sin(now / 260) * 5 : 0), 42);
+    badge(g, who.icon, colour(v, who), x + shake, y + (ph.k === 'choose' ? Math.sin(now / 260) * 5 : 0), 42);
   }
   /** the floe everyone is looking at */
   picked(g: G2, v: View, now: number, t: number, w: number, wait: boolean, held: boolean, land: number) {
@@ -119,7 +120,7 @@ export class IceTv implements TvGame<View> {
     const c = v.trip!, ph = v.phase, wait = creaking(v, now), who = v.players.find(p => p.rid === c.who)!, pot = wait ? this.old.pot : c.pot, lives = wait ? this.old.lives : c.lives, Y = 858;
     g.textAlign = 'center'; g.fillStyle = C.gold; shade(g, 0.8); fit(g, c.cat, v.solo ? 1700 : 1130, 58, 34); g.fillText(c.cat, MID, 84, v.solo ? 1700 : 1130); shade(g, 0);
     g.fillStyle = C.panel; rr(g, 20, Y, W - 40, 168, 30); g.fill();
-    badge(g, who, colour(v, who), 100, Y + 88, 58); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `44px ${DISP}`; g.fillText(who.name, 176, Y + 74, 290); g.font = '46px sans-serif'; for (let i = 0; i < LIVES; i++) { g.fillStyle = i < lives ? C.mint : '#2b5068'; g.fillText('♥', 176 + i * 50, Y + 136); }
+    badge(g, who.icon, colour(v, who), 100, Y + 88, 58); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `44px ${DISP}`; g.fillText(who.name, 176, Y + 74, 290); g.font = '46px sans-serif'; for (let i = 0; i < LIVES; i++) { g.fillStyle = i < lives ? C.mint : '#2b5068'; g.fillText('♥', 176 + i * 50, Y + 136); }
     g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `800 25px ${TEXT}`; g.fillText(ph.k === 'ashore' ? 'Banked' : 'In the pot', 560, Y + 48); g.fillStyle = C.gold; g.font = `84px ${DISP}`; g.fillText(String(ph.k === 'ashore' ? c.banked : pot), 560, Y + 134, 210);
     let a = '', b = ''; const l = Object.keys(c.calls), yes = l.filter(r => c.calls[r]).length;
     switch (ph.k) {
@@ -134,9 +135,9 @@ export class IceTv implements TvGame<View> {
     // the shore: everyone else, and what they called
     const ps = v.players.filter(p => p.rid !== c.who), cw = Math.min(110, 560 / ps.length), x0 = 1620 - ((ps.length - 1) * cw) / 2;
     ps.forEach((p, i) => {
-      const x = x0 + i * cw, told = (ph.k === 'advice' || ph.k === 'step') && p.rid in c.calls, call = c.calls[p.rid], in_ = ph.k === 'call' && c.done.includes(p.rid), R = Math.min(34, cw / 2 - 5); g.globalAlpha = p.online ? 1 : 0.4; badge(g, p, colour(v, p), x, Y + 54, R); g.globalAlpha = 1; g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `800 21px ${TEXT}`; g.fillText(p.name, x, Y + 114, cw - 8);
+      const x = x0 + i * cw, told = (ph.k === 'advice' || ph.k === 'step') && p.rid in c.calls, call = c.calls[p.rid], in_ = ph.k === 'call' && c.done.includes(p.rid), R = Math.min(34, cw / 2 - 5); g.globalAlpha = p.online ? 1 : 0.4; badge(g, p.icon, colour(v, p), x, Y + 54, R); g.globalAlpha = 1; g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `800 21px ${TEXT}`; g.fillText(p.name, x, Y + 114, cw - 8);
       const right = ph.k === 'step' && !wait && told && call === ph.held; g.font = `800 24px ${TEXT}`;
-      if (told) { g.fillStyle = call ? C.mint : C.bad; rr(g, x - R - 4, Y + 124, R * 2 + 8, 34, 12); if (ph.k !== 'step' || wait || right) g.fill(); g.fillStyle = ph.k !== 'step' || wait || right ? C.ink : C.dim; g.font = `800 ${cw < 90 ? 18 : 21}px ${TEXT}`; g.fillText(right ? '+20' : call ? 'holds' : 'cracks', x, Y + 149, cw - 6); }
+      if (told) { g.fillStyle = call ? C.mint : C.bad; rr(g, x - R - 4, Y + 124, R * 2 + 8, 34, 12); if (ph.k !== 'step' || wait || right) g.fill(); g.fillStyle = ph.k !== 'step' || wait || right ? C.ink : C.dim; g.font = `800 ${cw < 90 ? 18 : 21}px ${TEXT}`; g.fillText(right ? `+${v.sides.find(s => s.id === p.side)?.call || CALL}` : call ? 'holds' : 'cracks', x, Y + 149, cw - 6); }
       else if (ph.k === 'call') { g.fillStyle = in_ ? C.gold : C.dim; g.fillText(in_ ? '✓' : p.online ? '…' : 'away', x, Y + 150); }
       else { g.fillStyle = C.dim; g.fillText(String(wait ? this.old.pts[p.rid] : p.pts), x, Y + 150); }
     });
@@ -145,19 +146,19 @@ export class IceTv implements TvGame<View> {
   // ---------- the last crossing ----------
   last(g: G2, v: View, now: number, t: number) {
     const f = v.last!, show = v.phase.k === 'finalshow', wait = creaking(v, now), land = 'at' in v.phase ? (v.until - v.phase.at) * CREAK : 0, u = t - land, FW = 570, F = 300, cy = 430;
-    g.textAlign = 'center'; shade(g, 0.8); g.fillStyle = C.snow; g.font = `62px ${DISP}`; g.fillText(`Row ${f.row + 1} of ${f.of}`, MID, 74, 1100); g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText(`${f.worth} for each of you who is right${v.solo ? '' : `, ${f.worth * 2} for the side`}`, MID, 122, 1150);
+    g.textAlign = 'center'; shade(g, 0.8); g.fillStyle = C.snow; g.font = `62px ${DISP}`; g.fillText(`Row ${f.row + 1} of ${f.of}`, MID, 74, 1100); g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText(f.pays.A === f.pays.B ? `${f.worth} for each of you who is right` : `For each of you who is right: ${v.sides.map(s => `${s.name} ${f.pays[s.id]}`).join(', ')}`, MID, 122, 1150);
     g.fillStyle = C.snow; g.font = `800 40px ${TEXT}`; g.fillText(show ? (wait ? 'Creak…' : Object.keys(f.got).length ? 'Solid!' : 'Everybody in!') : 'Which one is true?', MID, 214); shade(g, 0);
     f.t.forEach((s, i) => {
       const x = MID + (i - 1) * 618, lie = show && !wait && i !== f.good, on = show && v.players.some(p => f.picks[p.rid] === i), dx = show && wait && on ? Math.sin(now / 23 + i) * 6 * clamp(t / land) : 0, key = `last${f.row}/${i}`, n = f.row * 3 + i;
       if (lie) { this.hole(g, key, n, x, cy, FW, F, u); g.fillStyle = 'rgba(170,205,222,.8)'; this.words(g, s, x, cy, FW * 0.8, F * 0.62, 38); if (on) this.splash(g, x, cy, u, n); }
       else { const good = show && !wait; g.save(); if (good) { g.shadowColor = C.mint; g.shadowBlur = 70; } const o = this.slab(g, key, n, x + dx, cy, FW, F, good ? 'held' : 'ice'); g.restore(); if (show && wait && on) { g.save(); trace(g, o, x + dx, cy); g.clip(); g.translate(x + dx, cy); g.strokeStyle = '#2f7896'; g.lineWidth = 4; crack(g, n + 1, FW, F, clamp(t / land)); g.restore(); } g.fillStyle = C.ink; this.words(g, s, x + dx, cy, FW * 0.8, F * 0.62, 46); }
       this.tag(g, i, x - FW / 2 + 26, cy - F / 2 + 24, true);
-      if (show) { const l = v.players.filter(p => f.picks[p.rid] === i); l.forEach((p, k) => { const gone = lie ? clamp(u / 500) : 0; if (gone < 1) { g.globalAlpha = 1 - gone; badge(g, p, colour(v, p), x + (k - (l.length - 1) / 2) * 68 + dx, cy + F / 2 + 6 + gone * 40, 34); g.globalAlpha = 1; } }); }
+      if (show) { const l = v.players.filter(p => f.picks[p.rid] === i); l.forEach((p, k) => { const gone = lie ? clamp(u / 500) : 0; if (gone < 1) { g.globalAlpha = 1 - gone; badge(g, p.icon, colour(v, p), x + (k - (l.length - 1) / 2) * 68 + dx, cy + F / 2 + 6 + gone * 40, 34); g.globalAlpha = 1; } }); }
     });
     if (!show) this.clock(g, v, now, MID, 716, 92);
     const n = v.players.length, cw = Math.min(230, 1840 / n);
     v.players.forEach((p, i) => {
-      const x = MID + (i - (n - 1) / 2) * cw, y = 760, lives = wait ? this.old.last[p.rid] || 0 : f.lives[p.rid], w = cw - 12; g.fillStyle = C.panel; rr(g, x - w / 2, y, w, 250, 26); g.fill(); g.globalAlpha = lives > 0 ? 1 : 0.4; badge(g, p, colour(v, p), x, y + 62, 46); g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `800 30px ${TEXT}`; g.fillText(p.name, x, y + 146, w - 16);
+      const x = MID + (i - (n - 1) / 2) * cw, y = 760, lives = wait ? this.old.last[p.rid] || 0 : f.lives[p.rid], w = cw - 12; g.fillStyle = C.panel; rr(g, x - w / 2, y, w, 250, 26); g.fill(); g.globalAlpha = lives > 0 ? 1 : 0.4; badge(g, p.icon, colour(v, p), x, y + 62, 46); g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `800 30px ${TEXT}`; g.fillText(p.name, x, y + 146, w - 16);
       g.globalAlpha = 1; g.font = lives > 0 ? '34px sans-serif' : `800 24px ${TEXT}`; g.fillStyle = lives > 0 ? C.mint : C.bad; g.fillText(lives > 0 ? '♥'.repeat(lives) : 'Overboard', x, y + 186, w - 10);
       const got = show && !wait ? f.got[p.rid] : 0; g.fillStyle = got ? C.gold : C.dim; g.font = `800 29px ${TEXT}`; g.fillText(got ? `+${got}` : !show && lives > 0 ? (f.done.includes(p.rid) ? '✓ ready' : p.online ? 'choosing…' : 'away') : String(wait ? this.old.pts[p.rid] : p.pts), x, y + 230, w - 10);
     });
@@ -177,17 +178,16 @@ export class IceTv implements TvGame<View> {
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number) {
     g.fillStyle = C.panel; rr(g, x, 290, w, 660, 26); g.fill(); g.fillStyle = c; rr(g, x + 12, 302, w - 24, 88, 18); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `46px ${DISP}`; g.fillText(head, x + w / 2, 362, w - 50); if (!l.length) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 490); }
     const rows = Math.ceil(8 / cols), rh = Math.min(100, 530 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 410 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 410 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
   }
   over(g: G2, v: View, t: number) {
     const l = v.players.slice().sort((a, b) => b.pts - a.pts), tops = l.filter(p => p.pts === l[0].pts), stars = tops.map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top);
     const head = v.solo ? `${stars} ${tops.length > 1 ? 'win' : 'wins'}!` : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`; g.textAlign = 'center'; shade(g, 0.8); g.fillStyle = v.solo || win.length > 1 ? C.gold : SOLO[v.sides.indexOf(win[0])]; fit(g, head, 1500, 140, 60); g.fillText(head, MID, 170, 1700);
     g.fillStyle = C.snow; g.font = `800 40px ${TEXT}`; g.fillText(v.solo ? 'Warm feet and a hot chocolate for the winner' : `${v.sides[0].name} ${v.sides[0].score}, ${v.sides[1].name} ${v.sides[1].score}. Star of the ice: ${stars}!`, MID, 238, 1700); shade(g, 0);
     const w = 1240, x = MID - w / 2, rh = Math.min(92, 600 / l.length), most = Math.max(1, l[0].pts), f = ease(t / 1800); g.fillStyle = C.panel; rr(g, x - 30, 270, w + 60, rh * l.length + 24, 26); g.fill();
-    l.forEach((p, k) => { const m = 282 + rh * (k + 0.5); badge(g, p, colour(v, p), x + 40, m, Math.min(36, rh / 2 - 4)); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 36px ${TEXT}`; g.fillText(p.name, x + 92, m + 12, 330); g.fillStyle = '#04122a'; rr(g, x + 440, m - 22, 620, 44, 14); g.fill(); const bw = (p.pts / most) * 620 * f; if (bw > 28) { g.fillStyle = colour(v, p); rr(g, x + 440, m - 22, bw, 44, 14); g.fill(); } g.fillStyle = C.snow; g.font = `44px ${DISP}`; g.fillText(String(Math.round(p.pts * f)), x + 1084, m + 15, 170); });
+    l.forEach((p, k) => { const m = 282 + rh * (k + 0.5); badge(g, p.icon, colour(v, p), x + 40, m, Math.min(36, rh / 2 - 4)); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 36px ${TEXT}`; g.fillText(p.name, x + 92, m + 12, 330); g.fillStyle = '#04122a'; rr(g, x + 440, m - 22, 620, 44, 14); g.fill(); const bw = (p.pts / most) * 620 * f; if (bw > 28) { g.fillStyle = colour(v, p); rr(g, x + 440, m - 22, bw, 44, 14); g.fill(); } g.fillStyle = C.snow; g.font = `44px ${DISP}`; g.fillText(String(Math.round(p.pts * f)), x + 1084, m + 15, 170); });
   }
 }
 function shade(g: G2, a: number) { g.shadowColor = `rgba(2,10,24,${a})`; g.shadowBlur = a ? 22 : 0; }
 /** set the font to the largest size at which the text fits the width */
 function fit(g: G2, t: string, w: number, max: number, min: number) { let s = max; g.font = `${s}px ${DISP}`; const m = g.measureText(t).width; if (m > w) s = Math.max(min, Math.floor((s * w) / m)); g.font = `${s}px ${DISP}`; return s; }
-function badge(g: G2, p: PubPlayer, c: string, x: number, y: number, r: number) { g.fillStyle = C.snow; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r - 4, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = `${r * 1.15}px sans-serif`; g.textAlign = 'center'; g.fillText(ICONS[p.icon], x, y + r * 0.41); }

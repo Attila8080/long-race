@@ -25,6 +25,8 @@ const crowd = (at = 0, big = false) => play(big ? 'Z4_bigcheer' : 'Z3_cheer', bi
 /** composed in code for this game (see compose.mjs); each falls back to a tune the site already has */
 export const TUNES = { theme: ['W1_shop_theme', 'J3_jazz'], play: ['W2_shop_play', 'J2_lofi'], final: ['W3_shop_final', 'W2_shop_play', 'J2_lofi'] };
 export function tune(v: View): string[] { const k = v.phase.k; return ['lobby', 'intro', 'over'].includes(k) ? TUNES.theme : ['wheelintro', 'spin', 'stick', 'respin', 'wheelshow', 'finalintro', 'win1', 'win2', 'fbid', 'fshow'].includes(k) ? TUNES.final : TUNES.play; }
+/** what is behind it all: the shopping street on Christmas Eve */
+export function air(v: View): Record<string, number> { const k = v.phase.k; return { B3_market: ['lobby', 'intro', 'over', 'doors'].includes(k) ? 0.32 : ['spin', 'respin', 'fbid'].includes(k) ? 0.1 : 0.2 }; }
 
 export function sounds(v: View, was: View, me: string) {
   const a = v.phase, b = was.phase, same = a.k === b.k && (!('at' in a) || !('at' in b) || a.at === b.at), y = v.you, z = was.you;

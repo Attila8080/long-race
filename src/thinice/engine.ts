@@ -17,7 +17,7 @@ export interface Trip {
   /** this step is only a question to the shore, so far */
   asking: boolean; pick: number; calls: Record<string, boolean>; got: Record<string, number>; why: Why | ''; banked: number;
 }
-export interface Last { row: number; sets: { t: string[]; good: number }[]; lives: Record<string, number>; picks: Record<string, number>; got: Record<string, number>; won: Record<string, number> }
+export interface Last { row: number; sets: { t: string[]; good: number }[]; lives: Record<string, number>; picks: Record<string, number>; got: Record<string, number> }
 export type Phase =
   | { k: 'lobby' }
   | { k: 'intro' | 'subject' | 'vote' | 'picked' | 'choose' | 'call' | 'advice' | 'ashore' | 'finalintro' | 'final' | 'finalshow' | 'over'; at: number }
@@ -30,13 +30,13 @@ export interface PubPlayer { rid: string; name: string; bot: boolean; level: num
 export interface PubFloe { t: string; st: number; lie?: boolean }
 export interface View {
   game: 'thinice'; v: number; settings: Record<string, SettingValue>; phase: Phase; until: number; solo: boolean;
-  sides: { id: string; name: string; score: number; sleigh: boolean }[]; players: PubPlayer[];
+  sides: { id: string; name: string; score: number; sleigh: boolean; call: number }[]; players: PubPlayer[];
   trip: null | {
     n: number; of: number; side: string; cat: string; up: string[]; who: string; cols: number; floes: PubFloe[]; at: number; pot: number; lives: number; left: number; asked: boolean; asking: boolean; pick: number;
     /** where the crosser can go. Its place in this list is its letter. 'shore' = they can walk off the far end */
     opts: number[]; shore: boolean; done: string[]; calls: Record<string, boolean>; got: Record<string, number>; why: Why | ''; banked: number;
   };
-  last: null | { row: number; of: number; worth: number; t: string[]; good: number; lives: Record<string, number>; done: string[]; picks: Record<string, number>; got: Record<string, number>; won: Record<string, number> };
+  last: null | { row: number; of: number; worth: number; t: string[]; good: number; lives: Record<string, number>; done: string[]; picks: Record<string, number>; got: Record<string, number>; pays: Record<string, number> };
   /** only on that player's own phone */
   you?: { rid: string; vote: string[]; voted: string; crossing: boolean; calling: boolean; call: boolean | null; sleigh: boolean; stepping: boolean; pick: number };
 }
@@ -129,7 +129,10 @@ function look(s: State) { const c = s.trip!; around(c.at, c.cols).forEach(i => {
 const options = (c: Trip) => around(c.at, c.cols).filter(i => c.floes[i].st !== 3);
 const atEnd = (c: Trip) => c.at >= 0 && colOf(c.at) === c.cols - 1;
 const callers = (s: State) => table(s).filter(p => p.rid !== s.trip!.who);
-function earn(s: State, box: Record<string, number>, rid: string, n: number) { s.players[rid].pts += n; box[rid] = (box[rid] || 0) + n; }
+/** every point a side has was earned by somebody on it, so its people always add up to its score */
+function earn(s: State, box: Record<string, number>, rid: string, n: number) { const p = s.players[rid]; p.pts += n; box[rid] = (box[rid] || 0) + n; if (!solo(s)) s.scores[p.side] += n; }
+/** calls and the last crossing pay more a head on the smaller side, so a bigger side has no head start */
+export function each(s: State, side: string, n: number): number { if (solo(s)) return n; const own = members(s, side).length; return Math.round((n * Math.max(own, s.order.length - own)) / own / 10) * 10; }
 /** stop the crosser's clock while everyone else has their say */
 function hold(s: State, now: number) { const c = s.trip!; if (s.phase.k === 'choose') c.left = Math.max(0, c.left - (now - s.phase.at)); }
 
@@ -142,13 +145,13 @@ function go(s: State, i: number, ask: boolean, now: number) {
 function step(s: State, now: number) {
   const c = s.trip!, f = c.floes[c.pick], held = !f.lie;
   if (held) { f.st = 2; c.pot += HOLD; c.at = c.pick; } else { f.st = 3; c.lives--; c.pot = Math.floor(c.pot / 20) * 10; }
-  callers(s).forEach(p => { if (own(c.calls, p.rid) && c.calls[p.rid] === held) earn(s, c.got, p.rid, CALL); });
+  callers(s).forEach(p => { if (own(c.calls, p.rid) && c.calls[p.rid] === held) earn(s, c.got, p.rid, each(s, p.side, CALL)); });
   to(s, { k: 'step', at: now, held });
 }
 function ashore(s: State, why: Why, now: number) {
   const c = s.trip!; c.why = why; c.banked = why === 'fell' || why === 'time' ? 0 : why === 'sleigh' ? Math.floor(c.pot / 20) * 10 : c.pot;
   const home = why !== 'fell' && why !== 'time'; if (home) s.players[c.who].made = true;
-  if (c.banked) { earn(s, c.got, c.who, c.banked); if (c.side) s.scores[c.side] += c.banked; }
+  if (c.banked) earn(s, c.got, c.who, c.banked);
   c.pick = -1; to(s, { k: 'ashore', at: now });
 }
 /** teammates send the sleigh; someone with nobody on the shore can whistle for it alone */
@@ -160,16 +163,14 @@ function canSleigh(s: State, p: Player): boolean {
 // ---------- the last crossing: everybody at once ----------
 function openFinal(s: State, now: number) {
   const pick = deal(s, SETS.map((_, i) => i), i => SETS[i][0], ROWS); memory.save(s.used); s.trip = null;
-  s.last = { row: 0, sets: pick.map(i => { const o = shuffle([0, 1, 2]); return { t: o.map(k => SETS[i][k]), good: o.indexOf(0) }; }), lives: {}, picks: {}, got: {}, won: {} };
+  s.last = { row: 0, sets: pick.map(i => { const o = shuffle([0, 1, 2]); return { t: o.map(k => SETS[i][k]), good: o.indexOf(0) }; }), lives: {}, picks: {}, got: {} };
   table(s).forEach(p => { s.last!.lives[p.rid] = p.made ? 2 : 1; }); to(s, { k: 'finalintro', at: now });
 }
 const standing = (s: State) => table(s).filter(p => s.last!.lives[p.rid] > 0);
 export const worth = (row: number) => (row + 1) * ROW;
 function land(s: State, now: number) {
-  const f = s.last!, good = f.sets[f.row].good, pay = worth(f.row); f.got = {}; f.won = {};
-  standing(s).forEach(p => { if (f.picks[p.rid] === good) { earn(s, f.got, p.rid, pay); if (!solo(s)) f.won[p.side] = pay * 2; } else f.lives[p.rid]--; });
-  // one dry pair of feet is enough for the whole side, so a bigger side has no head start
-  Object.keys(f.won).forEach(x => { s.scores[x] += f.won[x]; });
+  const f = s.last!, good = f.sets[f.row].good, pay = worth(f.row); f.got = {};
+  standing(s).forEach(p => { if (f.picks[p.rid] === good) earn(s, f.got, p.rid, each(s, p.side, pay)); else f.lives[p.rid]--; });
   to(s, { k: 'finalshow', at: now });
 }
 
@@ -266,7 +267,7 @@ export function viewFor(s: State, rid: string | null): View {
   const ph = s.phase, c = s.trip, f = s.last, lob = ph.k === 'lobby', now = lob ? sidesNow(s) : null, alone = solo(s), names = TEAMS[String(s.settings.teams)];
   const out: View = {
     game: 'thinice', v: s.v, settings: s.settings, phase: ph, until: deadline(s), solo: alone,
-    sides: alone ? [] : ['A', 'B'].map((id, i) => ({ id, name: names[i], score: s.scores[id] || 0, sleigh: !s.sleighs[id] })),
+    sides: alone ? [] : ['A', 'B'].map((id, i) => ({ id, name: names[i], score: s.scores[id] || 0, sleigh: !s.sleighs[id], call: lob ? CALL : each(s, id, CALL) })),
     players: table(s).map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, pts: p.pts, made: p.made })),
     trip: null, last: null,
   };
@@ -280,7 +281,7 @@ export function viewFor(s: State, rid: string | null): View {
   }
   if (f && !lob) {
     const show = ph.k === 'finalshow' || ph.k === 'over', set = f.sets[f.row], hid = ph.k === 'finalintro';
-    out.last = { row: f.row, of: ROWS, worth: worth(f.row), t: hid ? [] : set.t, good: show ? set.good : -1, lives: f.lives, done: Object.keys(f.picks), picks: show ? f.picks : {}, got: show ? f.got : {}, won: show ? f.won : {} };
+    out.last = { row: f.row, of: ROWS, worth: worth(f.row), t: hid ? [] : set.t, good: show ? set.good : -1, lives: f.lives, done: Object.keys(f.picks), picks: show ? f.picks : {}, got: show ? f.got : {}, pays: alone ? {} : { A: each(s, 'A', worth(f.row)), B: each(s, 'B', worth(f.row)) } };
   }
   const me = rid !== null && own(s.players, rid) ? s.players[rid] : null;
   if (me && !lob) out.you = {

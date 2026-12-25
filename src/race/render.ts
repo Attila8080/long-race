@@ -27,11 +27,14 @@ export class Renderer {
   seenSay = 0; seenPhase = ''; seenLog = ''; hopSeen = -1; tickSeen = -1;
   speechShown: { who: string; text: string; team: number; until: number } | null = null;
 
+  /** on a phone with no TV (src/party/older.ts) */
+  place: DOMMatrix | null = null;
   constructor(public cv: HTMLCanvasElement, public view: () => View, public quiet = false) {
     this.ctx = cv.getContext('2d')!;
     addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() {
+    if (this.place) return;
     const dpr = Math.min(2, devicePixelRatio || 1);
     this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr);
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
@@ -99,10 +102,10 @@ export class Renderer {
   frame() {
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const v = this.view(), s = v.s, g = this.ctx, wall = Date.now() + (v.offset || 0);
-    if (!this.quiet) this.react(s, wall);
+    if (this.quiet) this.said(s, wall); else this.react(s, wall);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = C.bg; g.fillRect(0, 0, this.cv.width, this.cv.height);
-    g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
+    if (this.place) { g.setTransform(this.place); this.scale = Math.hypot(this.place.a, this.place.b); } else g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
     g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     this.buildLayer(s.theme);
     g.drawImage(this.layer!, 0, 0);
@@ -154,11 +157,14 @@ export class Renderer {
       const left = Math.ceil((ph.until - wall) / 1000);
       if (left <= 3 && left > 0 && left !== this.tickSeen) { this.tickSeen = left; sfx('tick'); }
     }
-    if (s.say && s.say.at !== this.seenSay && wall - s.say.at < 4000) {
-      this.seenSay = s.say.at;
-      this.speechShown = { who: s.say.who, text: s.say.text, team: s.say.team, until: performance.now() + Math.max(4500, s.say.text.length * 75) };
-      speak(s.say.who, s.say.text);
-    }
+    if (this.said(s, wall)) speak(s.say!.who, s.say!.text);
+  }
+  /** the newest line from the host or a companion goes up on the screen. True the first time */
+  said(s: State, wall: number): boolean {
+    if (!s.say || s.say.at === this.seenSay || wall - s.say.at >= 4000) return false;
+    this.seenSay = s.say.at;
+    this.speechShown = { who: s.say.who, text: s.say.text, team: s.say.team, until: performance.now() + Math.max(4500, s.say.text.length * 75) };
+    return true;
   }
 
   aurora(g: CanvasRenderingContext2D, now: number) {
@@ -186,7 +192,8 @@ export class Renderer {
   // ---------- lobby: title, QR code and the eight teams ----------
   lobby(g: CanvasRenderingContext2D, v: View, now: number) {
     const s = v.s, w = WORDS[s.theme];
-    g.fillStyle = 'rgba(14,26,51,.82)'; g.fillRect(0, 0, W, H);
+    // Attila's sleigh over the world at Christmas, otherwise the map, darkened
+    const pic = s.theme === 'xmas' ? art('S0_race') : null; if (pic) g.drawImage(pic, 0, 0, W, H); g.fillStyle = pic ? 'rgba(10,18,40,.3)' : 'rgba(14,26,51,.82)'; g.fillRect(0, 0, W, H);
     const logo = art('R3_logo');
     if (logo) { const h = 200, lw = logo.naturalWidth / logo.naturalHeight * h; g.drawImage(logo, W / 2 - lw / 2, 30, lw, h); }
     else {

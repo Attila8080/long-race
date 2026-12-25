@@ -17,7 +17,7 @@ secretly votes for a champion, everyone else secretly bets on the head to head, 
 strikes let the others steal. Players also score for themselves, so one side and one star win. Rules in `src/champions/engine.ts`,
 the boards in `content.ts` (our own top answers, not a real poll), and how typed answers are matched in `match.ts`. Its music goes in
 `audio/` as `V3_champions_theme`, `V4_champions_duel` and `V5_champions_win`. The
-players' characters (`cast.ts`), the sleigh, presents and snowballs (`props.ts`) are painted in code. Tests: `npm run championstest`, `npm run championse2e`.
+players' characters (`src/party/cast.ts`, shared with the other games), the sleigh, presents and snowballs (`props.ts`) are painted in code. Tests: `npm run championstest`, `npm run championse2e`.
 
 **Mince Words (a word-guessing game, its own page `/mince/`):** teams or solo, first letter given, five goes. Teammates take turns and
 whisper ideas by phone, and five misses let the other side steal. Solo, everyone works on the same word at once and the TV shows only colours.
@@ -78,7 +78,7 @@ npm test            # type check, board and quiz games with bots, relay checks
 npm run quize2e     # a TV, four phones and two computer players race a Short Quiz Race in headless Chromium
 npm run relay       # local relay on ws://localhost:8787
 npm run build       # dist/index.html
-npm run phonese2e   # every party game with phones alone, a TV coming and going (add game names to run just those)
+npm run phonese2e   # every game with phones alone, a TV coming and going (add game names to run just those)
 npm run e2e         # a TV and three phones in headless Chromium play a few rounds (screenshots in test/shots/)
 npm run friendstest # three phones add each other, ask to join and invite into a race
 ```

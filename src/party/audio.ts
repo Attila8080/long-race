@@ -32,17 +32,21 @@ export function unlock() {
     if (ac.state === 'suspended') ac.resume().catch(() => {});
   } catch { /* no audio */ }
 }
-let want: string[] = [], playing = '', song: { src: AudioBufferSourceNode; vol: GainNode } | null = null;
+/** what brings each tune to the same loudness, about -16 LUFS for the big tunes and -17.5 for the ones people think to. Not listed: near enough already */
+const LEVEL: Record<string, number> = { N1_stocking_theme: 0.51, N2_stocking_play: 0.52, N3_stocking_final: 0.61, F1_robin_theme: 1.15, F2_robin_play: 1.19, F3_robin_final: 1.41, P2_paper_play: 1.15, T2_tree_climb: 1.12, U2_ice_cross: 1.16, V2_manor_play: 1.2, V7_mince_play: 0.85, K2_snap_play: 0.84, W2_getaway_run: 0.86, V4_champions_duel: 0.85, K3_snap_final: 0.88, T1_tree_theme: 0.88 };
+/** where each tune had got to, so that one that comes back carries on instead of starting again */
+const spot = new Map<string, number>();
+let want: string[] = [], playing = '', song: { id: string; src: AudioBufferSourceNode; vol: GainNode; at: number; len: number } | null = null;
 /** loop the first of these that is in audio/, fading out whatever was playing. Asking for the same tune again does nothing */
 export function playMusic(ids: string[]) {
   const id = ids.find(i => FILES.some(f => f.split('.')[0] === i)) || '';
   if (id === playing) return;
   if (!ac || !music) { want = ids; return; }
   playing = id;
-  if (song) { const t = ac.currentTime; song.vol.gain.setValueAtTime(1, t); song.vol.gain.linearRampToValueAtTime(0, t + 1.5); song.src.stop(t + 1.6); song = null; }
+  if (song) { const t = ac.currentTime; spot.set(song.id, (t - song.at) % song.len); song.vol.gain.setValueAtTime(LEVEL[song.id] || 1, t); song.vol.gain.linearRampToValueAtTime(0, t + 1.5); song.src.stop(t + 1.6); song = null; }
   const f = FILES.find(x => x.split('.')[0] === id); if (!f) return;
   fetch('../audio/' + f).then(r => r.arrayBuffer()).then(b => new Promise<AudioBuffer>((ok, no) => ac!.decodeAudioData(b, ok, no)))
-    .then(buf => { if (playing !== id) return; const src = ac!.createBufferSource(), vol = ac!.createGain(); src.buffer = buf; src.loop = true; src.connect(vol); vol.connect(music!); src.start(); song = { src, vol }; }).catch(() => {});
+    .then(buf => { if (playing !== id) return; const src = ac!.createBufferSource(), vol = ac!.createGain(); src.buffer = buf; src.loop = true; src.connect(vol); vol.connect(music!); const from = (spot.get(id) || 0) % buf.duration; vol.gain.value = LEVEL[id] || 1; src.start(0, from); song = { id, src, vol, at: ac!.currentTime - from, len: buf.duration }; }).catch(() => {});
 }
 export function tone(f: number, at: number, len: number, type: OscillatorType = 'sine', vol = 0.12, to = 0) {
   if (!ac || !master || hushed) return;
@@ -94,6 +98,8 @@ export function echo(amount: number) {
 }
 /** bring the music down to this share of its level for so many seconds, then back */
 export function duck(to: number, secs: number) { if (!ac || !dim || hushed) return; const g = dim.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.25); g.setTargetAtTime(1, t + secs, 1.2); }
+/** music down while the browser's voice reads this out */
+export function hearVoice(text: string, rate = 1) { duck(0.3, 0.5 + text.length / (14 * rate)); }
 /** recordings that loop quietly behind everything. Say what should be heard now and how loud; the rest fade away. Call it as often as you like */
 const beds = new Map<string, { vol: number; g: GainNode }>();
 export function bed(want: Record<string, number>) {

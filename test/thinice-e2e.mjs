@@ -28,7 +28,7 @@ async function open(url, name, phone = true) {
 }
 /** everything, from the host's own page: the test plays with the answers in hand */
 const kst = p => p.evaluate(() => { const s = window.__k.s, c = s.trip, f = s.last, nm = r => s.players[r] && s.players[r].name;
-  return { k: s.phase.k, held: s.phase.held, n: c ? c.n : 99, who: c && nm(c.who), at: c ? c.at : -9, pick: c ? c.pick : -1, asked: c && c.asked, lies: c && c.floes.map(x => x.lie), st: c && c.floes.map(x => x.st), pot: c && c.pot, lives: c && c.lives, cols: c && c.cols, why: c && c.why, row: f ? f.row : -1, good: f ? f.sets[f.row].good : -1, scores: s.scores, sides: Object.fromEntries(Object.values(s.players).map(q => [q.name, q.side])), sleighs: s.sleighs }; });
+  return { k: s.phase.k, held: s.phase.held, n: c ? c.n : 99, who: c && nm(c.who), at: c ? c.at : -9, pick: c ? c.pick : -1, asked: c && c.asked, lies: c && c.floes.map(x => x.lie), st: c && c.floes.map(x => x.st), pot: c && c.pot, lives: c && c.lives, cols: c && c.cols, why: c && c.why, row: f ? f.row : -1, good: f ? f.sets[f.row].good : -1, scores: s.scores, added: Object.values(s.players).reduce((t, q) => ({ ...t, [q.side]: (t[q.side] || 0) + q.pts }), {}), sides: Object.fromEntries(Object.values(s.players).map(q => [q.name, q.side])), sleighs: s.sleighs }; });
 const tap = async (p, sel) => { const b = await p.$(sel); if (!b) return false; return b.click({ timeout: 800 }).then(() => true, () => false); };
 async function play(p, st, i) {
   const n = p.nick;
@@ -73,7 +73,7 @@ async function team() {
   const before = await kst(tv); await tv.reload(); await tv.click('[data-a=resume]'); await tv.waitForFunction(() => window.__k.code && Object.values(window.__k.s.players).every(p => p.online), null, { timeout: 15000 });
   const after = await kst(tv); check(after.n === before.n && JSON.stringify(after.lies) === JSON.stringify(before.lies), 'a reloaded TV picks the game up, and the phones come back');
   await phones[0].reload(); await phones[0].waitForSelector('.ibar'); check(true, 'a reloaded phone is back in its seat');
-  st = await run(tv, phones, s => s.k === 'over', tv); check(st.k === 'over' && st.row > 0, 'the game ends ' + JSON.stringify(st.scores)); await tv.waitForTimeout(1500); await shot(tv, 'tv-end'); await play(phones[2], st, 2);
+  st = await run(tv, phones, s => s.k === 'over', tv); check(st.k === 'over' && st.row > 0, 'the game ends ' + JSON.stringify(st.scores)); check(['A', 'B'].every(x => st.scores[x] === st.added[x]), 'the scores on the screen add up ' + JSON.stringify(st.added)); await tv.waitForTimeout(1500); await shot(tv, 'tv-end'); await play(phones[2], st, 2);
   phones.forEach((p, i) => check(p.heard.length > 30 && clean(p), `${names[i]}'s phone was never sent a secret (${p.heard.length} messages)`));
   await tv.click('.lobbyctl [data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby' && Object.keys(window.__k.s.players).length === 6); await phones[1].waitForSelector('.iside.on'); check(true, 'play again: same people, same sides');
 }

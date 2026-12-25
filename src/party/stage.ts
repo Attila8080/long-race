@@ -1,6 +1,6 @@
 // The TV's canvas: a 1920x1080 stage scaled to fit any screen, the join block with its QR code, and small drawing helpers.
 import qrcode from 'qrcode-generator';
-import { playMusic } from './audio';
+import { bed, playMusic } from './audio';
 import { showing } from './start';
 import type { PartyView, TvGame, TvInfo } from './types';
 export const W = 1920, H = 1080;
@@ -28,6 +28,8 @@ export function qrCanvas(text: string) {
 }
 
 export class Stage<V extends PartyView> {
+  /** phones that have dropped out, and since when */
+  private gone = new Map<string, number>();
   g: G2; scale = 1; ox = 0; oy = 0; last = performance.now();
   constructor(public cv: HTMLCanvasElement, public game: TvGame<V>, public get: () => { v: V | null; info: Omit<TvInfo, 'dt'>; netError: string }) {
     this.g = cv.getContext('2d')!; addEventListener('resize', () => this.resize()); this.resize();
@@ -42,8 +44,16 @@ export class Stage<V extends PartyView> {
     const g = this.g, t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000), { v, info, netError } = this.get(); this.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d0813'; g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy); g.textBaseline = 'alphabetic'; g.globalAlpha = 1;
-    const tune = showing && showing.music || (v && this.game.music ? this.game.music(v) : null); if (tune) playMusic(tune);
-    if (v && !showing) this.game.draw(g, v, { ...info, dt });
+    const tune = showing && showing.music || (v && this.game.music ? this.game.music(v) : null); if (tune) playMusic(tune); if (v && !showing && this.game.air) bed(this.game.air(v));
+    if (v && !showing) { this.game.draw(g, v, { ...info, dt }); if (!netError) this.back(g, v, info.code); }
     if (netError) { g.fillStyle = '#7a1626'; rr(g, 560, 12, 800, 50, 25); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 24px Nunito, sans-serif'; g.fillText(netError, 960, 45, 760); }
+  }
+  /** a phone has dropped out of a game: for a while, how to get back in */
+  private back(g: G2, v: V, code: string) {
+    const now = performance.now(), off = v.phase.k === 'lobby' || v.phase.k === 'over' ? [] : v.players.filter(p => !p.bot && !p.online);
+    this.gone.forEach((_, r) => { if (!off.some(p => p.rid === r)) this.gone.delete(r); }); off.forEach(p => { if (!this.gone.has(p.rid)) this.gone.set(p.rid, now); });
+    const late = off.filter(p => { const s = now - this.gone.get(p.rid)!; return s > 4000 && s < 120000; }); if (!late.length || !code) return;
+    const t = `${late.length > 1 ? late.length + ' phones' : late[0].name} dropped out. Get back in with code ${code}`; g.save(); g.font = '700 26px Nunito, sans-serif'; g.textAlign = 'center';
+    const w = Math.min(1000, g.measureText(t).width + 60); g.fillStyle = 'rgba(20,10,30,.94)'; rr(g, 960 - w / 2, 10, w, 52, 26); g.fill(); g.strokeStyle = '#e8b657'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.fillText(t, 960, 45, w - 40); g.restore();
   }
 }

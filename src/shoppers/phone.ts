@@ -2,7 +2,8 @@
 // the phone too (what is for sale, and how it came out), because some rooms have no TV.
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { ABOUT, COLS, HILO, ICONS, POTS, RUNGS, wheelSum, type GameId, type PubItem, type PubPlayer, type View } from './engine';
+import { faceImg } from '../party/cast';
+import { ABOUT, COLS, HILO, POTS, RUNGS, wheelSum, type GameId, type PubItem, type PubPlayer, type View } from './engine';
 import { money, photoUrl, pounds } from './items';
 import { colour } from './tv';
 import { sounds, landAt } from './sound';
@@ -20,10 +21,10 @@ export class ShoppersPhone implements PhoneGame<View> {
 
   lobby(v: View, c: PhoneCtx) {
     const me = v.players.find(p => p.rid === c.rid); if (!me) return '';
-    const m = v.settings.teams, who = (l: PubPlayer[]) => l.map(p => `<span style="--c:${colour(v, p)}">${ICONS[p.icon]} ${esc(p.name)}</span>`).join('') || '<em>Nobody yet</em>';
+    const m = v.settings.teams, who = (l: PubPlayer[]) => l.map(p => `<span style="--c:${colour(v, p)}">${faceImg(p.icon, colour(v, p))} ${esc(p.name)}</span>`).join('') || '<em>Nobody yet</em>';
     const pick = m === 'solo' ? '<p class="sub lg">Everyone for themselves this time.</p>' : m === 'random' ? '<p class="sub lg">The sides are drawn at random when the game starts.</p>'
       : `<div class="prompt">${me.side ? "You're on" : 'Which side are you on?'}</div><div class="wsides">${v.sides.map((s, i) => btn('side', s.name, 'wside s' + i + (me.side === s.id ? ' on' : ''), `data-s="${s.id}"`)).join('')}</div>`;
-    return `<div class="wme"><button class="wbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${ICONS[me.icon]}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
+    return `<div class="wme"><button class="wbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${faceImg(me.icon, colour(v, me), true)}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
       <div class="card">${v.sides.length && m !== 'random' ? v.sides.map(s => `<label class="fld">${s.name}</label><div class="wwho">${who(v.players.filter(p => p.side === s.id))}</div>`).join('') + (v.players.some(p => !p.side) ? `<label class="fld">Still choosing</label><div class="wwho">${who(v.players.filter(p => !p.side))}</div>` : '') : `<label class="fld">Playing</label><div class="wwho">${who(v.players)}</div>`}</div>
       <div class="card"><label class="fld">How do you want to guess?</label><div class="seg"><button class="${me.help ? '' : 'on'}" data-a="g-help" data-h="0">Type prices</button><button class="${me.help ? 'on' : ''}" data-a="g-help" data-h="1">Give me choices<small>Good for little ones</small></button></div></div>`;
   }
@@ -37,7 +38,7 @@ export class ShoppersPhone implements PhoneGame<View> {
   screen(v: View, c: PhoneCtx) {
     this.ctx = c; const me = v.players.find(p => p.rid === c.rid); if (!me) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
     const side = v.sides.find(s => s.id === me.side), landed = 'at' in v.phase && c.now() - v.phase.at > landAt(v);
-    const bar = `<div class="wbar" style="--c:${colour(v, me)}"><i>${ICONS[me.icon]}</i><div><b>${esc(me.name)}</b><small>${side ? side.name : 'Solo'}</small></div><span><b>${me.pts}</b><small>points</small></span></div>`;
+    const bar = `<div class="wbar" style="--c:${colour(v, me)}"><i>${faceImg(me.icon, colour(v, me))}</i><div><b>${esc(me.name)}</b><small>${side ? side.name : 'Solo'}</small></div><span><b>${me.pts}</b><small>points</small></span></div>`;
     return { key: [v.v, this.keys, this.edit, this.list.join(), landed].join('|'), body: bar + this.main(v, me, landed) };
   }
   nm(v: View, r: string) { const p = v.players.find(q => q.rid === r); return !p ? 'nobody' : this.ctx && r === this.ctx.rid ? 'you' : esc(p.name); }
@@ -87,7 +88,7 @@ export class ShoppersPhone implements PhoneGame<View> {
     }
     return '';
   }
-  table(v: View, l: PubPlayer[]) { return `<div class="card wtable">${l.map((p, i) => `<div class="${this.ctx && p.rid === this.ctx.rid ? 'me' : ''}"><em>${i + 1}</em><i>${ICONS[p.icon]}</i><b>${esc(p.name)}</b><span>${p.pts}</span></div>`).join('')}</div>`; }
+  table(v: View, l: PubPlayer[]) { return `<div class="card wtable">${l.map((p, i) => `<div class="${this.ctx && p.rid === this.ctx.rid ? 'me' : ''}"><em>${i + 1}</em><i>${faceImg(p.icon, colour(v, p))}</i><b>${esc(p.name)}</b><span>${p.pts}</span></div>`).join('')}</div>`; }
 
   play(v: View, id: string): string {
     const r = v.round!, y = v.you!, x = r.items[r.step] || r.items[0], done = v.done.includes(id);

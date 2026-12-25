@@ -15,9 +15,6 @@
 @media (prefers-reduced-motion:reduce){#start .spic{animation:none}}
 .phero{height:250px;margin:calc(-12px - var(--sat)) -14px -64px;background-size:auto 128%;background-position:84% 62%;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 .phero+.title{position:relative;text-shadow:0 2px 12px #000}
-/* no TV: the board at the top of every phone (src/party/board.ts). It stays put while the player's own screen scrolls under it */
-#pboard{position:-webkit-sticky;position:sticky;top:0;z-index:3;background:var(--bg);line-height:0;padding-top:var(--sat);box-shadow:0 6px 14px rgba(0,0,0,.45);text-align:center;cursor:pointer}
-#pboard[hidden]{display:none}#pboard canvas{display:inline-block}#pboard+#app{padding-top:12px}#pboard[hidden]+#app{padding-top:calc(12px + var(--sat))}
-#pboard span{position:absolute;right:6px;bottom:6px;width:30px;height:30px;line-height:30px;border-radius:8px;background:rgba(0,0,0,.5);color:#fff;font-size:18px;transition:opacity .6s}#pboard span.off{opacity:0}
-#pboard.full{position:fixed;left:0;top:0;width:100%;height:100%;padding:0;z-index:9;background:#0d0813}#pboard.full span{display:none}
+/* a player's painted face (faceImg in cast.ts): a little taller than the words beside it, or filling the button that changes it */
+.pface{width:1.45em;height:1.45em;vertical-align:-.36em;margin:-.3em 0}.pface.pbig{display:block;width:100%;height:100%;margin:0}i>.pface{display:block;width:1.5em;height:1.5em;margin:-.12em 0}
 .hostfoot+.spk{margin-top:-14px;padding-top:0!important}

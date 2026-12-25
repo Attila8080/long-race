@@ -1,7 +1,7 @@
 // Stocking Fillers' pictures: stockings on the mantelpiece in a cream room, all drawn here. The start screen's picture is
 // replaced by art/S7_stocking.jpg when that file exists.
 import { rr, type G2 } from '../party/stage';
-import type { StartScene } from '../party/start';
+import { ART, sceneUrl, type StartScene } from '../party/start';
 import { TUNES } from './sound';
 export const C = { wall: '#f1dfba', stripe: '#ead3a6', ink: '#17352a', green: '#1f5a43', deep: '#143c2d', paper: '#fffaf0', orange: '#ef7d1a', wood: '#7b4524', woodHi: '#a7663a', dim: '#5d6f58', win: '#1f8a4c' };
 export const DISP = "'DynaPuff', 'Fredoka', Impact, sans-serif", TEXT = 'Nunito, system-ui, sans-serif';
@@ -44,17 +44,24 @@ function garland(g: G2, x0: number, x1: number, y: number) {
   for (let x = x0 + 40, i = 0; x < x1; x += 78, i++) { const c = ['#ffd257', '#ff6b57', '#7fe0a0', '#8cc6ff'][i % 4], b = y + 6 + (i % 2) * 10, q = g.createRadialGradient(x, b, 1, x, b, 30); q.addColorStop(0, c); q.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = q; g.fillRect(x - 30, b - 30, 60, 60); g.fillStyle = c; g.beginPath(); g.arc(x, b, 8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - 2, b - 3, 2.5, 0, 7); g.fill(); }
 }
 export const SHELF = 500;
+/** Attila's cottage fireplace over the drawn wall, once it has loaded: zoom times its own size with this point of it at the top left. Everything
+ *  above the shelf is washed with cream, because the words there are dark */
+function photo(c: HTMLCanvasElement, zoom: number, px: number, py: number, shelf: number) {
+  if (!ART.some(a => a.split('.')[0] === 'S7_stocking_room')) return; const g = c.getContext('2d')!, im = new Image();
+  im.onload = () => { g.drawImage(im, -px * zoom, -py * zoom, 1920 * zoom, 1080 * zoom); const q = g.createLinearGradient(0, shelf - 90, 0, shelf - 10); q.addColorStop(0, 'rgba(252,236,203,.7)'); q.addColorStop(1, 'rgba(255,226,170,0)'); g.fillStyle = q; g.fillRect(0, 0, 1920, shelf); };
+  im.src = sceneUrl({ ...SCENE, art: 'S7_stocking_room' });
+}
 let back: HTMLCanvasElement | null = null;
-/** behind the game: wallpaper, the mantelpiece, and dark green panels for the stockings to hang against */
+/** behind the game: the mantelpiece, with the wall above it and dark green panels below for the stockings to hang against */
 export function backdrop() {
   if (back) return back; const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const g = c.getContext('2d')!; wall(g, SHELF);
   g.fillStyle = C.green; g.fillRect(0, SHELF, 1920, 580); g.strokeStyle = C.deep; g.lineWidth = 6; for (let i = 0; i < 6; i++) { rr(g, 18 + i * 318, SHELF + 62, 294, 480, 14); g.stroke(); }
   const sh = g.createLinearGradient(0, SHELF + 26, 0, SHELF + 120); sh.addColorStop(0, 'rgba(0,0,0,.45)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(0, SHELF + 26, 1920, 100);
-  g.fillStyle = C.wood; g.fillRect(0, SHELF - 6, 1920, 36); g.fillStyle = C.woodHi; g.fillRect(0, SHELF - 14, 1920, 12); garland(g, 0, 1920, SHELF - 6); back = c; return c;
+  g.fillStyle = C.wood; g.fillRect(0, SHELF - 6, 1920, 36); g.fillStyle = C.woodHi; g.fillRect(0, SHELF - 14, 1920, 12); garland(g, 0, 1920, SHELF - 6); photo(c, 1.5, 325, 212, SHELF); back = c; return c;
 }
 let plainWall: HTMLCanvasElement | null = null;
 /** the wall alone, for titles and lists */
-export function room() { if (plainWall) return plainWall; const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const g = c.getContext('2d')!; wall(g, 1080); garland(g, 0, 1920, 6); plainWall = c; return c; }
+export function room() { if (plainWall) return plainWall; const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const g = c.getContext('2d')!; wall(g, 1080); garland(g, 0, 1920, 6); photo(c, 1, 0, 0, 540); plainWall = c; return c; }
 
 /** the start screen's picture: a grand fireplace with badly packed stockings */
 function paint(g: G2) {

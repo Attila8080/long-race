@@ -3,6 +3,7 @@
 import { build, transform } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, cpSync, existsSync, rmSync } from 'fs';
 import { readGames, menuList } from './games.mjs';
+import { fingerprint } from './server/fingerprint.mjs';
 // RELAY_URL: address of the online relay (set by the deploy workflow). Empty = phones cannot join.
 const relay = (process.env.RELAY_URL || '').trim();
 // art/ and audio/: files named by the asset plan's IDs (A1_keyart.png, B1_board.png, M2_calm.m4a ...).
@@ -22,7 +23,7 @@ const oldCss = async c => (await transform(c.replace(/([a-z-]+):min\(([^,()]+),(
 const css = async f => (existsSync(f) ? oldCss(readFileSync(f, 'utf8')) : '');
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const html0 = readFileSync('index.html', 'utf8'), st = html0.indexOf('<style>') + 7, en = html0.indexOf('</style>');
-const html = html0.slice(0, st) + await oldCss(html0.slice(st, en)) + await css('src/menu/style.css') + html0.slice(en);
+const html = html0.slice(0, st) + await oldCss(html0.slice(st, en)) + await css('src/party/board.css') + await css('src/menu/style.css') + html0.slice(en);
 mkdirSync('dist', { recursive: true });
 for (const [dir, files] of [['art', art], ['audio', audio]]) {
   if (!files.length) continue;
@@ -51,4 +52,6 @@ writeFileSync('dist/404.html', `<!DOCTYPE html><html><head><meta charset="utf-8"
 <script>var p = location.pathname.split('/'), root = '/' + (p[1] || '') + '/', known = ${JSON.stringify(games.filter(g => g.dir).map(g => g.dir.slice(0, -1)))}, g = p[2] && known.indexOf(p[2]) >= 0 ? p[2] + '/' : '';
 location.replace(root + g + location.search + location.hash);</script></head>
 <body style="background:#0E1A33;color:#fff;font:20px sans-serif;text-align:center;padding-top:20vh"><p>Taking you to the games… <a style="color:#F2B441" href="/long-race/">Tap here</a> if nothing happens.</p></body></html>`);
+// which relay code this site goes with, and where it runs: the deploy leaves an unchanged relay alone
+if (relay) writeFileSync('dist/relay.txt', fingerprint() + '\n' + relay + '\n');
 console.log('built', (js.length / 1024).toFixed(1) + ' KB', relay ? 'relay ' + relay : '(no relay: set RELAY_URL or add ?relay= to the page address)', games.length + ' games', art.length + ' art files', audio.length + ' audio files');

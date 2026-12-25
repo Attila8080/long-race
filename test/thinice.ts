@@ -46,7 +46,7 @@ for (const teams of ['pick', 'random', 'gb', 'ak', 'solo']) for (let n = 2; n <=
   }
   games++; secs += (now - t0) / 1000; longest = Math.max(longest, (now - t0) / 1000); ok(s.phase.k === 'over', `a ${n}-player ${teams} game ends (stuck at ${s.phase.k})`);
   const l = s.order.map(r => s.players[r]); ok(l.every(p => p.trips >= 1), 'everybody crosses'); if (teams !== 'solo') { const x = (d: string) => l.filter(p => p.side === d).reduce((t, p) => t + p.trips, 0); ok(x('A') === x('B'), 'both sides cross as often'); }
-  ok(l.every(p => p.pts % 10 === 0 && p.pts >= 0), 'round numbers'); const again = G.newGame(s) as State; ok(Object.keys(again.players).length === n && again.phase.k === 'lobby' && again.settings.teams === teams, 'play again keeps everyone');
+  if (teams !== 'solo') for (const x of ['A', 'B']) ok(l.reduce((t, p) => t + (p.side === x ? p.pts : 0), 0) === s.scores[x], 'the people on a side add up to its score'); ok(l.every(p => p.pts % 10 === 0 && p.pts >= 0), 'round numbers'); const again = G.newGame(s) as State; ok(Object.keys(again.players).length === n && again.phase.k === 'lobby' && again.settings.teams === teams, 'play again keeps everyone');
 }
 
 // ---- people: one crossing by hand ----
@@ -62,11 +62,11 @@ function set(teams: string, names: string[]) { const s = G.newGame() as State; n
   ok(Object.keys(viewFor(s, me).trip!.calls).length === 3 && c.pot === 0, 'the shore is heard before the step'); G.act(s, me, { k: 'step', on: false }, now); ok(s.phase.k === 'choose' && s.players[mate].pts === 0, 'backing away pays nobody');
   const i = good(); G.act(s, me, { k: 'go', i, ask: true }, now); ok(s.phase.k === 'choose', 'the shore is asked once'); G.act(s, me, { k: 'go', i }, now); G.act(s, mate, { k: 'call', i, on: true }, now); G.act(s, rivals[0], { k: 'call', i, on: false }, now); G.act(s, rivals[1], { k: 'call', i, on: true }, now); to('step');
   ok(c.pot === HOLD && s.players[mate].pts === CALL && s.players[rivals[0]].pts === 0 && s.players[rivals[1]].pts === CALL, 'a right call pays, whichever side'); to('choose');
-  G.act(s, rivals[0], { k: 'sleigh' }, now); G.act(s, me, { k: 'sleigh' }, now); ok(s.phase.k === 'choose', 'only a teammate can send the sleigh'); G.act(s, mate, { k: 'sleigh' }, now); ok(s.phase.k === 'ashore' && s.scores[c.side] === HOLD / 2 && s.players[me].made, 'the sleigh brings home half');
+  G.act(s, rivals[0], { k: 'sleigh' }, now); G.act(s, me, { k: 'sleigh' }, now); ok(s.phase.k === 'choose', 'only a teammate can send the sleigh'); G.act(s, mate, { k: 'sleigh' }, now); ok(s.phase.k === 'ashore' && s.scores[c.side] === HOLD / 2 + CALL && s.players[me].made, 'the sleigh brings home half');
   to('vote'); const d = s.trip!; to('choose'); const left = d.left; now += left + 200; G.advance(s, now); ok(s.phase.k === 'ashore' && d.why === 'time' && !s.players[d.who].made, 'out of time, into the water');
   to('choose'); const e = s.trip!; ok(e.side === c.side && e.who === mate, 'the other one crosses next'); setOnline(s, mate, false, now); const t = now; to('ashore'); ok(e.why === 'away' && now - t < T.away + 1000, 'someone who has gone is fetched');
   to('final'); setOnline(s, mate, true, now); const f = s.last!; ok(f.lives[me] === 2 && f.lives[mate] === 2 && Object.values(f.lives).includes(1), 'dry feet are worth a second life');
-  const g0 = f.sets[0].good; s.order.forEach(r => G.act(s, r, { k: 'pick', row: 0, i: r === me ? g0 : (g0 + 1) % 3 }, now)); const pts = s.players[me].pts, sc = s.scores[c.side]; to('finalshow'); ok(s.players[me].pts === pts + 50 && s.scores[c.side] === sc + 100 && f.lives[mate] === 1, 'one right pick scores for the side');
+  const g0 = f.sets[0].good; s.order.forEach(r => G.act(s, r, { k: 'pick', row: 0, i: r === me ? g0 : (g0 + 1) % 3 }, now)); const pts = s.players[me].pts, sc = s.scores[c.side]; to('finalshow'); ok(s.players[me].pts === pts + 50 && s.scores[c.side] === sc + 50 && f.lives[mate] === 1, 'a right pick scores for the side too');
 }
 ok(Math.min(...Object.values(whys)) > 0 && whys.across > trips / 4, 'crossings end in different ways');
 console.log(`${SUBJECTS.length} subjects, ${SETS.length} sets, ${games} games, ${(steps / trips).toFixed(1)} steps a crossing, ${asks} asks, ${JSON.stringify(whys)}, average ${(secs / games / 60).toFixed(1)} min, longest ${(longest / 60).toFixed(1)}`);

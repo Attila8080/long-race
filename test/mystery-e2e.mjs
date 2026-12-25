@@ -29,6 +29,7 @@ async function open(url, name, phone = true) {
   p.on('websocket', ws => ws.on('framereceived', f => { try { const m = JSON.parse(f.payload); if (m.k === 'm' && m.d.t === 'state') p.heard.push(m.d.s); } catch { /* */ } }));
   await p.goto(url); return p;
 }
+const until = async (f, ms) => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > ms) throw new Error('waited too long for ' + f); await new Promise(r => setTimeout(r, 100)); } };
 const kst = p => p.evaluate(() => { const s = window.__k.s; return { k: s.phase.k, turn: s.turn, by: s.phase.by, name: s.players[s.turn] && s.players[s.turn].name, byName: s.phase.by && s.players[s.phase.by].name, env: s.envelope, turns: s.turns, theories: s.theories.length, out: Object.values(s.players).filter(p => p.out).map(p => p.name) }; });
 const tap = async (p, sel) => { const b = await p.$(sel); if (!b) return false; return b.click({ timeout: 1500 }).then(() => true, () => false); };
 let rolled = false;
@@ -90,6 +91,12 @@ try {
   };
   let st = await run(s => s.theories >= 7 && s.k === 'turn');
   check(st.theories >= 7, `the table heard ${st.theories} theories in ${st.turns} turns`);
+  // the relay restarts in the middle of the game, as it does when a new one is deployed: same code, same seats, same cards
+  { const was = await tv.evaluate(() => ({ code: window.__k.code, hands: JSON.stringify(window.__k.s.order.map(r => window.__k.s.players[r].hand)) })), n = phones.map(p => p.heard.length);
+    const socks = [...relay.rooms.values()].flatMap(r => [...r.peers.values()].map(p => p.sock)); relay.rooms.clear(); socks.forEach(s => s.close(1001, 'restart'));
+    await tv.waitForFunction(() => !Object.values(window.__k.s.players).every(p => p.bot || p.online), null, { timeout: 5000 }).catch(() => {});
+    await tv.waitForFunction(() => Object.values(window.__k.s.players).every(p => p.bot || p.online), null, { timeout: 20000 }); await until(() => phones.every((p, i) => p.heard.length > n[i]), 20000);
+    check(await tv.evaluate(() => window.__k.code) === was.code && await tv.evaluate(() => JSON.stringify(window.__k.s.order.map(r => window.__k.s.players[r].hand))) === was.hands, 'after the relay restarts everyone is back in the same game'); }
   await phones[0].waitForSelector('.mboard'); check(await phones[0].$$eval('.mtok', a => a.length) === 8 && await phones[0].$$eval('.mwpn', a => a.length) === 8, 'the phone has the board, with all the pieces on it'); await shot(phones[0], 'phone-board');
   await phones[0].click('[data-a=g-big]'); check(await phones[0].evaluate(() => { const w = document.querySelector('.mwin.wide'); return w.scrollWidth > w.clientWidth * 2; }), 'the board can be made bigger'); await phones[0].waitForTimeout(100); await shot(phones[0], 'phone-big'); await phones[0].click('[data-a=g-big]');
   for (const [t, n] of [['cards', 'cards'], ['log', 'log'], ['notes', 'notes']]) { await phones[0].click(`[data-t=${t}]`); await phones[0].waitForTimeout(150); await shot(phones[0], 'phone-' + n); }

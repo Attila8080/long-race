@@ -1,7 +1,8 @@
 // Thin Ice on a player's phone: the floes in reach for whoever is crossing, two big buttons for everyone on the shore.
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { ICONS, CREAK, LIVES, type PubPlayer, type View } from './engine';
+import { faceImg } from '../party/cast';
+import { CALL, CREAK, LIVES, type PubPlayer, type View } from './engine';
 import { colOf, laneOf } from './lake';
 import { sounds } from './sound';
 import { SCENE } from './scene';
@@ -22,7 +23,7 @@ export class Before {
 export class IcePhone implements PhoneGame<View> {
   start = SCENE; sel = -1; sure = false; at = ''; old = new Before();
   rules = `<p><b>Cross.</b> Each floe has something written on it. If it's true, it holds and the pot grows. If it's a lie, it cracks and the pot halves. Three lies and you're in the water with nothing.</p>
-    <p><b>Call.</b> When someone else crosses, secretly say whether each floe will hold. Being right earns you points of your own.</p>
+    <p><b>Call.</b> When someone else crosses, secretly say whether each floe will hold. Being right earns you points.</p>
     <p><b>Get help.</b> Whoever crosses can ask the shore once. Each side also has one rescue sleigh, which brings a crosser home with half the pot.</p>
     <p><b>The last crossing.</b> Everybody at once: three floes in each row, and only one is true. Get across earlier and you have a life to spare.</p>`;
 
@@ -31,7 +32,7 @@ export class IcePhone implements PhoneGame<View> {
     const m = v.settings.teams, who = (l: PubPlayer[]) => l.map(p => this.chip(v, p.rid)).join('') || '<em>Nobody yet</em>';
     const pick = m === 'solo' ? '<p class="sub lg">Everyone for themselves this time.</p>' : m === 'random' ? '<p class="sub lg">The sides are drawn at random when the game starts.</p>'
       : `<div class="prompt">${me.side ? "You're on" : 'Which side are you on?'}</div><div class="isides">${v.sides.map((s, i) => btn('side', s.name, 'iside s' + i + (me.side === s.id ? ' on' : ''), `data-s="${s.id}"`)).join('')}</div>`;
-    return `<div class="ime"><button class="ibadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${ICONS[me.icon]}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
+    return `<div class="ime"><button class="ibadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${faceImg(me.icon, colour(v, me), true)}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
       <div class="card">${v.sides.length && m !== 'random' ? v.sides.map(s => `<label class="fld">${s.name}</label><div class="iwho">${who(v.players.filter(p => p.side === s.id))}</div>`).join('') + (v.players.some(p => !p.side) ? `<label class="fld">Still choosing</label><div class="iwho">${who(v.players.filter(p => !p.side))}</div>` : '') : `<label class="fld">Playing</label><div class="iwho">${who(v.players)}</div>`}</div>`;
   }
   changed(v: View, was: View | null, c: PhoneCtx) {
@@ -42,7 +43,7 @@ export class IcePhone implements PhoneGame<View> {
   }
 
   // ---------- pieces ----------
-  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${ICONS[p.icon]} ${esc(p.name)}</span>`; }
+  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${faceImg(p.icon, colour(v, p))} ${esc(p.name)}</span>`; }
   nm(v: View, r: string) { const p = v.players.find(q => q.rid === r); return p ? esc(p.name) : 'Nobody'; }
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
   /** the whole lake, small: where the crosser is, and what has held or gone */
@@ -56,7 +57,7 @@ export class IcePhone implements PhoneGame<View> {
   screen(v: View, c: PhoneCtx) {
     const me = v.players.find(p => p.rid === c.rid); if (!me || !v.you) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
     const wait = creaking(v, c.now()), side = v.sides.find(s => s.id === me.side), pts = wait ? this.old.pts[me.rid] || 0 : me.pts;
-    const bar = `<div class="ibar" style="--c:${colour(v, me)}"><i>${ICONS[me.icon]}</i><div><b>${esc(me.name)}</b><small>${side ? `${side.name}: ${wait ? this.old.sides[side.id] || 0 : side.score}` : 'Solo'}</small></div><span><b>${pts}</b><small>your points</small></span></div>`;
+    const bar = `<div class="ibar" style="--c:${colour(v, me)}"><i>${faceImg(me.icon, colour(v, me))}</i><div><b>${esc(me.name)}</b><small>${side ? `${side.name}: ${wait ? this.old.sides[side.id] || 0 : side.score}` : 'Solo'}</small></div><span><b>${pts}</b><small>your points</small></span></div>`;
     return { key: [v.v, this.sel, this.sure, wait].join('|'), body: bar + this.main(v, me, wait) };
   }
   main(v: View, me: PubPlayer, wait: boolean): string {
@@ -66,7 +67,7 @@ export class IcePhone implements PhoneGame<View> {
       case 'subject': case 'vote': {
         const s = v.sides.find(x => x.id === c!.side), head = `<p class="sub">Crossing ${c!.n + 1} of ${c!.of}${s ? `, ${s.name}` : ''}</p><div class="ibig">${esc(c!.cat)}</div>`;
         if (!y.vote.length) return head + `<p class="sub lg">${ph.k === 'subject' || !s || s.id === me.side ? 'Who should cross?' : `${s.name} are choosing who crosses.`}</p>`;
-        return `${head}<div class="prompt">Who should cross?</div><div>${y.vote.map(r => { const p = v.players.find(q => q.rid === r)!; return `<button class="ivote${y.voted === r ? ' on' : ''}" style="--c:${colour(v, p)}" data-a="g-vote" data-r="${r}"><i>${ICONS[p.icon]}</i>${r === me.rid ? 'Me! I\'ll go' : esc(p.name)}</button>`; }).join('')}</div><p class="sub">Your vote is secret.</p>${this.clock(v)}`;
+        return `${head}<div class="prompt">Who should cross?</div><div>${y.vote.map(r => { const p = v.players.find(q => q.rid === r)!; return `<button class="ivote${y.voted === r ? ' on' : ''}" style="--c:${colour(v, p)}" data-a="g-vote" data-r="${r}"><i>${faceImg(p.icon, colour(v, p))}</i>${r === me.rid ? 'Me! I\'ll go' : esc(p.name)}</button>`; }).join('')}</div><p class="sub">Your vote is secret.</p>${this.clock(v)}`;
       }
       case 'picked': return `<div class="prompt huge">${y.crossing ? "You're crossing!" : `${who} is crossing`}</div><div class="ibig">${esc(c!.cat)}</div><p class="sub lg">${y.crossing ? 'Step only on what is true.' : 'Get ready to call every step.'}</p>`;
       case 'choose': return y.crossing ? this.cross(v) : this.shore(v);
@@ -81,7 +82,7 @@ export class IcePhone implements PhoneGame<View> {
       }
       case 'step': {
         const f = c!.floes[c!.pick]; if (wait) return `<div class="ibig">${esc(f.t)}</div><div class="prompt huge">Creak…</div>${this.map({ ...v, trip: { ...c!, at: c!.pick, floes: c!.floes.map((x, i) => (i === c!.pick ? { ...x, st: 1 } : x)) } })}`;
-        const mine = c!.calls[me.rid], right = mine === ph.held, tail = y.crossing ? (ph.held ? '+100 in the pot' : c!.lives ? `The pot halves. ${c!.lives} ${c!.lives > 1 ? 'lives' : 'life'} left` : "That's three. In you go!") : mine === undefined ? 'You made no call' : right ? 'You called it! +20' : 'You called it wrong';
+        const mine = c!.calls[me.rid], right = mine === ph.held, tail = y.crossing ? (ph.held ? '+100 in the pot' : c!.lives ? `The pot halves. ${c!.lives} ${c!.lives > 1 ? 'lives' : 'life'} left` : "That's three. In you go!") : mine === undefined ? 'You made no call' : right ? `You called it! +${v.sides.find(s => s.id === me.side)?.call || CALL}` : 'You called it wrong';
         return `<div class="ifloe ${ph.held ? 'good' : 'bad'}"><span>${esc(f.t)}</span></div><div class="prompt huge">${ph.held ? 'It holds!' : 'It was a lie!'}</div><p class="sub lg">${tail}</p>${this.map(v)}`;
       }
       case 'ashore': {
@@ -117,7 +118,7 @@ export class IcePhone implements PhoneGame<View> {
     const f = v.last!, y = v.you!, show = v.phase.k === 'finalshow', pick = show ? f.picks[me.rid] : y.pick, was = this.old.last[me.rid] || 0, lives = wait ? was : f.lives[me.rid], head = `<div class="istat"><span class="lives"><i class="${lives > 0 ? 'on' : ''}">${'♥'.repeat(Math.max(1, lives))}</i></span>${show ? '' : this.clock(v)}<span>Row ${f.row + 1} of ${f.of}</span></div>`;
     const row = f.t.map((t, i) => (show || !y.stepping ? `<div class="ifloe${show && !wait ? (i === f.good ? ' good' : ' bad') : pick === i ? ' on' : ''}"><i>${letter(i)}</i><span>${esc(t)}</span></div>` : btn('pick', `<i>${letter(i)}</i><span>${esc(t)}</span>`, 'ifloe' + (pick === i ? ' on' : ''), `data-i="${i}"`))).join('');
     const say = show ? (wait ? 'Creak…' : f.got[me.rid] ? `Solid! +${f.got[me.rid]}` : was < 1 ? 'You\'re watching from the bank' : f.lives[me.rid] > 0 ? 'Splash! One life left' : 'Splash! You\'re out') : y.stepping ? 'Which one is true?' : 'You\'re drying off. Shout for your side!';
-    return `${head}<div class="prompt">${say}</div><div>${row}</div>${y.stepping && !show ? `<p class="sub">${pick >= 0 ? 'Locked, unless you change your mind.' : `Worth ${f.worth} to you${v.solo ? '' : `, and ${f.worth * 2} to your side`}.`}</p>` : ''}`;
+    return `${head}<div class="prompt">${say}</div><div>${row}</div>${y.stepping && !show ? `<p class="sub">${pick >= 0 ? 'Locked, unless you change your mind.' : `Worth ${f.pays[me.side] || f.worth}${v.solo ? '' : ' to you and your side'}.`}</p>` : ''}`;
   }
 
   // ---------- buttons ----------

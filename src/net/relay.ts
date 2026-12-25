@@ -10,6 +10,7 @@ export const CODE_LEN = 4;
 export const LINK_TIMING = {
   connect: 8000,  // a socket still not open after this is thrown away and tried again
   ping: 10000,    // how often we ping the relay
+  lost: 180000,   // a room we were in is missing (the relay restarted): keep knocking this long while the TV opens it again
   silent: 30000,  // heard nothing at all (not even a pong) for this long: the link is dead
 };
 
@@ -37,6 +38,8 @@ export class RelayClient {
   private closedByMe = false;
   private fatal = false;
   private params: { create?: boolean; code?: string; name: string; rid: string } | null = null;
+  /** has been in the room, and since when it has been missing */
+  private been = false; private lostAt = 0;
   private retry = 0;
   private retryTimer: any = null;
   private pingTimer: any = null;
@@ -46,7 +49,7 @@ export class RelayClient {
   constructor(public url: string) {}
 
   open(params: { create?: boolean; code?: string; name: string; rid: string }) {
-    this.params = params; this.closedByMe = false; this.fatal = false;
+    this.params = params; this.closedByMe = false; this.fatal = false; this.been = false; this.lostAt = 0;
     this.connect();
     if (!this.pingTimer) this.pingTimer = setInterval(() => this.heartbeat(), LINK_TIMING.ping);
   }
@@ -57,6 +60,7 @@ export class RelayClient {
     // a host that has a code already comes back into its room instead of making a new one
     if (p.create && !this.code) u.searchParams.set('create', '1');
     else u.searchParams.set('code', this.code || p.code || '');
+    if (p.create && this.code) u.searchParams.set('host', '1'); // so a relay that restarted opens the room again under the same code
     u.searchParams.set('name', cleanName(p.name) || 'Player');
     u.searchParams.set('rid', p.rid);
     let ws: WebSocket;
@@ -70,10 +74,11 @@ export class RelayClient {
       let m: any; try { m = JSON.parse(String(ev.data)); } catch { return; }
       if (!m || typeof m !== 'object') return;
       switch (m.k) {
-        case 'welcome': this.code = m.code; this.you = m.you; this.host = m.host; this.retry = 0; this.onEvent(m); break;
+        case 'welcome': this.code = m.code; this.you = m.you; this.host = m.host; this.retry = 0; this.been = true; this.lostAt = 0; this.onEvent(m); break;
         case 'peer': case 'gone': this.onEvent(m); break;
         case 'host': this.host = m.id; this.onEvent(m); break;
         case 'error':
+          if (/No room/.test(m.msg) && this.been && !this.params!.create) { if (!this.lostAt) this.lostAt = Date.now(); if (Date.now() - this.lostAt < LINK_TIMING.lost) break; } // the socket closes next, which tries again
           // a room that is gone or full will not come back by retrying
           if (/No room|closed|not valid|full|Removed|left the game/.test(m.msg)) this.fatal = true;
           this.onEvent(m); break;

@@ -50,11 +50,14 @@ export class Renderer {
   confetti: { x: number; y: number; vx: number; vy: number; c: string; r: number }[] = [];
   last = performance.now();
 
+  /** on a phone with no TV (src/party/older.ts) */
+  place: DOMMatrix | null = null; quiet = false;
   constructor(public cv: HTMLCanvasElement, public view: () => View) {
     this.g = cv.getContext('2d')!;
     addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() {
+    if (this.place) return;
     const dpr = Math.min(2, devicePixelRatio || 1);
     this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr);
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
@@ -71,9 +74,9 @@ export class Renderer {
   frame() {
     const g = this.g, v = this.view(), s = v.s, now = Date.now() + (v.offset || 0), t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, this.cv.width, this.cv.height);
-    g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
+    if (this.place) { g.setTransform(this.place); this.scale = Math.hypot(this.place.a, this.place.b); } else g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    this.sounds(s, now);
+    if (!this.quiet) this.sounds(s, now);
     const ph = s.phase.k;
     if (ph === 'lobby') this.lobby(v, t);
     else if (ph === 'intro') this.intro(s, now, t);
@@ -97,7 +100,7 @@ export class Renderer {
       for (const id of this.pending) clearTimeout(id); this.pending = [];
       const later = (ms: number, f: () => void) => { this.pending.push(setTimeout(f, ms)); };
       const level = (rung: number) => (rung <= 10 ? 2 : stageOf(rung)), rungNow = s.step >= 0 ? s.ladder[Math.min(s.step, s.ladder.length - 1)] : 900;
-      bed(ph.k === 'lobby' ? 'murmur' : ph.k === 'decide' ? 'heart' : ph.k === 'ask' && r ? 'think' : null, level(rungNow), ph.k === 'decide' || ph.k === 'reveal');
+      bed(ph.k === 'lobby' ? 'murmur' : ph.k === 'over' ? 'house' : ph.k === 'decide' ? 'heart' : ph.k === 'ask' && r ? 'think' : null, level(rungNow), ph.k === 'decide' || ph.k === 'reveal');
       // last one standing: the moment only one player is left, once the show is into the last ten rungs
       const still = inPlay(s).length;
       if (still === 1 && this.inPlayBefore > 1 && list(s).length > 1 && ph.k !== 'over' && rungNow <= SUDDEN_FROM) { // only counts in the last ten
@@ -214,9 +217,8 @@ export class Renderer {
   // ---------- views ----------
   lobby(v: View, t: number) {
     const g = this.g, s = v.s;
-    const key = art('T3_keyart');
-    if (key) { drawCover(g, key, W, H); g.fillStyle = 'rgba(10,2,4,.45)'; g.fillRect(0, 0, W, H); } else g.drawImage(this.houseLayer(), 0, 0);
-    this.seats(s, null, t);
+    const key = art('T3_keyart') || art('S0_thousand');
+    if (key) { drawCover(g, key, W, H); g.fillStyle = 'rgba(10,2,4,.3)'; g.fillRect(0, 0, W, H); } else { g.drawImage(this.houseLayer(), 0, 0); this.seats(s, null, t); }
     // title
     const logo = art('T5_logo');
     if (logo) { const h = 230, w = h * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, 960 - w / 2, 20, w, h); }

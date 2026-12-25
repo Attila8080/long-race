@@ -4,7 +4,11 @@ Put music and voice here, named as in the asset plan (`M1_title.m4a`, `M2_calm.m
 .m4a (AAC) is best for size; .mp3, .ogg and .wav also work. Until a file is here, the TV plays a soft music-box
 placeholder and reads the AI lines with the browser's own voice.
 
-Quiz Race music (plays on the TV or watch screen): `Q1_lobby`, `Q2_think`, `Q3_results`, `Q4_victory` (.mp3 or .m4a). Each replaces one built-in carol.
+Xmas Quiz (plays on the TV or watch screen): `Q1_lobby` (Jingle Bells), `Q2_think` (Silent Night), `Q3_results` (Deck the Halls) and `Q4_victory` (We Wish You a Merry Christmas). Old carols nobody owns, arranged in code by Claude: `src/quiz/compose.mjs`. If one is missing, a music box plays the same carol.
+
+1000 to 1 (`/1000/`): `T6_house` (lobby and the end), `T7_think` (the questions) and `T8_final` (the last ten rungs). Composed in code by Claude: `src/thousand/compose.mjs`.
+
+The TV's games menu: `G1_menu`. Composed in code by Claude: `src/menu/compose.mjs`.
 
 Phones: jingles `J1_musicbox`, `J2_lofi`, `J3_jazz`, `J4_folk`, `J5_brass`, `J6_harp`, `J7_bells`, `J8_swing` (each phone plays one by colour) and Dad's voice lines `H1_hello_1` ... `H8_rest_3` (one file per line, numbered as in src/quiz/dad.ts).
 
@@ -25,3 +29,7 @@ Champions' effects, `Z1_sleighbells` to `Z7_partyhorn`, are also Creative Common
 Mince Words (`/mince/`): `V6_mince_theme` (start screen, lobby and ending) and `V7_mince_play` (while people think) are Attila's Suno tracks "Cookie Crisp Carol" and "Soft Marimba Christmas", converted to AAC. `V8_mince_final` (the final, against the clock) was composed in code by Claude: 32 bars at 135 bpm in D minor that build every eight bars and loop without a join.
 
 Round Robin (`/robin/`): `F1_robin_theme` (start screen, lobby and ending; a tune that is itself a round), `F2_robin_play` and `F3_robin_final` were composed in code by Claude. `F4_meow`, `F5_hiss` and `F6_robin` are Creative Commons 0 recordings from freesound.org, levelled from the previews: meow 110011, hiss 146963, robin 683399.
+
+Background sounds for the party games, `B1_theatre` to `B5_garden`: 26-second loops played very quietly by `bed()` (each game's `air()` in its `sound.ts` says which, when and how loud). Creative Commons 0 recordings from freesound.org, made from the site's previews by evening out the level and melting the end into the start: theatre 850562 Mariayolanda511, party 480724 craigsmith, market 457618 Pfannkuchn, lake 851577 myLoop, garden 263861 darthbaul.
+
+Champions' rounds play `V9_champions_play`, composed in code by Claude: `node src/champions/compose.mjs` writes it again. `J2_lofi` is the fallback. How loud each tune plays is set by `LEVEL` in `src/party/audio.ts`, so that all the games match.

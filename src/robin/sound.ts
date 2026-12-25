@@ -15,6 +15,8 @@ const wind = () => { for (let i = 0; i < 4; i++) noise(i * 0.35, 0.7, 0.16, 420 
 export const peg = (fast: number) => { noise(0, 0.03, 0.22 - fast * 0.1, 1900 - fast * 500, 2.5); tone(780 + fast * 240, 0, 0.035, 'square', 0.03); };
 export const TUNES = { theme: ['F1_robin_theme', 'J4_folk'], play: ['F2_robin_play', 'J1_musicbox'], final: ['F3_robin_final', 'V8_mince_final'] };
 export function tune(v: View): string[] { const k = v.phase.k; return k === 'lobby' || k === 'intro' || k === 'over' ? TUNES.theme : k === 'finalintro' || k === 'pick' || k === 'final' || k === 'finalshow' ? TUNES.final : TUNES.play; }
+/** what is behind it all: the garden in the snow */
+export function air(v: View): Record<string, number> { const k = v.phase.k; return { B5_garden: k === 'lobby' || k === 'over' ? 0.26 : 0.18, Y4_wind: 0.05 }; }
 
 export function sounds(v: View, was: View, me: string) {
   const a = v.phase, b = was.phase, same = a.k === b.k && (!('at' in a) || !('at' in b) || a.at === b.at);

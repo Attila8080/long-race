@@ -16,4 +16,6 @@ Mince Words (`/mince/`, optional): `S3_mince` (start screen, phone header and, b
 
 Round Robin (`/robin/`): `F1_robin` (start screen, phone header and, blurred, behind the game) is one of Attila's Leonardo pictures, mirrored so that the wreath is on the right. `F2_wreath` (the foliage round the wheel) and `F3_robinbird` (the robin on top) are cut out of it.
 
-`S0_quiz`, `S0_thousand`, `S0_snakes`, `S0_race`: the older games' pictures on the Christmas Games menu, composed from the games' own drawings. A Leonardo picture (16:9) saved under the same name replaces one; its `src/<game>/tile.jpg` is the small copy.
+`S0_quiz`, `S0_snakes`, `S0_thousand`, `S0_race`: the older games' pictures on the Christmas Games menu, made by Attila in Leonardo. The gold question mark, the gold 1 and the reindeer were painted on afterwards. The last two also stand behind their game's lobby on the TV. A Leonardo picture (16:9) saved under the same name replaces one; its `src/<game>/tile.jpg` is the small copy.
+
+Behind the play, also Attila's from Leonardo: `S7_stocking_room` (Stocking Fillers; the code washes the wall with cream, because the words there are dark), `S4_snap_room` (Snap Crackers, dimmed), `S9_getaway_trail` and `S9_getaway_dash` (Gingerbread Getaway; cut so that the snow starts 446 down, where the drawn hill does). Without them the games draw their own.

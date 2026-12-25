@@ -86,7 +86,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (resume) c.code = resume;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': code = e.code; netError = ''; heardAt = Date.now(); guard.heard(); sendState(); save(); controls(true); api.onChange(); break; // back: everyone gets the show as it is now
+        case 'welcome': code = e.code; netError = ''; watchers.forEach(id => { if (!e.peers.some(p => p.id === id)) watchers.delete(id); }); heardAt = Date.now(); guard.heard(); sendState(); save(); controls(true); api.onChange(); break; // back: everyone gets the show as it is now
         case 'peer': heardAt = Date.now(); break;
         case 'gone': { if (watchers.delete(e.id)) sendState(); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
         case 'down': netError = 'Reconnecting…'; api.onChange(); break;
@@ -171,7 +171,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function controls(force = false) {
     if (headless) return;
     const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length, people = list(s).filter(p => !p.bot);
-    const k = [kickAsk, people.map(p => p.rid + p.name).join(','), switchOpen, ph, JSON.stringify(st), n, bots, sound.on, sound.voice, resumeOpen, groupOpen, endOpen, optsOpen, board.group].join('|');
+    const k = [kickAsk, people.map(p => p.rid + p.name).join(','), switchOpen, ph, JSON.stringify(st), n, bots, sound.on, sound.music, sound.voice, resumeOpen, groupOpen, endOpen, optsOpen, board.group].join('|');
     if (k === key && !force) return; key = k;
     const seg = (a: string, opts: { name: string; v: number | boolean | string }[], cur: number | boolean | string) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
     // a small, quiet corner: everything else lives under Options
@@ -190,6 +190,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
       <div class="seg"><span>Hall of Fame group</span><button class="tvbtn" data-a="group">${esc(board.group)} ✎</button></div>` : ''}
       <div class="seg"><span>Sound</span>${onOff('sound', sound.on)}</div>
+      <div class="seg"><span>Music</span>${onOff('music', sound.music)}</div>
       <div class="seg"><span>Read puzzles aloud</span>${onOff('voice', sound.voice)}</div>
       <div class="seg"><span>Screen</span><button class="tvbtn" data-a="full">Full screen</button></div>
       ${ph === 'lobby' ? '<div class="seg"><span>A phone is hosting?</span><button class="tvbtn" data-a="watchphone">Show its show here</button></div>' : ''}
@@ -232,6 +233,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'start': begin(); break;
       case 'again': again(); break;
       case 'sound': sound.on = v === 'true'; saveSound(); break;
+      case 'music': sound.music = v === 'true'; saveSound(); break;
       case 'voice': sound.voice = v === 'true'; saveSound(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'new': endOpen = true; break;
