@@ -42,7 +42,7 @@ export interface View {
   you?: { i: number; hand: number[]; seen: { c: number; by: number; n: number }[]; gave: { c: number; to: number; n: number }[]; must: number[] };
 }
 
-export const T = { intro: 6500, bot: 1700, away: 7000, awayShow: 3500, hop: 190, land: 700, ask: 1350, show: 45000, drum: 11500, wrong: 7500, howl: 2600 };
+export const T = { intro: 6500, bot: 1700, away: 7000, awayShow: 3500, hop: 190, land: 700, ask: 1350, show: 45000, drum: 11500, wrong: 7500, howl: 2600, roll: 900 };
 export const LEVELS = ['Sleepy', 'Sharp', 'Brilliant'];
 const MANY = 999;
 const pick = <X>(a: X[]) => a[Math.floor(Math.random() * a.length)];
@@ -90,7 +90,7 @@ function deadline(s: State): number {
   const ph = s.phase; if (ph.k === 'lobby' || ph.k === 'over') return 0;
   const p = s.players[actor(s)], limit = Number(s.settings.time) * 1000;
   if (p) {
-    if (p.bot) return ph.at + T.bot;
+    if (p.bot) return ph.at + T.bot + (ph.k === 'rolled' ? T.roll : 0); // long enough to see the dice land and the ways light up
     if (!p.online) return Math.max(ph.at, p.offAt) + (ph.k === 'show' ? T.awayShow : T.away);
     return ph.k === 'show' ? ph.at + T.show : limit ? ph.at + limit : 0;
   }

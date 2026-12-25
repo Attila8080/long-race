@@ -31,6 +31,7 @@ async function open(url, name, phone = true) {
 }
 const kst = p => p.evaluate(() => { const s = window.__k.s; return { k: s.phase.k, turn: s.turn, by: s.phase.by, name: s.players[s.turn] && s.players[s.turn].name, byName: s.phase.by && s.players[s.phase.by].name, env: s.envelope, turns: s.turns, theories: s.theories.length, out: Object.values(s.players).filter(p => p.out).map(p => p.name) }; });
 const tap = async (p, sel) => { const b = await p.$(sel); if (!b) return false; return b.click({ timeout: 1500 }).then(() => true, () => false); };
+let rolled = false;
 /** one press on a phone whose move it is */
 async function play(p, st, name, accuse) {
   if (st.k === 'show' && st.byName === name) { if (await p.$('[data-a=g-show]')) { await shot(p, 'phone-show'); return tap(p, '[data-a=g-show]'); } return; }
@@ -41,7 +42,7 @@ async function play(p, st, name, accuse) {
     await shot(p, 'phone-accuse'); await tap(p, '[data-a=g-accuse-sure]'); await shot(p, 'phone-certain'); await tap(p, '[data-a=g-accuse-yes]'); return;
   }
   if (st.k === 'turn' && await p.$('[data-k=roll]')) { await shot(p, 'phone-turn'); return await tap(p, '[data-k=stay]') || await tap(p, '[data-k=tunnel]') || tap(p, '[data-k=roll]'); }
-  if (st.k === 'rolled' && await p.$('[data-a=g-go]')) { await shot(p, 'phone-rolled'); return tap(p, '[data-a=g-go]'); }
+  if (st.k === 'rolled' && await p.$('[data-a=g-go]')) { if (!rolled) { rolled = true; check(await p.$$eval('.mdie', d => d.length) === 2 && await p.$$eval('.mways g', g => g.length) > 0, 'the phone\'s map shows the dice and the ways to go'); await p.waitForTimeout(400); } await shot(p, 'phone-rolled'); return tap(p, '[data-a=g-go]'); }
   if (st.k === 'theory' && await p.$('[data-a=g-pick]')) {
     const free = async k => { const all = await p.$$(`[data-a=g-pick][data-k=${k}]`), open = []; for (const b of all) if (!await b.$('em')) open.push(b); return (open[0] || all[0]); };
     await (await free('s')).click(); await (await free('w')).click(); await shot(p, 'phone-theory'); return tap(p, '[data-a=g-theory]');

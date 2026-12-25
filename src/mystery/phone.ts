@@ -2,12 +2,12 @@
 // Your cards are never on the Play screen unless you have to show one, so a phone left on the table gives little away.
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { SUSPECTS, ROOMS, KINDS, KIND_NAMES, R0, cardIcon, cardName, kindOf, route } from './board';
+import { SUSPECTS, ROOMS, KINDS, KIND_NAMES, R0, cardIcon, cardName, kindOf, ways, type Way } from './board';
 import { T, type View } from './engine';
 import { SCENE } from './scene';
 import { sounds } from './sound';
 import { phonePictures } from './art';
-import { board, type Pick } from './pocket';
+import { board } from './pocket';
 
 type Tab = 'play' | 'cards' | 'notes' | 'log';
 const MARKS = ['', '✗', '?', '★'];
@@ -53,12 +53,12 @@ export class ManorPhone implements PhoneGame<View> {
     const body = this.tab === 'cards' ? this.cards(v) : this.tab === 'notes' ? this.notes(v) : this.tab === 'log' ? this.log(v) : this.play(v);
     // the other tabs only redraw when what they show changes, so reading and note-taking are not disturbed
     const at = 'at' in ph ? ph.at : 0, base = [this.tab, act, p.out].join();
-    const key = this.tab === 'play' ? [base, v.v, ph.k, at, this.pickS, this.pickW, this.pickR, this.accusing, this.sure, this.sent, this.wait, this.big].join('|') : [base, v.theories.length, me.seen.length, me.gave.length, v.theories.map(t => t.passed.length + t.by).join(), this.grid].join('|');
+    const key = this.tab === 'play' ? [base, v.v, ph.k, at, this.pickS, this.pickW, this.pickR, this.accusing, this.sure, this.sent, this.wait, this.big, ph.k === 'move' ? Math.floor((this.now - ph.at) / T.hop) : ''].join('|') : [base, v.theories.length, me.seen.length, me.gave.length, v.theories.map(t => t.passed.length + t.by).join(), this.grid].join('|');
     void c; return { key, body: bar + body };
   }
 
   // ---------- Play ----------
-  house(v: View, picks: Pick[] = []) { return board(v, v.players[v.you!.i].suspect, this.now, picks, this.big); }
+  house(v: View, picks: Way[] = []) { return board(v, v.players[v.you!.i].suspect, this.now, picks, this.big); }
   /** a bigger board is wider than the phone: start with your own piece in the middle, then stay where it was left */
   drawn(el: HTMLElement) {
     const w = el.querySelector('.mwin.wide') as HTMLElement | null; if (!w) { this.scroll = null; return; }
@@ -85,9 +85,9 @@ export class ManorPhone implements PhoneGame<View> {
           ${tun !== undefined ? btn('do', `Take the secret tunnel<small>To the ${ROOMS[tun].name}</small>`, 'big alt', 'data-k="tunnel"') : ''}${accuse}${clock}`;
       }
       case 'rolled': {
-        const rooms = ROOMS.map((r, i) => ({ r, i, d: route(at, i).length })).filter(x => x.i !== at).sort((a, b) => a.d - b.d), near = rooms.filter(x => x.d <= ph.steps), far = rooms.filter(x => x.d > ph.steps);
-        const row = (x: typeof rooms[0], ok: boolean) => btn('go', `<i class="pic p${R0 + x.i}"></i><b>${x.r.name}</b><span>${ok ? 'Go in' : `${x.d - ph.steps} short`}</span>`, 'mroom' + (ok ? ' ok' : ''), `data-r="${x.i}"`);
-        return `<div class="prompt huge">${ph.dice.length ? `You rolled ${ph.steps}` : 'Where to?'}</div><p class="sub lg">Tap a room on the board, or choose below.</p>${this.house(v, rooms.map(x => ({ r: x.i, ok: x.d <= ph.steps, note: x.d <= ph.steps ? 'Go in' : `${x.d - ph.steps} short` })))}${near.length ? near.map(x => row(x, true)).join('') : '<p class="sub lg">No room in reach this time.</p>'}${far.length ? `<p class="sub">Or walk towards:</p>${far.map(x => row(x, false)).join('')}` : ''}${clock}`;
+        const rooms = ways(at, ph.steps), near = rooms.filter(x => x.ok), far = rooms.filter(x => !x.ok);
+        const row = (x: Way) => btn('go', `<i class="pic p${R0 + x.r}"></i><b>${ROOMS[x.r].name}</b><span>${x.note}</span>`, 'mroom' + (x.ok ? ' ok' : ''), `data-r="${x.r}"`);
+        return `<div class="prompt huge">${ph.dice.length ? `You rolled ${ph.steps}` : 'Where to?'}</div><p class="sub lg">Tap a room on the board, or choose below.</p>${this.house(v, rooms)}${near.length ? near.map(row).join('') : '<p class="sub lg">No room in reach this time.</p>'}${far.length ? `<p class="sub">Or walk towards:</p>${far.map(row).join('')}` : ''}${clock}`;
       }
       case 'theory': return `<div class="prompt">It happened in the ${ROOMS[at].name}…</div>${this.chooser(0, this.pickS, 's')}${this.chooser(1, this.pickW, 'w')}
           <button class="big mstick" data-a="g-theory" ${this.pickS < 0 || this.pickW < 0 ? 'disabled' : ''}>${this.pickS < 0 ? 'Choose who' : this.pickW < 0 ? 'Choose what with' : `${SUSPECTS[this.pickS].name}, ${cardName(this.pickW)}: ask!`}</button>${clock}`;
@@ -99,7 +99,7 @@ export class ManorPhone implements PhoneGame<View> {
     // everybody else's turn, and the parts told on the TV
     const g = t && me.gave.find(x => x.n === v.theories.length - 1);
     const line = ph.k === 'accuse' ? `${mine ? 'You make' : who + ' makes'} an accusation!` : ph.k === 'wrong' ? (mine ? 'Wrong. You\'re out.' : `${who} got it wrong.`)
-      : ph.k === 'ask' || ph.k === 'show' ? `${mine ? 'Your' : who + "'s"} theory` : ph.k === 'end' ? (t && t.by >= 0 ? (g ? `You showed ${who}` : `${esc(v.players[t.by].name)} showed ${who} a card`) : `Nobody could help ${who}`) : ph.k === 'move' ? `${mine ? 'You\'re' : who + ' is'} on the move` : `${who}'s turn`;
+      : ph.k === 'ask' || ph.k === 'show' ? `${mine ? 'Your' : who + "'s"} theory` : ph.k === 'end' ? (t && t.by >= 0 ? (g ? `You showed ${who}` : `${esc(v.players[t.by].name)} showed ${who} a card`) : `Nobody could help ${who}`) : ph.k === 'rolled' ? (ph.dice.length ? `${who} rolled ${ph.steps}` : `${who}'s turn`) : ph.k === 'move' ? `${mine ? 'You\'re' : who + ' is'} on the move` : `${who}'s turn`;
     const show = ph.k === 'accuse' || ph.k === 'wrong' ? ph.cards : (ph.k === 'ask' || ph.k === 'show' || ph.k === 'end') && t ? (g && ph.k === 'end' ? [g.c] : t.cards) : [];
     const extra = ph.k === 'wrong' && mine ? 'Keep your phone handy: you still have to show cards when asked.' : ph.k === 'ask' && t ? (ph.i < v.players.length ? `Asking ${esc(v.players[(t.who + ph.i) % v.players.length].name)}…` : '') : ph.k === 'show' ? `${esc(v.players.find(q => q.rid === ph.by)!.name)} has something to show` : ph.k === 'turn' ? 'A good moment to look at your notebook.' : '';
     return `<div class="prompt huge">${line}</div>${show.length ? `<div class="mhand small">${show.map(c => card(c)).join('')}</div>` : ''}<p class="sub lg">${extra}</p>${ph.k === 'accuse' || ph.k === 'wrong' ? '' : this.house(v)}`;

@@ -2,7 +2,7 @@
 // put to the table laid over the plan. Draws only from the view everyone may see, so it cannot show a secret.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { TvGame, TvInfo } from '../party/types';
-import { SUSPECTS, ROOMS, cardName, kindOf, KIND_NAMES, xy, R0 } from './board';
+import { SUSPECTS, ROOMS, MIDDLE, cardName, kindOf, KIND_NAMES, xy, R0, ways, trail, type Way, type Pt } from './board';
 import { T, type View } from './engine';
 import { SCENE } from './scene';
 import { Scares, CALM } from './scares';
@@ -11,6 +11,8 @@ import { paintPlan, picture, thing, envelope, S, BX, BY, BW, BH } from './art';
 const PX = 1228, PW = 664;
 const C = { night: '#1a0f20', wall: '#0f0814', panel: '#26172e', line: 'rgba(224,178,92,.35)', brass: '#e0b25c', paper: '#f4ead2', ink: '#2a1a24', dim: '#b9a7b8', snow: '#fbf5ea', red: '#ff8080', green: '#7fd69a' };
 const DISP = "'Abril Fatface', Georgia, serif", TEXT = 'Nunito, system-ui, sans-serif';
+/** how long the dice take to come to rest */
+const TUMBLE = 1000;
 const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 
 export class ManorTv implements TvGame<View> {
@@ -30,7 +32,7 @@ export class ManorTv implements TvGame<View> {
     const e = c.z > 1.002 ? 0 : 10; // room for the pieces that stand at the very edge
     g.save(); g.beginPath(); g.rect(BX - e, BY - e, BW + e * 2, BH + e * 2); g.clip();
     if (c.z > 1.002) { g.translate(BX + BW / 2, BY + BH / 2); g.scale(c.z, c.z); g.translate(-c.x, -c.y); g.drawImage(this.plan, 0, 0, W, H); }
-    this.scares.light(g, v, i.now, i.dt, carrier); this.pieces(g, v, i.now); if (v.phase.k !== 'lobby') this.scares.haunt(g); this.labels(g);
+    this.scares.light(g, v, i.now, i.dt, carrier); this.routes(g, v, i.now); this.pieces(g, v, i.now); if (v.phase.k !== 'lobby') this.scares.haunt(g); this.labels(g); this.throw(g, v, i.now);
     g.restore();
     g.fillStyle = C.panel; rr(g, PX, BY, PW, BH - 24, 22); g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke();
     if (v.phase.k === 'lobby') { this.lobby(g, v, i); return; }
@@ -51,6 +53,35 @@ export class ManorTv implements TvGame<View> {
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - Math.sin(Math.min(1, f) * Math.PI) * 9 };
   }
   labels(g: G2) { g.textAlign = 'center'; g.font = `25px ${DISP}`; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = 'rgba(12,5,16,.8)'; g.fillStyle = C.snow; ROOMS.forEach(r => { const x = BX + (r.x + r.w / 2) * S, y = BY + r.y * S + 58; g.strokeText(r.name, x, y); g.fillText(r.name, x, y); }); }
+
+  // ---------- the roll and the way there ----------
+  found: { key: string; ways: Way[] } = { key: '', ways: [] };
+  /** where you can walk with this roll, and during a walk the rest of the way */
+  routes(g: G2, v: View, now: number) {
+    const ph = v.phase; if (ph.k !== 'rolled' && ph.k !== 'move') return; g.save(); g.translate(BX, BY); g.scale(S, S); g.lineJoin = g.lineCap = 'round';
+    if (ph.k === 'move') { if (!ph.tunnel) this.arrow(g, trail(ph.from, ph.path), true, now, SUSPECTS[v.players[v.turn].suspect].color); g.restore(); return; }
+    const from = v.places[v.players[v.turn].suspect], key = from + ':' + ph.steps, a = ph.dice.length ? ease((now - ph.at - TUMBLE) / 350) : 1; if (this.found.key !== key) this.found = { key, ways: ways(from, ph.steps) }; if (a <= 0) { g.restore(); return; }
+    const all = this.found.ways, glow = 0.16 + 0.08 * Math.sin(now / 260); g.globalAlpha = a;
+    all.filter(w => w.ok).forEach(w => { const r = ROOMS[w.r]; g.fillStyle = `rgba(255,200,100,${glow})`; g.fillRect(r.x, r.y, r.w, r.h); g.strokeStyle = '#ffd88a'; g.lineWidth = 0.12; g.strokeRect(r.x + 0.12, r.y + 0.12, r.w - 0.24, r.h - 0.24); });
+    if (ph.dice.length) { all.filter(w => !w.ok).forEach(w => this.arrow(g, w.line, false, now)); all.filter(w => w.ok).forEach(w => this.arrow(g, w.line, true, now)); }
+    g.restore(); g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.font = `800 21px ${TEXT}`;
+    all.forEach(w => { const r = ROOMS[w.r], t = w.ok && ph.dice.length ? `${w.d} step${w.d === 1 ? '' : 's'}` : w.note, x = BX + (r.x + r.w / 2) * S, y = BY + r.y * S + 86, l = g.measureText(t).width + 24; g.fillStyle = w.ok ? C.brass : 'rgba(12,5,16,.85)'; rr(g, x - l / 2, y - 14, l, 30, 9); g.fill(); g.fillStyle = w.ok ? C.ink : C.snow; g.fillText(t, x, y + 8); }); g.restore();
+  }
+  /** a line of moving dashes with a head on it. Drawn in squares */
+  arrow(g: G2, l: Pt[], ok: boolean, now: number, c = '') {
+    if (l.length < 2) return; const e = l[l.length - 1], b = l[l.length - 2], t = Math.atan2(e.y - b.y, e.x - b.x), z = ok ? 0.42 : 0.3, path = () => { g.beginPath(); l.forEach(p => g.lineTo(p.x, p.y)); g.stroke(); };
+    g.setLineDash([]); g.strokeStyle = 'rgba(12,5,16,.7)'; g.lineWidth = ok ? 0.34 : 0.22; path(); g.setLineDash(ok ? [0.42, 0.34] : [0.06, 0.36]); g.lineDashOffset = CALM ? 0 : -now / 420; g.strokeStyle = c && c !== '#f1ece2' ? C.snow : ok ? '#ffd88a' : 'rgba(251,245,234,.85)'; g.lineWidth = ok ? 0.2 : 0.14; path(); g.setLineDash([]);
+    g.save(); g.translate(e.x, e.y); g.rotate(t); g.beginPath(); g.moveTo(z, 0); g.lineTo(-z * 0.7, z * 0.85); g.lineTo(-z * 0.3, 0); g.lineTo(-z * 0.7, -z * 0.85); g.closePath(); g.strokeStyle = 'rgba(12,5,16,.8)'; g.lineWidth = 0.14; g.stroke(); g.fillStyle = ok ? '#ffd88a' : C.snow; g.fill(); g.restore();
+  }
+  /** the dice, thrown from the detective's hand onto the rug by the tree, then how many steps are left */
+  throw(g: G2, v: View, now: number) {
+    const ph = v.phase;
+    if (ph.k === 'move' && !ph.tunnel) { const n = ph.path.length - Math.floor(Math.max(0, now - ph.at) / T.hop); if (n > 0) { const p = this.where(v, now); g.fillStyle = C.brass; g.beginPath(); g.arc(p.x, p.y - 42, 17, 0, 7); g.fill(); g.strokeStyle = C.ink; g.lineWidth = 2; g.stroke(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `800 22px ${TEXT}`; g.fillText(String(n), p.x, p.y - 34); } return; }
+    if (ph.k !== 'rolled' || !ph.dice.length) return;
+    const s = CALM ? 1 : Math.min(1, (now - ph.at) / TUMBLE), f = 1 - (1 - s) * (1 - s), a = point(v.places[v.players[v.turn].suspect]), cx = BX + (MIDDLE.x + MIDDLE.w / 2) * S, cy = BY + (MIDDLE.y + MIDDLE.h / 2) * S;
+    ph.dice.forEach((d, n) => { const x = a.x + (cx + (n ? 54 : -54) - a.x) * f, y = a.y + (cy - 20 + (n ? 10 : -8) - a.y) * f - Math.abs(Math.sin(s * Math.PI * 2.5)) * 90 * (1 - s), r = (1 - f) * (n ? 11 : -13) + (n ? 0.16 : -0.12); g.save(); g.translate(x, y); g.rotate(r); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 18; g.shadowOffsetY = 10; die(g, -44, -44, 88, s < 0.85 ? 1 + (Math.floor(now / 70 + n * 3) % 6) : d); g.restore(); });
+    if (s >= 1) { const z = CALM ? 1 : 1 + 0.5 * (1 - ease((now - ph.at - TUMBLE) / 250)); g.save(); g.translate(cx, cy + 84); g.scale(z, z); g.fillStyle = C.brass; rr(g, -92, -28, 184, 56, 28); g.fill(); g.strokeStyle = C.ink; g.lineWidth = 3; g.stroke(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `800 32px ${TEXT}`; g.fillText(`${ph.steps} steps`, 0, 11); g.restore(); }
+  }
 
   // ---------- pieces ----------
   pieces(g: G2, v: View, now: number) {
@@ -91,10 +122,9 @@ export class ManorTv implements TvGame<View> {
   // ---------- the right-hand panel ----------
   panel(g: G2, v: View, now: number) {
     const ph = v.phase, p = v.players[v.turn];
-    if (ph.k === 'rolled' && ph.dice.length) ph.dice.forEach((d, n) => die(g, PX + PW - 178 + n * 82, BY + 58, 68, now - ph.at < 600 ? 1 + (Math.floor(now / 70 + n * 3) % 6) : d));
     g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 24px ${TEXT}`; g.fillText(ph.k === 'over' ? 'Case closed' : `Turn ${v.turns}`, PX + 32, BY + 46);
     g.fillStyle = C.snow; g.font = `50px ${DISP}`; g.fillText(p.name, PX + 32, BY + 102, 430);
-    g.fillStyle = C.snow; g.font = `700 26px ${TEXT}`; wrap(g, this.status(v), PX + 32, BY + 144, ph.k === 'rolled' ? 430 : PW - 64, 33, 2);
+    g.fillStyle = C.snow; g.font = `700 26px ${TEXT}`; wrap(g, this.status(v, now), PX + 32, BY + 144, PW - 64, 33, 2);
     if (v.until && (ph.k === 'turn' || ph.k === 'rolled' || ph.k === 'theory' || ph.k === 'end' || ph.k === 'show')) {
       const left = Math.max(0, v.until - now), a = v.players[ph.k === 'show' ? v.players.findIndex(q => q.rid === ph.by) : v.turn];
       if (!a.bot && a.online && left < 31000) { g.textAlign = 'right'; g.fillStyle = left < 11000 ? C.red : C.dim; g.font = `800 26px ${TEXT}`; g.fillText(`${Math.ceil(left / 1000)}s`, PX + PW - 32, BY + 46); g.textAlign = 'left'; }
@@ -118,12 +148,12 @@ export class ManorTv implements TvGame<View> {
       g.fillStyle = C.dim; g.font = `600 20px ${TEXT}`; g.fillText((t.passed.length ? `${names(v, t.passed)} had nothing. ` : '') + (t.by >= 0 ? `${v.players[t.by].name} showed a card.` : 'Nobody could show a card!'), PX + 32, y + 26, PW - 64);
     });
   }
-  status(v: View): string {
+  status(v: View, now: number): string {
     const ph = v.phase, p = v.players[v.turn], at = v.places[p.suspect];
     switch (ph.k) {
       case 'intro': return 'goes first.';
       case 'turn': return p.bot ? 'Thinking it over…' : !p.online ? 'Away. Their turn will be skipped.' : v.settings.walk === 'any' ? 'Your turn. Look at your phone.' : 'Your turn. Roll the dice on your phone.';
-      case 'rolled': return ph.dice.length ? `Rolled ${ph.steps}. Where to?` : 'Where to?';
+      case 'rolled': return ph.dice.length ? now - ph.at < TUMBLE ? 'Rolling…' : `Rolled ${ph.steps}. Where to?` : 'Where to?';
       case 'move': return ph.tunnel ? 'Down the secret tunnel…' : 'On the move…';
       case 'theory': return `In the ${ROOMS[at].name}, forming a theory…`;
       case 'ask': return 'Can anyone prove it wrong?';
@@ -241,5 +271,5 @@ const WOLF = 'M-34 2 C-52 2 -62 -4 -66 -14 C-56 -8 -46 -8 -38 -12 C-42 -34 -30 -
 function die(g: G2, x: number, y: number, s: number, n: number) {
   g.fillStyle = C.paper; rr(g, x, y, s, s, 13); g.fill(); g.fillStyle = '#8c1f30';
   const d = s * 0.26, P = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]][n];
-  P.forEach(([a, b]) => { g.beginPath(); g.arc(x + s / 2 + a * d, y + s / 2 + b * d, s * 0.09, 0, 7); g.fill(); });
+  P.forEach(([a, b]) => { g.shadowColor = 'transparent'; g.beginPath(); g.arc(x + s / 2 + a * d, y + s / 2 + b * d, s * 0.09, 0, 7); g.fill(); });
 }
