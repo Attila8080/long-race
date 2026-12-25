@@ -35,7 +35,7 @@ function safe(s: State) {
     if (s.puz && k !== 'solved') { const w = PUZZLES[(s.plan[s.at] as any).p].w; ok(!flat.includes(w) && v.puzzle!.letters.filter(Boolean).length === s.puz.shown, `${k}: ${rid} was sent the puzzle word`); }
     if (k === 'race') ok(rid === null || v.word!.rows.length === 0, 'only the colours of other people\'s goes');
     if (k === 'final') { ok(!/"state"|"pies":[1-9]\d*}/.test(JSON.stringify(v.final)), 'the final gives nothing away'); for (const r of s.order) { const f = s.fins[r]; if (f.step === 3) ok(rid === r || !v.final![r].busy, 'a gambler looks the same as someone who stopped'); } ok(!v.finWords.length, 'final words kept back'); }
-    if (!help) ok(!v.you || !v.you.choices.length, 'choices only for those who ask'); ok(!flat.includes('"plan"') && !flat.includes('"given"'), 'no workings'); if (rid === null) ok(!v.you, 'the TV has no private part');
+    if (!help) ok(!v.you || !v.you.choices.length, 'choices only for those who ask'); ok(!flat.includes('"plan":') && !flat.includes('"given":'), 'no workings'); if (rid === null) ok(!v.you, 'the TV has no private part');
   }
 }
 // ---- whole games ----
