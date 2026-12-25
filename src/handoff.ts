@@ -3,22 +3,18 @@
 // takes over the same room (same code, same host key), so phones land straight in the new game's lobby with
 // their names, without typing anything again.
 import { siteRoot } from './tvlock';
+import { GAME_LIST } from './menu/list';
 
-export const GAME_LIST = [
-  { dir: '', name: 'Xmas Quiz', icon: '🦌' },
-  { dir: '1000/', name: '1000 to 1', icon: '🎭' },
-  { dir: 'snakes/', name: "Dad's Snakes & Ladders", icon: '🐍' },
-  { dir: 'race/', name: 'The Long Race', icon: '🛷' },
-  { dir: 'mystery/', name: 'Mistletoe Manor', icon: '🔍' },
-  { dir: 'champions/', name: 'Champions', icon: '🏆' },
-  { dir: 'mince/', name: 'Mince Words', icon: '🥧' },
-];
+export { GAME_LIST };
 const KEY = 'xmas.handoff', NAME_KEY = 'xmas.handname', FRESH_MS = 2 * 60 * 1000;
 type Hand = { dir: string; code: string; rid: string; at: number; name?: string };
 let taken: Hand | null = null;
 
 function relayQ(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
 const known = (dir: unknown): dir is string => typeof dir === 'string' && GAME_LIST.some(g => g.dir === dir);
+
+/** the folder of the game a room's state belongs to; '' for Xmas Quiz, or a game this page has never heard of */
+export function dirOf(id: unknown) { const g = GAME_LIST.filter(x => x.id === id)[0]; return g ? g.dir : ''; }
 
 /** the message phones and watching TVs get */
 export type GotoMsg = { t: 'goto'; dir: string; code: string };
