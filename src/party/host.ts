@@ -32,6 +32,16 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   let client: RelayClient | null = null, code = '', netError = '', resumed = false;
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
 
+  // The game's clock stands still while the host can't hear the phones, so nobody's time runs out on them. Everything the game is told
+  // about time comes from clock(). An open link has to show a sign of life every few seconds, or it is asked, and replaced if it is dead.
+  const QUIET = 5000; let held = 0, tickAt = Date.now(), askedAt = 0; // ms
+  const clock = () => Date.now() - held;
+  function time() {
+    const now = Date.now(), dt = now - tickAt; tickAt = now; if (!client || !seats(s).some(p => !p.bot)) return;
+    const quiet = client.quietFor > QUIET; if (code && (quiet || !client.connected)) held += Math.max(0, dt);
+    if (client.quietFor > QUIET / 2 && now - askedAt > 2000) { askedAt = now; if (quiet) client.wake(); else client.ask(); }
+  }
+
   // ---------- the room ----------
   function connect(resume = '') {
     if (!url) { netError = 'No relay address yet: phones cannot join.'; return; }
@@ -42,7 +52,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
         case 'welcome': code = e.code; netError = ''; save(true); break;
         case 'gone': {
           const p = peers.get(e.id); peers.delete(e.id); watchers.delete(e.id); waiting.delete(e.id); last.delete(e.id);
-          if (p && ![...peers.values()].includes(p)) setOnline(s, p, false, Date.now()); break;
+          if (p && ![...peers.values()].includes(p)) setOnline(s, p, false, clock()); break;
         }
         case 'down': netError = 'Reconnecting…'; break;
         case 'error': if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); } else netError = e.msg; break;
@@ -57,7 +67,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     if (m.t === 'watch') { watchers.add(from); last.delete(from); return; }
     if (m.t === 'hello' && typeof m.rid === 'string') { hello(from, m.rid.slice(0, 32), cleanName(String(m.name || ''))); return; }
     const p = peers.get(from);
-    if (m.t === 'act' && p && s.players[p] && m.a && typeof m.a === 'object') G.act(s, p, m.a, Date.now());
+    if (m.t === 'act' && p && s.players[p] && m.a && typeof m.a === 'object') G.act(s, p, m.a, clock());
   }
   function hello(from: number, prid: string, name: string) {
     if (!prid || /^bot\d/.test(prid) || prid in Object.prototype) return;
@@ -77,7 +87,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     const fx = away();
     const put = (to: number, v: PartyView) => {
       const { v: _n, ...rest } = v, k = alone + '|' + fx + JSON.stringify(rest); if (last.get(to) === k) return;
-      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: Date.now(), ...(alone ? { alone } : {}), ...(fx ? { fx } : {}) } as ToPhone);
+      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: clock(), ...(held ? { held } : {}), ...(alone ? { alone } : {}), ...(fx ? { fx } : {}) } as ToPhone);
     };
     peers.forEach((p, id) => { if (s.players[p]) put(id, G.viewFor(s, p)); });
     if (watchers.size) { const v = G.viewFor(s, null); watchers.forEach(id => put(id, v)); }
@@ -107,7 +117,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     return null;
   }
   function resume(d: { s: PartyState; code: string }) {
-    s = d.s; const now = Date.now(); seats(s).forEach(p => { if (!p.bot) { p.online = false; p.offAt = now + 15000; } }); // phones need a moment to come back
+    s = d.s; const now = clock(); seats(s).forEach(p => { if (!p.bot) { p.online = false; p.offAt = now + 15000; } }); // phones need a moment to come back
     G.wake(s, now); s.v++; connect(d.code);
   }
 
@@ -119,11 +129,11 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
         case 'bot': addBot(G, s); break;
         case 'nobot': removeBot(s); break;
         case 'level': cycleLevel(G, s, v); break;
-        case 'start': if (s.phase.k === 'lobby' && !G.canStart(s)) G.start(s, Date.now()); break;
+        case 'start': if (s.phase.k === 'lobby' && !G.canStart(s)) G.start(s, clock()); break;
         case 'again': case 'end': if (s.phase.k !== 'lobby') { const n = s.v; s = G.newGame(s); s.v = n + 1; } break;
         case 'kick': {
           const p = s.players[v]; if (!p || p.bot) break; bouncer.remove(v);
-          if (s.phase.k === 'lobby') { delete s.players[v]; s.v++; } else setOnline(s, v, false, Date.now()); break;
+          if (s.phase.k === 'lobby') { delete s.players[v]; s.v++; } else setOnline(s, v, false, clock()); break;
         }
         case 'switch': clearTimeout(saveLater); saveLater = null; try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m), v, code, rid, headless, () => client?.close()); return;
       }
@@ -194,7 +204,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     ui.addEventListener('click', e => { unlock(); const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (b && !b.disabled) press(b); });
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
     let view: PartyView = G.viewFor(s, null), at = '';
-    new Stage(cv, tv, () => { const k = s.v + s.phase.k; if (k !== at) { at = k; view = G.viewFor(s, null); } return { v: view, info: { code, joinUrl: code ? joinLink(code) : '', now: Date.now(), fx: away() }, netError }; }).start();
+    new Stage(cv, tv, () => { const k = s.v + s.phase.k; if (k !== at) { at = k; view = G.viewFor(s, null); } return { v: view, info: { code, joinUrl: code ? joinLink(code) : '', now: clock(), fx: away() }, netError }; }).start();
     // the button says so when the browser is still holding the sound back. Only its words change, so nobody's press is lost
     setInterval(() => { const b = ui!.querySelector('.corner [data-a=sound]'), w = !sound.on ? 'Sound off' : blocked() ? 'Press for sound' : 'Sound on'; if (b && b.textContent !== w) b.textContent = w; }, 1000);
   }
@@ -207,7 +217,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   controls(true);
   // the start screen comes first, unless there is a game to carry on or people already on their way here
   if (tv && tv.start && ui && !hand && !panel && !resumed && seed === null) { unlock(); showStart(tv.start, G.title, G.tagline, ui, () => { unlock(); (ui!.querySelector('[data-a=bot]') as HTMLElement | null)?.focus(); }); }
-  setInterval(() => { G.advance(s, Date.now()); after(); }, 50);
-  (window as any).__k = { get s() { return s; }, get code() { return code; } }; // for automated tests
+  setInterval(() => { time(); G.advance(s, clock()); after(); }, 50);
+  (window as any).__k = { get s() { return s; }, get code() { return code; }, now: clock }; // for automated tests
   return api;
 }
