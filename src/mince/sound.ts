@@ -1,7 +1,7 @@
 // What happened between two views, as a sound: sleigh bells, handbells and a kitchen timer, with a crowd recorded for Champions (audio/Z*).
 // me = this phone's player, or '' for the TV.
 import { tone, noise, play, preload } from '../party/audio';
-import { FIN_PIES, T, type View } from './engine';
+import { T, type View } from './engine';
 /** a handbell: a note with the shimmer of a struck bell */
 const bell = (f: number, at = 0, vol = 0.1, len = 0.9) => { tone(f, at, len, 'sine', vol); tone(f * 2.76, at, len * 0.45, 'sine', vol * 0.35); tone(f * 5.4, at, len * 0.2, 'sine', vol * 0.18); };
 const bells = (l: number[], gap = 0.12, at = 0, vol = 0.09) => l.forEach((f, i) => bell(f, at + i * gap, vol));
@@ -55,7 +55,7 @@ export function sounds(v: View, was: View, me: string) {
     case 'score': bells([392, 494, 587], 0.12); break;
     case 'finalintro': roll(26); bells([392, 494, 587, 784], 0.14, 1.4); sleigh(10, 1.4); break;
     case 'final': ding(); sleigh(6); break;
-    case 'finalshow': ding(); roll(30, 1.2); if (Object.keys(v.final!).some(r => v.final![r].pies! > FIN_PIES[0] + FIN_PIES[1] + FIN_PIES[2])) { cheer(3.2); crowd(3.2, true); } else bells([784, 659, 523], 0.15, 3.2); break;
+    case 'finalshow': ding(); roll(30, 1.2); if (Object.keys(v.final!).some(r => v.final![r].state === 'won')) { cheer(3.2); crowd(3.2, true); } else bells([784, 659, 523], 0.15, 3.2); break;
     case 'over': play('Z1_sleighbells', 0.4); crowd(0.2, true); bells([523, 659, 784, 1047, 784, 1047, 1319, 1568], 0.14); break;
   }
 }

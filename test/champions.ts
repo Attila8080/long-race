@@ -48,7 +48,7 @@ for (const teams of ['pick', 'random', 'gb', 'ak', 'solo']) for (let n = 2; n <=
     if (s.rd) { ok(s.rd.strikes <= 3, 'three strikes at most'); if (s.rd.champs.length && !solo(s)) ok(s.rd.champs[0] !== s.rd.champs[1], 'two champions'); }
     ok(s.order.every(r => s.players[r].purse >= 0), 'nobody owes anything');
   }
-  ok(s.phase.k === 'over', `${teams} for ${n} ends (${s.phase.k})`); checkSecrets(s); games++; secs += (now - t0) / 1000;
+  ok(s.phase.k === 'over', `${teams} for ${n} ends (${s.phase.k})`); checkSecrets(s); if (!solo(s)) ok(['A', 'B'].every(x => s.order.reduce((t, r) => t + (s.players[r].side === x ? s.players[r].pts + s.players[r].purse : 0), 0) === s.scores[x]), 'the people on a side add up to its score'); games++; secs += (now - t0) / 1000;
   ok(JSON.stringify(viewFor(s, s.order[0])).length < 20000, 'fits in one message'); ok(new Set(s.plan).size === s.plan.length, 'no repeats in a game');
 }
 for (const k of ['vote', 'picked', 'bet', 'buzz', 'answer', 'said', 'won', 'board', 'steal', 'steals', 'reveal', 'score', 'final', 'finalshow', 'swap', 'stolen']) ok(seen[k], `the games reached "${k}"`);
@@ -71,7 +71,7 @@ G.act(s, 'ed', { k: 'buzz' }, now); ok(phase().k === 'ready', 'no buzzing before
 G.act(s, 'bea', { k: 'buzz' }, now); G.act(s, 'ed', { k: 'buzz' }, now + 1); ok(phase().k === 'answer' && phase().by === 'bea', 'first to buzz answers');
 G.act(s, 'ed', { k: 'answer', t: board0().answers[0].says[0] }, now); ok(phase().k === 'answer', 'out of turn'); G.act(s, 'bea', { k: 'answer', t: board0().answers[2].says[0] }, now); ok(phase().hit === 2, 'third best'); step(T.said);
 ok(phase().k === 'answer' && phase().by === 'ed', 'Ed can beat it'); G.act(s, 'ed', { k: 'answer', t: 'zzzz' }, now); step(T.said);
-ok(phase().k === 'won' && phase().by === 'bea', 'Bea wins the head to head'); ok(s.players.ann.purse === 0 && s.players.cat.purse === PURSE + 25 && s.players.dan.purse === PURSE, 'bets are paid'); ok(/^Somebody bet/.test(s.rd!.gossip), 'gossip names nobody: ' + s.rd!.gossip);
+ok(phase().k === 'won' && phase().by === 'bea', 'Bea wins the head to head'); ok(s.players.ann.purse === 0 && s.players.cat.purse === PURSE + 25 && s.players.dan.purse === 75, 'bets are paid, and the smaller side started with more'); ok(/^Somebody bet/.test(s.rd!.gossip), 'gossip names nobody: ' + s.rd!.gossip);
 step(T.won); ok(phase().k === 'board' && s.players[phase().by].side === 'A' && phase().by !== 'bea', 'a teammate goes next'); const by = phase().by;
 G.act(s, by, { k: 'answer', t: board0().answers[2].says[0] }, now); ok(phase().k === 'board' && /already/.test(s.players[by].note), 'an answer already up costs nothing');
 G.act(s, 'dan', { k: 'idea', t: board0().answers[0].says[0] }, now); ok(viewFor(s, 'ed').you!.ideas.length === 0, 'ideas wait for the steal');
@@ -79,7 +79,7 @@ setOnline(s, by, false, now); step(T.away + 1); ok(phase().k === 'board' && phas
 for (let i = 0; i < 3; i++) { G.act(s, phase().by, { k: 'answer', t: 'wrong ' + 'xyz'[i] + 'qqq' }, now); step(T.said); }
 ok(phase().k === 'steal', 'three strikes and they can steal: ' + phase().k); ok(viewFor(s, 'ed').you!.ideas[0].name === 'Dan' && !viewFor(s, 'ann').you!.ideas.length, "Dan's idea is on Ed's phone only");
 G.act(s, 'bea', { k: 'steal', t: 'x' }, now); ok(!s.rd!.ideas.bea, 'no stealing from yourself'); G.act(s, 'ed', { k: 'steal', t: board0().answers[0].says[0] }, now); step(100); ok(phase().k === 'steals' && phase().list[0].hit === 0, 'the steal'); step(T.steals);
-ok(s.scores.B === board0().answers[0].p + board0().answers[2].p && !s.scores.A, 'the thieves take the pot'); ok(s.players.dan.pts === board0().answers[0].p && s.players.ed.pts === s.players.dan.pts, 'and the one with the idea scores too');
+{ const p = board0().answers.map(a => a.p); ok(s.scores.B === p[0] + p[2] && s.scores.A === 20 && s.players.bea.pts === 20, 'the thieves take the pot, and Bea keeps the head to head'); ok(s.players.ed.pts + s.players.dan.pts === s.scores.B && Math.abs(s.players.ed.pts - s.players.dan.pts - p[0]) < 2, 'the stolen answer is his, and they share the rest'); }
 step(60000); step(60000); ok(phase().k === 'round' && s.rd!.n === 1, 'round two'); step(T.round); ok(!viewFor(s, 'ann').you!.vote.includes('bea') && viewFor(s, 'ann').you!.vote.length === 2, 'last time\'s champion sits this vote out');
 G.act(s, '__proto__', { k: 'vote', r: 'ann' }, now); for (const bad of [{}, { k: 'vote', r: {} }, { k: 'answer', t: null }, { k: 'final', t: ['x'] }, { k: 'bet' }]) for (const r of s.order) G.act(s, r, bad, now); ok(true, 'nonsense is ignored');
 // nobody touches a phone again: the clock still brings it to an end

@@ -5,6 +5,7 @@
 // If a round drags on it gets dark: letters appear by themselves and anyone can buzz. The final is private, everyone at once.
 // Secrets: the phrase, eggs, whispers and what people pick in the final never leave the host except through viewFor().
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
+import { perHead } from '../party/fair';
 import { PUZZLES, VOWELS, CONSONANTS, isLetter, mask, hidden, count, type Kind, type Puzzle } from './puzzles';
 import { WEDGES, stopAngle, worth } from './wheel';
 
@@ -44,7 +45,7 @@ export interface View {
   eggs: { rid: string; t: string; worth: number; ok: boolean }[];
   /** the final. State is told only at the end; before that, just whether someone is still busy */
   final: null | Record<string, { busy: boolean; picks?: string; won?: boolean; prize?: number }>;
-  you?: { rid: string; side: string; m: string; egg: Egg | null; crack: { rid: string; name: string }[]; ideas: { name: string; l: string }[]; idea: string; choices: string[]; letters: string[]; vowels: string[]; vowelCost: number; fin: Fin | null; out: boolean; note: string; noteN: number };
+  you?: { rid: string; side: string; m: string; egg: Egg | null; crack: { rid: string; name: string }[]; ideas: { name: string; l: string }[]; idea: string; choices: string[]; letters: string[]; vowels: string[]; vowelCost: number; fin: Fin | null; prizes: number[]; out: boolean; note: string; noteN: number };
 }
 
 export const T = { sec: 1000, intro: 6000, round: 4500, toss: 1900, lastletter: 5000, spin: 5200, letterUp: 650, hit: 1500, miss: 2600, bad: 4200, wrong: 3400, dusk: 5000, solved: 8500, quick: 5000, score: 6000, finalintro: 8000, finalshow: 14000, away: 5000, bot: 1000 };
@@ -200,11 +201,13 @@ export function spellOut(t: string, l: string) { if (!l) return ''; let i = 0; r
 
 // ---------- the final ----------
 const finMask = (s: State, f: Fin) => mask(puzzle(s).t, GIVEN + f.picks);
-function endPicks(s: State, now: number) { s.order.forEach(r => { const f = s.fins[r]; f.state = 'go'; f.prize = FIN_BASE + (FIN_PICKS - f.picks.length) * FIN_EXTRA; if (f.picks === '') f.prize = FIN_BASE; }); to(s, { k: 'final', at: now }); }
+/** what a letter fewer is worth, and the least: more a head on the smaller side, so a bigger side has no head start */
+function each(s: State, side: string, n: number) { if (solo(s)) return n; const mine = members(s, side).length; return perHead(n, mine, s.order.length - mine, 10); }
+/** the prize for asking for this many letters */
+const finPrize = (s: State, side: string, asked: number) => each(s, side, FIN_BASE + (asked ? FIN_PICKS - asked : 0) * FIN_EXTRA);
+function endPicks(s: State, now: number) { s.order.forEach(r => { const f = s.fins[r]; f.state = 'go'; f.prize = finPrize(s, s.players[r].side, f.picks.length); }); to(s, { k: 'final', at: now }); }
 function endFinal(s: State, now: number) {
-  s.order.forEach(r => { const f = s.fins[r]; if (f.state !== 'won') { f.state = 'time'; f.prize = 0; } s.players[r].berries += f.prize; });
-  // a side gets twice its players' average, so a bigger side has no head start
-  for (const x of sideIds(s)) { const all = members(s, x), sum = all.reduce((n, p) => n + s.fins[p.rid].prize, 0); s.scores[x] += solo(s) ? sum : Math.round((2 * sum) / all.length); }
+  s.order.forEach(r => { const f = s.fins[r]; if (f.state !== 'won') { f.state = 'time'; f.prize = 0; } earn(s, r, f.prize); });
   to(s, { k: 'finalshow', at: now });
 }
 
@@ -352,7 +355,7 @@ export function viewFor(s: State, rid: string | null): View {
       rid: me.rid, side: me.side, m, egg, crack: ph.k === 'turn' && mine ? members(s, me.side).filter(p => s.eggs[p.rid] && !s.eggs[p.rid].cracked).map(p => ({ rid: p.rid, name: p.name })) : [],
       ideas: (ph.k === 'turn' || ph.k === 'letter') && mine ? members(s, me.side).filter(p => p !== me && s.ideas[p.rid]).map(p => ({ name: p.name, l: s.ideas[p.rid] })) : [], idea: s.ideas[me.rid] || '',
       choices: asking ? choices(s, me.rid) : [], letters: !boardOn || it!.k !== 'long' ? [] : few.length ? few : consLeft(s) ? left(s, CONSONANTS) : [], vowels: it && it.k === 'long' ? left(s, VOWELS) : [], vowelCost: it && it.k === 'long' ? vowelCost(s) : VOWEL,
-      fin: f, out: s.out.includes(me.side), note: me.note, noteN: me.noteN,
+      fin: f, prizes: ph.k === 'pick' ? [0, 1, 2, 3, 4].map(n => finPrize(s, me.side, n)) : [], out: s.out.includes(me.side), note: me.note, noteN: me.noteN,
     };
   }
   return out;

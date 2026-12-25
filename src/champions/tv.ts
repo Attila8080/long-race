@@ -51,7 +51,7 @@ export class ChampionsTv implements TvGame<View> {
       case 'intro': this.title(g, v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, 'Champions', 'One side wins. So does one star. Watch your teammates.', t); break;
       case 'round': {
         const r = v.round!, sw = r.swap.map(x => v.players.find(p => p.rid === x)!);
-        this.title(g, r.cat, `Round ${r.n + 1} of ${r.of}${r.mult > 1 ? '. Double points!' : ''}`, sw.length ? `Swap! ${sw[0].name} and ${sw[1].name} change sides for this round.` : v.solo ? 'Who should go up?' : 'Who is your champion?', t); break;
+        this.title(g, r.cat, `Round ${r.n + 1} of ${r.of}${r.mult > 1 ? '. Double points!' : ''}`, sw.length ? `Swap! ${sw[0].name} and ${sw[1].name} swap sides for this round, and bank for each other.` : v.solo ? 'Who should go up?' : 'Who is your champion?', t); break;
       }
       case 'vote': this.title(g, v.round!.cat, 'Secret vote', v.solo ? 'Vote on your phone for who goes up. The top two play.' : 'Vote on your phone for who goes up from your side.', 9e9); this.clock(g, v, now); break;
       case 'picked': case 'bet': case 'ready': this.versus(g, v, now); break;
@@ -231,7 +231,7 @@ export class ChampionsTv implements TvGame<View> {
       case 'steal': head = v.solo ? 'Everyone else can steal!' : `${side(v.sides.find(s => s.id !== r.control)!.id)} can steal!`; sub = v.solo ? 'One answer each, on your phone' : 'One answer. Teammates, whisper ideas by phone'; break;
       case 'steals': head = !ph.list.length ? 'No answer!' : ph.list.length === 1 ? `“${cap(ph.list[0].text)}”` : ph.list.map(x => cap(x.text)).filter((x, n, l) => l.indexOf(x) === n).slice(0, 4).join(', '); sub = !landed ? '' : r.stole.length ? (v.solo ? `Stolen by ${r.stole.map(name).join(' and ')}!` : 'Stolen!') : 'No steal. The points are safe.'; break;
       case 'reveal': case 'score': head = v.solo ? (r.stole.length ? `${r.stole.map(name).join(' and ')} ${r.stole.length > 1 ? 'share' : 'takes'} ${r.pot * r.mult}` : `${name(r.winner)} takes ${r.pot * r.mult}`) : `${side(r.winner)} take ${r.pot * r.mult}`; sub = r.mult > 1 ? `${r.pot}, doubled` : ph.k === 'score' ? 'Next round coming up' : 'And the rest…'; break;
-      case 'finalshow': head = 'Who found what?'; sub = v.solo ? 'Double points for every answer found' : "Each side adds double its players' average"; break;
+      case 'finalshow': head = 'Who found what?'; sub = v.solo ? 'Double points for every answer found' : 'Every answer you found counts for your side'; break;
     }
     const strikes = r.strikes + (ph.k === 'said' && !ph.duel && ph.hit < 0 && landed ? 1 : 0), playing = !!r.control && !r.final, y = 826;
     g.textAlign = 'center'; g.fillStyle = C.snow; const s = fit(g, head, playing ? MW - 330 : MW, 56, 32); g.fillText(head, MID, y + 40 + s * 0.2, playing ? MW - 330 : MW); g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText(sub, MID, y + 104, playing ? MW - 330 : MW);
@@ -281,7 +281,7 @@ export class ChampionsTv implements TvGame<View> {
     const top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top); g.textAlign = 'center';
     const head = v.solo ? (t > STAR ? `${stars}!` : 'And the champion is…') : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`;
     g.fillStyle = v.solo || win.length > 1 ? C.gold : colour(v, { side: win[0].id } as PubPlayer); fit(g, head, 1500, 120, 60); g.fillText(head, MID, 160, 1700);
-    g.fillStyle = C.snow; g.font = `800 38px ${TEXT}`; g.fillText(v.solo ? 'Points, plus what is left in the secret purses' : `${v.sides[0].name} ${v.sides[0].score}, ${v.sides[1].name} ${v.sides[1].score}. ${t > STAR ? `Star of the show: ${stars}!` : 'And the star of the show is…'}`, MID, 226, 1700);
+    g.fillStyle = C.snow; g.font = `800 38px ${TEXT}`; g.fillText(v.solo ? 'Points, plus what is left in the secret purses' : `${v.sides[0].name} ${v.sides[0].score}, ${v.sides[1].name} ${v.sides[1].score}. ${t > STAR ? `Star of the show: ${stars}!` : 'Secret purses included. And the star of the show is…'}`, MID, 226, 1700);
     const w = 1240, x = MID - w / 2, rh = Math.min(92, 600 / l.length), most = Math.max(1, sum(l[0]));
     // the purses open after a moment, and the order settles
     const f = ease((t - 2200) / 2200), a = v.players.slice().sort((p, q) => q.pts - p.pts);

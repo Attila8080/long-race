@@ -8,7 +8,7 @@ export const ROUND: Record<Kind, { name: string; how: string; go: string }> = {
   final: { name: 'The Twelve Pics of Christmas', how: 'Twelve pictures. 100 each, and big bonuses for 8, 10 or all 12. You have two clues.', go: 'Name all twelve!' },
 };
 /** in teams the final is a race for each picture */
-export const how = (v: View) => (v.step!.kind === 'final' && !v.solo ? 'Twelve pictures. Each goes to the side that names it first. 100 each, and 500 more for the side with the most.' : ROUND[v.step!.kind].how);
+export const how = (v: View) => (v.step!.kind === 'final' && !v.solo ? 'Twelve pictures. Each goes to the side that names it first. 100 each, and 500 more to share for the side with the most.' : ROUND[v.step!.kind].how);
 export const nameOf = (v: View, id: string) => { const x = v.sides.find(s => s.id === id) || v.players.find(p => p.rid === id); return x ? x.name : ''; };
 export const poss = (n: string) => n + (/s$/.test(n) ? "'" : "'s");
 export const theme = (t: string) => (THEMES[t] || ['', ''])[0];

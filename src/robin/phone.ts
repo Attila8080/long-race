@@ -1,7 +1,7 @@
 // Round Robin on a player's phone: the board, the wreath to flick, a nest for a secret egg, and one thing to do at a time.
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { BIRDS, FIN_BASE, FIN_EXTRA, FIN_PICKS, EGG, GIVEN, T, type PubPlayer, type View } from './engine';
+import { BIRDS, FIN_PICKS, EGG, GIVEN, T, type PubPlayer, type View } from './engine';
 import { CONSONANTS, HINTS, VOWELS, hidden, layout } from './puzzles';
 import { WEDGE, WEDGES, LABEL, turned, worth } from './wheel';
 import { peg, sounds } from './sound';
@@ -155,9 +155,9 @@ export class RobinPhone implements PhoneGame<View> {
       case 'score': return `<div class="prompt huge">${v.solo ? berries(me.berries) : `${side.name}: ${side.score}`}</div><p class="sub lg">${v.solo ? "That's your haul so far." : `${berries(me.berries)} of them came from you.`}</p>`;
       case 'finalintro': return `<div class="prompt huge">The final</div><p class="sub lg">On your own, no conferring. Everyone gets the same phrase.</p>`;
       case 'pick': {
-        const f = y.fin!, n = this.picks.length, vow = [...this.picks].some(l => VOWELS.includes(l)), con = [...this.picks].filter(l => !VOWELS.includes(l)).length; if (f.picks) return `${this.board(v)}<div class="prompt huge">You asked for ${[...f.picks].join(' ')}</div><p class="sub lg">Get it right to win ${FIN_BASE + (FIN_PICKS - f.picks.length) * FIN_EXTRA}.</p>`;
+        const f = y.fin!, n = this.picks.length, vow = [...this.picks].some(l => VOWELS.includes(l)), con = [...this.picks].filter(l => !VOWELS.includes(l)).length; if (f.picks) return `${this.board(v)}<div class="prompt huge">You asked for ${[...f.picks].join(' ')}</div><p class="sub lg">Get it right to win ${y.prizes[f.picks.length]}.</p>`;
         const t = (l: string, full: boolean) => { const on = this.picks.includes(l); return `<button data-a="g-pick" data-l="${l}" class="${on ? 'on' : ''}" ${!on && full ? 'disabled' : ''}>${l}</button>`; }, free = (l: string) => !GIVEN.includes(l);
-        return `${this.head(v, n ? `Playing for ${FIN_BASE + (FIN_PICKS - n) * FIN_EXTRA}` : 'Which letters do you need?')}${this.board(v)}<p class="sub">Up to 3 consonants and a vowel. Fewer letters, bigger prize.</p><div class="rtiles">${[...CONSONANTS].filter(free).map(l => t(l, con >= 3)).join('')}</div><div class="rtiles">${[...VOWELS].filter(free).map(l => t(l, vow)).join('')}</div>${btn('picked', n ? `Just ${n === 1 ? 'this one' : `these ${n}`}` : 'Pick at least one', 'big', n ? '' : 'disabled')}`;
+        return `${this.head(v, n ? `Playing for ${y.prizes[n]}` : 'Which letters do you need?')}${this.board(v)}<p class="sub">Up to 3 consonants and a vowel. Fewer letters, bigger prize.</p><div class="rtiles">${[...CONSONANTS].filter(free).map(l => t(l, con >= 3)).join('')}</div><div class="rtiles">${[...VOWELS].filter(free).map(l => t(l, vow)).join('')}</div>${btn('picked', n ? `Just ${n === 1 ? 'this one' : `these ${n}`}` : 'Pick at least one', 'big', n ? '' : 'disabled')}`;
       }
       case 'final': { const f = y.fin!; return f.state === 'won' ? `<div class="prompt huge">Safe in the nest! +${f.prize}</div><p class="sub lg">Keep a straight face until time is up.</p>` : `${this.head(v, `For ${berries(f.prize)}`)}${this.board(v, true)}${this.keys(v, 'Try it', GIVEN + f.picks)}`; }
       case 'finalshow': { const f = y.fin!; return `<div class="prompt huge">${f.state === 'won' ? 'You got it!' : 'Time!'}</div>${this.board(v, false, true)}<div class="rpay">+${f.prize}<small>berries from the final</small></div>`; }

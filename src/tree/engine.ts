@@ -6,6 +6,7 @@
 // The final is one list, everyone in turn, and a miss puts you out.
 // Secrets: votes, predictions, poach ideas, hidden answers, and whether an answer is right, never leave the host early.
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
+import { perHead } from '../party/fair';
 import { LISTS, type List } from './content';
 import { places, norm } from './match';
 
@@ -36,9 +37,11 @@ export interface State extends PartyState {
 }
 export interface Slot { t: string; f: string; by: string; lost?: boolean }
 export interface PubPlayer { rid: string; name: string; bot: boolean; level: number; online: boolean; icon: number; side: string; pts: number; help: boolean; lives: number; out: boolean }
+/** what these are worth to each person on a side */
+export interface Pays { spot: number; close: number; poach: number; stand: number }
 export interface View {
   game: 'tree'; v: number; settings: Record<string, SettingValue>; phase: Phase; until: number; solo: boolean;
-  sides: { id: string; name: string; score: number; asks: number }[]; players: PubPlayer[];
+  sides: { id: string; name: string; score: number; asks: number; pays: Pays }[]; players: PubPlayer[];
   round: null | {
     n: number; of: number; final: boolean; side: string; cats: string[]; cat: string; q: string; src: string; slots: (Slot | null)[]; right: number; spare: boolean; by: string;
     done: string[]; clue: string; canBoss: boolean; end: string; won: number; got: Record<string, number>; guesses: Record<string, number>; kept: string[];
@@ -77,7 +80,9 @@ const poachers = (s: State) => table(s).filter(p => p.side !== s.cl!.side);
 const bossable = (s: State) => !s.cl!.bossed && right(s.cl!) < SAFE && mates(s).length > 0;
 function to(s: State, p: Phase) { s.phase = p; s.v++; for (const r of s.order) s.players[r].note = ''; }
 function tell(s: State, p: Player, t: string) { p.note = t; p.noteN++; s.v++; }
-function earn(s: State, rid: string, n: number, side = true) { const p = s.players[rid], g = (s.fin || s.cl!).got; p.pts += n; g[rid] = (g[rid] || 0) + n; if (side && !solo(s)) s.scores[p.side] += n; }
+function earn(s: State, rid: string, n: number) { const p = s.players[rid], g = (s.fin || s.cl!).got; p.pts += n; g[rid] = (g[rid] || 0) + n; if (!solo(s)) s.scores[p.side] += n; }
+/** predicting, poaching and staying in pay more a head on the smaller side, so a bigger side has no head start */
+function each(s: State, side: string, n: number) { if (solo(s) || !side) return n; const mine = members(s, side).length; return perHead(n, mine, table(s).length - mine, 5); }
 
 // ---------- the lobby ----------
 const fresh = () => ({ side: '', pts: 0, ups: 0, best: 0, note: '', noteN: 0 });
@@ -165,13 +170,12 @@ function afterJudge(s: State, ph: Judged, now: number) {
 }
 function finish(s: State, end: 'stop' | 'fall' | 'full', now: number) {
   const c = s.cl!, n = right(c); c.end = end; c.height = n; if (end !== 'fall') { earn(s, c.by, LADDER[n]); s.players[c.by].best = Math.max(s.players[c.by].best, n); }
-  for (const r of Object.keys(c.guesses)) { const d = Math.abs(c.guesses[r] - n); if (d < 2) earn(s, r, d ? CLOSE : SPOT_ON, false); }
+  for (const r of Object.keys(c.guesses)) { const d = Math.abs(c.guesses[r] - n); if (d < 2) earn(s, r, each(s, s.players[r].side, d ? CLOSE : SPOT_ON)); }
   to(s, { k: 'ended', at: now });
 }
 function poach(s: State, now: number) {
-  const c = s.cl!, tries = poachers(s).filter(p => c.ideas[p.rid]).map(p => ({ rid: p.rid, text: c.ideas[p.rid], hit: Math.max(-1, judge(s, c.ideas[p.rid])) })), hits: number[] = [];
-  // a side scores an answer once, however many thought of it; everyone who did scores it for themselves
-  tries.forEach(x => { if (x.hit < 0) return; earn(s, x.rid, POACH, !hits.includes(x.hit)); hits.push(x.hit); });
+  const c = s.cl!, tries = poachers(s).filter(p => c.ideas[p.rid]).map(p => ({ rid: p.rid, text: c.ideas[p.rid], hit: Math.max(-1, judge(s, c.ideas[p.rid])) }));
+  tries.forEach(x => { if (x.hit >= 0) earn(s, x.rid, each(s, s.players[x.rid].side, POACH)); });
   tries.forEach(x => { if (x.hit >= 0 && !(x.hit in c.shown)) c.shown[x.hit] = x.rid; });
   to(s, { k: 'poached', at: now, list: tries });
 }
@@ -187,7 +191,7 @@ function nextTurn(s: State, now: number) {
   const f = s.fin!, left = standing(s), alone = solo(s);
   const over = !open(s).length || left.length < (alone ? 2 : 1) || (!alone && (!standing(s, 'A').length || !standing(s, 'B').length));
   if (over) {
-    f.kept = left.map(p => p.rid); left.forEach(p => earn(s, p.rid, STANDING, false)); if (!alone) for (const x of ['A', 'B']) if (standing(s, x).length) s.scores[x] += STANDING;
+    f.kept = left.map(p => p.rid); left.forEach(p => earn(s, p.rid, each(s, p.side, STANDING)));
     to(s, { k: 'finalshow', at: now, list: open(s).reverse() }); return;
   }
   // solo: whoever is behind goes first, then round the room. Teams: the sides take turns, whoever is behind first
@@ -344,7 +348,7 @@ export function viewFor(s: State, rid: string | null): View {
   const ph = s.phase, c = s.cl, f = s.fin, lob = ph.k === 'lobby', now = lob ? sidesNow(s) : null, alone = solo(s), names = TEAMS[String(s.settings.teams)];
   const out: View = {
     game: 'tree', v: s.v, settings: s.settings, phase: ph, until: deadline(s), solo: alone,
-    sides: alone ? [] : ['A', 'B'].map((id, i) => ({ id, name: names[i], score: s.scores[id] || 0, asks: s.asks[id] || 0 })),
+    sides: alone ? [] : ['A', 'B'].map((id, i) => ({ id, name: names[i], score: s.scores[id] || 0, asks: s.asks[id] || 0, pays: { spot: each(s, lob ? '' : id, SPOT_ON), close: each(s, lob ? '' : id, CLOSE), poach: each(s, lob ? '' : id, POACH), stand: each(s, lob ? '' : id, STANDING) } })),
     players: table(s).map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, pts: p.pts, help: p.help, lives: f ? f.lives[p.rid] || 0 : 0, out: !!f && f.out.includes(p.rid) })),
     round: null,
   };

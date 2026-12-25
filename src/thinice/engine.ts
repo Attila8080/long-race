@@ -4,6 +4,7 @@
 // One rescue sleigh a side brings a crosser home with half the pot. At the end everybody crosses at once.
 // Secrets: which floes are thin, words not yet in reach, votes, calls and picks never leave the host except through viewFor().
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
+import { perHead } from '../party/fair';
 import { SETS, SUBJECTS } from './content';
 import { around, colOf, thin, wayBack } from './lake';
 
@@ -132,7 +133,7 @@ const callers = (s: State) => table(s).filter(p => p.rid !== s.trip!.who);
 /** every point a side has was earned by somebody on it, so its people always add up to its score */
 function earn(s: State, box: Record<string, number>, rid: string, n: number) { const p = s.players[rid]; p.pts += n; box[rid] = (box[rid] || 0) + n; if (!solo(s)) s.scores[p.side] += n; }
 /** calls and the last crossing pay more a head on the smaller side, so a bigger side has no head start */
-export function each(s: State, side: string, n: number): number { if (solo(s)) return n; const own = members(s, side).length; return Math.round((n * Math.max(own, s.order.length - own)) / own / 10) * 10; }
+export function each(s: State, side: string, n: number): number { if (solo(s)) return n; const own = members(s, side).length; return perHead(n, own, s.order.length - own, 10); }
 /** stop the crosser's clock while everyone else has their say */
 function hold(s: State, now: number) { const c = s.trip!; if (s.phase.k === 'choose') c.left = Math.max(0, c.left - (now - s.phase.at)); }
 
