@@ -11,7 +11,7 @@
     "relayclienttest": "esbuild test/relay-client.ts --bundle --platform=node --format=esm --outfile=test/.relayclient.mjs --log-level=warning && node test/.relayclient.mjs",
     "relaytest": "esbuild test/relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relaytest.mjs --log-level=warning && node test/.relaytest.mjs",
     "e2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/e2e.mjs",
-    "test": "npm run typecheck && npm run enginetest && npm run quiztest && npm run relaytest && npm run relayclienttest && npm run thousandtest && npm run snakestest && npm run racetest && npm run mysterytest && npm run championstest",
+    "test": "npm run typecheck && npm run enginetest && npm run quiztest && npm run relaytest && npm run relayclienttest && npm run thousandtest && npm run snakestest && npm run racetest && npm run mysterytest && npm run championstest && npm run mincetest",
     "friendstest": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/friends.mjs",
     "quiztest": "esbuild test/quiz.ts --bundle --platform=node --outfile=test/.quiz.mjs --format=esm --log-level=warning && node test/.quiz.mjs",
     "quize2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/quiz-e2e.mjs",
@@ -31,6 +31,8 @@
     "mysterye2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/mystery-e2e.mjs",
     "championstest": "esbuild test/champions.ts --bundle --platform=node --outfile=test/.champions.mjs --format=esm --log-level=warning && node test/.champions.mjs",
     "championse2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/champions-e2e.mjs",
+    "mincetest": "esbuild test/mince.ts --bundle --platform=node --outfile=test/.mince.mjs --format=esm --log-level=warning && node test/.mince.mjs",
+    "mincee2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/mince-e2e.mjs",
     "kicke2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/kick-e2e.mjs",
     "packe2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/pack-e2e.mjs"
   },
