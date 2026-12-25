@@ -34,6 +34,7 @@ function games() { return [
   { dir: 'snakes/', name: 'Dad\'s Snakes & Ladders', icon: '🐍', sub: 'Phones are the dice. First to 100 wins' },
   { dir: 'race/', name: 'The Long Race', icon: '🛷', sub: 'Teams race around the world to deliver presents' },
   { dir: 'mystery/', name: 'Mistletoe Manor', icon: '🔍', sub: 'Who did it, with what, and where?' },
+  { dir: 'mince/', name: 'Mince Words', icon: '🥧', sub: 'Guess the word, steal the pies. Teams or solo' },
 ]; }
 function rq(sep: string) { const r = q.get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
 
@@ -56,7 +57,7 @@ function tvHub() {
 // A phone opening the link: joining comes first; hosting without a TV is one tap more.
 function phoneHub() {
   document.body.className = 'phone';
-  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>Christmas Games</h1><p>Xmas Quiz · 1000 to 1 · Snakes &amp; Ladders · The Long Race · Mistletoe Manor</p></div>
+  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>Christmas Games</h1><p>Xmas Quiz · 1000 to 1 · Snakes &amp; Ladders · The Long Race · Mistletoe Manor · Mince Words</p></div>
     <button class="big" id="c-join">Join a game<small>Type the 4-letter code on the TV or the host's phone</small></button>
     <p class="hubhead">No TV? Host a game on this phone</p>
     ${games().map(g => `<a class="big alt hosttile" href="${siteRoot() + g.dir}?host${rq('&')}"><span>${g.icon}</span> ${g.name}<small>${g.sub}</small></a>`).join('')}

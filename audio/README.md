@@ -13,3 +13,5 @@ Mistletoe Manor (`/mystery/`, optional, instrumental, looping): `V1_manor_theme`
 Mistletoe Manor's scares, `X1_thunder` to `Y4_wind`, are recordings from freesound.org, all marked Creative Commons 0 (free to use, no credit needed). Trimmed and levelled from the site's previews:
 thunder 399656 bajko, scream 169811 missozzy, wolf 398430 NaturesTemper, owl 465697 Breviceps, creak 219492 JarredGibb, footsteps 85687 tmkappelt, heartbeat 22416 Lunardrive, laugh 478934 kintana24, witch 237984 ZyryTSounds, whisper 234044 RaspberryTickle, strings 405612 DeVern, organ 175077 tomwilkinson, wind 22331 sleepCircle.
 The sound's page is `https://freesound.org/s/<number>/`.
+
+Mince Words (`/mince/`, optional, instrumental, looping): `V6_mince_theme` (start screen, lobby and ending), `V7_mince_play` (quiet, while people think) and `V8_mince_final` (the final, against the clock). Until they are here, `J4_folk` and `J1_musicbox` play.
