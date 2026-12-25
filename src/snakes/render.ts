@@ -97,7 +97,7 @@ export class Renderer {
 
   lobby(v: View, t: number) {
     const g = this.g, s = v.s;
-    drawTokens(g, s, BX, BY, BS, Date.now());
+    drawTokens(g, s, BX, BY, BS, Date.now() + (v.offset || 0));
     g.fillStyle = C.panel; rr(g, PX, BY, PW, BS, 28); g.fill();
     const logo = art('L3_logo');
     if (logo) { const h = 150, w = Math.min(PW - 60, logo.naturalWidth * h / logo.naturalHeight); g.drawImage(logo, PX + (PW - w) / 2, BY + 20, w, h); }

@@ -2,6 +2,7 @@
 // Networking, saving and the lobby buttons follow the board game's TV (src/host/main.ts).
 import { goLight, light } from '../light';
 import { justNow } from '../dropped';
+import { GameClock } from '../steady';
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
 import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setPack, setDad, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
@@ -60,8 +61,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   let netError = '';
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
+  const clock = new GameClock(() => client, () => s.phase.k !== 'lobby' && s.phase.k !== 'over' && Object.values(s.players).some(p => !p.bot && p.online), () => sendState());
 
-  const r: QuizRenderer | null = headless ? null : new QuizRenderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError }));
+  const r: QuizRenderer | null = headless ? null : new QuizRenderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError, offset: clock.offset }));
 
   function joinUrl() {
     if (!code) return '';
@@ -93,13 +95,13 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   }
 
   function onMsg(from: number, m: ToHost) {
-    const now = Date.now();
+    const now = clock.now();
     if (!m || typeof m !== 'object') return;
     if (m.t === 'watch') { const first = !watchers.size; watchers.add(from); if (first) sendState(); else sendState(from); return; } // a TV that only shows the race
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
       if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
-      if (!addPlayer(s, prid, String(m.name || '').slice(0, 16))) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
+      if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
       peers.set(from, prid);
       if (isNew) r?.event('join');
       sendState(from); after();
@@ -118,7 +120,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   let lastSent = 0, sendTimer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s, now: Date.now(), tv: !headless || watchers.size > 0 };
+    const msg: ToPhone = { t: 'state', s, now: clock.now(), tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {
@@ -131,19 +133,22 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   function forget() { clearTimeout(saveLater); saveLater = -1; try { localStorage.removeItem(SAVE); } catch { /* */ } } // leaving for another game
   function save() {
     const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 1000); return; } saveAt = now;
-    try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now })); } catch { /* */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now, clock: clock.now() })); } catch { /* */ }
     // remember which questions this screen has asked, across races and visits
     if (s.phase.k !== 'lobby') try { localStorage.setItem(SEEN, JSON.stringify({ used: s.used, famUsed: s.famUsed, hardUsed: s.hardUsed })); } catch { /* */ }
   }
-  function loadSaved(): { s: State; code: string; at: number } | null {
+  function loadSaved(): { s: State; code: string; at: number; clock?: number } | null {
     try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d && d.s && d.s.quiz && Date.now() - d.at < 6 * 3600e3 && d.s.phase.k !== 'lobby' && d.s.phase.k !== 'over') return d; } catch { /* */ }
     return null;
   }
 
+  /** a saved race goes on where it stopped */
+  function wake(d: { s: State; at: number; clock?: number }) { clock.resume(d.clock || d.at); d.s.v += 1000; return d.s; }
+
   function begin() {
     if (canStart(s)) return;
     try { carrySeen(JSON.parse(localStorage.getItem(SEEN) || 'null'), s); } catch { /* */ }
-    start(s, Date.now()); r?.event('start'); after();
+    start(s, clock.now()); r?.event('start'); after();
   }
 
   // ---------- lobby controls (DOM over the canvas; mouse, touch, or Xbox cursor) ----------
@@ -231,7 +236,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       case 'switch': switchTo(b.dataset.v || ''); return;
       case 'endno': endAsk = false; break;
       case 'endyes': endAsk = false; if (s.phase.k !== 'lobby') s = rematch(s); break;
-      case 'resume': if (saved) { s = saved.s; s.v += 1000; resumeOpen = false; connect(saved.code); } break;
+      case 'resume': if (saved) { s = wake(saved); resumeOpen = false; connect(saved.code); } break;
       case 'fresh': resumeOpen = false; try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); break;
     }
     lobbyKey = ''; after(); renderLobby();
@@ -279,14 +284,14 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   try { localStorage.removeItem('longrace.familypass'); } catch { /* */ }
   if (BOT_SEED) { const n = Math.max(1, Math.min(MAX_PLAYERS, +BOT_SEED || 2)); for (let i = 0; i < n; i++) addBot(s); }
   if (hand) { resumed = true; connect(hand.code); renderLobby(); }
-  else if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
-  else if (saved && !BOT_SEED && justNow(saved)) { s = saved.s; s.v += 1000; connect(saved.code); renderLobby(); } // the TV's page reloaded
+  else if (headless) { if (saved) { resumed = true; s = wake(saved); connect(saved.code); } else connect(); } // a phone host carries straight on
+  else if (saved && !BOT_SEED && justNow(saved)) { s = wake(saved); connect(saved.code); renderLobby(); } // the TV's page reloaded
   else if (saved && !BOT_SEED) { resumeOpen = true; renderLobby(); }
   else { connect(); renderLobby(); }
 
-  setInterval(() => { if (advance(s, Date.now())) { after(); renderLobby(); } }, 100);
+  setInterval(() => { clock.tick(); if (advance(s, clock.now())) { after(); renderLobby(); } }, 100);
   r?.start();
   if (light()) unlock(); // where the browser allows sound before a press, such as on the way from another game
-  (window as any).__lr = { get s() { return s; }, get code() { return code; } }; // for automated tests
+  (window as any).__lr = { get s() { return s; }, get code() { return code; }, get link() { return client; }, clock }; // for automated tests
   return api;
 }

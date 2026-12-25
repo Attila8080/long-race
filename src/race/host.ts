@@ -2,6 +2,7 @@
 // Networking, saving, the lobby buttons and phone hosting follow Dad's Snakes and Ladders (src/snakes/host.ts).
 import { goLight, light } from '../light';
 import { justNow } from '../dropped';
+import { GameClock } from '../steady';
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import { T, State, newGame, advance, addPlayer, setOnline, pickTeam, start, canStart, addBot, removeBot, setSetting, cycleSkill, act, ask, rematch, humans, MAX_PLAYERS, type Action, type Settings } from './engine';
 import { LENGTHS, TIMES, LEVELS, SKILLS, THEME_CHOICES, type ThemeChoice } from './content';
@@ -62,7 +63,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let code = '', netError = '';
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
-  const r: Renderer | null = headless ? null : new Renderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError }));
+  const clock = new GameClock(() => client, () => s.phase.k !== 'lobby' && s.phase.k !== 'over' && Object.values(s.players).some(p => p.online), () => sendState());
+  const r: Renderer | null = headless ? null : new Renderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError, offset: clock.offset }));
 
   function joinUrl() {
     if (!code) return '';
@@ -91,7 +93,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
 
   function onMsg(from: number, m: ToHost) {
     if (!m || typeof m !== 'object') return;
-    const now = Date.now();
+    const now = clock.now();
     if (m.t === 'watch') { const first = !watchers.size; watchers.add(from); if (first) sendState(); else sendState(from); return; }
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32);
@@ -112,14 +114,14 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let lastSent = 0, timer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now(), tv: !headless || watchers.size > 0 };
+    const msg: ToPhone = { t: 'state', s: forPhones(s), now: clock.now(), tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {
     if (s.v === lastSent || timer) return;
     timer = setTimeout(() => { timer = null; lastSent = s.v; sendState(); save(); controls(); api.onChange(); }, 40);
   }
-  function begin() { if (canStart(s)) return; start(s, Date.now()); after(); }
+  function begin() { if (canStart(s)) return; start(s, clock.now()); after(); }
   function again() { s = rematch(s); after(); }
 
   // ---------- saving: a reloaded TV picks the race up again ----------
@@ -127,20 +129,14 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function forget() { clearTimeout(saveLater); saveLater = -1; try { localStorage.removeItem(SAVE); } catch { /* */ } } // leaving for another game
   function save() {
     const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 1000); return; } saveAt = now;
-    try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now })); } catch { /* */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now, clock: clock.now() })); } catch { /* */ }
   }
-  function loadSaved(): { s: State; code: string; at: number } | null {
+  function loadSaved(): { s: State; code: string; at: number; clock?: number } | null {
     try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d?.s?.game === 'race' && Date.now() - d.at < 4 * 3600e3 && d.s.phase.k !== 'lobby' && d.s.phase.k !== 'over') return d; } catch { /* */ }
     return null;
   }
-  /** a saved race's clocks are in the past: give whoever is on the clock a fresh go, and stop the game clock while it was away */
-  function wake(d: { s: State; at: number }) {
-    const st = d.s, gap = Date.now() - d.at, ph: any = st.phase;
-    for (const k of ['until', 'decideUntil', 'start', 'botAt']) if (typeof ph[k] === 'number') ph[k] += gap;
-    if (st.moved) { st.moved.start += gap; st.moved.until += gap; }
-    st.endsAt += gap; st.started += gap;
-    st.v += 1000; return st;
-  }
+  /** a saved race goes on where it stopped */
+  function wake(d: { s: State; at: number; clock?: number }) { clock.resume(d.clock || d.at); d.s.v += 1000; return d.s; }
 
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
   let key = '', resumeOpen = false, endOpen = false, saved: ReturnType<typeof loadSaved> = null;
@@ -254,11 +250,11 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   else if (headless) { if (saved) { resumed = true; s = wake(saved); connect(saved.code); } else connect(); }
   else if (saved && !seed && justNow(saved)) { s = wake(saved); connect(saved.code); controls(true); } // the TV's page reloaded
   else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
-  setInterval(() => { if (advance(s, Date.now())) after(); }, 50);
+  setInterval(() => { clock.tick(); if (advance(s, clock.now())) after(); }, 50);
   r?.start();
   if (light()) unlock(); // where the browser allows sound before a press, such as on the way from another game
   void MAX_PLAYERS;
-  (window as any).__k = { get s() { return s; }, get code() { return code; }, push: () => { s.v++; after(); }, ask: (id: number) => { ask(s, s.teams[id], Date.now()); s.v++; after(); } }; // for automated tests
+  (window as any).__k = { get s() { return s; }, get code() { return code; }, get link() { return client; }, clock, push: () => { s.v++; after(); }, ask: (id: number) => { ask(s, s.teams[id], clock.now()); s.v++; after(); } }; // for automated tests
   return api;
 }
 
