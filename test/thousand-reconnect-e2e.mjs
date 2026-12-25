@@ -22,6 +22,7 @@ const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fa
 const R = 'relay=ws://localhost:8793';
 const tvState = tv => tv.evaluate(() => { const s = window.__k.s; return { k: s.phase.k, step: s.step, n: s.cur && s.cur.n, ends: s.cur ? s.cur.ends : 0, answers: s.cur ? Object.keys(s.cur.answers) : [], net: window.__k.netError, code: window.__k.code }; });
 async function answerOn(p) { // whatever input this puzzle wants
+  await p.waitForSelector('[data-a=pick],[data-a=tile],#typed,[data-a=key]', { timeout: 5000 });
   if (await p.$('[data-a=pick]')) return p.click('[data-a=pick]');
   if (await p.$('[data-a=tile]')) { await p.click('[data-a=tile]'); return p.click('[data-a=send]'); }
   if (await p.$('#typed')) { await p.fill('#typed', '7'); return p.click('[data-a=send]'); }
@@ -41,6 +42,7 @@ try {
   await tv.waitForFunction(() => window.__k.s.phase.k === 'ask', null, { timeout: 15000 });
 
   // 1) closed socket, next attempt hangs
+  await ph.waitForSelector('[data-a=pick],[data-a=send]', { timeout: 5000 }); // the phone has the question: the TV is a moment ahead of it
   const before = await tvState(tv);
   await tv.evaluate(() => {
     const Real = window.WebSocket; window.__RealWS = Real;
@@ -66,13 +68,18 @@ try {
   let st = await same();
   check(st.a.k !== 'lobby', 'show still running: ' + st.a.k + ' rung ' + st.a.step);
 
-  // 2) dead socket that still looks open: the TV hears nothing and its sends go nowhere
-  await tv.waitForFunction(() => window.__k.s.phase.k === 'ask', null, { timeout: 30000 });
+  // 2) dead socket that still looks open: the TV hears nothing and its sends go nowhere. The question has 10 seconds, less than it takes to notice
+  await tv.evaluate(() => { window.__k.s.settings.timing = 1; });
+  await tv.waitForFunction(() => window.__k.s.phase.k === 'ask' && window.__k.s.cur.n === 1, null, { timeout: 60000 });
+  await ph.waitForFunction(() => window.__ps() === 1 && document.querySelector('[data-a=pick],[data-a=send]'), null, { timeout: 5000 });
   await tv.evaluate(() => { const ws = window.__k.link.ws; ws.onmessage = null; ws.send = () => {}; });
   const t0 = Date.now();
-  await tv.waitForFunction(() => window.__k.link.ws && window.__k.link.ws.onmessage, null, { timeout: 45000 }).catch(() => {});
+  await tv.waitForTimeout(1000); await answerOn(ph);
+  await tv.waitForFunction(() => window.__k.link.ws && window.__k.link.ws.onmessage && window.__k.link.connected, null, { timeout: 45000 }).catch(() => {});
   const took = Date.now() - t0;
-  check(took < 40000, `TV noticed the dead link and rejoined (${(took / 1000).toFixed(0)} s)`);
+  check(took < 15000, `TV noticed the dead link and rejoined (${(took / 1000).toFixed(0)} s)`);
+  const got = await tv.waitForFunction(id => { const s = window.__k.s; return s.history.concat(s.cur ? [s.cur] : []).some(r => r.n === 1 && r.answers[id]); }, rid, { timeout: 6000 }).then(() => true, () => false);
+  check(got, 'the answer sent to the dead link counted');
   await tv.waitForTimeout(6000);
   const tvStep = (await tvState(tv)).step;
   const phStep = await ph.evaluate(() => window.__ps ? window.__ps() : -2);
