@@ -9,7 +9,7 @@ declare const WebSocketPair: any;
 declare const WebSocketRequestResponsePair: any;
 interface Env { ROOMS: any; FRIENDS: any; ALLOWED_ORIGINS?: string }
 
-const limiter = new ConnLimiter(60);
+const limiter = new ConnLimiter(180);
 
 function originOk(req: Request, env: Env) {
   const o = req.headers.get('Origin');
@@ -41,15 +41,16 @@ export default {
     }
     const code = (url.searchParams.get('code') || '').toUpperCase();
     if (!validCode(code)) return refuseSocket('That code is not valid');
-    return roomStub(env, code).fetch(innerReq(req, code, name, rid, false));
+    return roomStub(env, code).fetch(innerReq(req, code, name, rid, false, url.searchParams.get('host') === '1'));
   },
 };
 
 function roomStub(env: Env, code: string) { return env.ROOMS.get(env.ROOMS.idFromName(code)); }
-function innerReq(req: Request, code: string, name: string, rid: string, create: boolean) {
+function innerReq(req: Request, code: string, name: string, rid: string, create: boolean, host = false) {
   const u = new URL('https://room/ws');
   u.searchParams.set('code', code); u.searchParams.set('name', name); u.searchParams.set('rid', rid);
   if (create) u.searchParams.set('create', '1');
+  if (host) u.searchParams.set('host', '1');
   return new Request(u.toString(), { headers: req.headers });
 }
 function refuseSocket(msg: string) {
@@ -66,11 +67,11 @@ export class RoomDO {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const code = url.searchParams.get('code') || '';
-    const creating = url.searchParams.get('create') === '1';
+    let creating = url.searchParams.get('create') === '1';
     if (creating) {
       if (this.room && !this.room.closed) return new Response('taken', { status: 409 });
       this.room = new Room(code);
-    }
+    } else if ((!this.room || this.room.closed) && Room.canRevive(url.searchParams)) { this.room = new Room(code); creating = true; }
     const pair = new WebSocketPair(); const [client, server] = Object.values(pair) as any[];
     server.accept();
     const room = this.room;
