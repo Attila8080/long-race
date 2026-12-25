@@ -21,3 +21,5 @@ Round Robin (`/robin/`): `F1_robin` (start screen, phone header and, blurred, be
 Behind the play, also Attila's from Leonardo: `S7_stocking_room` (Stocking Fillers; the code washes the wall with cream, because the words there are dark), `S4_snap_room` (Snap Crackers, dimmed), `S9_getaway_trail` and `S9_getaway_dash` (Gingerbread Getaway; cut so that the snow starts 446 down, where the drawn hill does). Without them the games draw their own.
 
 Pudding Bowl (`/pudding/`): `S8_pudding` (start screen and phone header) and `S8_pudding_lane` (the market behind the lane) are Attila's Leonardo pictures. In the second, the red panels on the posts and two tiny figures were painted out, because they looked like lettering. The pudding, sprout and nutcrackers are made in code (`src/pudding/scene.ts`).
+
+Buzz the Table (`/buzz/`): `S1_buzz` (start screen and phone header) is a view inside the game's own 3D room, drawn by its own code. The giants are cartoons made in code (`src/buzz/looks.ts`).
