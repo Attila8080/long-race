@@ -66,6 +66,10 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   await tv.waitForTimeout(900);
   const last = await tv.evaluate(() => { const t = document.activeElement; return { i: +t.getAttribute('data-i'), name: t.querySelector('b').textContent, big: document.querySelector('.hubname h2').textContent }; });
   check(last.i >= readGames().length - 2 && await inView('.tile:focus') && last.name === last.big, 'pressing down reaches the last row, scrolled into view, with its name written large: ' + last.name);
+  for (let i = 0; i < 3 && await tv.evaluate(() => document.activeElement.className === 'tile'); i++) await tv.keyboard.press('ArrowLeft');
+  check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');
+  await tv.keyboard.press('ArrowRight');
+  check(await tv.evaluate(() => document.activeElement.className === 'tile'), 'and right goes back to the tiles');
   await ph.waitForSelector('a.big[href*="menu"]', { timeout: 10000 });
   check(true, 'the phone is told the TV went to the main menu');
   // pick Xmas Quiz: straight back to its TV setup

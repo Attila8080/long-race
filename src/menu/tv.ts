@@ -33,6 +33,13 @@ export function tvMenu() {
       <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a game. Everyone plays on their phones. <span class="hubcount"></span></p>
         <div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">Show a phone's game here</a><button id="c-lock">${lock ? '🔒 Locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
       <div class="tiles">${GAME_LIST.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}</a>`).join('')}</div></div>`;
+    // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from either column
+    $('.tiles').addEventListener('keydown', e => {
+      const down = e.key === 'ArrowDown' || e.key === 'Down' || e.keyCode === 40, up = e.key === 'ArrowUp' || e.key === 'Up' || e.keyCode === 38; if (!down && !up) return;
+      e.preventDefault();
+      const n = GAME_LIST.length, i = Number((e.target as HTMLElement).getAttribute('data-i')), row = Math.floor(i / 2), to = up ? i - 2 : row < Math.floor((n - 1) / 2) ? Math.min(n - 1, i + 2) : i;
+      if (to >= 0 && to !== i) (document.querySelectorAll('.tile')[to] as HTMLElement).focus({ preventScroll: true });
+    });
     document.getElementById('c-lock')!.onclick = () => { setTvLock(!lock); draw('#c-lock'); };
     Array.from(document.querySelectorAll<HTMLElement>('.tile')).forEach((t, i) => {
       t.onfocus = () => { show(i); centre(t); };
