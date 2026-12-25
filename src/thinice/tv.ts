@@ -2,7 +2,7 @@
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
-import { CREAK, HOLD, LIVES, type PubPlayer, type View } from './engine';
+import { CALL, CREAK, HOLD, LIVES, type PubPlayer, type View } from './engine';
 import { colOf, laneOf } from './lake';
 import { Before, SOLO, colour, creaking, letter } from './phone';
 import { sounds, tune, air } from './sound';
@@ -32,7 +32,7 @@ export class IceTv implements TvGame<View> {
       case 'over': g.drawImage(backdrop('_last', 0.3), 0, 0, W, H); this.snow(g, i.dt); this.over(g, v, t); return;
       case 'intro': g.drawImage(backdrop('_shore', 0.45), 0, 0, W, H); this.snow(g, i.dt); this.title(g, v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, 'Thin Ice', 'If it\'s true, the ice will hold. If it\'s a lie, it won\'t.', t); return;
       case 'subject': case 'vote': case 'picked': g.drawImage(backdrop('_shore', 0.45), 0, 0, W, H); this.snow(g, i.dt); this.pills(g, v); this.subject(g, v, now, t); return;
-      case 'finalintro': g.drawImage(backdrop('_last', 0.4), 0, 0, W, H); this.snow(g, i.dt); this.title(g, 'The last crossing', 'Everybody on the ice', `Three floes in every row. Only one is true. Made it across before? You have a life to spare.${v.solo ? '' : ' One dry pair of feet scores for the whole side.'}`, t); return;
+      case 'finalintro': g.drawImage(backdrop('_last', 0.4), 0, 0, W, H); this.snow(g, i.dt); this.title(g, 'The last crossing', 'Everybody on the ice', `Three floes in every row. Only one is true. Made it across before? You have a life to spare.${v.solo ? '' : ' Every right answer scores for your side.'}`, t); return;
       case 'final': case 'finalshow': g.drawImage(backdrop('_last', 0.55), 0, 0, W, H); this.snow(g, i.dt); this.pills(g, v, creaking(v, now)); this.last(g, v, now, t); return;
       default: g.drawImage(water(), 0, 0); this.lake(g, v, now, t); this.pills(g, v); this.shore(g, v, now, t);
     }
@@ -137,7 +137,7 @@ export class IceTv implements TvGame<View> {
     ps.forEach((p, i) => {
       const x = x0 + i * cw, told = (ph.k === 'advice' || ph.k === 'step') && p.rid in c.calls, call = c.calls[p.rid], in_ = ph.k === 'call' && c.done.includes(p.rid), R = Math.min(34, cw / 2 - 5); g.globalAlpha = p.online ? 1 : 0.4; badge(g, p.icon, colour(v, p), x, Y + 54, R); g.globalAlpha = 1; g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `800 21px ${TEXT}`; g.fillText(p.name, x, Y + 114, cw - 8);
       const right = ph.k === 'step' && !wait && told && call === ph.held; g.font = `800 24px ${TEXT}`;
-      if (told) { g.fillStyle = call ? C.mint : C.bad; rr(g, x - R - 4, Y + 124, R * 2 + 8, 34, 12); if (ph.k !== 'step' || wait || right) g.fill(); g.fillStyle = ph.k !== 'step' || wait || right ? C.ink : C.dim; g.font = `800 ${cw < 90 ? 18 : 21}px ${TEXT}`; g.fillText(right ? '+20' : call ? 'holds' : 'cracks', x, Y + 149, cw - 6); }
+      if (told) { g.fillStyle = call ? C.mint : C.bad; rr(g, x - R - 4, Y + 124, R * 2 + 8, 34, 12); if (ph.k !== 'step' || wait || right) g.fill(); g.fillStyle = ph.k !== 'step' || wait || right ? C.ink : C.dim; g.font = `800 ${cw < 90 ? 18 : 21}px ${TEXT}`; g.fillText(right ? `+${v.sides.find(s => s.id === p.side)?.call || CALL}` : call ? 'holds' : 'cracks', x, Y + 149, cw - 6); }
       else if (ph.k === 'call') { g.fillStyle = in_ ? C.gold : C.dim; g.fillText(in_ ? '✓' : p.online ? '…' : 'away', x, Y + 150); }
       else { g.fillStyle = C.dim; g.fillText(String(wait ? this.old.pts[p.rid] : p.pts), x, Y + 150); }
     });
@@ -146,7 +146,7 @@ export class IceTv implements TvGame<View> {
   // ---------- the last crossing ----------
   last(g: G2, v: View, now: number, t: number) {
     const f = v.last!, show = v.phase.k === 'finalshow', wait = creaking(v, now), land = 'at' in v.phase ? (v.until - v.phase.at) * CREAK : 0, u = t - land, FW = 570, F = 300, cy = 430;
-    g.textAlign = 'center'; shade(g, 0.8); g.fillStyle = C.snow; g.font = `62px ${DISP}`; g.fillText(`Row ${f.row + 1} of ${f.of}`, MID, 74, 1100); g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText(`${f.worth} for each of you who is right${v.solo ? '' : `, ${f.worth * 2} for the side`}`, MID, 122, 1150);
+    g.textAlign = 'center'; shade(g, 0.8); g.fillStyle = C.snow; g.font = `62px ${DISP}`; g.fillText(`Row ${f.row + 1} of ${f.of}`, MID, 74, 1100); g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText(f.pays.A === f.pays.B ? `${f.worth} for each of you who is right` : `For each of you who is right: ${v.sides.map(s => `${s.name} ${f.pays[s.id]}`).join(', ')}`, MID, 122, 1150);
     g.fillStyle = C.snow; g.font = `800 40px ${TEXT}`; g.fillText(show ? (wait ? 'Creak…' : Object.keys(f.got).length ? 'Solid!' : 'Everybody in!') : 'Which one is true?', MID, 214); shade(g, 0);
     f.t.forEach((s, i) => {
       const x = MID + (i - 1) * 618, lie = show && !wait && i !== f.good, on = show && v.players.some(p => f.picks[p.rid] === i), dx = show && wait && on ? Math.sin(now / 23 + i) * 6 * clamp(t / land) : 0, key = `last${f.row}/${i}`, n = f.row * 3 + i;
