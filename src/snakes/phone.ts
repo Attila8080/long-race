@@ -8,12 +8,14 @@ import { esc } from './host';
 import { State, Player, list, current, wording, JOKERS, COLORS, COLOR_NAMES, MAX_PLAYERS, TIMES, SKILLS, walk, LADDERS, SNAKES, squareKind, standings, MAX_HAND, SIZE, type Joker, type Change } from './engine';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
-import { unlock, sfx, voice, preload, hasAudio } from './audio';
+import { unlock, sfx, voice, preload, hasAudio, playMusic } from './audio';
 import { drawBoard, drawTokens } from './board';
 import { lineFor, allVoiceIds, faceAt, faceLength, drawFace, faceImg, talkFor, FACE_W, FACE_H } from './dad';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import { kickHtml } from '../kick';
 import { PACKS, packOf, words } from '../pack';
+import { Renderer } from './render';
+import { oldBoard, speakerFoot, OLD_ACTS } from '../party/older';
 const DIR = 'snakes/'; // this game's folder
 
 const RID = 'snakes.rid', NAME = 'snakes.name';
@@ -41,6 +43,16 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const send = (m: ToHost) => client?.send(m);
   const hostNow = () => Date.now() + offset;
   let wantJoin = false, hostTick = '';
+  // no TV: the board, with everything a TV would show on it, stays at the top of this phone
+  let tv = true; // the host says whether a big screen shows the game
+  const show = new Renderer(document.createElement('canvas'), () => ({ s: s!, code: '', joinUrl: '', netError: '', offset }));
+  const top = oldBoard<State>(app, {
+    tv: show, onto: g => { show.g = g; }, rid, now: hostNow, loud: !!host, hush: () => playMusic(''),
+    busy: () => !!s && s.phase.k === 'quiz' && !!app.querySelector('[data-a=ans]'),
+    crop: (st, me) => (me.busy || switchOpen || ending ? null : st.phase.k === 'over' ? [0, 0, 1920, 1080] : [6, 50, 1074, 980]),
+  });
+  /** this phone is making the TV's sounds, so it leaves out its own copies of them */
+  const loud = () => top.on && top.speaker;
   if (host) {
     host.onChange = () => {
       if (host.code && code !== host.code) { code = host.code; codeFromUrl = code; }
@@ -57,7 +69,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       switch (e.k) {
         case 'welcome': joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); sfx('join'); break;
         case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
-        case 'gone': if (e.id === c.host) { status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
+        case 'gone': if (e.id === c.host) { status.textContent = tv ? 'Waiting for the TV…' : "Waiting for the host's phone…"; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
@@ -66,7 +78,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'full') { error = `This game is full (${MAX_PLAYERS} players).`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== 'snakes') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(); }
+            const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(changed); } else if (changed) render(true);
           }
           break;
         }
@@ -92,11 +105,11 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (key !== heard) {
       const was = heard.split(':'); heard = key;
       const mine = s.turn.pid === rid;
-      if (ph.k === 'turn' && mine && (was[0] !== 'turn' || was[1] !== rid)) { sfx('turn'); try { navigator.vibrate?.(200); } catch { /* */ } }
-      if (ph.k === 'rolled' && mine) sfx('roll');
-      if (ph.k === 'move' && mine && ph.slide) setTimeout(() => sfx(ph.slide!.kind === 'ladder' ? 'ladder' : 'snake'), ph.path.length * 280);
-      if (ph.k === 'reveal') sfx(ph.right.includes(rid) ? 'right' : 'wrong');
-      if (ph.k === 'over' && ph.winner === rid) sfx('win');
+      if (ph.k === 'turn' && mine && (was[0] !== 'turn' || was[1] !== rid)) { if (!loud()) sfx('turn'); try { navigator.vibrate?.(200); } catch { /* */ } }
+      if (ph.k === 'rolled' && mine && !loud()) sfx('roll');
+      if (ph.k === 'move' && mine && ph.slide && !loud()) setTimeout(() => sfx(ph.slide!.kind === 'ladder' ? 'ladder' : 'snake'), ph.path.length * 280);
+      if (ph.k === 'reveal' && !loud()) sfx(ph.right.includes(rid) ? 'right' : 'wrong');
+      if (ph.k === 'over' && ph.winner === rid && !loud()) sfx('win');
     }
     const d = s.dad;
     if (d && d.n !== dadHeard) {
@@ -125,13 +138,15 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
-    sounds();
+    top.show(joined && s ? s as any : null, !tv && joined); sounds(); board = top.on ? whereLine() : LITTLE;
     const v = withSwitch(withEnd(screen())), dc = s && s.phase.k !== 'lobby' && joined ? dadCard() : '';
-    const k = v.key + '|' + (dc ? s!.dad!.n : '');
+    if (joined && s) v.body += speakerFoot(top);
+    const k = v.key + '|' + (dc ? s!.dad!.n : '') + (top.on ? 'b' + top.speaker + s!.order.map(id => s!.players[id]?.pos) : '');
     if (!force && k === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
     lastKey = k;
     app.innerHTML = v.body.replace('<!--DAD-->', dc);
+    top.acting(app, OLD_ACTS);
     document.getElementById('miniwrap')?.appendChild(mini);
     document.getElementById('facewrap')?.appendChild(face);
     tick();
@@ -173,8 +188,10 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     return `<div class="hand">${p.jokers.map(j => `<div class="jk ${live && JOKERS[j].when === 'before' ? 'live' : ''}"><i>${JOKERS[j].icon}</i><b>${JOKERS[j].name}</b></div>`).join('')}</div><p class="hint center">${p.jokers.length} of ${MAX_HAND} jokers ${brains(p)}</p>`;
   }
   const brains = (p: Player) => `· 🧠 ${p.brains} of 3`;
-  const board = '<div id="miniwrap" class="miniwrap"></div>';
+  const LITTLE = '<div id="miniwrap" class="miniwrap"></div>'; let board = LITTLE;
 
+  /** who is where, in one line: on a TV this is beside the board */
+  const whereLine = () => `<p class="sub">${s!.order.filter(id => s!.players[id]).sort((a, b) => s!.players[b].pos - s!.players[a].pos).map(id => { const p = s!.players[id]; return `<span style="white-space:nowrap"><i style="display:inline-block;width:.7em;height:.7em;border-radius:50%;background:${COLORS[p.color]}"></i> ${esc(p.name)} ${p.pos || 'start'}</span>`; }).join(' · ')}</p>`;
   function screen(): { key: string; body: string } {
     if (!joined || !s) {
       const needCode = !host && (!codeFromUrl || !!error);
@@ -183,7 +200,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         key: 'join' + error + joined + (needCode ? code : '') + busy + (host ? host.netError : ''),
         body: `<div class="title"><h1 class="stitle">Dad's Snakes<br>&amp; Ladders</h1><p>${host ? 'Host a game on this phone' : 'Up to 8 players · first to 100 wins'}</p></div>
         <div class="card">
-          ${needCode ? `<label class="fld">Room code: tap the letters shown on the TV</label>
+          ${needCode ? `<label class="fld">Room code: tap the letters on the TV or the host's phone</label>
             <div class="codebox">${Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i === code.length ? 'cur' : ''}">${code[i] || ''}</i>`).join('')}</div>
             <div class="letters">${CODE_ALPHABET.split('').map(ch => `<button class="lt" data-a="letter" data-l="${ch}">${ch}</button>`).join('')}<button class="lt del" data-a="del">⌫</button></div>` : ''}
           <label class="fld" for="name" style="margin-top:12px">Your name</label>
@@ -192,11 +209,11 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
         <button class="big" data-a="join" ${busy ? 'disabled' : ''}>${busy ? (host ? 'Setting up the board…' : 'Joining…') : host ? 'Set up the board' : 'Join the game'}</button>
-        <p class="foot">${host ? 'This phone runs the game, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your die; the TV shows the board.'}</p>`,
+        <p class="foot">${host ? 'This phone runs the game, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your die. The board is on the TV, or on here if there is no TV.'}</p>`,
       };
     }
     const p = me();
-    if (!p) return { key: 'wait', body: `<div class="watch"><p>Saying hello to the TV…</p></div>` };
+    if (!p) return { key: 'wait', body: `<div class="watch"><p>Saying hello…</p></div>` };
     const ph = s.phase, cur = current(s), mine = s.turn.pid === rid;
     if (ph.k !== 'turn') jmode = '';
     switch (ph.k) {
@@ -305,6 +322,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     keepAwake(); soundOn();
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
+      case 'speaker': top.setSpeaker(!top.speaker); render(true); return;
       case 'h-switch': switchOpen = !switchOpen; render(true); return;
       case 'switchno': switchOpen = false; render(true); return;
       case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;

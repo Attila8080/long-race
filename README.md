@@ -78,7 +78,7 @@ npm test            # type check, board and quiz games with bots, relay checks
 npm run quize2e     # a TV, four phones and two computer players race a Short Quiz Race in headless Chromium
 npm run relay       # local relay on ws://localhost:8787
 npm run build       # dist/index.html
-npm run phonese2e   # every party game with phones alone, a TV coming and going (add game names to run just those)
+npm run phonese2e   # every game with phones alone, a TV coming and going (add game names to run just those)
 npm run e2e         # a TV and three phones in headless Chromium play a few rounds (screenshots in test/shots/)
 npm run friendstest # three phones add each other, ask to join and invite into a race
 ```

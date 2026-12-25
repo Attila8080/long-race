@@ -9,12 +9,15 @@ import { State, Player, list, COLORS, COLOR_NAMES, SAVE_FROM, SUDDEN_FROM, MAX_P
 import qrcode from 'qrcode-generator';
 import { inputFor, tilesFor, clean, cleanNumber } from './check';
 import { artFile } from './art';
-import { unlock, sfx } from './audio';
+import { unlock, sfx, bed } from './audio';
 import { LinkGuard } from './link';
 import { MiniHouse } from './mini';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import { kickHtml } from '../kick';
 import { PACKS, packOf } from '../pack';
+import { Renderer } from './render';
+import type { HofView } from './host';
+import { oldBoard, speakerFoot } from '../party/older';
 const DIR = '1000/'; // this game's folder
 
 const RID = 'thousand.rid', NAME = 'thousand.name';
@@ -78,6 +81,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== '1000to1') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
             stateAt = Date.now(); hostGone = false; guard.heard(); status.hidden = true;
+            if (m.hof) hof = m.hof;
             const tvNow = m.tv !== false, tvChanged = tvNow !== tv; tv = tvNow;
             if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); mini.set(s, rid); checkPending(); render(tvChanged); }
             else if (tvChanged) render(true);
@@ -110,6 +114,10 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   // ---------- the little theatre (no TV in the room) ----------
   let tv = true; // the host says whether a big screen shows the show
   const mini = new MiniHouse();
+  // the little theatre is the picture; the TV's own screen runs unseen, for its music, effects and reading aloud
+  let hof: HofView = { group: 'Family', top: [] };
+  const show = new Renderer(document.createElement('canvas'), () => ({ s: s!, code: '', joinUrl: '', netError: '', offset, board: { group: hof.group, top: n => hof.top.slice(0, n) } }));
+  const stage = oldBoard<State>(app, { tv: show, onto: g => { show.g = g; }, crop: () => null, hush: () => bed(null), now: hostNow, rid, busy: () => true, loud: !!host });
   function placeMini() {
     if (tv || !joined || !s || confirming || switchOpen) { mini.el.remove(); return; }
     // under what the player needs now, above the End / Leave button and the Switch game link
@@ -126,7 +134,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
-    const v = withSwitch(withExit(screen()));
+    stage.show(joined && s ? s as any : null, !tv && joined);
+    const v = withSwitch(withExit(screen())); if (joined && s && stage.on) { v.key += '|b' + stage.speaker; v.body += speakerFoot(stage); }
     if (!force && v.key === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement) && v.key.startsWith(lastKey.split('#')[0])) { tick(); return; }
     lastKey = v.key; app.innerHTML = v.body; tick(); placeMini();
@@ -177,7 +186,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         key: 'join' + error + joined + (needCode ? code : '') + busy + (host ? host.netError : ''),
         body: `<div class="title"><h1 class="ktitle">1000 to 1</h1><p>${host ? 'Host a show on this phone' : 'How many in a thousand would get it right?'}</p></div>
         <div class="card">
-          ${needCode ? `<label class="fld">Room code: tap the letters shown on the TV</label>
+          ${needCode ? `<label class="fld">Room code: tap the letters on the TV or the host's phone</label>
             <div class="codebox">${Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i === code.length ? 'cur' : ''}">${code[i] || ''}</i>`).join('')}</div>
             <div class="letters">${CODE_ALPHABET.split('').map(ch => `<button class="lt" data-a="letter" data-l="${ch}">${ch}</button>`).join('')}<button class="lt del" data-a="del">⌫</button></div>` : ''}
           <label class="fld" for="name" style="margin-top:12px">Your name</label>
@@ -186,7 +195,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
         <button class="big" data-a="join" ${busy ? 'disabled' : ''}>${busy ? (host ? 'Opening the theatre…' : 'Taking your seat…') : host ? 'Open the theatre' : 'Take my seat'}</button>
-        <p class="foot">${host ? 'This phone runs the show, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your answer pad; the TV shows the theatre.'}</p>`,
+        <p class="foot">${host ? 'This phone runs the show, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your answer pad. The theatre is on the TV, or on here if there is no TV.'}</p>`,
       };
     }
     const p = me();
@@ -296,6 +305,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b || b.disabled) return;
     const r = s?.cur;
     switch (b.dataset.a) {
+      case 'speaker': stage.setSpeaker(!stage.speaker); render(true); return;
       case 'h-switch': switchOpen = !switchOpen; render(true); return;
       case 'switchno': switchOpen = false; render(true); return;
       case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
@@ -309,7 +319,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (host.code) { code = host.code; codeFromUrl = code; join(); } else { wantJoin = true; render(true); }
           return;
         }
-        if (code.length < CODE_LEN) { error = 'Type the 4-letter code from the TV.'; render(true); return; }
+        if (code.length < CODE_LEN) { error = 'Type the 4-letter code.'; render(true); return; }
         localStorage.setItem(NAME, name); error = ''; codeFromUrl = code; join(); return;
       }
       case 'h-quick': host?.act('quick', b.dataset.v === 'true'); return;

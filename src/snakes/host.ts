@@ -17,7 +17,7 @@ export type ToHost =
   | { t: 'change'; c: Change }
   | { t: 'ans'; n: number; v: number }
   | { t: 'watch' };
-export type ToPhone = { t: 'state'; s: State; now: number } | { t: 'full' };
+export type ToPhone = { t: 'state'; s: State; now: number; tv?: boolean } | { t: 'full' };
 
 /** What a phone that hosts the game can do with it (see startHost's headless mode). */
 export interface HostApi {
@@ -50,6 +50,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const hand = takeHandoff('snakes/');
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
+  const watchers = new Set<number>(); // TVs showing a phone-hosted game; without one, the phones show the picture themselves
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
   function kickPlayer(prid: string) {
     const p = s.players[prid]; if (!p || p.bot) return;
@@ -78,8 +79,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (resume) c.code = resume;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': code = e.code; netError = ''; save(); controls(true); api.onChange(); break;
-        case 'gone': { const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
+        case 'welcome': code = e.code; netError = ''; watchers.forEach(id => { if (!e.peers.some(p => p.id === id)) watchers.delete(id); }); save(); controls(true); api.onChange(); break;
+        case 'gone': { if (watchers.delete(e.id)) sendState(); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
         case 'down': netError = 'Reconnecting…'; api.onChange(); break;
         case 'error': if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); } else netError = e.msg; break;
         case 'msg': onMsg(e.from, e.d as ToHost); break;
@@ -91,7 +92,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function onMsg(from: number, m: ToHost) {
     if (!m || typeof m !== 'object') return;
     const now = Date.now();
-    if (m.t === 'watch') { sendState(from); return; } // a TV that only shows the game
+    if (m.t === 'watch') { const first = !watchers.size; watchers.add(from); if (first) sendState(); else sendState(from); return; } // a TV that only shows the game
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
       if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
@@ -114,7 +115,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let lastSent = 0, timer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now() };
+    const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now(), tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {

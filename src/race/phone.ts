@@ -11,6 +11,9 @@ import { W, H, wraps } from './map';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { unlock, sfx, voice, preload, hasAudio } from './audio';
+import { unlock as tvUnlock, setMusic } from './tv-audio';
+import { Renderer } from './render';
+import { oldBoard, speakerFoot, OLD_ACTS } from '../party/older';
 import { lineFor, allVoiceIds, faceAt, faceLength, drawFace, faceImg, talkFor, FACE_W, FACE_H } from './dad';
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import { kickHtml } from '../kick';
@@ -42,6 +45,17 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const doAct = (x: Action) => send({ t: 'act', x });
   const hostNow = () => Date.now() + offset;
   let wantJoin = false, hostTick = '';
+  // no TV: the world map, with everything a TV would show on it, stays at the top of this phone
+  let tv = true; // the host says whether a big screen shows the race
+  const show = new Renderer(document.createElement('canvas'), () => ({ s: s!, code: '', joinUrl: '', netError: '', offset }), true);
+  const top = oldBoard<State>(app, {
+    tv: show, onto: g => { show.ctx = g; }, rid, now: hostNow, loud: !!host, hush: () => { setMusic('off'); },
+    busy: () => !!app.querySelector('[data-a=ans],[data-a=mq],[data-a=tap]'),
+    crop: (_st, me) => (me.busy || switchOpen || ending ? null : [0, 0, W, H]),
+    over: g => { if (s && ['roll', 'dice', 'choose', 'moving'].includes(s.phase.k)) rings(g, false); }, // where this team is going is for this phone only
+  });
+  /** this phone is making the TV's sounds, so it leaves out its own copies of them */
+  const loud = () => top.on && top.speaker;
   if (host) {
     host.onChange = () => {
       if (host.code && code !== host.code) { code = host.code; codeFromUrl = code; }
@@ -58,7 +72,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       switch (e.k) {
         case 'welcome': joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); sfx('join'); break;
         case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
-        case 'gone': if (e.id === c.host) { status.textContent = 'Waiting for the TV…'; status.hidden = false; } break;
+        case 'gone': if (e.id === c.host) { status.textContent = tv ? 'Waiting for the TV…' : "Waiting for the host's phone…"; status.hidden = false; } break;
         case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
         case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
         case 'msg': {
@@ -67,7 +81,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'full') { error = `This race is full (${MAX_PLAYERS} players, or every team has ${MAX_TEAM}).`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== 'race') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(); }
+            const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(changed); } else if (changed) render(true);
           }
           break;
         }
@@ -86,7 +101,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   // ---------- sounds and Dad's voice on this phone ----------
   let soundReady = false, heard = '', dadHeard = 0, delivered = -1;
   const talkMs = new Map<number, number>();
-  function soundOn() { unlock(); if (!soundReady) { soundReady = true; preload(allVoiceIds().filter(hasAudio)); } }
+  function soundOn() { unlock(); tvUnlock(); if (!soundReady) { soundReady = true; preload(allVoiceIds().filter(hasAudio)); } }
   const xmas = () => s?.theme === 'xmas';
   function sounds() {
     const p = me(), t = myTeam(); if (!s || !p || !t) return;
@@ -95,10 +110,10 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (k !== heard) {
       const was = heard.split(':'); heard = k;
       if (ph.k === 'roll' && mine && (was[0] !== 'roll' || was[1] !== String(t.id))) { sfx('turn'); try { navigator.vibrate?.(200); } catch { /* */ } }
-      if (ph.k === 'dice' && mine) sfx('roll');
+      if (ph.k === 'dice' && mine && !loud()) sfx('roll');
       if (ph.k === 'question' && ph.step === 'reveal' && mine) sfx(ph.ok ? 'right' : 'wrong');
       if (ph.k === 'mini' && ph.step === 'intro') sfx('ask');
-      if (ph.k === 'over' && ph.winner === t.id) sfx('win');
+      if (ph.k === 'over' && ph.winner === t.id && !loud()) sfx('win');
     }
     if (delivered >= 0 && t.delivered.length > delivered) sfx('ladder');
     delivered = t.delivered.length;
@@ -128,13 +143,15 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
-    sounds();
+    top.show(joined && s ? s as any : null, !tv && joined); sounds(); map = top.on ? '' : LITTLE;
     const v = withSwitch(withEnd(screen())), dc = s && s.phase.k !== 'lobby' && joined ? dadCard() : '';
-    const k = v.key + '|' + (dc ? s!.dad!.n : '');
+    if (joined && s) v.body += speakerFoot(top);
+    const k = v.key + '|' + (dc ? s!.dad!.n : '') + (top.on ? 'b' + top.speaker : '');
     if (!force && k === lastKey) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
     lastKey = k;
     app.innerHTML = v.body.replace('<!--DAD-->', dc);
+    top.acting(app, OLD_ACTS);
     document.getElementById('mapwrap')?.appendChild(mini);
     document.getElementById('facewrap')?.appendChild(face);
     tick();
@@ -162,6 +179,19 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   };
   requestAnimationFrame(loop);
 
+  /** this team's own cities, ringed on a map. names: the little map has none of its own */
+  function rings(g: CanvasRenderingContext2D, names: boolean) {
+    const t = myTeam(); if (!t) return;
+    const next = target(t);
+    for (const c of t.dests) {
+      const sp = board.spaces[board.cities[c]], done = t.delivered.includes(c);
+      g.strokeStyle = done ? '#7ee08a' : '#F2B441'; g.lineWidth = 10; g.beginPath(); g.arc(sp.x, sp.y, 38, 0, 7); g.stroke();
+      if (!names) continue;
+      g.font = '700 52px Fredoka, Nunito, sans-serif'; g.textAlign = 'center'; g.lineWidth = 10; g.strokeStyle = '#0E1A33';
+      const label = (done ? '✓ ' : '') + sp.name; g.strokeText(label, sp.x, sp.y - 52); g.fillStyle = done ? '#7ee08a' : '#fff'; g.fillText(label, sp.x, sp.y - 52);
+    }
+    if (next === board.pole) { const sp = board.spaces[next]; g.strokeStyle = '#F2B441'; g.lineWidth = 10; g.beginPath(); g.arc(sp.x, sp.y, 44, 0, 7); g.stroke(); }
+  }
   /** a little copy of the world map: your cities ringed in gold, everyone's sleighs as dots */
   function drawMap() {
     const dpr = Math.min(2, devicePixelRatio || 1), cw = mini.clientWidth || 340, ch = Math.round(cw * H / W);
@@ -175,16 +205,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     for (const a of board.spaces) for (const b of board.adj[a.id]) if (b > a.id && !wraps(board, a.id, b)) { g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(board.spaces[b].x, board.spaces[b].y); g.stroke(); }
     g.setLineDash([]);
     for (const sp of board.spaces) if (sp.kind === 'city' || sp.kind === 'pole') { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(sp.x, sp.y, sp.kind === 'pole' ? 22 : 14, 0, 7); g.fill(); }
-    if (t) {
-      const next = target(t);
-      for (const c of t.dests) {
-        const sp = board.spaces[board.cities[c]], done = t.delivered.includes(c);
-        g.strokeStyle = done ? '#7ee08a' : '#F2B441'; g.lineWidth = 10; g.beginPath(); g.arc(sp.x, sp.y, 38, 0, 7); g.stroke();
-        g.font = '700 52px Fredoka, Nunito, sans-serif'; g.textAlign = 'center'; g.lineWidth = 10; g.strokeStyle = '#0E1A33';
-        const label = (done ? '✓ ' : '') + sp.name; g.strokeText(label, sp.x, sp.y - 52); g.fillStyle = done ? '#7ee08a' : '#fff'; g.fillText(label, sp.x, sp.y - 52);
-      }
-      if (next === board.pole) { const sp = board.spaces[next]; g.strokeStyle = '#F2B441'; g.lineWidth = 10; g.beginPath(); g.arc(sp.x, sp.y, 44, 0, 7); g.stroke(); }
-    }
+    rings(g, true);
     for (const id of s!.order) {
       const tt = s!.teams[id], sp = board.spaces[tt.pos];
       g.fillStyle = tt.color; g.strokeStyle = '#fff'; g.lineWidth = id === t?.id ? 10 : 4;
@@ -211,7 +232,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (!t.gifts.length) return ai + `<p class="hint center">No gift cards yet. Land on a ${xmas() ? 'present' : 'gift'} space, or win a challenge.</p>`;
     return ai + `<div class="hand">${t.gifts.map(g => { const d = GIFTS.find(x => x.id === g)!; return `<div class="jk ${live ? 'live' : ''}"><i>${d.icon}</i><b>${esc(giftTitle(g, s!.theme))}</b></div>`; }).join('')}</div><p class="hint center">${t.gifts.length} of ${MAX_GIFTS} gift cards</p>`;
   }
-  const map = '<div id="mapwrap" class="mapwrap"></div>';
+  const LITTLE = '<div id="mapwrap" class="mapwrap"></div>'; let map = LITTLE;
   const whose = (t: Team, text: string) => `<p class="whose" style="--c:${t.color}">${text}</p>`;
   function goLine(t: Team) {
     const c = captain(s!, t.id), many = playersOf(s!, t.id).length > 1;
@@ -227,7 +248,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         key: 'join' + error + joined + (needCode ? code : '') + busy + (host ? host.netError : ''),
         body: `<div class="title"><h1 class="rtitle">The Long Race</h1><p>${host ? 'Host a race on this phone' : 'A race around the world · teams of 1 to 4'}</p></div>
         <div class="card">
-          ${needCode ? `<label class="fld">Room code: tap the letters shown on the TV</label>
+          ${needCode ? `<label class="fld">Room code: tap the letters on the TV or the host's phone</label>
             <div class="codebox">${Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i === code.length ? 'cur' : ''}">${code[i] || ''}</i>`).join('')}</div>
             <div class="letters">${CODE_ALPHABET.split('').map(ch => `<button class="lt" data-a="letter" data-l="${ch}">${ch}</button>`).join('')}<button class="lt del" data-a="del">⌫</button></div>` : ''}
           <label class="fld" for="name" style="margin-top:12px">Your name</label>
@@ -236,11 +257,11 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
         <button class="big" data-a="join" ${busy ? 'disabled' : ''}>${busy ? (host ? 'Setting up…' : 'Joining…') : host ? 'Set up the race' : 'Join the race'}</button>
-        <p class="foot">${host ? 'This phone runs the race, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your controller; the TV shows the map.'}</p>`,
+        <p class="foot">${host ? 'This phone runs the race, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your controller. The map is on the TV, or on here if there is no TV.'}</p>`,
       };
     }
     const p = me();
-    if (!p) return { key: 'wait', body: `<div class="watch"><p>Saying hello to the TV…</p></div>` };
+    if (!p) return { key: 'wait', body: `<div class="watch"><p>Saying hello…</p></div>` };
     const t = myTeam(), ph = s.phase, w = W_();
     if (!t) return { key: 'noteam', body: `<div class="watch"><p>Finding you a team…</p></div>` };
     const mine = 'team' in ph && ph.team === t.id, act = 'team' in ph && ph.team >= 0 ? s.teams[ph.team] : null;
@@ -384,6 +405,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     keepAwake(); soundOn();
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
+      case 'speaker': top.setSpeaker(!top.speaker); render(true); return;
       case 'h-switch': switchOpen = !switchOpen; render(true); return;
       case 'switchno': switchOpen = false; render(true); return;
       case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
