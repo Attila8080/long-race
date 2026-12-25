@@ -7,6 +7,7 @@ import { menuHref } from '../tvlock';
 import type { GameRules, PartyView, PhoneCtx, PhoneGame, ToHost, ToPhone } from './types';
 import { esc, joinLink, type HostApi } from './host';
 import { seats } from './seats';
+import { phoneHero } from './start';
 import { unlock, tone } from './audio';
 import qrcode from 'qrcode-generator';
 
@@ -64,7 +65,7 @@ export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host
       const boxes = Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i === code.length ? 'cur' : ''}">${code[i] || ''}</i>`).join('');
       const pick = host || codeFromUrl ? '' : `<div class="card"><label class="fld">Room code, shown on the TV</label><div class="codebox">${boxes}</div>
         <div class="letters">${[...CODE_ALPHABET].map(l => `<button class="lt" data-a="letter" data-l="${l}">${l}</button>`).join('')}<button class="lt del" data-a="del" aria-label="Delete">⌫</button></div></div>`;
-      return { key: ['join', code, error, wantJoin].join('|'), body: `<div class="title"><h1 class="ptitle">${G.title}</h1><p>${G.tagline}</p></div>${pick}
+      return { key: ['join', code, error, wantJoin].join('|'), body: `${phoneHero(P.start)}<div class="title"><h1 class="ptitle">${G.title}</h1><p>${G.tagline}</p></div>${pick}
         <div class="card"><label class="fld" for="name">Your name</label><input class="inp" id="name" maxlength="16" autocomplete="off" value="${esc(name)}" placeholder="Name"></div>
         ${error ? `<p class="err">${esc(error)}</p>` : ''}<button class="big" data-a="join" ${wantJoin ? 'disabled' : ''}>${wantJoin ? 'Opening a room…' : host ? 'Host the game' : 'Join the game'}</button>
         <div class="card rules">${P.rules}</div>` };

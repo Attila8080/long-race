@@ -4,6 +4,7 @@ import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { SUSPECTS, ROOMS, KINDS, KIND_NAMES, cardIcon, cardName, kindOf, route } from './board';
 import type { View } from './engine';
+import { SCENE } from './scene';
 import { sounds } from './sound';
 
 type Tab = 'play' | 'cards' | 'notes' | 'log';
@@ -11,6 +12,7 @@ const MARKS = ['', '✗', '?', '★'];
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`;
 
 export class ManorPhone implements PhoneGame<View> {
+  start = SCENE;
   tab: Tab = 'play'; grid = false; pickS = -1; pickW = -1; accusing = false; pickR = -1; sure = false; sent = ''; turnKey = '';
   rules = `<p><b>Who</b> killed Lord Mistletoe, <b>with what</b>, and <b>where</b>? One card of each is sealed in the envelope. The rest are dealt out.</p>
     <p><b>On your turn</b> walk to a room and put a theory to the table. The next player who holds one of those cards secretly shows it to you, so you can cross it off.</p>

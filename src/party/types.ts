@@ -7,6 +7,8 @@
 // Secrets: the host holds the full state. Nothing leaves it except viewFor(state, rid), made separately for each phone
 // and sent to that phone alone. The TV's own picture is drawn from viewFor(state, null), so it can't show a secret either.
 
+import type { StartScene } from './start';
+
 export interface Seat { rid: string; name: string; bot: boolean; level: number; online: boolean; joined: number; offAt: number }
 export type SettingValue = string | number | boolean;
 export interface PartyState {
@@ -50,10 +52,15 @@ export interface GameRules<S extends PartyState = any, V extends PartyView = any
 }
 
 export interface TvInfo { code: string; joinUrl: string; now: number; dt: number }
-export interface TvGame<V extends PartyView = any> { draw(g: CanvasRenderingContext2D, v: V, info: TvInfo): void }
+export interface TvGame<V extends PartyView = any> {
+  /** the picture and words this screen opens with, before the lobby */
+  start?: StartScene;
+  draw(g: CanvasRenderingContext2D, v: V, info: TvInfo): void }
 
 export interface PhoneCtx { rid: string; now(): number; send(action: any): void; render(): void }
 export interface PhoneGame<V extends PartyView = any> {
+  /** the same picture, across the top of the phone's first page */
+  start?: StartScene;
   /** extra things in the lobby, such as choosing a character */
   lobby(v: V, c: PhoneCtx): string;
   /** the screen, once the game is on. It is redrawn when key changes */

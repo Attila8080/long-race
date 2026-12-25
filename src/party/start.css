@@ -1,0 +1,17 @@
+/* The start screen and the phone's picture header. Each game sets --gold, --ink, --snow, --bg and --disp (its title lettering). */
+#start{position:fixed;left:0;top:0;width:100%;height:100%;z-index:4;overflow:hidden;background:var(--bg);color:var(--snow)}
+#start .spic,#start .sshade,#start .ssnow{position:absolute;left:0;top:0;width:100%;height:100%}
+#start .spic{background-size:cover;background-position:right center;animation:drift 40s ease-out both;transform-origin:72% 60%}
+@keyframes drift{from{transform:scale(1.07)}to{transform:none}}
+#start .sshade{background:linear-gradient(90deg,rgba(8,6,20,.82) 0%,rgba(8,6,20,.55) 28%,rgba(8,6,20,0) 52%)}
+#start .sbody{position:absolute;left:6vw;top:0;height:100%;width:40vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+#start h1{font:400 7vw/.98 var(--disp);color:var(--gold);max-width:36vw;text-shadow:0 .3vw 1.4vw rgba(0,0,0,.7)}
+#start h2{font:400 3.6vw/1 var(--disp);color:var(--gold);margin-bottom:2vh}
+#start .stag{font-size:1.7vw;margin:2.4vh 0 5vh;max-width:30vw;text-shadow:0 1px 6px #000}
+#start button,#start a{display:block;box-sizing:border-box;width:20vw;margin-bottom:1.8vh;padding:1.5vh 1vw;border-radius:1vw;text-align:center;text-decoration:none;font:800 1.9vw Nunito,sans-serif;background:var(--gold);color:var(--ink);border:.2vw solid var(--gold);outline:none}
+#start .alt{background:rgba(12,8,26,.72);color:var(--snow);border-color:rgba(255,255,255,.35);font-size:1.5vw}
+#start button:focus,#start a:focus,#start button:hover,#start a:hover{border-color:#fff;box-shadow:0 0 0 .25vw #fff}
+#start ol{margin:0 0 4vh;padding:0;list-style:none}#start li{font-size:1.55vw;line-height:1.35;margin-bottom:2.2vh;max-width:32vw;text-shadow:0 1px 6px #000}#start li b{display:block;color:var(--gold);font-weight:800;font-size:1.8vw}
+@media (prefers-reduced-motion:reduce){#start .spic{animation:none}}
+.phero{height:250px;margin:calc(-12px - var(--sat)) -14px -64px;background-size:auto 128%;background-position:84% 62%;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.phero+.title{position:relative;text-shadow:0 2px 12px #000}

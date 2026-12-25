@@ -14,7 +14,7 @@ moves. Computer detectives play from the same view a phone gets. Rules in `src/m
 
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
-(see `src/party/types.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
+(see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
 
 **The original board game** below is still here: open the TV with `?game=board`.
 
