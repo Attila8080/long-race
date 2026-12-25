@@ -132,7 +132,7 @@ try {
   while (Date.now() - t0 < 40000 && n < 3) { const s = await kst(hp); n = s.theories; await play(hp, s, 'Dad'); await play(lost, s, 'Mo'); await hp.waitForTimeout(40); }
   check(n >= 3 && await w.evaluate(() => window.__k.v.theories.length) >= 2, 'a phone hosts and plays, and the watching TV follows');
   await shot(w, 'tv-watch'); check(w.heard.length > 5 && secrets(w, null), 'the watching TV is sent no secrets');
-} catch (e) { console.log('FAIL', e.stack); fails++; console.log(await kst(tv).then(s => ({ ...s, env: 0 }), () => 'no TV')); }
+} catch (e) { console.log('FAIL', e.stack); fails++; }
 for (const e of errors) { console.log('page error:', e); fails++; }
 await browser.close(); relay.close?.(); web.close();
 console.log(fails ? fails + ' FAILED' : 'all good');
