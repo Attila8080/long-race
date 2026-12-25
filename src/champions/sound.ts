@@ -10,7 +10,7 @@ export function tune(v: View): string[] {
   return ['picked', 'bet', 'ready', 'buzz', 'answer', 'won'].includes(k) || (v.phase.k === 'said' && v.phase.duel) ? TUNES.duel : TUNES.play;
 }
 /** what is behind it all: a theatre full of people, who go quiet when it matters */
-export function air(v: View): Record<string, number> { const k = v.phase.k; return ['picked', 'bet', 'ready', 'buzz', 'answer', 'reveal'].includes(k) ? { B1_theatre: 0.05 } : { B1_theatre: k === 'lobby' || k === 'intro' || k === 'over' ? 0.24 : 0.14 }; }
+export function air(v: View): Record<string, number> { const k = v.phase.k; return ['picked', 'bet', 'ready', 'buzz', 'answer', 'reveal'].includes(k) ? { B1_theatre: 0.07 } : { B1_theatre: k === 'lobby' || k === 'intro' || k === 'over' ? 0.34 : 0.2 }; }
 const CLIPS = { bells: 'Z1_sleighbells', ho: 'Z2_hohoho', cheer: 'Z3_cheer', big: 'Z4_bigcheer', snow: 'Z5_snowball', aww: 'Z6_aww', horn: 'Z7_partyhorn' };
 /** the head to head reveal, in ms: the first champion, the second, the v, and the curtain. It lasts T.picked */
 export const REVEAL = { a: 1000, b: 1650, v: 2300, out: 5000 };

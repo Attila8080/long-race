@@ -6,7 +6,7 @@ import type { View } from './engine';
 export const TUNES = { theme: ['P1_paper_theme', 'J3_jazz'], play: ['P2_paper_play', 'J1_musicbox'], final: ['P3_paper_final', 'P2_paper_play', 'J1_musicbox'] };
 export function tune(v: View): string[] { const k = v.phase.k; return k === 'lobby' || k === 'intro' || k === 'over' ? TUNES.theme : v.fin ? TUNES.final : TUNES.play; }
 /** what is behind it all: paper and scissors by the fire, and the clock on the wall */
-export function air(v: View): Record<string, number> { const k = v.phase.k; return { Z1_fire: 0.2, Z2_clock: ['ask', 'answer', 'back', 'mark', 'tape'].includes(k) ? 0.14 : 0 }; }
+export function air(v: View): Record<string, number> { const k = v.phase.k; return { Z1_fire: 0.14, Z2_clock: ['ask', 'answer', 'back', 'mark', 'tape'].includes(k) ? 0.1 : 0 }; }
 const pluck = (f: number, at = 0, vol = 0.13) => { tone(f, at, 0.35, 'triangle', vol); tone(f * 2, at, 0.14, 'sine', vol * 0.5); };
 const plucks = (l: number[], gap = 0.09, at = 0, vol = 0.13) => l.forEach((f, i) => pluck(f, at + i * gap, vol));
 const rustle = (at = 0, vol = 0.12) => { noise(at, 0.09, vol, 5200, 0.8); noise(at + 0.06, 0.12, vol * 0.8, 3600, 0.8); };

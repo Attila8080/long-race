@@ -6,7 +6,7 @@ import type { View } from './engine';
 export const TUNES = { theme: ['N1_stocking_theme', 'J4_folk'], play: ['N2_stocking_play', 'J1_musicbox'], final: ['N3_stocking_final', 'N2_stocking_play', 'J1_musicbox'] };
 export function tune(v: View): string[] { const k = v.phase.k; if (k === 'lobby' || k === 'intro' || k === 'over') return TUNES.theme; return v.round && (v.round.kind === 'board' || v.round.kind === 'pair') ? TUNES.final : TUNES.play; }
 /** what is behind it all: the fire under the stockings, and the family round it */
-export function air(v: View): Record<string, number> { const k = v.phase.k; return k === 'write' || k === 'choose' ? { Z1_fire: 0.28 } : { Z1_fire: 0.24, B2_party: 0.07 }; }
+export function air(v: View): Record<string, number> { const k = v.phase.k; return k === 'write' || k === 'choose' ? { Z1_fire: 0.2 } : { Z1_fire: 0.17, B2_party: 0.07 }; }
 const bell = (f: number, at = 0, vol = 0.1, len = 0.9) => { tone(f, at, len, 'sine', vol); tone(f * 2.76, at, len * 0.45, 'sine', vol * 0.35); };
 const bells = (l: number[], gap = 0.1, at = 0, vol = 0.1) => l.forEach((f, i) => bell(f, at + i * gap, vol));
 const slide = (up: boolean, at = 0, len = 0.45) => tone(up ? 420 : 1300, at, len, 'sine', 0.12, up ? 1500 : 320);

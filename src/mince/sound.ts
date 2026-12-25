@@ -16,7 +16,7 @@ const crowd = (at = 0, big = false) => play(big ? 'Z4_bigcheer' : 'Z3_cheer', bi
 export const TUNES = { theme: ['V6_mince_theme', 'J4_folk'], play: ['V7_mince_play', 'J1_musicbox'], final: ['V8_mince_final', 'V7_mince_play', 'J1_musicbox'] };
 export function tune(v: View): string[] { const k = v.phase.k; return k === 'lobby' || k === 'intro' || k === 'over' ? TUNES.theme : k === 'finalintro' || k === 'final' || k === 'finalshow' ? TUNES.final : TUNES.play; }
 /** what is behind it all: the kitchen: a fire in the range and something on the boil */
-export function air(v: View): Record<string, number> { const k = v.phase.k; return k === 'lobby' || k === 'over' ? { Z1_fire: 0.22 } : { Z1_fire: 0.18, Z4_pot: k === 'final' || k === 'race' ? 0.26 : 0.14 }; }
+export function air(v: View): Record<string, number> { const k = v.phase.k; return k === 'lobby' || k === 'over' ? { Z1_fire: 0.18 } : { Z1_fire: 0.14, Z4_pot: k === 'final' || k === 'race' ? 0.21 : 0.11 }; }
 
 export function sounds(v: View, was: View, me: string) {
   const a = v.phase, b = was.phase, tv = !me, same = a.k === b.k && (!('at' in a) || !('at' in b) || a.at === b.at);

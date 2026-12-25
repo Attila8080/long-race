@@ -6,7 +6,7 @@ import { land, T, type View } from './engine';
 export const TUNES = { theme: ['T1_tree_theme', 'J1_musicbox'], climb: ['T2_tree_climb', 'J2_lofi'], final: ['T3_tree_final', 'V8_mince_final', 'J2_lofi'] };
 export function tune(v: View): string[] { const k = v.phase.k; return k === 'lobby' || k === 'intro' || k === 'over' ? TUNES.theme : v.round && v.round.final ? TUNES.final : TUNES.climb; }
 /** what is behind it all: the town square: people below, and more wind the higher you climb */
-export function air(v: View): Record<string, number> { const k = v.phase.k; return { B3_market: k === 'said' ? 0.03 : k === 'climb' ? 0.08 : 0.15, Y4_wind: v.round && !['lobby', 'over', 'score'].includes(k) ? 0.04 + 0.018 * Math.min(10, v.round.right) : 0.04 }; }
+export function air(v: View): Record<string, number> { const k = v.phase.k; return { B3_market: k === 'said' ? 0.04 : k === 'climb' ? 0.11 : 0.21, Y4_wind: v.round && !['lobby', 'over', 'score'].includes(k) ? 0.04 + 0.018 * Math.min(10, v.round.right) : 0.04 }; }
 const CLIPS = ['Z1_sleighbells', 'Z2_hohoho', 'Z3_cheer', 'Z4_bigcheer', 'Z6_aww', 'Z7_partyhorn'];
 const hz = (n: number) => 440 * Math.pow(2, (n - 69) / 12), SCALE = [72, 74, 76, 79, 81, 84, 86, 88, 91, 96];
 function bell(n: number, t: number, vol = 0.13, len = 1.3) { const f = hz(n); tone(f, t, len, 'sine', vol); tone(f * 2, t, len * 0.7, 'sine', vol * 0.35); tone(f * 4.2, t, 0.25, 'sine', vol * 0.12); }
