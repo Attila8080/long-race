@@ -4,12 +4,15 @@ A party game for 2 to 8 in the spirit of the TV quiz where you cross a bridge of
 
 **A crossing.** A subject is shown, such as "Animals that lay eggs", and the side votes in secret for who crosses. Each floe has something written
 on it: if it's true of the subject the ice holds (+100 to the pot), if not it cracks (the pot halves and a life goes; the third is a bath and no pot).
-At every step everyone else secretly calls "holds" or "cracks", for 20 points of their own. Once a crossing, the crosser can ask the shore and see
+At every step everyone else secretly calls "holds" or "cracks", for 20 points. Once a crossing, the crosser can ask the shore and see
 everybody's calls before stepping. Once a game, a side can send its sleigh to bring the crosser home with half the pot (whistle for it yourself if
 nobody is on your shore). Everyone crosses once, and the smaller side goes again to keep it even.
 
-**The last crossing.** Everybody at once: six rows of three statements, one true. Those who got home dry have two lives, the rest one. A side scores a
-row if any of its people is right, so numbers are no advantage. One side wins, and so does one star.
+**The last crossing.** Everybody at once: six rows of three statements, one true. Those who got home dry have two lives, the rest one. Each
+right answer pays, more in every row. One side wins, and so does one star.
+
+**Scores add up.** A side's score is exactly what its people earned between them. When sides are uneven, calls and the last crossing pay more a head
+on the smaller side (in 2 v 3, a call is 30 instead of 20), and it already crosses as often, so a bigger side has no head start.
 
 | File | What |
 |---|---|
