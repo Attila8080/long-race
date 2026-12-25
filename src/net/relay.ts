@@ -48,6 +48,9 @@ export class RelayClient {
   private lastHeard = 0; private askedAt = 0;
 
   constructor(public url: string) {}
+  /** page: which game's page this is. lost: was that hello from a phone on another game's page? (it has been told where to go)
+   *  The rest is this device's own room, kept from game to game (handoff.ts): its code, or '' for a new one. forget: that code is no use any more */
+  static home: { code(rid: string): string; forget(): void; opened(c: RelayClient, code: string, rid: string): void; page(): string; lost(c: RelayClient, from: number, d: any): boolean } | null = null;
   /** a phone unlocked, back from another app, or back on the Wi-Fi: look at the link at once instead of waiting to find out */
   private back = () => { if (typeof document === 'undefined' || document.visibilityState !== 'hidden') this.wake(); };
   private listen(on: boolean) {
@@ -63,6 +66,7 @@ export class RelayClient {
 
   private connect() {
     const p = this.params!; clearTimeout(this.retryTimer);
+    if (p.create && !this.code && RelayClient.home) this.code = RelayClient.home.code(p.rid);
     const u = new URL(this.url.replace(/\/+$/, '') + '/ws');
     // a host that has a code already comes back into its room instead of making a new one
     if (p.create && !this.code) u.searchParams.set('create', '1');
@@ -81,17 +85,23 @@ export class RelayClient {
       let m: any; try { m = JSON.parse(String(ev.data)); } catch { return; }
       if (!m || typeof m !== 'object') return;
       switch (m.k) {
-        case 'welcome': this.code = m.code; this.you = m.you; this.host = m.host; this.retry = 0; this.been = true; this.lostAt = 0; this.onEvent(m); break;
+        case 'welcome':
+          if (this.params!.create && m.host !== m.you) { this.anew(ws); return; } // somebody else's room has this code now
+          this.code = m.code; this.you = m.you; this.host = m.host; this.retry = 0; this.been = true; this.lostAt = 0;
+          if (this.params!.create && RelayClient.home) RelayClient.home.opened(this, m.code, this.params!.rid); // before the game says anything of its own
+          this.onEvent(m); break;
         case 'peer': case 'gone': this.onEvent(m); break;
         case 'host': this.host = m.id; this.onEvent(m); break;
         case 'error':
           if (/No room/.test(m.msg) && this.been && !this.params!.create) { if (!this.lostAt) this.lostAt = Date.now(); if (Date.now() - this.lostAt < LINK_TIMING.lost) break; } // the socket closes next, which tries again
+          if (/No room/.test(m.msg) && this.params!.create) RelayClient.home?.forget();
           // a room that is gone or full will not come back by retrying
           if (/No room|closed|not valid|full|Removed|left the game/.test(m.msg)) this.fatal = true;
           this.onEvent(m); break;
         case 'm':
           // a phone or watching TV listens to the host only (the relay already enforces this; belt and braces)
           if (this.you !== this.host && m.f !== this.host) break;
+          if (this.params!.create && RelayClient.home && RelayClient.home.lost(this, m.f, m.d)) break;
           this.onEvent({ k: 'msg', from: m.f, d: m.d }); break;
       }
     };
@@ -103,6 +113,12 @@ export class RelayClient {
       this.scheduleRetry();
     };
     ws.onerror = () => { /* onclose follows */ };
+  }
+
+  /** leave this room and open a new one */
+  private anew(ws: WebSocket) {
+    RelayClient.home?.forget(); this.code = ''; this.ws = null; clearTimeout(this.connectTimer);
+    try { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); } catch { /* */ } this.connect();
   }
 
   /** throw away a socket that hangs or has gone silent, and reconnect as if it had closed */
@@ -139,7 +155,10 @@ export class RelayClient {
   }
 
   get connected() { return !!this.ws && this.ws.readyState === 1; }
-  send(d: any) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(d)); }
+  send(d: any) {
+    if (d && (d.t === 'hello' || d.t === 'watch') && RelayClient.home) d = { ...d, page: RelayClient.home.page() };
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(d));
+  }
   sendTo(id: number, d: any) { this.send({ ...d, to: id }); }
   close() { this.closedByMe = true; this.listen(false); clearInterval(this.pingTimer); this.pingTimer = null; clearTimeout(this.retryTimer); clearTimeout(this.connectTimer); try { this.ws?.close(); } catch { /* ignore */ } this.ws = null; }
 }

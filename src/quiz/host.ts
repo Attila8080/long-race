@@ -237,7 +237,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     lobbyKey = ''; after(); renderLobby();
   });
   // back to the main menu of all three games: tell the phones first
-  function toMenu() { try { client?.send({ t: 'bye' } as ToPhone); } catch { /* */ } forget(); setTimeout(() => { location.href = menuHref(); }, 250); }
+  function toMenu() { if (headless) try { client?.send({ t: 'bye' } as ToPhone); } catch { /* */ } forget(); setTimeout(() => { location.href = menuHref(); }, 250); }
   let endAsk = false, switchOpen = false;
   // everyone moves to another game together, in the same room
   function switchTo(dir: string) { forget(); handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
