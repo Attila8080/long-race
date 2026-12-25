@@ -1,7 +1,7 @@
 // Stocking Fillers: the rules. A fill-in-the-blank party game for 3 to 8 in the spirit of the TV shows Blankety Blank and Match Game. No DOM.
 // One player at a time sits in the big chair and picks a stocking blind. It holds a line with a blank. Everyone fills it in secretly:
 // answers that match the chair's score, and so does making people laugh. Daft rounds are only for laughs, and nobody's name is on them until
-// the votes are in. The final is the big board (what would most people say?), then double or nothing: pick somebody and say what they say.
+// the votes are in. The final is the big board (what would most people say?), then doubling up: pick somebody and say what they say.
 // Points are satsumas. Playing in sides, a side's score is its players' average, so a bigger side has no head start.
 // Secrets: answers not yet turned over, votes, and who you picked never leave the host except through viewFor().
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
@@ -30,7 +30,7 @@ export interface View {
     /** the daft round: answers with no names on them, until the votes are in */
     groups: { t: string; who: string[]; votes: number }[]; voted: string[] };
   /** only on that player's own phone */
-  you?: { rid: string; text: string; pick: string; vote: string; mine: number; choices: string[]; note: string; noteN: number };
+  you?: { rid: string; text: string; pick: string; vote: string; mine: number; choices: string[]; /** what the big board paid */ board: number; note: string; noteN: number };
 }
 
 export const T = { sec: 1000, intro: 7500, choose: 12000, daftintro: 5500, finalintro: 9000, pairintro: 8500, first: 1800, chair: 3400, turn: 2600, last: 1800, laugh: 16000, tally: 5500, vote: 30000, votes: 9500, score: 7000, tips: 1500, slot: 3400, pair: 4200, away: 5000, bot: 1000 };
@@ -268,7 +268,7 @@ export function viewFor(s: State, rid: string | null): View {
     if (k === 'pairshow') out.round.answers.forEach(a => { if (a.pick) { const b = out.round!.answers.find(x => x.rid === a.pick)!; if (!b.open) b.t = r.text[a.pick] || ''; } });
   }
   const me = rid !== null && own(s.players, rid) ? s.players[rid] : null;
-  if (me && !lob && s.order.includes(me.rid)) out.you = { rid: me.rid, text: r ? r.text[me.rid] || '' : '', pick: r ? r.pick[me.rid] || '' : '', vote: r && own(r.votes, me.rid) ? r.votes[me.rid] || '-' : '', mine: r ? r.groups.findIndex(g => g.who.includes(me.rid)) : -1, choices: r && ph.k === 'write' && me.help && !r.tips.length ? choices(me, r) : [], note: me.note, noteN: me.noteN };
+  if (me && !lob && s.order.includes(me.rid)) out.you = { rid: me.rid, text: r ? r.text[me.rid] || '' : '', pick: r ? r.pick[me.rid] || '' : '', vote: r && own(r.votes, me.rid) ? r.votes[me.rid] || '-' : '', mine: r ? r.groups.findIndex(g => g.who.includes(me.rid)) : -1, choices: r && ph.k === 'write' && me.help && !r.tips.length ? choices(me, r) : [], board: s.board[me.rid] || 0, note: me.note, noteN: me.noteN };
   return out;
 }
 

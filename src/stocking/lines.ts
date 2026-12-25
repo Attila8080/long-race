@@ -74,7 +74,7 @@ A new Olympic sport, invented at our house on Boxing Day: _. | sleeping, eating,
 Mum opened the oven, screamed, and said, "Who put the _ in here?" | cat, presents, phone, dog | snowman, grandad, wifi, neighbours
 The secret ingredient in Gran's gravy is _. | love, wine, salt, marmite | spite, more gravy, pond, a tiny bit of dave
 A sign you should never see at Santa's grotto: "_". | closed, no children, beware of the santa, sold out | santa bites, all sales final, wet elf, please wipe your reindeer
-The snowman's dating profile says he's looking for someone _. | cold, cool, warm, nice | with a freezer, who won't melt under pressure, chilly but solvent, with arms
+The snowman's dating profile says he's looking for someone _. | cold, cool, warm, nice | with a freezer, fond of draughts, chilly but solvent, with arms
 What the fairy on top of the tree is really thinking: "_". | ouch, help, i'm bored, get me down | this is not in my contract, i can see your bald spot, that's a big needle, wheee
 Next door's Christmas lights are so tacky, they now include a flashing _. | santa, reindeer, bum, elvis | toilet, nativity, prime minister, sausage
 The new smell of Christmas, now sold as a candle: _. | sprouts, turkey, feet, farts | uncle, warm batteries, damp carol singer, panic
@@ -93,7 +93,7 @@ Mince _ | pie=pies, meat, words, and tatties=and potatoes, beef | off
 Hot _ | dog=dogs, chocolate, water bottle, water, potato, tub, cross bun=cross buns, air balloon | mess
 Party _ | hat=hats, popper=poppers, time, games=game, food, animal, bag=bags, dress | pooper
 Winter _ | wonderland, olympics, coat, sun, solstice, sports, tyres | knickers
-Jingle _ | bells=bell, all the way, bell rock | bum
+Jingle _ | bells=bell, all the way, bell rock, jangle | bum
 Roast _ | potatoes=potato, beef, chicken, dinner, turkey, lamb, parsnips | uncle
 Boxing _ | day, gloves=glove, ring, match, kangaroo | hare
 Paper _ | plane=aeroplane, hat=hats, clip, chain=chains, bag, plate, round, boy, cut | badger
@@ -112,7 +112,7 @@ Football _ | match, boots, pitch, team, club, player, shirt | nun
 Cheese _ | board, cake, burger, toastie, and wine, and onion, and pickle, cracker=crackers, grater, sandwich | trousers
 `);
 
-/** double or nothing: a very short phrase to match with one other person */
+/** doubling up: a very short phrase to match with one other person */
 export const PAIR = read(`
 Silent _ | night, but deadly, movie=film, witness, disco |
 Salt and _ | pepper, vinegar | 

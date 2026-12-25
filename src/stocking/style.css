@@ -1,0 +1,53 @@
+/* Stocking Fillers: a cream room with a dark green fireplace. Satsuma orange, stuffed lettering, stitched edges. */
+:root{--disp:'DynaPuff','Fredoka',Impact,sans-serif;--bg:#143c2d;--panel:#2b6b51;--gold:#ffb347;--snow:#fffaf0;--dim:#cfe0cb;--line:rgba(255,250,240,.35);--ink:#17352a;--paper:#fffaf0}
+body.party-phone{background:#143c2d;font-size:18px}
+.ptitle{font:700 42px/1.05 var(--disp)!important;color:var(--gold)!important}
+.party-phone .card{background:#1f5a43;border:2px dashed var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a8611a;font:800 23px Nunito,sans-serif;border-radius:18px;padding:17px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #0b241b}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--paper);color:var(--ink);border:4px solid var(--gold);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#0b241b}
+.party-phone .seg button{background:var(--panel);font:800 17px Nunito,sans-serif;border-color:var(--line)}
+.party-phone .seg button.on{background:var(--gold);color:var(--ink)}
+.party-phone .prompt{font:700 25px/1.2 var(--disp);overflow-wrap:break-word}
+.party-phone .prompt.huge{font-size:36px;margin-top:8px}
+.party-phone .sub{margin:0;text-align:center}.party-phone .sub.lg{font-size:20px;color:var(--snow)}.party-phone .timer{font:700 24px var(--disp);margin:0;text-align:center;color:var(--gold)}.party-phone .timer.low{color:#ffa08c}
+.party-phone .hostfoot{padding-top:12px}.party-phone .hostfoot button{font-size:15px;padding:8px}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--gold)}.center{text-align:center}
+.sme{display:flex;align-items:center}.sme b{display:block;font-size:26px;font-weight:800;line-height:1.1}.sme small{color:var(--dim)}
+.sbadge{width:84px;height:84px;border-radius:50%;background:var(--c);font-size:46px;line-height:1;margin-right:16px;border:4px solid var(--snow);flex:none;padding:0}
+.ssides{display:flex}.sside{flex:1;border-radius:18px;padding:24px 6px;font:700 25px var(--disp);color:#fff;border:5px solid transparent;opacity:.75}
+.sside.s0{background:#e2483d;margin-right:10px}.sside.s1{background:#2f8fd8}.sside.on{border-color:var(--snow);opacity:1}
+.swho{display:flex;flex-wrap:wrap;margin-bottom:6px}.swho.mid{justify-content:center}.swho em{color:var(--dim);font-style:normal}
+.swho span{background:var(--c);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);border-radius:999px;padding:5px 14px 5px 9px;font-weight:800;margin:0 8px 8px 0}
+.sbar{display:flex;align-items:center;background:var(--c);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);border-radius:16px;padding:6px 14px 6px 10px}
+.sbar i{font-style:normal;font-size:28px;line-height:1;margin-right:10px}.sbar div{flex:1;min-width:0}.sbar b{display:block;font-weight:800;font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbar small{display:block;font-weight:800;font-size:14px;line-height:1.2}.sbar span{text-align:right;flex:none;margin-left:10px}.sbar span b{font-size:22px}
+/* the line, on the same stitched card as the TV's */
+.sline{background:var(--paper);color:var(--ink);border-radius:20px;outline:2px dashed #d8bd86;outline-offset:-8px;padding:20px;font:700 23px/1.4 var(--disp);text-align:center;overflow-wrap:break-word}.sline.short{font-size:32px}
+.sline i{display:inline-block;width:3.2em;height:1.05em;border:3px dashed #ef7d1a;border-radius:8px;vertical-align:-.18em}.sline b{background:#ffe3b8;color:#b84a08;border-radius:8px;padding:0 .3em;font-weight:700}
+.srow{display:flex;align-items:center;justify-content:space-between}.srow p{margin:0;font-weight:800;font-size:19px}.srow .timer{flex:none;margin-left:12px}
+.schoices{display:flex;flex-direction:column}.schoice{background:var(--paper);color:var(--ink);border-radius:16px;padding:12px 14px;margin-bottom:9px;font:700 22px/1.2 var(--disp);overflow-wrap:break-word;border:3px solid transparent}
+.schoice:active{border-color:var(--gold)}.schoice small{display:block;font:800 15px Nunito,sans-serif;color:#5d6f58;margin-top:2px}
+.schoices.two{flex-direction:row;flex-wrap:wrap;justify-content:space-between}.schoices.two .schoice{width:48.5%;font:800 18px Nunito,sans-serif;padding:15px 8px}
+.smine{margin:0 0 9px;border:2px dashed var(--line);border-radius:16px;padding:10px 14px;text-align:center;font:700 20px/1.2 var(--disp);color:var(--dim)}.smine small{display:block;font:800 14px Nunito,sans-serif}
+.slink{background:none;color:var(--gold);text-decoration:underline;padding:10px;font-size:17px;font-weight:800}
+.snote{margin:0;background:#a5321f;border-radius:14px;padding:9px 14px;font-weight:800;text-align:center}
+.spick{display:flex;justify-content:center}.spick button{flex:1;border-radius:26px;padding:26px 8px 20px;font-size:86px;line-height:1.1;margin:8px;border:5px solid var(--snow)}.spick .red{background:#d8392c}.spick .green{background:#2f9a57}.spick small{display:block;font:700 26px var(--disp);color:#fff}
+.stold>div{position:relative;background:var(--paper);color:var(--ink);border-radius:14px;padding:7px 64px 8px 14px;margin-bottom:7px}.stold small{display:block;font-weight:800;color:#5d6f58;line-height:1.2}.stold b{font:700 20px/1.2 var(--disp);overflow-wrap:break-word}.stold span{position:absolute;right:14px;top:50%;margin-top:-15px;font:700 23px/30px var(--disp)}
+.stold .hit{background:#1f8a4c;color:#fff}.stold .hit small{color:#fff}
+.sboard>div{display:flex;justify-content:space-between;background:#1f5a43;border:2px dashed var(--line);border-radius:16px;padding:12px 18px;margin-bottom:8px;font:700 24px var(--disp)}.sboard .on{background:var(--gold);color:var(--ink);border-style:solid}
+.spay{text-align:center;font:700 74px/1.05 var(--disp);color:var(--gold)}.spay small{display:block;font:800 19px Nunito,sans-serif;color:var(--snow)}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:6vh;flex-direction:column;flex-wrap:nowrap;gap:.8vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:5vh;width:auto}
+#hostui .lobbyctl.party .seg{display:flex;flex-wrap:wrap;justify-content:center;gap:.3vw}
+#hostui .lobbyctl.party .seg span{flex-basis:100%;text-align:center;color:var(--dim);font:800 clamp(11px,.95vw,20px) Nunito,sans-serif}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#hostui .lobbyctl.party .seg .tvbtn{background:var(--panel);flex:0 0 auto;min-height:0;font-size:clamp(11px,.92vw,20px);padding:.4em .8em}
+#hostui .tvbtn.go,#hostui .lobbyctl.party .tvbtn.on{background:var(--gold);color:var(--ink)}
+#resume .row.wrap{flex-wrap:wrap;max-width:60vw}#resume .row.wrap .tvbtn{margin-bottom:.8vh}
+/* the start screen: only a light shade, so the tree at the edge still shows behind the words */
+#start .sshade{background:linear-gradient(90deg,rgba(30,10,4,.7) 0%,rgba(30,10,4,.55) 26%,rgba(30,10,4,0) 46%)}
+#start h1{font-weight:700;font-size:6.2vw;max-width:30vw}#start h2{font-weight:700}#start .stag{max-width:22vw}#start li{max-width:27vw}
