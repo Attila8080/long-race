@@ -13,13 +13,13 @@ const web = createServer((req, res) => {
   const p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
   if (!existsSync(p)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': { '.html': 'text/html', '.m4a': 'audio/mp4', '.jpg': 'image/jpeg' }[extname(p)] || 'application/octet-stream' }); res.end(readFileSync(p));
-}).listen(8792);
-const relay = await startRelay(8791);
+}).listen(8852);
+const relay = await startRelay(8851);
 const exe = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined;
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 let fails = 0; const errors = [], shots = new Set();
 const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fails++; };
-const R = 'relay=ws://localhost:8791', URL0 = 'http://localhost:8792/shoppers/', SPEED = +(process.env.SPEED || 2);
+const R = 'relay=ws://localhost:8851', URL0 = 'http://localhost:8852/shoppers/', SPEED = +(process.env.SPEED || 2);
 const shot = async (p, n) => { if (!shots.has(n)) { shots.add(n); await p.screenshot({ path: `${SHOTS}/ws-${n}.png` }).catch(() => {}); } };
 async function open(url, name, phone = true) {
   const p = await (await browser.newContext(phone ? { viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1920, height: 1080 } })).newPage();
@@ -83,7 +83,7 @@ async function alone() {
   // a phone hosts a solo game for eight, a TV watches, and a code typed on the main page finds it
   const hp = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'Dad'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode'); await hp.click('[data-a="h:set:rounds"][data-v="0"]'); for (let i = 0; i < 6; i++) await hp.click('[data-a="h:bot"]');
   const hc = (await hp.textContent('.hcode')).trim(), wt = await open(`${URL0}?watch=${hc}&${R}`, 'watch', false); await wt.waitForFunction(() => window.__k.v);
-  const mo = await open(`http://localhost:8792/?join=${hc}&${R}`, 'Mo'); await mo.fill('#name', 'Mo'); await mo.click('[data-a=join]'); await mo.waitForURL(u => String(u).includes('/shoppers/'), { timeout: 8000 }); check(true, 'a code typed on the main page finds this game');
+  const mo = await open(`http://localhost:8852/?join=${hc}&${R}`, 'Mo'); await mo.fill('#name', 'Mo'); await mo.click('[data-a=join]'); await mo.waitForURL(u => String(u).includes('/shoppers/'), { timeout: 8000 }); check(true, 'a code typed on the main page finds this game');
   await mo.waitForSelector('[data-a=g-icon]'); await wt.waitForTimeout(300); await shot(wt, 'tv-solo-lobby'); await queue(hp, ['hilo', 'hilo', 'stock']); await hp.click('[data-a="h:start"]');
   let st = await run(hp, [hp, mo], s => s.n === 1 && s.k === 'bid', 200000, wt); await queue(hp, ['stock', 'stock', 'line']); st = await run(hp, [hp, mo], s => s.k === 'over', 300000, wt); check(st.k === 'over', 'a phone hosts and plays a whole solo game, and the watching TV follows ' + JSON.stringify(st.pts));
   check(wt.heard.length > 10 && clean(wt) && wt.heard.every(v => !v.you), 'the watching TV is sent no secrets'); check(clean(mo), "nor is the other player's phone"); await wt.waitForTimeout(2500); await shot(wt, 'tv-solo-end');
