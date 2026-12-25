@@ -1,5 +1,7 @@
 // Quiz Race on the TV: holds the one true game, talks to the phones through the relay, and draws the course.
 // Networking, saving and the lobby buttons follow the board game's TV (src/host/main.ts).
+import { goLight, light } from '../light';
+import { justNow } from '../dropped';
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
 import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setPack, setDad, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
@@ -31,6 +33,7 @@ export interface HostApi {
 /** The game's host. Normally the TV; with headless, a phone runs it quietly in the background of its own page. */
 export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   const headless = !!opts.headless;
+  if (!headless) goLight();
   if (!headless) document.body.className = 'host';
   const cv = document.createElement('canvas'); cv.id = 'cv'; if (!headless) document.body.appendChild(cv);
   const ui = document.createElement('div'); ui.id = 'hostui'; if (!headless) document.body.appendChild(ui);
@@ -124,9 +127,10 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   }
 
   // ---------- saving: a reloaded TV picks the race up again ----------
-  let saveAt = 0;
+  let saveAt = 0, saveLater: any = 0; // the last change always gets saved, if a moment late
+  function forget() { clearTimeout(saveLater); saveLater = -1; try { localStorage.removeItem(SAVE); } catch { /* */ } } // leaving for another game
   function save() {
-    const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') return; saveAt = now;
+    const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 1000); return; } saveAt = now;
     try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now })); } catch { /* */ }
     // remember which questions this screen has asked, across races and visits
     if (s.phase.k !== 'lobby') try { localStorage.setItem(SEEN, JSON.stringify({ used: s.used, famUsed: s.famUsed, hardUsed: s.hardUsed })); } catch { /* */ }
@@ -233,10 +237,10 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     lobbyKey = ''; after(); renderLobby();
   });
   // back to the main menu of all three games: tell the phones first
-  function toMenu() { try { client?.send({ t: 'bye' } as ToPhone); } catch { /* */ } try { localStorage.removeItem(SAVE); } catch { /* */ } setTimeout(() => { location.href = menuHref(); }, 250); }
+  function toMenu() { try { client?.send({ t: 'bye' } as ToPhone); } catch { /* */ } forget(); setTimeout(() => { location.href = menuHref(); }, 250); }
   let endAsk = false, switchOpen = false;
   // everyone moves to another game together, in the same room
-  function switchTo(dir: string) { try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
+  function switchTo(dir: string) { forget(); handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
   if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => unlock(), { passive: true });
   if (!headless) window.addEventListener('keydown', e => {
     if (e.key === 'Enter' && s.phase.k === 'lobby' && !(e.target as HTMLElement).closest?.('input')) begin();
@@ -276,11 +280,13 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   if (BOT_SEED) { const n = Math.max(1, Math.min(MAX_PLAYERS, +BOT_SEED || 2)); for (let i = 0; i < n; i++) addBot(s); }
   if (hand) { resumed = true; connect(hand.code); renderLobby(); }
   else if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
+  else if (saved && !BOT_SEED && justNow(saved)) { s = saved.s; s.v += 1000; connect(saved.code); renderLobby(); } // the TV's page reloaded
   else if (saved && !BOT_SEED) { resumeOpen = true; renderLobby(); }
   else { connect(); renderLobby(); }
 
   setInterval(() => { if (advance(s, Date.now())) { after(); renderLobby(); } }, 100);
   r?.start();
+  if (light()) unlock(); // where the browser allows sound before a press, such as on the way from another game
   (window as any).__lr = { get s() { return s; }, get code() { return code; } }; // for automated tests
   return api;
 }

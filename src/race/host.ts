@@ -1,5 +1,7 @@
 // The Long Race on the TV: holds the one true game, talks to the phones through the relay, and draws the map.
 // Networking, saving, the lobby buttons and phone hosting follow Dad's Snakes and Ladders (src/snakes/host.ts).
+import { goLight, light } from '../light';
+import { justNow } from '../dropped';
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import { T, State, newGame, advance, addPlayer, setOnline, pickTeam, start, canStart, addBot, removeBot, setSetting, cycleSkill, act, ask, rematch, humans, MAX_PLAYERS, type Action, type Settings } from './engine';
 import { LENGTHS, TIMES, LEVELS, SKILLS, THEME_CHOICES, type ThemeChoice } from './content';
@@ -34,6 +36,7 @@ export function forPhones(s: State): State {
 
 export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const headless = !!opts.headless;
+  if (!headless) goLight();
   const SAVE = headless ? 'race.phonehost.v1' : 'race.save.v1';
   if (!headless) document.body.className = 'host';
   const cv = document.createElement('canvas'); cv.id = 'cv'; if (!headless) document.body.appendChild(cv);
@@ -120,9 +123,10 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function again() { s = rematch(s); after(); }
 
   // ---------- saving: a reloaded TV picks the race up again ----------
-  let saveAt = 0;
+  let saveAt = 0, saveLater: any = 0; // the last change always gets saved, if a moment late
+  function forget() { clearTimeout(saveLater); saveLater = -1; try { localStorage.removeItem(SAVE); } catch { /* */ } } // leaving for another game
   function save() {
-    const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') return; saveAt = now;
+    const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 1000); return; } saveAt = now;
     try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now })); } catch { /* */ }
   }
   function loadSaved(): { s: State; code: string; at: number } | null {
@@ -142,7 +146,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let key = '', resumeOpen = false, endOpen = false, saved: ReturnType<typeof loadSaved> = null;
   // everyone moves to another game together, in the same room
   let switchOpen = false;
-  function switchTo(dir: string) { try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
+  function switchTo(dir: string) { forget(); handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
   function controls(force = false) {
     if (headless) return;
     const ph = s.phase.k, st = s.settings, bots = s.teams.filter(t => t.bot);
@@ -248,9 +252,11 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (seed) for (let i = 0; i < Math.max(1, Math.min(8, +seed || 2)); i++) addBot(s);
   if (hand) { resumed = true; connect(hand.code); controls(true); }
   else if (headless) { if (saved) { resumed = true; s = wake(saved); connect(saved.code); } else connect(); }
+  else if (saved && !seed && justNow(saved)) { s = wake(saved); connect(saved.code); controls(true); } // the TV's page reloaded
   else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
   setInterval(() => { if (advance(s, Date.now())) after(); }, 50);
   r?.start();
+  if (light()) unlock(); // where the browser allows sound before a press, such as on the way from another game
   void MAX_PLAYERS;
   (window as any).__k = { get s() { return s; }, get code() { return code; }, push: () => { s.v++; after(); }, ask: (id: number) => { ask(s, s.teams[id], Date.now()); s.v++; after(); } }; // for automated tests
   return api;

@@ -1,5 +1,7 @@
 // 1000 to 1 on the TV: holds the one true game, talks to the phones through the relay, and draws the theatre.
 // Networking and saving follow Quiz Race's TV (src/quiz/host.ts), which this deliberately leaves alone.
+import { goLight, light } from '../light';
+import { justNow } from '../dropped';
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import { T, State, newGame, advance, hold, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, removePlayer, MAX_PLAYERS, TIMINGS, LAST_TEN, SKILLS } from './engine';
 import { Renderer } from './render';
@@ -45,6 +47,7 @@ export function forPhones(s: State): State {
 /** The show's host. Normally the TV; with headless, a phone runs it quietly in the background of its own page. */
 export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const headless = !!opts.headless;
+  if (!headless) goLight();
   const SAVE = headless ? 'thousand.phonehost.v1' : 'thousand.save.v1';
   if (!headless) document.body.className = 'host';
   const cv = document.createElement('canvas'); cv.id = 'cv'; if (!headless) document.body.appendChild(cv);
@@ -150,12 +153,13 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function again() { s = rematch(s); after(); }
 
   // ---------- saving: a reloaded TV picks the show up again ----------
-  let saveAt = 0;
+  let saveAt = 0, saveLater: any = 0; // the last change always gets saved, if a moment late
+  function forget() { clearTimeout(saveLater); saveLater = -1; try { localStorage.removeItem(SAVE); } catch { /* */ } } // leaving for another game
   function save() {
-    const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') return; saveAt = now;
+    const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 1000); return; } saveAt = now;
     try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now })); } catch { /* */ }
   }
-  function loadSaved(): { s: State; code: string } | null {
+  function loadSaved(): { s: State; code: string; at: number } | null {
     try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d?.s?.game === '1000to1' && Date.now() - d.at < 4 * 3600e3 && d.s.phase.k !== 'lobby' && d.s.phase.k !== 'over') return d; } catch { /* */ }
     return null;
   }
@@ -167,7 +171,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false, endOpen = false, optsOpen = false, kickAsk = '';
   // everyone moves to another game together, in the same room
   let switchOpen = false;
-  function switchTo(dir: string) { try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m as any), dir, code, rid, headless, () => { const c = client; client = null; c?.close(); }); } // client = null: the link guard lets it go
+  function switchTo(dir: string) { forget(); handOff(m => client?.send(m as any), dir, code, rid, headless, () => { const c = client; client = null; c?.close(); }); } // client = null: the link guard lets it go
   function controls(force = false) {
     if (headless) return;
     const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length, people = list(s).filter(p => !p.bot);
@@ -289,6 +293,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (seed) for (let i = 0; i < Math.max(1, Math.min(MAX_PLAYERS, +seed || 2)); i++) addBot(s);
   if (hand) { resumed = true; connect(hand.code); controls(true); }
   else if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
+  else if (saved && !seed && justNow(saved)) { s = saved.s; s.v += 1000; connect(saved.code); controls(true); } // the TV's page reloaded
   else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
   let tickAt = Date.now(), beatAt = 0;
   setInterval(() => {
@@ -303,6 +308,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     }
   }, 100);
   r?.start();
+  if (light()) unlock(); // where the browser allows sound before a press, such as on the way from another game
   (window as any).__k = { get s() { return s; }, get code() { return code; }, board, push: () => { s.v++; after(); }, get link() { return client; }, get netError() { return netError; } }; // for automated tests
   return api;
 }

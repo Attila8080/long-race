@@ -1,5 +1,6 @@
 // A TV that shows a race someone is hosting on their phone. It only watches: it never plays or runs the game,
 // so if it is switched off or reloaded the race carries on.
+import { goLight, light } from '../light';
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN } from '../net/relay';
 import type { ToPhone } from './proto';
 import { State, newGame } from './engine';
@@ -10,6 +11,7 @@ import { siteRoot } from '../tvlock';
 import { follow, dirOf } from '../handoff';
 
 export function startQuizWatch(codeFromUrl: string) {
+  goLight();
   document.body.className = 'host';
   const cv = document.createElement('canvas'); cv.id = 'cv'; document.body.appendChild(cv);
   const ui = document.createElement('div'); ui.id = 'hostui'; document.body.appendChild(ui);
@@ -64,5 +66,6 @@ export function startQuizWatch(codeFromUrl: string) {
 
   if (code.length === CODE_LEN) { ui.innerHTML = corner(); watch(); } else form();
   r.start();
+  if (light()) xUnlock();
   (window as any).__lr = { get s() { return s; }, get code() { return code; } };
 }

@@ -8,33 +8,33 @@
 
 import { packPref } from '../pack';
 import { AudioSettings } from '../host/audio';
+import { Shelf, decode, light, mind, newAudio } from '../light';
 
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id);
 
 let ac: AudioContext | null = null;
-let master: GainNode, dim: GainNode, musicBus: GainNode, tuneBus: GainNode, sfxBus: GainNode, voiceBus: GainNode, verb: ConvolverNode;
+let master: GainNode, dim: GainNode, musicBus: GainNode, tuneBus: GainNode, sfxBus: GainNode, voiceBus: GainNode, verb: ConvolverNode | null = null;
 let duckUntil = 0;
-const buffers = new Map<string, AudioBuffer | null>();
+const buffers = new Map<string, AudioBuffer | null>(), shelf = new Shelf(buffers), failed = new Set<string>();
 
 export function xUnlock() {
   if (!ac) {
-    const C = (window as any).AudioContext || (window as any).webkitAudioContext;
-    if (!C) return;
     // iPhone: play even when the ring/silent switch is on silent (Safari 16.4+)
     try { const as = (navigator as any).audioSession; if (as) as.type = 'playback'; } catch { /* older Safari */ }
-    ac = new C() as AudioContext;
+    ac = newAudio(); if (!ac) return;
     master = ac.createGain(); master.connect(ac.destination);
-    // a little hall reverb makes bells sparkle
-    verb = ac.createConvolver(); verb.buffer = impulse(ac, 2.2); const wet = ac.createGain(); wet.gain.value = 0.28; verb.connect(wet); wet.connect(master);
+    // a little hall reverb makes bells sparkle, but it is hard work for a TV
+    if (!light()) { verb = ac.createConvolver(); verb.buffer = impulse(ac, 2.2); const wet = ac.createGain(); wet.gain.value = 0.28; verb.connect(wet); wet.connect(master); }
     dim = ac.createGain(); dim.connect(master); // quieter while the TV reads aloud
-    musicBus = ac.createGain(); musicBus.connect(dim); musicBus.connect(verb);
+    musicBus = ac.createGain(); musicBus.connect(dim); if (verb) musicBus.connect(verb);
     tuneBus = ac.createGain(); tuneBus.connect(dim); // the TV's tunes have their own echo already
-    sfxBus = ac.createGain(); sfxBus.connect(master); sfxBus.connect(verb);
+    sfxBus = ac.createGain(); sfxBus.connect(master); if (verb) sfxBus.connect(verb);
     voiceBus = ac.createGain(); voiceBus.connect(master);
     xVolumes();
-    for (const m of ['lobby', 'think', 'results', 'victory'] as XMode[]) { const id = fileId(m); if (id) load(id); }
+    mind(ac, () => { ac = null; fileSrc = null; stopSong(); pending = mode; xUnlock(); });
+    if (!light()) for (const m of ['lobby', 'think', 'results', 'victory'] as XMode[]) { const id = fileId(m); if (id) load(id); }
     if (pending) { const m = pending; pending = null; mode = 'off'; xMusic(m); }
   }
   if (ac.state === 'suspended') ac.resume().catch(() => {});
@@ -54,8 +54,8 @@ function impulse(c: AudioContext, len: number) {
 function load(id: string) {
   const f = fileFor(id); if (!f || buffers.has(id) || !ac) return;
   buffers.set(id, null);
-  fetch('audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => new Promise<AudioBuffer>((ok, no) => ac!.decodeAudioData(b, ok, no)))
-    .then(buf => { buffers.set(id, buf); if (mode !== 'off' && fileId(mode) === id) { const m = mode; mode = 'off'; xMusic(m); } }).catch(() => {});
+  fetch('audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => decode(ac!, b))
+    .then(buf => { if (shelf.keep(id)) buffers.set(id, buf); else buffers.delete(id); }, () => { failed.add(id); }).then(() => { if ((light() || buffers.get(id)) && mode !== 'off' && fileId(mode) === id && !fileSrc) { const m = mode; mode = 'off'; xMusic(m); } });
 }
 /** start fetching these audio files now (ids without the extension); missing ones are skipped */
 export function xPreload(ids: string[]) { for (const id of ids) load(id); }
@@ -110,14 +110,17 @@ const spot = new Map<string, number>();
 /** the TV's tunes, brought to the same level as the other games' music */
 const TUNE = 0.45;
 
-export function xMusic(m: XMode) {
+/** soon: the tune that comes next, to have it ready */
+export function xMusic(m: XMode, soon?: XMode) {
   if (m === mode) return;
   if (!ac) { pending = m; return; }
   mode = m;
   if (fileSrc) { const v = fileSrc; spot.set(v.id, (ac.currentTime - v.at) % v.len); v.gain.gain.setTargetAtTime(0, ac.currentTime, 0.4); setTimeout(() => { try { v.src.stop(); } catch { /* */ } }, 2000); fileSrc = null; }
   stopSong();
   if (m === 'off') return;
-  const id = fileId(m); if (id) load(id);
+  const id = fileId(m); if (light()) { if (soon) shelf.want(fileId(soon)); shelf.want(id); }
+  if (id) load(id);
+  if (light() && soon) load(fileId(soon));
   const buf = buffers.get(id);
   if (buf) {
     const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
@@ -126,6 +129,7 @@ export function xMusic(m: XMode) {
     gain.gain.setTargetAtTime(jingle ? 0.4 : TUNE, ac.currentTime, 0.5);
     fileSrc = { id, src, gain, at: ac.currentTime - from, len: buf.duration }; return;
   }
+  if (light() && fileFor(id) && !failed.has(id)) return; // the light version waits quietly for its tune
   const song = SONGS[m];
   step = 0; beatAt = 0; next = ac.currentTime + 0.15;
   timer = setInterval(() => {
@@ -164,7 +168,7 @@ function celesta(f: number, t: number, vol: number, len: number, bus: GainNode =
   if (!ac) return;
   const g = ac.createGain(); g.connect(bus);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  for (const [m, a] of [[1, 1], [2.0, 0.35], [3.01, 0.12], [4.2, 0.08]] as const) {
+  for (const [m, a] of ([[1, 1], [2.0, 0.35], [3.01, 0.12], [4.2, 0.08]] as const).slice(0, light() ? 2 : 4)) {
     const o = ac.createOscillator(), og = ac.createGain(); o.frequency.value = f * m; og.gain.value = a;
     if (m > 2) { og.gain.setValueAtTime(a, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); }
     o.connect(og); og.connect(g); o.start(t); o.stop(t + len + 0.05);
@@ -189,6 +193,10 @@ function pad(root: number, t: number, vol: number, len: number) {
 /** one shake of sleigh bells: a cluster of bright metallic partials and a breath of hiss */
 function jingle(t: number, vol: number, bus: GainNode = sfxBus) {
   if (!ac) return;
+  if (light()) { // the same shake, worked out once: 'sleighs' alone would be over 300 oscillators
+    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = shakes[++shaken % 3] || (shakes[shaken % 3] = shake(ac));
+    g.gain.value = vol; src.connect(g); g.connect(bus); src.start(t); return;
+  }
   for (let i = 0; i < 4; i++) {
     const tt = t + Math.random() * 0.03, base = 2600 + Math.random() * 2400;
     const g = ac.createGain(); g.connect(bus);
@@ -196,6 +204,16 @@ function jingle(t: number, vol: number, bus: GainNode = sfxBus) {
     for (const m of [1, 1.47, 2.09]) { const o = ac.createOscillator(); o.frequency.value = base * m; o.connect(g); o.start(tt); o.stop(tt + 0.35); }
   }
   hiss(t, 0.09, vol * 0.5, 7000, bus);
+}
+const shakes: AudioBuffer[] = []; let shaken = 0;
+function shake(c: AudioContext): AudioBuffer {
+  const R = 32000, b = c.createBuffer(1, R * 0.35, R), d = b.getChannelData(0);
+  for (let i = 0; i < 4; i++) {
+    const at = Math.floor(Math.random() * 0.03 * R), base = 2600 + Math.random() * 2400, len = (0.18 + Math.random() * 0.1) * R, fade = Math.log(0.0001 / 0.25) / len;
+    for (const m of [1, 1.47, 2.09]) { const w = 2 * Math.PI * base * m / R; for (let k = 0; k < len; k++) d[at + k] += 0.25 * Math.exp(fade * k) * Math.min(1, k / 64) * Math.sin(w * k); }
+  }
+  let was = 0; for (let k = 0; k < 0.09 * R; k++) { const n = Math.random() * 2 - 1; d[k] += 0.25 * (n - was) * Math.exp(-85 * k / R); was = n; } // the breath of hiss
+  return b;
 }
 function hiss(t: number, len: number, vol: number, hp: number, bus: GainNode = sfxBus) {
   if (!ac) return;

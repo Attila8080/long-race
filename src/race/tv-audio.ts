@@ -6,6 +6,8 @@
 // browser's own speech voice for MERIDIAN and the companions.
 // Browsers only allow sound after a click, tap or key press: unlock() is wired to those.
 
+import { Shelf, decode, light, mind, newAudio } from '../light';
+
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id);
@@ -13,22 +15,22 @@ const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id);
 const SKEY = 'race.tv.audio.v1';
 export const AudioSettings = { music: 0.55, sfx: 0.8, voice: true, muted: false, musicOff: false };
 try { Object.assign(AudioSettings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch { /* defaults */ }
-export function saveAudio() { try { localStorage.setItem(SKEY, JSON.stringify(AudioSettings)); } catch { /* */ } applyVolumes(); }
+export function saveAudio() { try { localStorage.setItem(SKEY, JSON.stringify(AudioSettings)); } catch { /* */ } applyVolumes(); if (light()) again(); }
 
 let ac: AudioContext | null = null;
 let musicGain: GainNode, sfxGain: GainNode, master: GainNode;
-const buffers = new Map<string, AudioBuffer | null>();
+const buffers = new Map<string, AudioBuffer | null>(), shelf = new Shelf(buffers);
 
 export function unlock() {
   if (!ac) {
-    const C = (window as any).AudioContext || (window as any).webkitAudioContext;
-    if (!C) return;
-    ac = new C() as AudioContext;
+    ac = newAudio(); if (!ac) return;
     master = ac.createGain(); master.connect(ac.destination);
     musicGain = ac.createGain(); musicGain.connect(master);
     sfxGain = ac.createGain(); sfxGain.connect(master);
     applyVolumes();
-    for (const id of new Set(Object.values(FILE_FOR))) if (id) load(id);
+    mind(ac, () => { ac = null; fileVoice = null; stopBox(); unlock(); });
+    if (light()) again(); // one tune at a time, when its moment comes
+    else for (const id of new Set(Object.values(FILE_FOR))) if (id) load(id);
   }
   if (ac.state === 'suspended') ac.resume().catch(() => {});
 }
@@ -41,10 +43,12 @@ function applyVolumes() {
   sfxGain.gain.value = AudioSettings.sfx;
 }
 
+const failed = new Set<string>();
 function load(id: string) {
   const f = fileFor(id); if (!f || buffers.has(id) || !ac) return;
   buffers.set(id, null);
-  fetch('../audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => ac!.decodeAudioData(b)).then(buf => buffers.set(id, buf)).catch(() => {});
+  fetch('../audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => decode(ac!, b))
+    .then(buf => { if (shelf.keep(id)) buffers.set(id, buf); else buffers.delete(id); }).catch(() => { failed.add(id); }).then(() => { if (light() && FILE_FOR[mode] === id) again(); });
 }
 
 // ---------- music ----------
@@ -60,6 +64,7 @@ export function setMusic(m: MusicMode) {
   mode = m;
   if (!ac) return;
   const id = AudioSettings.musicOff ? '' : FILE_FOR[m];
+  if (light() && id) { shelf.want(id); load(id); }
   const buf = id ? buffers.get(id) : null;
   if (buf && fileVoice && fileVoice.id === id) return; // the same song carries on
   // fade out whatever file is playing
@@ -72,9 +77,12 @@ export function setMusic(m: MusicMode) {
     src.start(0, m === 'calm' || m === 'tense' ? (ac.currentTime % buf.duration) : 0);
     gain.gain.setTargetAtTime(1, ac.currentTime, 0.5);
     fileVoice = { src, gain, id };
-  } else if (m === 'off') stopBox();
+  } else if (m === 'off' || (light() && (!id || (fileFor(id) && !failed.has(id))))) stopBox(); // the light version waits quietly for its tune
   else startBox();
 }
+
+/** have the music for this moment again, now that something about it has changed */
+function again() { const m = mode; mode = 'off'; setMusic(m); }
 
 // Placeholder music box: a gentle arpeggio, 100 BPM, D major when calm, D minor and faster when tense.
 const D_MAJOR = [62, 66, 69, 74, 71, 69, 66, 69, 64, 67, 71, 74, 73, 69, 66, 64];
