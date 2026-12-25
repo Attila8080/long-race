@@ -43,6 +43,7 @@ body.party-phone{background:#3a0b19;font-size:18px}
 .mnote{margin:0;background:#a02b1c;border-radius:12px;padding:8px 14px;font-weight:800;text-align:center}
 .mclue{background:#fdeecb;color:var(--ink);border-radius:14px;padding:14px 16px;font-weight:800;font-size:22px;line-height:1.25;text-align:center}
 .mbuzz{width:74vw;height:74vw;max-width:320px;max-height:320px;border-radius:50%;margin:14px auto 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--good);color:#fff;font:400 66px/1 'Lilita One',Impact,sans-serif;border:10px solid var(--snow);box-shadow:0 14px 0 #0c4a26;touch-action:manipulation}
+.party-phone .mleft{font-size:22px;color:var(--gold);min-height:28px}.mbuzz.wait{background:#5a1629;color:var(--gold);font-size:130px;box-shadow:none;opacity:1}
 .mbuzz small{font:800 22px Nunito,sans-serif;margin-top:6px}.mbuzz:active{transform:translateY(10px);box-shadow:0 4px 0 #0c4a26}
 .mstep{display:flex;justify-content:space-between;align-items:center;font-size:17px}.mlink{background:none;color:var(--gold);text-decoration:underline;padding:8px 0 8px 10px;font-size:16px;font-weight:800;flex:none}
 .mpay{text-align:center;font:400 76px/1.05 'Lilita One',Impact,sans-serif;color:var(--gold)}.mpay small{display:block;font:700 18px Nunito,sans-serif;color:var(--snow)}

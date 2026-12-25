@@ -45,7 +45,10 @@ export function sounds(v: View, was: View, me: string) {
     case 'pass': flop(); bell(1319, 1.1, 0.1); break;
     case 'done': if (v.word!.won) ding(); else { flop(); aww(0.3); } break;
     case 'raced': if (Object.keys(v.runs || {}).some(r => v.runs![r].pies)) { cheer(); crowd(); } else { flop(); aww(0.3); } break;
-    case 'puzzle': if (b.k !== 'puzzle' && b.k !== 'wrong') { roll(10); bells([523, 784], 0.12, 0.5); } else if (b.k === 'puzzle') bell(1175, 0, 0.06, 0.4); break;
+    case 'ready': { // three pips, then the bell that opens the buzzers
+      if (!a.again) { roll(10); bells([523, 784], 0.12, 0.5); } const len = (a.again ? T.again : T.ready) / 1000; for (const n of [3, 2, 1]) tone(620, Math.max(0, len - n), 0.14, 'triangle', 0.16); break;
+    }
+    case 'puzzle': if (b.k === 'ready') ding(); else bell(1175, 0, 0.06, 0.4); break;
     case 'buzzed': tone(233, 0, 0.5, 'sawtooth', 0.09); sleigh(3); break;
     case 'wrong': flop(); break;
     case 'solved': if (v.puzzle!.won) { ding(); cheer(0.25); crowd(0.2); } else flop(); break;
