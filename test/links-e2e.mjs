@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'http';
 import { readFileSync, existsSync, statSync } from 'fs';
 import { extname, join } from 'path';
+import { readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
 
 const BASE_PATH = '/long-race/';
@@ -22,7 +23,7 @@ const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 let fails = 0, links = 0; const errors = [];
 const check = (ok, msg) => { if (!ok) { console.log('FAIL', msg); fails++; } };
 const R = 'relay=ws://localhost:8789', ORIGIN = 'http://localhost:8790', SITE = ORIGIN + BASE_PATH;
-const GAMES = ['', '1000/', 'snakes/', 'race/', 'mystery/', 'champions/', 'mince/'];
+const GAMES = readGames().map(g => g.dir);
 const inside = u => { const x = new URL(u); return x.origin === ORIGIN && x.pathname.startsWith(BASE_PATH); };
 
 // every link and every button that names a place to go, resolved the way the browser would
