@@ -1,0 +1,43 @@
+/* Paper Chain: raspberry paper, cream cards, mustard buttons, chunky cut-out lettering. */
+:root{--disp:'Bowlby One','Fredoka',Impact,sans-serif;--bg:#5e1c31;--panel:#96354f;--gold:#ffc145;--snow:#fff6e8;--dim:#f0c9c4;--line:rgba(255,246,232,.3);--ink:#3a1626;--paper:#fff6e8}
+body.party-phone{background:#5e1c31;font-size:18px}
+.ptitle{font:400 40px/1.05 var(--disp)!important;color:var(--gold)!important}
+.party-phone .card{background:#7c2740;border:0;border-radius:18px;box-shadow:0 5px 0 rgba(40,6,18,.4)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a9701a;font:800 23px Nunito,sans-serif;border-radius:16px;padding:17px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #3c0f1e}
+.party-phone .big.pbank{background:#1c8a54;color:#fff;box-shadow:0 6px 0 #0d4a2c;font:400 32px var(--disp);padding:34px 14px;margin-bottom:14px}
+.party-phone .inp{background:var(--paper);color:var(--ink);border:4px solid var(--gold);font-weight:800;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#3c0f1e}
+.party-phone .seg button{background:var(--panel);font:800 17px Nunito,sans-serif;border-color:var(--line)}.party-phone .seg button.on{background:var(--gold);color:var(--ink)}
+.party-phone .prompt{font:400 23px/1.25 var(--disp);overflow-wrap:break-word}.party-phone .prompt.huge{font-size:32px;line-height:1.15;margin-top:8px}.prompt.good{color:#7fe0a4}.prompt.bad{color:#ffae9f}
+.party-phone .sub{margin:0;text-align:center}.party-phone .sub.lg{font-size:20px;color:var(--snow)}.party-phone .timer{font:400 24px var(--disp);margin:0;text-align:center;color:var(--gold)}.party-phone .timer.low{color:#ffae9f}
+.party-phone .hostfoot{padding-top:12px}.party-phone .hostfoot button{font-size:15px;padding:8px}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--gold)}
+.pme{display:flex;align-items:center}.pme button{background:none;padding:0;margin-right:14px;flex:none}.pme img{height:150px;display:block}.pme b{display:block;font-size:26px;font-weight:800;line-height:1.1}.pme small{color:var(--dim)}
+.psides{display:flex}.pside{flex:1;border-radius:16px;padding:24px 6px;font:400 23px var(--disp);color:#fff;border:5px solid transparent;opacity:.75}.pside.s0{background:#d8352a;margin-right:10px}.pside.s1{background:#12868a}.pside.on{border-color:var(--snow);opacity:1}
+.pwho{display:flex;flex-wrap:wrap;margin-bottom:6px}.pwho.mid{justify-content:center}.pwho em{color:var(--dim);font-style:normal}.pwho span{display:flex;align-items:center;background:var(--c);color:#fff;border-radius:10px;padding:3px 12px 3px 6px;font-weight:800;margin:0 8px 8px 0;text-shadow:0 1px 2px rgba(0,0,0,.45)}.pwho img{height:34px;margin-right:6px}
+.pbar{display:flex;align-items:center;background:var(--c);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);border-radius:14px;padding:4px 14px 4px 8px}.pbar img{height:46px;margin-right:10px}.pbar div{flex:1;min-width:0}.pbar b{display:block;font-weight:800;font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pbar small{display:block;font-weight:800;font-size:14px;line-height:1.2}.pbar span{text-align:right;flex:none;margin-left:10px}.pbar span b{font-size:21px}
+.pstrip{display:flex;align-items:center;justify-content:space-between;background:#7c2740;border-radius:14px;padding:8px 16px;text-align:center}.pstrip small{display:block;color:var(--dim);font-weight:800;line-height:1.1}.pstrip b{font:400 22px var(--disp)}.pclock{font:400 34px/1 var(--disp);color:var(--gold)}.pclock.low{color:#ffae9f}
+.pq{background:var(--paper);color:var(--ink);border-radius:18px;padding:16px 16px 20px;font:400 23px/1.3 var(--disp);text-align:center;overflow-wrap:break-word;box-shadow:0 5px 0 rgba(40,6,18,.4)}.pq small{display:block;font:800 15px Nunito,sans-serif;color:#87606a;margin-bottom:6px}
+.popts{display:flex;flex-direction:column}.popt{background:var(--gold);color:var(--ink);border-radius:16px;padding:20px 12px;margin-bottom:12px;font:800 23px/1.15 Nunito,sans-serif;text-align:center;box-shadow:0 5px 0 #a9701a;border:4px solid transparent}.popt:active{transform:translateY(3px)}
+.popt.picked{border-color:#fff}.popt.dull{background:#96354f;color:var(--dim);box-shadow:none}.popt.yes{background:#1c8a54;color:#fff;box-shadow:none}.popt.no{background:#e4412f;color:#fff;box-shadow:none}.popts.still .popt{background:#7c2740;color:var(--snow);box-shadow:none;padding:12px;font-size:19px;margin-bottom:8px}.popts.still .yes{background:#1c8a54}.popts.still .no{background:#e4412f}
+.ppick{display:flex;flex-wrap:wrap;justify-content:space-between}.ppick button{width:48.5%;background:var(--paper);color:var(--ink);border-radius:16px;padding:8px 6px 10px;margin-bottom:10px;border:5px solid transparent}.ppick img{height:84px;display:block;margin:0 auto}.ppick b{font-weight:800;font-size:18px;overflow-wrap:break-word}.ppick .on{border-color:var(--gold);background:#ffe3a6}
+.pline{margin:0;text-align:center;font-style:italic;font-size:19px;color:var(--gold)}.pbig{display:block;height:210px;margin:0 auto}
+.pcards>div{display:flex;justify-content:space-between;align-items:center;background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 14px;margin-bottom:7px}.pcards span{font-weight:800;color:#87606a;margin-right:12px}.pcards b{font-weight:800;font-size:19px;text-align:right}.pcards small{display:block;font-size:14px;color:#87606a}
+.pnum{text-align:center;font:400 62px/1.05 var(--disp);color:var(--gold)}.pnum small{display:block;font:800 19px Nunito,sans-serif;color:var(--snow)}
+.pfin>div{display:flex;align-items:center;background:#7c2740;border-radius:12px;padding:7px 14px;margin-bottom:6px;border:3px solid transparent}.pfin .on{border-color:var(--gold)}.pfin b{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfin i{font-style:normal;margin:0 12px;font-weight:800;color:var(--dim)}.pfin span{font:400 20px var(--disp)}
+.srow{display:flex;align-items:center;justify-content:space-between}.srow p{margin:0;font-weight:800;font-size:19px}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:6vh;flex-direction:column;flex-wrap:nowrap;gap:.8vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:5vh;width:auto}
+#hostui .lobbyctl.party .seg{display:flex;flex-wrap:wrap;justify-content:center;gap:.3vw}
+#hostui .lobbyctl.party .seg span{flex-basis:100%;text-align:center;color:var(--dim);font:800 clamp(11px,.95vw,20px) Nunito,sans-serif}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#hostui .lobbyctl.party .seg .tvbtn{background:var(--panel);flex:0 0 auto;min-height:0;font-size:clamp(11px,.92vw,20px);padding:.4em .8em}
+#hostui .tvbtn.go,#hostui .lobbyctl.party .tvbtn.on{background:var(--gold);color:var(--ink)}
+#hostui .corner{opacity:.75}
+#resume .row.wrap{flex-wrap:wrap;max-width:60vw}#resume .row.wrap .tvbtn{margin-bottom:.8vh}
+/* the start screen: the picture is bright, so only a warm shade behind the words */
+#start .sshade{background:linear-gradient(90deg,rgba(94,20,40,.72) 0%,rgba(94,20,40,.5) 26%,rgba(94,20,40,0) 48%)}
+#start h1{font-weight:400;font-size:6.4vw;max-width:34vw}#start h2{font-weight:400}#start .stag{max-width:26vw}#start li{max-width:30vw}
+.phero{background-size:auto 150%;background-position:96% 22%}
