@@ -60,6 +60,9 @@ export class Room {
     try { sock.close(4000, msg.slice(0, 100)); } catch { /* ignore */ }
   }
 
+  /** a TV back after the relay restarted: its room is gone, so it opens again under the code everyone already has */
+  static canRevive(q: URLSearchParams) { return q.get('host') === '1' && !!cleanRid(q.get('rid')) && validCode(q.get('code')); }
+
   // returns the new peer id, or -1 if refused
   join(sock: Sock, rawName: string | null, creating: boolean, rawRid: string | null = ''): number {
     if (this.closed) { Room.refuse(sock, 'That room has closed'); return -1; }

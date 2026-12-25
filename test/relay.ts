@@ -77,6 +77,13 @@ try {
   await phones[0].wait(m => m.k === 'host' && m.id === h2.you);
   check(true, 'phones are told the TV is back');
 
+  // the relay restarts and forgets every room: the TV opens the same one again, and nobody else can
+  relay.rooms.clear();
+  const early = conn(`code=${code}&name=P5&rid=phone5`); check(/No room/.test((await early.wait(m => m.k === 'error')).msg), 'a phone alone cannot open a lost room');
+  const host3 = conn(`code=${code}&name=TV&rid=hostkey&host=1`), h3 = await host3.wait(m => m.k === 'welcome'); check(h3.code === code && h3.host === h3.you, 'the TV opens a lost room again under the same code');
+  const again = conn(`code=${code}&name=P5&rid=phone5`); check((await again.wait(m => m.k === 'welcome')).host === h3.you, 'and the phones get back in');
+  const thief = conn(`code=${code}&name=TV&rid=other&host=1`), th = await thief.wait(m => m.k === 'welcome'); check(th.host === h3.you, 'somebody else saying they are the TV is just another phone');
+
   const bad = conn('code=ZZZZ&name=Y');
   const be = await bad.wait(m => m.k === 'error');
   check(/No room|not valid/.test(be.msg), 'a wrong code is refused');

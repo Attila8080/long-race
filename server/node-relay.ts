@@ -37,7 +37,7 @@ export function startRelay(port = 8787) {
     const sock = { send: (s: string) => ws.send(s), close: (c?: number, r?: string) => ws.close(c, r) };
     if (!limiter.allow(req.socket.remoteAddress || '?')) { Room.refuse(sock, 'Slow down'); return; }
     let room: Room | undefined;
-    const creating = url.searchParams.get('create') === '1';
+    let creating = url.searchParams.get('create') === '1';
     if (creating) {
       let code = randomCode(); while (rooms.get(code) && !rooms.get(code)!.closed) code = randomCode();
       room = new Room(code); rooms.set(code, room);
@@ -45,6 +45,7 @@ export function startRelay(port = 8787) {
       const code = (url.searchParams.get('code') || '').toUpperCase();
       if (!validCode(code)) { Room.refuse(sock, 'That code is not valid'); return; }
       room = rooms.get(code);
+      if ((!room || room.closed) && Room.canRevive(url.searchParams)) { room = new Room(code); rooms.set(code, room); creating = true; }
       if (!room || room.closed) { Room.refuse(sock, 'No room with that code'); return; }
     }
     const r = room;
