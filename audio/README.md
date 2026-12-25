@@ -18,4 +18,4 @@ Champions (`/champions/`): `V3_champions_theme` (start screen, lobby, opening), 
 
 Champions' effects, `Z1_sleighbells` to `Z7_partyhorn`, are also Creative Commons 0 recordings from freesound.org, trimmed and levelled from the previews: bells 453202, ho ho ho 110641, cheer 400590, big cheer 360620, snowball 378059, aww 124996, party horn 170583.
 
-Mince Words (`/mince/`, optional, instrumental, looping): `V6_mince_theme` (start screen, lobby and ending), `V7_mince_play` (quiet, while people think) and `V8_mince_final` (the final, against the clock). Until they are here, `J4_folk` and `J1_musicbox` play.
+Mince Words (`/mince/`): `V6_mince_theme` (start screen, lobby and ending) and `V7_mince_play` (while people think) are Attila's Suno tracks "Cookie Crisp Carol" and "Soft Marimba Christmas", converted to AAC. `V8_mince_final` (the final, against the clock) was composed in code by Claude: 32 bars at 135 bpm in D minor that build every eight bars and loop without a join.
