@@ -3,7 +3,8 @@
 import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { ICONS, T, span, type PubPlayer, type View } from './engine';
+import { faceImg } from '../party/cast';
+import { T, span, type PubPlayer, type View } from './engine';
 import { sounds } from './sound';
 import { SCENE } from './scene';
 import { ROUND, how, nameOf, poss, theme, icon, picUrl, fetchPics, landAt, lit } from './words';
@@ -30,11 +31,11 @@ export class SnapPhone implements PhoneGame<View> {
     const m = v.settings.teams, who = (l: PubPlayer[]) => l.map(p => this.chip(v, p.rid)).join('') || '<em>Nobody yet</em>';
     const pick = m === 'solo' ? '<p class="sub lg">Everyone for themselves this time.</p>' : m === 'random' ? '<p class="sub lg">The sides are drawn at random when the game starts.</p>'
       : `<div class="prompt">${me.side ? "You're on" : 'Which side are you on?'}</div><div class="csides">${v.sides.map((s, i) => btn('side', s.name, 'cside s' + i + (me.side === s.id ? ' on' : ''), `data-s="${s.id}"`)).join('')}</div>`;
-    return `<div class="cme"><button class="cbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${ICONS[me.icon]}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
+    return `<div class="cme"><button class="cbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${faceImg(me.icon, colour(v, me), true)}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
       <div class="card">${v.sides.length && m !== 'random' ? v.sides.map(s => `<label class="fld">${s.name}</label><div class="cwho">${who(v.players.filter(p => p.side === s.id))}</div>`).join('') + (v.players.some(p => !p.side) ? `<label class="fld">Still choosing</label><div class="cwho">${who(v.players.filter(p => !p.side))}</div>` : '') : `<label class="fld">Playing</label><div class="cwho">${who(v.players)}</div>`}</div>
       <div class="card"><label class="fld">How do you want to answer?</label><div class="seg"><button class="${me.help ? '' : 'on'}" data-a="g-help" data-h="0">Type it</button><button class="${me.help ? 'on' : ''}" data-a="g-help" data-h="1">Give me choices<small>Good for little ones</small></button></div></div>`;
   }
-  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${ICONS[p.icon]} ${esc(p.name)}</span>`; }
+  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${faceImg(p.icon, colour(v, p))} ${esc(p.name)}</span>`; }
 
   changed(v: View, was: View | null, c: PhoneCtx) {
     this.ctx = c; this.wire(); if (was) sounds(v, was, c.rid); if (v.settings.pics === 'both' && v.step) fetchPics(v.step.pics.map(p => p.id).concat(v.load));
@@ -68,7 +69,7 @@ export class SnapPhone implements PhoneGame<View> {
   redo(v: View) { const root = document.getElementById('slive'); if (root && root.dataset.key === this.live(v)) this.patch(v); }
   bar(v: View, me: PubPlayer) {
     const side = v.sides.find(s => s.id === me.side), show = v.phase.k === 'show', got = show && v.step ? v.step.got[me.rid] || 0 : 0;
-    return `<div class="cbar" style="--c:${colour(v, me)}"><i>${ICONS[me.icon]}</i><div><b>${esc(me.name)}</b><small>${side ? `${side.name}: ${side.score - (show ? v.step!.gotSide[side.id] || 0 : 0)}` : 'Solo'}</small></div><span><b>${me.pts - got}</b><small>your points</small></span></div>`;
+    return `<div class="cbar" style="--c:${colour(v, me)}"><i>${faceImg(me.icon, colour(v, me))}</i><div><b>${esc(me.name)}</b><small>${side ? `${side.name}: ${side.score - (show ? v.step!.gotSide[side.id] || 0 : 0)}` : 'Solo'}</small></div><span><b>${me.pts - got}</b><small>your points</small></span></div>`;
   }
   /** when something should appear, in step with the TV, as an animation delay. Worked out once for each show */
   after(v: View, ms: number) { if (this.shown.at !== at(v)) this.shown = { at: at(v), late: Math.max(0, this.ctx!.now() - at(v)) }; return `style="animation-delay:${Math.round(ms - this.shown.late)}ms"`; }

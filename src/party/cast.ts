@@ -1,6 +1,6 @@
-// The players' characters: twelve animals in Christmas jumpers of their side's colour, in the order of ICONS, painted in code.
+// The players' characters: twelve animals in Christmas jumpers of their side's colour, in the order of every game's ICONS, painted in code.
 // Each has four moods, blinks, and waves its arms when happy. Every picture is painted once and kept, so drawing one is cheap.
-import { path as P, oval as E, round as B, line as L, glow, shade, once, type G2 } from '../party/brush';
+import { path as P, oval as E, round as B, line as L, glow, shade, once, type G2 } from './brush';
 export type Mood = 'idle' | 'happy' | 'sad' | 'think';
 export const CAST = ['Fox', 'Bear', 'Penguin', 'Owl', 'Frog', 'Lion', 'Panda', 'Unicorn', 'Octopus', 'Tiger', 'Koala', 'Dinosaur'];
 /** a figure is painted on a box this big; its feet are out of sight below */
@@ -146,9 +146,13 @@ export function face(icon: number, c: string, px: number, hat = false) {
     g.save(); g.beginPath(); g.rect(-65, -98, 130, 98); g.arc(0, 0, 46, 0, Math.PI); g.clip(); const k = 0.6, y = icon === 8 ? 6 : icon === 7 || icon === 0 ? 5 : 2; g.translate(-X * k, -Y * k + y); g.scale(k, k); head(g, icon, 'idle'); features(g, icon, 'idle', false); if (icon !== 0 && icon !== 6 && icon !== 9 && icon !== 11) extras(g, icon); if (hat) santaHat(g, icon); g.restore();
   });
 }
+/** a player's badge on the TV: their face in a ring of radius r, middle at x, y */
+export function badge(g: G2, icon: number, c: string, x: number, y: number, r: number, hat = false) { if (r < 3) return; const k = r * 1.3; g.drawImage(face(icon, c, r * 2, hat), x - k, y - r * 1.96, k * 2, r * 3.2); }
 /** a face without the empty space above it, square */
 function trim(f: HTMLCanvasElement) { const c = document.createElement('canvas'); c.width = c.height = f.width; c.getContext('2d')!.drawImage(f, 0, f.width - f.height); return c; }
 const urls = new Map<string, string>();
 /** the same pictures for the phone, as addresses for an img */
-export function faceUrl(icon: number, c: string) { const k = icon + c; let u = urls.get(k); if (!u) { u = trim(face(icon, c, 96)).toDataURL(); urls.set(k, u); } return u; }
+export function faceUrl(icon: number, c: string, px = 96) { const k = icon + c + px; let u = urls.get(k); if (!u) { u = trim(face(icon, c, px)).toDataURL(); urls.set(k, u); } return u; }
+/** a player's face for the phone, a little taller than the words beside it (.pface in start.css). big: for a button to change it */
+export const faceImg = (icon: number, c: string, big = false) => `<img class="pface${big ? ' pbig' : ''}" alt="" src="${faceUrl(icon, c, big ? 216 : 96)}">`;
 export function figureUrl(icon: number, c: string, mood: Mood, hat = false) { const k = [icon, c, mood, hat].join(); let u = urls.get(k); if (!u) { u = figure(icon, c, mood, { hat, wave: true, scale: 1.4 }).toDataURL(); urls.set(k, u); } return u; }

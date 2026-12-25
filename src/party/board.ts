@@ -54,7 +54,7 @@ export class Board {
     if (turn) g.setTransform(0, z, -z, 0, (c.width + H * z) / 2, (c.height - W * z) / 2);
     else g.setTransform(z, 0, 0, z, (c.width - r[2] * z) / 2 - r[0] * z, (c.height - r[3] * z) / 2 - r[1] * z);
     g.save(); g.beginPath(); g.rect(r[0], r[1], r[2], r[3]); g.clip();
-    const paint = () => this.tv.draw(g, v, { ...info, dt }); if (this.speaker) { if (this.tv.music) playMusic(this.tv.music(v)); paint(); } else quietly(paint);
+    const paint = () => this.tv.draw(g, v, { ...info, dt }); if (this.speaker) { if (this.tv.music) playMusic(this.tv.music(v)); if (this.tv.air) bed(this.tv.air(v)); paint(); } else quietly(paint);
     g.restore();
   }
 }

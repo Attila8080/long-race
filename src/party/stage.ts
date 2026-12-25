@@ -1,6 +1,6 @@
 // The TV's canvas: a 1920x1080 stage scaled to fit any screen, the join block with its QR code, and small drawing helpers.
 import qrcode from 'qrcode-generator';
-import { playMusic } from './audio';
+import { bed, playMusic } from './audio';
 import { showing } from './start';
 import type { PartyView, TvGame, TvInfo } from './types';
 export const W = 1920, H = 1080;
@@ -42,7 +42,7 @@ export class Stage<V extends PartyView> {
     const g = this.g, t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000), { v, info, netError } = this.get(); this.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d0813'; g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy); g.textBaseline = 'alphabetic'; g.globalAlpha = 1;
-    const tune = showing && showing.music || (v && this.game.music ? this.game.music(v) : null); if (tune) playMusic(tune);
+    const tune = showing && showing.music || (v && this.game.music ? this.game.music(v) : null); if (tune) playMusic(tune); if (v && !showing && this.game.air) bed(this.game.air(v));
     if (v && !showing) this.game.draw(g, v, { ...info, dt });
     if (netError) { g.fillStyle = '#7a1626'; rr(g, 560, 12, 800, 50, 25); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 24px Nunito, sans-serif'; g.fillText(netError, 960, 45, 760); }
   }

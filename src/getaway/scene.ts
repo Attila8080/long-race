@@ -2,7 +2,7 @@
 // the four chasers. The start screen is Attila's Leonardo picture, art/S9_getaway;
 // what paint() draws stands in if that file is missing. The colours here follow it: dusk, a low sun, lilac snow.
 import { rr, type G2 } from '../party/stage';
-import type { StartScene } from '../party/start';
+import { ART, sceneUrl, type StartScene } from '../party/start';
 import { TUNES } from './sound';
 
 export const COLOURS = ['#ff6f61', '#5cc8ff', '#ffd047', '#8fe07a', '#ff9ed2', '#c5a8ff', '#ffa14a', '#6fe3cf'];
@@ -122,10 +122,12 @@ export const SCENE: StartScene = {
   art: 'S9_getaway', paint, music: TUNES.theme, snow: true,
   how: [['Fill your pockets', 'Everyone at once: a minute of quick questions. Each right answer is worth 1,000 coins.'], ['Run for it', 'Start close to the chaser for more coins, or further away for fewer. Right answers move you. They move the chaser too.'], ['Caught? In the tin', 'You leave your coins behind, but you can still help from in there.'], ['The last dash', 'Those who got home take turns for two minutes. Then the chaser has two minutes to catch you all.']],
 };
-let hillside: HTMLCanvasElement | null = null;
-/** the hill with nobody on it, for behind the game */
-export function backdrop(): HTMLCanvasElement {
-  if (hillside) return hillside; const c = (hillside = document.createElement('canvas')); c.width = 1920; c.height = 1080; const g = c.getContext('2d')!; const { hill, tree } = land(g, 1480, false, 440); hill('#8f8fc6', 370, 330, 392, 350, 384, 340); for (let i = 0; i < 46; i++) tree(at(i, 7) * 1920, 404 + at(i, 8) * 14, 46 + at(i, 9) * 44, i % 3 ? '#33396b' : '#454b82');
+const views = new Map<string, HTMLCanvasElement>();
+/** the hill with nobody on it, for behind the game: Attila's gingerbread village, or the drawn one without it. Both his pictures have the
+ *  edge of the snow at the same height as the drawn hill, so everything stands where it should */
+export function backdrop(dash = false): HTMLCanvasElement {
+  const id = dash ? 'S9_getaway_dash' : 'S9_getaway_trail', kept = views.get(id); if (kept) return kept; const c = document.createElement('canvas'); views.set(id, c); c.width = 1920; c.height = 1080; const g = c.getContext('2d')!; const { hill, tree } = land(g, 1480, false, 440); hill('#8f8fc6', 370, 330, 392, 350, 384, 340); for (let i = 0; i < 46; i++) tree(at(i, 7) * 1920, 404 + at(i, 8) * 14, 46 + at(i, 9) * 44, i % 3 ? '#33396b' : '#454b82');
   hill('#c9cdee', 414, 392, 406, 396, 408, 400); [[250, 1], [420, 0.8], [980, 0.7], [1130, 0.95]].forEach(([x, k]) => { g.fillStyle = '#4a2a3c'; g.fillRect(x, 400 - 34 * k, 70 * k, 38 * k); g.fillStyle = '#f1f3fd'; poly(g, x - 9 * k, 400 - 32 * k, x + 35 * k, 400 - 72 * k, x + 79 * k, 400 - 32 * k); g.fillStyle = '#ffd36b'; g.fillRect(x + 12 * k, 400 - 24 * k, 15 * k, 17 * k); g.fillRect(x + 42 * k, 400 - 24 * k, 15 * k, 17 * k); });
-  hill('#e6e9fa', 450, 428, 440, 430, 438, 434); g.fillStyle = 'rgba(150,155,215,.28)'; for (let i = 0; i < 60; i++) oval(g, at(i, 21) * 1920, 480 + at(i, 22) * 580, 14 + at(i, 23) * 40, 3 + at(i, 24) * 3); return c;
+  hill('#e6e9fa', 450, 428, 440, 430, 438, 434); g.fillStyle = 'rgba(150,155,215,.28)'; for (let i = 0; i < 60; i++) oval(g, at(i, 21) * 1920, 480 + at(i, 22) * 580, 14 + at(i, 23) * 40, 3 + at(i, 24) * 3);
+  if (ART.some(a => a.split('.')[0] === id)) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, 1920, 1080); im.src = sceneUrl({ ...SCENE, art: id }); } return c;
 }

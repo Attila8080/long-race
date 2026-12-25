@@ -62,6 +62,8 @@ export interface TvGame<V extends PartyView = any> {
   start?: StartScene;
   /** the tune for this moment: names in audio/, best first, so a missing file falls back to the next */
   music?(v: V): string[];
+  /** what can be heard behind it all just now: looping recordings in audio/ and how loud (bed() in audio.ts). Under 0.3, so it never competes */
+  air?(v: V): Record<string, number>;
   draw(g: CanvasRenderingContext2D, v: V, info: TvInfo): void;
   /** with no TV, phones show this picture themselves (board.ts). The part of the stage to show at the top of rid's phone just now,
    *  or null when that player's own screen needs all the room. Without this, the whole stage */

@@ -3,7 +3,8 @@
 import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { ICONS, LADDER, SAFE, FINAL, HELPER, POACH, SPOT_ON, CLOSE, STANDING, type PubPlayer, type View } from './engine';
+import { faceImg } from '../party/cast';
+import { LADDER, SAFE, FINAL, HELPER, POACH, SPOT_ON, CLOSE, STANDING, type PubPlayer, type View } from './engine';
 import { sounds } from './sound';
 import { SCENE } from './scene';
 
@@ -24,7 +25,7 @@ export class TreePhone implements PhoneGame<View> {
     const m = v.settings.teams, who = (l: PubPlayer[]) => l.map(p => this.chip(v, p.rid)).join('') || '<em>Nobody yet</em>';
     const pick = m === 'solo' ? '<p class="sub lg">Everyone for themselves this time.</p>' : m === 'random' ? '<p class="sub lg">The sides are drawn at random when the game starts.</p>'
       : `<div class="prompt">${me.side ? "You're on" : 'Which side are you on?'}</div><div class="tsides">${v.sides.map((s, i) => btn('side', s.name, 'tside s' + i + (me.side === s.id ? ' on' : ''), `data-s="${s.id}"`)).join('')}</div>`;
-    return `<div class="tme"><button class="tbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${ICONS[me.icon]}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
+    return `<div class="tme"><button class="tbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${faceImg(me.icon, colour(v, me), true)}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
       <div class="card">${v.sides.length && m !== 'random' ? v.sides.map(s => `<label class="fld">${s.name}</label><div class="twho">${who(v.players.filter(p => p.side === s.id))}</div>`).join('') + (v.players.some(p => !p.side) ? `<label class="fld">Still choosing</label><div class="twho">${who(v.players.filter(p => !p.side))}</div>` : '') : `<label class="fld">Playing</label><div class="twho">${who(v.players)}</div>`}</div>
       <div class="card"><label class="fld">How do you want to answer?</label><div class="seg"><button class="${me.help ? '' : 'on'}" data-a="g-help" data-h="0">Type it</button><button class="${me.help ? 'on' : ''}" data-a="g-help" data-h="1">Give me choices<small>Good for little ones</small></button></div></div>`;
   }
@@ -55,7 +56,7 @@ export class TreePhone implements PhoneGame<View> {
     const me = v.players.find(p => p.rid === c.rid), y = v.you; this.ctx = c;
     if (!me || (!y && v.phase.k !== 'intro')) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
     const side = v.sides.find(s => s.id === me.side), f = v.round && v.round.final && v.phase.k !== 'over';
-    const bar = `<div class="tbar" style="--c:${colour(v, me)}"><i>${ICONS[me.icon]}</i><div><b>${esc(me.name)}</b><small>${side ? side.name : 'Solo'}${f ? (me.out ? ', out' : me.lives > 1 ? ', one spare life' : '') : ''}</small></div><span><b>${me.pts}</b><small>your points</small></span></div>`;
+    const bar = `<div class="tbar" style="--c:${colour(v, me)}"><i>${faceImg(me.icon, colour(v, me))}</i><div><b>${esc(me.name)}</b><small>${side ? side.name : 'Solo'}${f ? (me.out ? ', out' : me.lives > 1 ? ', one spare life' : '') : ''}</small></div><span><b>${me.pts}</b><small>your points</small></span></div>`;
     // while others are at work a poacher's box must not be redrawn under their thumbs, so only what matters to them is in the key
     const quiet = y && this.task(v, c.rid).slice(0, 5) === 'early', r = v.round;
     const key = quiet ? ['early', r!.n, y!.poach, y!.noteN, y!.note, this.sent, y!.choices.join(), me.pts].join('|') : [v.v, this.sent].join('|');
@@ -63,7 +64,7 @@ export class TreePhone implements PhoneGame<View> {
   }
   nm(v: View, r: string) { const p = v.players.find(q => q.rid === r); return p ? (this.ctx && r === this.ctx.rid ? 'you' : esc(p.name)) : 'nobody'; }
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
-  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${ICONS[p.icon]} ${esc(p.name)}</span>`; }
+  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${faceImg(p.icon, colour(v, p))} ${esc(p.name)}</span>`; }
   intro(v: View, me: PubPlayer) {
     const s = v.sides.find(x => x.id === me.side);
     return `<div class="prompt huge">${s ? `You're with the ${s.name}` : 'Everyone for themselves'}</div>${s ? `<div class="twho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div>` : ''}<p class="sub lg">Ten answers on every tree. Who dares climb to the star?</p>`;
@@ -86,7 +87,7 @@ export class TreePhone implements PhoneGame<View> {
       case 'choose': return up ? `<div class="prompt">You're climbing. Which list?</div><div class="tchoices">${r.cats.map((x, i) => btn('pick', esc(x), 'tchoice', `data-i="${i}"`)).join('')}</div>${this.clock(v)}` : `<div class="prompt huge">${this.nm(v, r.by)} is choosing a list</div>`;
       case 'vote':
         if (!y.vote.length) return `<div class="prompt huge">${esc(r.cat)}</div><p class="sub lg">${team!.name} are choosing their climber.</p>`;
-        return `<div class="prompt">Who climbs for<br><b class="tgold">${esc(r.cat)}</b>?</div><div class="tchoices">${y.vote.map(x => { const p = v.players.find(z => z.rid === x)!; return btn('vote', `<i>${ICONS[p.icon]}</i>${x === me.rid ? 'Me!' : esc(p.name)}`, 'tchoice' + (y.voted === x ? ' on' : ''), `data-r="${x}"`); }).join('')}</div><p class="sub">${y.voted ? 'Voted. You can still change your mind.' : 'Nobody sees who you vote for.'}</p>${this.clock(v)}`;
+        return `<div class="prompt">Who climbs for<br><b class="tgold">${esc(r.cat)}</b>?</div><div class="tchoices">${y.vote.map(x => { const p = v.players.find(z => z.rid === x)!; return btn('vote', `<i>${faceImg(p.icon, colour(v, p))}</i>${x === me.rid ? 'Me!' : esc(p.name)}`, 'tchoice' + (y.voted === x ? ' on' : ''), `data-r="${x}"`); }).join('')}</div><p class="sub">${y.voted ? 'Voted. You can still change your mind.' : 'Nobody sees who you vote for.'}</p>${this.clock(v)}`;
       case 'picked': return up ? `<div class="prompt huge">Up you go!</div><p class="sub lg">Your list: ${esc(r.cat)}</p>` : `<div class="prompt huge">${this.nm(v, r.by)} is climbing</div><p class="sub lg">${esc(r.cat)}</p>`;
       case 'guess': return up ? `<div class="prompt huge">Get ready to climb</div><p class="sub lg">The others are predicting how high you'll get.</p>`
         : `<div class="prompt">How many will ${this.nm(v, r.by)} get?</div><p class="sub">List: <b class="tgold">${esc(r.cat)}</b></p><div class="tnums">${Array.from({ length: 11 }, (_, n) => btn('guess', String(n), 'tnum' + (y.guess === n ? ' on' : ''), `data-n="${n}"`)).join('')}</div><p class="sub">${y.guess >= 0 ? `You said ${y.guess}. Nobody sees it until the climb is over.` : `Spot on: ${SPOT_ON} points. One out: ${CLOSE}.`}</p>${this.clock(v)}`;
@@ -95,7 +96,7 @@ export class TreePhone implements PhoneGame<View> {
         const worth = LADDER[r.right], next = LADDER[Math.min(10, r.right + 1)], asks = v.sides.find(s => s.id === me.side);
         return `${q}${this.steps(v)}<p class="sub">${r.right} right. ${r.spare ? 'One slip is forgiven.' : '<b class="tred">No slips left!</b>'}</p>${y.idea ? `<button class="tidea" data-a="g-choose" data-t="${esc(y.idea.t)}"><b>${esc(y.idea.t)}</b><small>${esc(y.idea.name)}'s idea. Tap to use it</small></button>` : ''}${r.clue ? `<p class="tclue">${esc(r.clue)}</p>` : ''}${this.ask(v, 'Say it')}
           ${y.canStop && !this.sent ? btn('stop', `Stop and keep ${worth}<small>${r.right < 10 ? `The next one makes it ${next}. ${r.spare ? '' : 'A slip makes it nothing.'}` : ''}</small>`, 'big alt') : ''}
-          ${!this.sent && y.mates.length ? `<label class="fld">Ask a teammate (${asks!.asks} left this game)</label><div class="twho">${y.mates.map(x => btn('ask', `${ICONS[v.players.find(p => p.rid === x)!.icon]} ${esc(v.players.find(p => p.rid === x)!.name)}`, 'task', `data-r="${x}"`)).join('')}</div>` : ''}${!this.sent && y.canClue ? btn('clue', 'Give me a clue<small>Once per climb, before the fifth answer</small>', 'big alt') : ''}${this.clock(v)}`;
+          ${!this.sent && y.mates.length ? `<label class="fld">Ask a teammate (${asks!.asks} left this game)</label><div class="twho">${y.mates.map(x => btn('ask', `${(p => faceImg(p.icon, colour(v, p)))(v.players.find(p => p.rid === x)!)} ${esc(v.players.find(p => p.rid === x)!.name)}`, 'task', `data-r="${x}"`)).join('')}</div>` : ''}${!this.sent && y.canClue ? btn('clue', 'Give me a clue<small>Once per climb, before the fifth answer</small>', 'big alt') : ''}${this.clock(v)}`;
       }
       case 'ask': return ph.who === me.rid ? `${q}<div class="prompt">${this.nm(v, ph.by)} asks you!</div><p class="sub">They can use your answer or not. If it's right, you get ${HELPER} points.</p>${this.ask(v, 'Send it')}${this.clock(v)}` : `${q}<div class="prompt huge">Asking ${this.nm(v, ph.who)}…</div>`;
       case 'said': return y.canBoss ? `${q}<div class="prompt">${this.nm(v, ph.by)} says</div><div class="prompt huge">“${esc(ph.text)}”</div><button class="tboss" data-a="g-boss">Overrule!</button><p class="sub">Once per climb. If they were right, that answer is lost. ${this.clock(v)}</p>` : `${q}<div class="prompt huge">“${esc(ph.text)}”</div>${up && ph.risk ? '<p class="sub lg">Will anyone overrule you?</p>' : look}`;

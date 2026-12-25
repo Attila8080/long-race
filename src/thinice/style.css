@@ -16,7 +16,7 @@ body.party-phone{background:#06182c;font-size:18px}
 .party-phone .hostfoot{padding-top:12px}.party-phone .hostfoot button{font-size:15px;padding:8px}
 .rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
 .ime{display:flex;align-items:center}.ime b{display:block;font-size:26px;font-weight:800;line-height:1.1}.ime small{color:var(--dim)}
-.ibadge{width:84px;height:84px;border-radius:50%;background:var(--c);font-size:46px;line-height:1;margin-right:16px;border:4px solid var(--snow);flex:none;padding:0}
+.ibadge{width:96px;height:96px;border-radius:50%;background:none;line-height:1;margin-right:14px;flex:none;padding:0}
 .isides{display:flex}.iside{flex:1;border-radius:16px;padding:24px 6px;font:400 24px 'Titan One',Impact,sans-serif;color:var(--ink);border:5px solid transparent;opacity:.75}
 .iside.s0{background:var(--a);margin-right:10px}.iside.s1{background:var(--b)}.iside.on{border-color:var(--snow);opacity:1}
 .iwho{display:flex;flex-wrap:wrap;margin-bottom:6px}.iwho.mid{justify-content:center}.iwho em{color:var(--dim);font-style:normal}

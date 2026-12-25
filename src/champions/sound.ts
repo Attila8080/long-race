@@ -4,11 +4,13 @@
 import { tone, noise, play, preload } from '../party/audio';
 import type { View } from './engine';
 /** Champions' own tunes, best first; each falls back to one the site already has until its file is in audio/ */
-export const TUNES = { theme: ['V3_champions_theme', 'J2_lofi'], duel: ['V4_champions_duel', 'J2_lofi'], win: ['V5_champions_win', 'V3_champions_theme', 'J2_lofi'], play: ['J2_lofi'] };
+export const TUNES = { theme: ['V3_champions_theme', 'J2_lofi'], duel: ['V4_champions_duel', 'J2_lofi'], win: ['V5_champions_win', 'V3_champions_theme', 'J2_lofi'], play: ['V9_champions_play', 'J2_lofi'] };
 export function tune(v: View): string[] {
   const k = v.phase.k; if (k === 'lobby' || k === 'intro') return TUNES.theme; if (k === 'over') return TUNES.win;
   return ['picked', 'bet', 'ready', 'buzz', 'answer', 'won'].includes(k) || (v.phase.k === 'said' && v.phase.duel) ? TUNES.duel : TUNES.play;
 }
+/** what is behind it all: a theatre full of people, who go quiet when it matters */
+export function air(v: View): Record<string, number> { const k = v.phase.k; return ['picked', 'bet', 'ready', 'buzz', 'answer', 'reveal'].includes(k) ? { B1_theatre: 0.05 } : { B1_theatre: k === 'lobby' || k === 'intro' || k === 'over' ? 0.24 : 0.14 }; }
 const CLIPS = { bells: 'Z1_sleighbells', ho: 'Z2_hohoho', cheer: 'Z3_cheer', big: 'Z4_bigcheer', snow: 'Z5_snowball', aww: 'Z6_aww', horn: 'Z7_partyhorn' };
 /** the head to head reveal, in ms: the first champion, the second, the v, and the curtain. It lasts T.picked */
 export const REVEAL = { a: 1000, b: 1650, v: 2300, out: 5000 };

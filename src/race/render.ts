@@ -186,7 +186,8 @@ export class Renderer {
   // ---------- lobby: title, QR code and the eight teams ----------
   lobby(g: CanvasRenderingContext2D, v: View, now: number) {
     const s = v.s, w = WORDS[s.theme];
-    g.fillStyle = 'rgba(14,26,51,.82)'; g.fillRect(0, 0, W, H);
+    // Attila's sleigh over the world at Christmas, otherwise the map, darkened
+    const pic = s.theme === 'xmas' ? art('S0_race') : null; if (pic) g.drawImage(pic, 0, 0, W, H); g.fillStyle = pic ? 'rgba(10,18,40,.3)' : 'rgba(14,26,51,.82)'; g.fillRect(0, 0, W, H);
     const logo = art('R3_logo');
     if (logo) { const h = 200, lw = logo.naturalWidth / logo.naturalHeight * h; g.drawImage(logo, W / 2 - lw / 2, 30, lw, h); }
     else {

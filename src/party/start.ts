@@ -4,7 +4,7 @@
 import { menuHref } from '../tvlock';
 import { play as playClip } from './audio';
 declare const __ART__: string[];
-const ART: string[] = typeof __ART__ !== 'undefined' ? __ART__ : [];
+export const ART: string[] = typeof __ART__ !== 'undefined' ? __ART__ : [];
 
 export interface StartScene {
   /** the picture's name in art/, such as 'S1_manor': 16:9, 1920x1080 or bigger */

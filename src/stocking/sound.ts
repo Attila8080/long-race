@@ -1,10 +1,12 @@
 // What happened between two views, as a sound, and the voice that reads the lines out. Handbells, a slide whistle, boings, and an
 // audience (audio/README.md and src/stocking/README.md say where the recordings come from). me = this phone's player, or '' for the TV.
-import { tone, noise, play, preload, sound } from '../party/audio';
+import { tone, noise, play, preload, sound, hearVoice } from '../party/audio';
 import type { View } from './engine';
 /** composed for this game in code; each falls back to one the site already has */
 export const TUNES = { theme: ['N1_stocking_theme', 'J4_folk'], play: ['N2_stocking_play', 'J1_musicbox'], final: ['N3_stocking_final', 'N2_stocking_play', 'J1_musicbox'] };
 export function tune(v: View): string[] { const k = v.phase.k; if (k === 'lobby' || k === 'intro' || k === 'over') return TUNES.theme; return v.round && (v.round.kind === 'board' || v.round.kind === 'pair') ? TUNES.final : TUNES.play; }
+/** what is behind it all: the fire under the stockings, and the family round it */
+export function air(v: View): Record<string, number> { const k = v.phase.k; return k === 'write' || k === 'choose' ? { Z1_fire: 0.28 } : { Z1_fire: 0.24, B2_party: 0.07 }; }
 const bell = (f: number, at = 0, vol = 0.1, len = 0.9) => { tone(f, at, len, 'sine', vol); tone(f * 2.76, at, len * 0.45, 'sine', vol * 0.35); };
 const bells = (l: number[], gap = 0.1, at = 0, vol = 0.1) => l.forEach((f, i) => bell(f, at + i * gap, vol));
 const slide = (up: boolean, at = 0, len = 0.45) => tone(up ? 420 : 1300, at, len, 'sine', 0.12, up ? 1500 : 320);
@@ -52,7 +54,7 @@ export function sounds(v: View, was: View, me: string) {
 let voice: SpeechSynthesisVoice | null = null;
 function pick() { try { const l = speechSynthesis.getVoices().filter(x => /^en/i.test(x.lang)), n = (x: SpeechSynthesisVoice) => (/natural|enhanced|premium|neural/i.test(x.name) ? 4 : 0) + (/GB/i.test(x.lang) ? 2 : 0); voice = l.sort((a, b) => n(b) - n(a))[0] || null; } catch { voice = null; } }
 try { pick(); speechSynthesis.onvoiceschanged = pick; } catch { /* no speech here */ }
-export function say(t: string, rate = 0.95) { if (!sound.on || !t) return; try { const u = new SpeechSynthesisUtterance(t); if (voice) u.voice = voice; u.rate = rate; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* no speech here */ } }
+export function say(t: string, rate = 0.95) { if (!sound.on || !t) return; try { const u = new SpeechSynthesisUtterance(t); if (voice) u.voice = voice; u.rate = rate; speechSynthesis.cancel(); speechSynthesis.speak(u); hearVoice(t, rate); } catch { /* no speech here */ } }
 /** the TV reads each new line, and each answer as it is turned over */
 export function speak(v: View, was: View | null) {
   const r = v.round, a = v.phase, b = was && was.phase; if (!r || !v.settings.voice || (b && a.k === b.k && 'at' in a && 'at' in b && a.at === b.at)) return;

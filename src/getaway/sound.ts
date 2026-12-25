@@ -8,6 +8,8 @@ export const TUNES = { theme: ['W1_getaway_theme', 'J4_folk'], run: ['W2_getaway
 export function tune(v: View): string[] {
   const k = v.phase.k; return ['rush', 'relay', 'hunt', 'push', 'pushed'].includes(k) ? TUNES.dash : ['deal', 'offer', 'ready', 'ask', 'show', 'ran', 'finalintro', 'swap'].includes(k) ? TUNES.run : TUNES.theme;
 }
+/** what is behind it all: a cold night on the hill, with something large in it */
+export function air(v: View): Record<string, number> { const k = v.phase.k; return { Y4_wind: 0.18, Z8_drone: ['ask', 'show', 'hunt', 'push', 'pushed'].includes(k) ? 0.2 : 0 }; }
 /** when things land during the "show" after each question, in ms: the answer, the chaser's answer, the snap */
 export const BEAT = { right: 900, chaser: 2300, snap: 3300 };
 const CLIPS = { bells: 'Z1_sleighbells', cheer: 'Z3_cheer', big: 'Z4_bigcheer', aww: 'Z6_aww', horn: 'Z7_partyhorn', laugh: 'X8_laugh', witch: 'X9_witch', howl: 'X3_howl', wind: 'Y4_wind' };

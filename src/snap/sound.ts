@@ -5,6 +5,8 @@ import { T, type View } from './engine';
 import { landAt, bangAt } from './words';
 export const TUNES = { theme: ['K1_snap_theme', 'J3_jazz'], play: ['K2_snap_play', 'J2_lofi'], final: ['K3_snap_final', 'K2_snap_play', 'J2_lofi'] };
 export function tune(v: View): string[] { const k = v.phase.k; return k === 'lobby' || k === 'intro' || k === 'over' ? TUNES.theme : v.step && v.step.kind === 'final' ? TUNES.final : TUNES.play; }
+/** what is behind it all: a party round the table, hushed while everyone looks */
+export function air(v: View): Record<string, number> { const k = v.phase.k; return k === 'play' || k === 'ready' ? { B2_party: 0.05 } : { B2_party: k === 'lobby' || k === 'over' ? 0.2 : 0.13 }; }
 
 const CLIPS = ['L1_shutter', 'L2_popper', 'L3_ice', 'L4_rip', 'Z1_sleighbells', 'Z2_hohoho', 'Z3_cheer', 'Z4_bigcheer', 'Z6_aww', 'Z7_partyhorn'];
 const hz = (n: number) => 440 * Math.pow(2, (n - 69) / 12);

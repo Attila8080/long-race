@@ -2,7 +2,8 @@
 import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { ICONS, FIN_PIES, GOES, type Pad, type PubPlayer, type View } from './engine';
+import { faceImg } from '../party/cast';
+import { FIN_PIES, GOES, type Pad, type PubPlayer, type View } from './engine';
 import { keys } from './mark';
 import { sounds } from './sound';
 import { SCENE } from './scene';
@@ -27,7 +28,7 @@ export class MincePhone implements PhoneGame<View> {
     const m = v.settings.teams, who = (l: PubPlayer[]) => l.map(p => this.chip(v, p.rid)).join('') || '<em>Nobody yet</em>';
     const pick = m === 'solo' ? '<p class="sub lg">Everyone for themselves this time.</p>' : m === 'random' ? '<p class="sub lg">The sides are drawn at random when the game starts.</p>'
       : `<div class="prompt">${me.side ? "You're on" : 'Which side are you on?'}</div><div class="msides">${v.sides.map((s, i) => btn('side', s.name, 'mside s' + i + (me.side === s.id ? ' on' : ''), `data-s="${s.id}"`)).join('')}</div>`;
-    return `<div class="mme"><button class="mbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${ICONS[me.icon]}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
+    return `<div class="mme"><button class="mbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${faceImg(me.icon, colour(v, me), true)}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
       <div class="card">${v.sides.length && m !== 'random' ? v.sides.map(s => `<label class="fld">${s.name}</label><div class="mwho">${who(v.players.filter(p => p.side === s.id))}</div>`).join('') + (v.players.some(p => !p.side) ? `<label class="fld">Still choosing</label><div class="mwho">${who(v.players.filter(p => !p.side))}</div>` : '') : `<label class="fld">Playing</label><div class="mwho">${who(v.players)}</div>`}</div>
       <div class="card"><label class="fld">How do you want to guess?</label><div class="seg"><button class="${me.help ? '' : 'on'}" data-a="g-help" data-h="0">Spell it</button><button class="${me.help ? 'on' : ''}" data-a="g-help" data-h="1">Give me choices<small>Good for little ones</small></button></div></div>`;
   }
@@ -71,7 +72,7 @@ export class MincePhone implements PhoneGame<View> {
   }
 
   // ---------- screens ----------
-  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${ICONS[p.icon]} ${esc(p.name)}</span>`; }
+  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${faceImg(p.icon, colour(v, p))} ${esc(p.name)}</span>`; }
   nm(v: View, r: string) { const p = v.players.find(q => q.rid === r); return p ? esc(p.name) : 'Nobody'; }
   side(v: View, id: string) { const s = v.sides.find(x => x.id === id); return s ? s.name : this.nm(v, id); }
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
@@ -89,7 +90,7 @@ export class MincePhone implements PhoneGame<View> {
   screen(v: View, c: PhoneCtx) {
     this.view = v; this.ctx = c; const me = v.players.find(p => p.rid === c.rid); if (!me || !v.you) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
     const s = v.sides.find(x => x.id === me.side), busy = v.phase.k === 'race' || v.phase.k === 'final';
-    const bar = `<div class="mbar" style="--c:${colour(v, me)}"><i>${ICONS[me.icon]}</i><div><b>${esc(me.name)}</b><small>${s ? s.name : 'Solo'}</small></div><span><b>${me.pies}</b><small>your pies</small></span></div>`;
+    const bar = `<div class="mbar" style="--c:${colour(v, me)}"><i>${faceImg(me.icon, colour(v, me))}</i><div><b>${esc(me.name)}</b><small>${s ? s.name : 'Solo'}</small></div><span><b>${me.pies}</b><small>your pies</small></span></div>`;
     // while everyone is busy on their own word, other people's news must not redraw this page
     return { key: JSON.stringify([v.phase, v.you, busy ? me.pies : v.v]), body: bar + this.main(v, me) };
   }

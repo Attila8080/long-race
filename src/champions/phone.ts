@@ -5,7 +5,7 @@ import { esc } from '../party/host';
 import { STAKES, FINAL_N, DUEL, PURSE, type PubPlayer, type View } from './engine';
 import { sounds, REVEAL } from './sound';
 import { SCENE } from './scene';
-import { CAST, faceUrl, figureUrl, type Mood } from './cast';
+import { CAST, faceUrl, figureUrl, type Mood } from '../party/cast';
 import { treatUrl } from './props';
 
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`;

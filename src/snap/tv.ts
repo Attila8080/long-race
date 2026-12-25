@@ -1,11 +1,12 @@
 // Snap Crackers on the TV: players down each edge, the pictures in the middle as instant photos. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
+import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
-import { ICONS, T, span, worth, type PubPlayer, type View } from './engine';
+import { T, span, worth, type PubPlayer, type View } from './engine';
 import { Fx, lights } from '../champions/fx';
 import { C, DISP, TEXT, PAPERS, card, cracker, wall } from './art';
 import { SCENE, backdrop } from './scene';
-import { sounds, tune, tick } from './sound';
+import { sounds, tune, tick, air } from './sound';
 import { ROUND, how, nameOf, poss, theme, icon, getPic, fetchPics, landAt, bangAt, lit } from './words';
 import { colour } from './phone';
 
@@ -15,7 +16,7 @@ const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3));
 const GRID: Record<number, [number, number]> = { 1: [1, 1000], 4: [2, 460], 5: [3, 406], 6: [3, 406], 12: [4, 298] };
 
 export class SnapTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; fx = new Fx(); ticked = '';
+  start = SCENE; music = tune; air = air; before: View | null = null; fx = new Fx(); ticked = '';
   /** on a phone with no TV: phones that show the pictures themselves only need the board in between */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k, st = v.step, x = MID - MW / 2, own = v.settings.pics === 'both'; if (me.busy && (own || k === 'pick')) return null;
@@ -60,7 +61,7 @@ export class SnapTv implements TvGame<View> {
   snap(g: G2, x: number, y: number, run: number, off: string) { const n = lit(run); 'SNAP'.split('').forEach((l, i) => { const on = i < n; g.fillStyle = on ? C.red : off; g.globalAlpha *= on ? 1 : 0.22; rr(g, x + i * 38, y - 15, 33, 33, 8); g.fill(); g.globalAlpha /= on ? 1 : 0.22; g.fillStyle = on ? '#fff' : C.cream; g.font = `21px ${DISP}`; g.textAlign = 'center'; g.fillText(l, x + i * 38 + 16, y + 9); }); }
   person(g: G2, v: View, p: PubPlayer, x: number, y: number, h: number, landed: boolean) {
     const st = v.step!, ph = v.phase, c = colour(v, p), turn = st.kind === 'board' && (st.control === p.rid || (ph.k === 'pick' && st.picker === p.rid)), m = y + h / 2, R = Math.min(36, h / 2 - 6), show = ph.k === 'show', got = show ? st.got[p.rid] || 0 : 0;
-    g.globalAlpha = p.online ? 1 : 0.5; g.fillStyle = turn ? C.cream : C.panel; rr(g, x, y, 284, h, 20); g.fill(); badge(g, p, c, x + 12 + R, m, R);
+    g.globalAlpha = p.online ? 1 : 0.5; g.fillStyle = turn ? C.cream : C.panel; rr(g, x, y, 284, h, 20); g.fill(); badge(g, p.icon, c, x + 12 + R, m, R);
     const tx = x + 24 + R * 2, tw = 284 - (tx - x) - 12, ink = turn ? C.ink : C.cream; g.textAlign = 'left'; g.fillStyle = ink; g.font = `800 26px ${TEXT}`; g.fillText(p.name, tx, m - 10, tw);
     g.font = `28px ${DISP}`; const pts = String(p.pts - (landed ? 0 : got)); g.fillText(pts, tx, m + 26); const px = tx + g.measureText(pts).width + 12;
     if (!p.online) { g.font = `800 20px ${TEXT}`; g.fillText('Away', px, m + 25); }
@@ -114,7 +115,7 @@ export class SnapTv implements TvGame<View> {
       if (n > 1) { g.fillStyle = C.red; g.beginPath(); g.arc(L + R * 0.75, U + R * 0.75, R, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `${R * 1.05}px ${DISP}`; g.fillText(String(i + 1), L + R * 0.75, U + R * 1.12); }
       if (said) {
         g.fillStyle = C.ink; g.textAlign = 'center'; const s = fit(g, p.ans!, w - 12, k.foot * 0.62, 16); g.fillText(p.ans!, 0, fy + s * 0.34);
-        const r = n === 1 ? 40 : n > 6 ? 20 : 25; by.forEach((id, z) => { const q = v.players.find(o => o.rid === id)!; badge(g, q, colour(v, q), w / 2 - r - 6 - z * r * 1.75, U + k.b + h - r - 6, r); });
+        const r = n === 1 ? 40 : n > 6 ? 20 : 25; by.forEach((id, z) => { const q = v.players.find(o => o.rid === id)!; badge(g, q.icon, colour(v, q), w / 2 - r - 6 - z * r * 1.75, U + k.b + h - r - 6, r); });
         if (!by.length) this.stamp(g, 'Nobody!', 0, U + k.b + h / 2, w); else if (st.stole[i]) this.stamp(g, 'Taken!', 0, U + k.b + h / 2, w);
       } else if (side >= 0) { g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `${k.foot * 0.6}px ${DISP}`; g.fillText(v.sides[side].name, 0, fy + k.foot * 0.2); }
       g.restore();
@@ -150,7 +151,7 @@ export class SnapTv implements TvGame<View> {
     const a = ease(t / 500), pop = t > 1400; g.textAlign = 'center'; cracker(g, MID, 470, 1240, 280, PAPERS[0], pop ? 0.1 + ease((t - 1400) / 500) * 0.9 : 0.02 + 0.02 * Math.sin(t / 30), -0.05);
     if (pop) { this.fx.once('intro', () => { this.fx.flash = 1; this.fx.burst(MID, 470, 90, 1.9); }); const z = ease((t - 1400) / 350); g.fillStyle = C.cream; g.font = `${Math.round(150 * z) + 1}px ${DISP}`; g.fillText('Snap', MID, 440); g.fillText('Crackers', MID, 590); }
     g.globalAlpha = a; g.fillStyle = C.cream; g.font = `64px ${DISP}`; g.fillText(v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, MID, 840); g.fillStyle = C.gold; g.font = `800 36px ${TEXT}`; g.fillText(v.solo ? 'See it, name it, on your phone' : 'If one of you knows it, your side scores. Your own points count too.', MID, 910);
-    v.players.forEach((p, i) => badge(g, p, colour(v, p), MID + (i - (v.players.length - 1) / 2) * 110, 1000, 44)); g.globalAlpha = 1;
+    v.players.forEach((p, i) => badge(g, p.icon, colour(v, p), MID + (i - (v.players.length - 1) / 2) * 110, 1000, 44)); g.globalAlpha = 1;
   }
   round(g: G2, v: View, t: number) {
     const st = v.step!, a = ease(t / 450), r = ROUND[st.kind]; g.textAlign = 'center'; g.globalAlpha = a; g.fillStyle = C.gold; g.font = `800 42px ${TEXT}`; g.fillText(`Round ${st.round + 1} of ${st.rounds}`, MID, 250);
@@ -189,7 +190,7 @@ export class SnapTv implements TvGame<View> {
     g.fillStyle = C.panel; rr(g, x, 310, w, 650, 26); g.fill(); g.fillStyle = c; rr(g, x, 310, w, 96, 26); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `46px ${DISP}`; g.fillText(head, x + w / 2, 374, w - 40);
     if (!l.length) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 500); }
     const rows = Math.ceil(8 / cols), rh = Math.min(100, 530 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 426 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 426 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
   }
   over(g: G2, v: View, t: number) {
     const l = v.players.slice().sort((a, b) => b.pts - a.pts), best = l[0].pts, stars = l.filter(p => p.pts === best).map(p => p.name).join(' and '), tell = t > 2600, at = (v.phase as { at: number }).at;
@@ -200,7 +201,7 @@ export class SnapTv implements TvGame<View> {
       g.fillStyle = C.cream; g.font = `800 38px ${TEXT}`; g.fillText(v.solo ? 'A cracking result' : `${v.sides[0].name} ${v.sides[0].score}, ${v.sides[1].name} ${v.sides[1].score}. Star player: ${stars}!`, MID, 246, 1700); }
     const w = 1240, x = MID - w / 2, rh = Math.min(92, 600 / l.length), f = ease((t - 400) / 2200);
     l.forEach((p, k) => {
-      const m = 300 + rh * k + rh / 2, R = Math.min(36, rh / 2 - 4), c = colour(v, p), bw = 600; badge(g, p, c, x + 40, m, R); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 34px ${TEXT}`; g.fillText(p.name, x + 92, m + 12, 330);
+      const m = 300 + rh * k + rh / 2, R = Math.min(36, rh / 2 - 4), c = colour(v, p), bw = 600; badge(g, p.icon, c, x + 40, m, R); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 34px ${TEXT}`; g.fillText(p.name, x + 92, m + 12, 330);
       g.fillStyle = C.slot; rr(g, x + 440, m - 24, bw, 48, 12); g.fill(); g.fillStyle = c; const one = (p.pts / Math.max(1, best)) * bw * f; if (one > 24) { rr(g, x + 440, m - 24, one, 48, 12); g.fill(); } g.fillStyle = C.cream; g.font = `42px ${DISP}`; g.fillText(String(Math.round(p.pts * f)), x + 440 + bw + 24, m + 15);
       if (p.pts === best && tell) emoji(g, '🏆', x + w - 10, m, 54);
     });
@@ -210,4 +211,3 @@ export class SnapTv implements TvGame<View> {
 /** set the font to the largest size at which the text fits the width */
 function fit(g: G2, t: string, w: number, max: number, min: number) { let s = max; g.font = `${s}px ${DISP}`; const m = g.measureText(t).width; if (m > w) s = Math.max(min, Math.floor((s * w) / m)); g.font = `${s}px ${DISP}`; return s; }
 function emoji(g: G2, e: string, x: number, y: number, s: number) { const f = g.font, a = g.textAlign, c = g.fillStyle; g.fillStyle = '#000'; g.font = `${s}px sans-serif`; g.textAlign = 'center'; g.fillText(e, x, y + s * 0.36); g.font = f; g.textAlign = a; g.fillStyle = c; }
-function badge(g: G2, p: PubPlayer, c: string, x: number, y: number, r: number) { g.fillStyle = C.cream; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r - 3, 0, 7); g.fill(); emoji(g, ICONS[p.icon], x, y, r * 1.15); }

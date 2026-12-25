@@ -10,6 +10,8 @@ const ICE = ['U4_creak', 'U5_crack', 'U6_splash', 'U7_steps', 'Y4_wind', 'Z1_sle
 /** composed for this game; each falls back to a tune the site already has if its file is missing */
 export const TUNES = { theme: ['U1_ice_theme', 'J1_musicbox'], play: ['U2_ice_cross', 'J1_musicbox'], last: ['U3_ice_last', 'U2_ice_cross', 'J1_musicbox'] };
 export function tune(v: View): string[] { const k = v.phase.k; return k === 'finalintro' || k === 'final' || k === 'finalshow' ? TUNES.last : ['lobby', 'intro', 'subject', 'vote', 'over'].includes(k) ? TUNES.theme : TUNES.play; }
+/** what is behind it all: the lake: wind over the ice, and water under it */
+export function air(v: View): Record<string, number> { const k = v.phase.k; return { Y4_wind: k === 'final' || k === 'finalshow' ? 0.26 : 0.16, B4_lake: k === 'lobby' || k === 'over' ? 0.08 : 0.17 }; }
 
 export function sounds(v: View, was: View, me: string) {
   const a = v.phase, b = was.phase, same = a.k === b.k && (!('at' in a) || !('at' in b) || a.at === b.at), wait = a.k === 'step' || a.k === 'finalshow' ? ((v.until - a.at) * CREAK) / 1000 : 0;
