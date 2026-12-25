@@ -1,5 +1,6 @@
 // Top of the Tree on a player's phone: vote, predict, answer, help, overrule, poach. One thing to do at a time, and never a hint
 // about whether an answer is right before the light on the TV has got there.
+import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { ICONS, LADDER, SAFE, FINAL, HELPER, POACH, SPOT_ON, CLOSE, STANDING, type PubPlayer, type View } from './engine';
@@ -78,7 +79,7 @@ export class TreePhone implements PhoneGame<View> {
   steps(v: View) { const r = v.round!; return `<div class="tsteps">${LADDER.slice(1).map((_, i) => `<i class="${i < r.right ? 'on' : ''}${i === SAFE - 1 ? ' safe' : ''}"></i>`).join('')}</div>`; }
 
   main(v: View, me: PubPlayer): string {
-    const y = v.you!, r = v.round!, ph = v.phase, up = r.by === me.rid, q = r.q ? `<div class="tq">${esc(r.q)}</div>` : '', team = v.sides.find(s => s.id === r.side), look = '<p class="sub lg">Look at the TV</p>';
+    const y = v.you!, r = v.round!, ph = v.phase, up = r.by === me.rid, q = r.q ? `<div class="tq">${esc(r.q)}</div>` : '', team = v.sides.find(s => s.id === r.side), look = `<p class="sub lg">Look at ${where.name}</p>`;
     if (y.poacher && ph.k !== 'poach' && ph.k !== 'ended') return `${q}<div class="prompt">Get a poach ready</div><p class="sub">When the climb is over, a missed answer is worth ${POACH} points to you. Keep it to yourself!</p>${y.poach ? `<p class="sub lg">Your idea: <b class="tgold">${esc(y.poach)}</b></p>` : ''}${this.ask(v, y.poach ? 'Change it' : 'Save it')}`;
     switch (ph.k) {
       case 'round': return `<p class="sub">Climb ${r.n + 1} of ${r.of}</p><div class="prompt huge">${v.solo ? (up ? "It's your climb" : `${this.nm(v, r.by)} climbs next`) : `${team!.name} climb next`}</div>`;

@@ -1,7 +1,7 @@
 // Stocking Fillers on the TV: the line on a big card above the mantelpiece, and everybody's stocking hanging under it. Draws only from the
 // view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { DAFTVOTE, ICONS, LAUGH, SLOTS, type PubAnswer, type PubPlayer, type View } from './engine';
 import { colour } from './phone';
 import { sounds, speak, tune } from './sound';
@@ -12,6 +12,11 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 export class StockingTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; s: number; e: string }[] = [];
+  /** on a phone with no TV: the stockings, with the line above them */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k; if (me.busy) return null; if (['intro', 'daftintro', 'finalintro', 'pairintro'].includes(k)) return [200, 210, 1520, 620];
+    return [0, 30, W, 1040];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) { sounds(v, this.before, ''); speak(v, this.before); } this.before = v; }
     const ph = v.phase, now = i.now; if (ph.k !== 'over') this.bits = [];

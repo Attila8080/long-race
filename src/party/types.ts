@@ -51,15 +51,25 @@ export interface GameRules<S extends PartyState = any, V extends PartyView = any
   speedUp(by: number): void;
 }
 
-export interface TvInfo { code: string; joinUrl: string; now: number; dt: number }
+/** rid: whose phone this is drawn on, when there is no TV */
+export interface TvInfo { code: string; joinUrl: string; now: number; dt: number; rid?: string }
+/** x, y, width and height on the 1920x1080 stage */
+export type Rect = [number, number, number, number];
+/** whose phone the board is on. busy: that player's own screen is asking for something */
+export interface Watcher { rid: string; now: number; busy: boolean }
 export interface TvGame<V extends PartyView = any> {
   /** the picture and words this screen opens with, before the lobby */
   start?: StartScene;
   /** the tune for this moment: names in audio/, best first, so a missing file falls back to the next */
   music?(v: V): string[];
-  draw(g: CanvasRenderingContext2D, v: V, info: TvInfo): void }
+  draw(g: CanvasRenderingContext2D, v: V, info: TvInfo): void;
+  /** with no TV, phones show this picture themselves (board.ts). The part of the stage to show at the top of rid's phone just now,
+   *  or null when that player's own screen needs all the room. Without this, the whole stage */
+  frame?(v: V, me: Watcher): Rect | null;
+}
 
-export interface PhoneCtx { rid: string; now(): number; send(action: any): void; render(): void }
+/** alone: there is no TV, so the board is at the top of this phone */
+export interface PhoneCtx { rid: string; alone: boolean; now(): number; send(action: any): void; render(): void }
 export interface PhoneGame<V extends PartyView = any> {
   /** the same picture, across the top of the phone's first page */
   start?: StartScene;
@@ -73,10 +83,12 @@ export interface PhoneGame<V extends PartyView = any> {
   drawn?(el: HTMLElement): void;
   /** a new view arrived: sounds, buzzes */
   changed(v: V, before: V | null, c: PhoneCtx): void;
+  /** with no TV: does this player need their own screen now, more than the board? Without this, when there is anything to press */
+  busy?(v: V, c: PhoneCtx): boolean;
   /** the how-to-play text on the join screen */
   rules: string;
 }
 
 /** messages, the same shape as the site's other games so a code typed into the wrong game is recognised */
 export type ToHost = { t: 'hello'; rid: string; name: string } | { t: 'act'; a: any } | { t: 'watch' };
-export type ToPhone = { t: 'state'; s: PartyView; now: number } | { t: 'full' } | { t: 'wait' };
+export type ToPhone = { t: 'state'; s: PartyView; now: number; /** a phone is hosting and no TV is watching */ alone?: boolean } | { t: 'full' } | { t: 'wait' };

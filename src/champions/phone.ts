@@ -1,4 +1,5 @@
 // Champions on a player's phone: vote, bet, buzz, answer. One thing to do at a time, and nothing on it that gives the board away.
+import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { STAKES, FINAL_N, DUEL, PURSE, type PubPlayer, type View } from './engine';
@@ -88,11 +89,11 @@ export class ChampionsPhone implements PhoneGame<View> {
   main(v: View, me: PubPlayer): string {
     const y = v.you!, r = v.round!, ph = v.phase, up = r.champs.includes(me.rid), mine = !!r.control && r.control === me.side, q = `<div class="cq">${esc(r.q)}</div>`;
     switch (ph.k) {
-      case 'round': return `<p class="sub">Round ${r.n + 1} of ${r.of}${r.mult > 1 ? ', double points' : ''}</p><div class="prompt huge">${esc(r.cat)}</div>${r.swap.includes(me.rid) ? `<div class="ctwist">Swap! You play for ${esc(v.sides.find(s => s.id === me.side)!.name)} this round.</div>` : `<p class="sub lg">${r.swap.length ? 'Two players have swapped sides. Look at the TV.' : 'Who is good at this?'}</p>`}`;
+      case 'round': return `<p class="sub">Round ${r.n + 1} of ${r.of}${r.mult > 1 ? ', double points' : ''}</p><div class="prompt huge">${esc(r.cat)}</div>${r.swap.includes(me.rid) ? `<div class="ctwist">Swap! You play for ${esc(v.sides.find(s => s.id === me.side)!.name)} this round.</div>` : `<p class="sub lg">${r.swap.length ? `Two players have swapped sides. Look at ${where.name}.` : 'Who is good at this?'}</p>`}`;
       case 'vote':
         if (!y.vote.length) return `<div class="prompt huge">${esc(r.cat)}</div><p class="sub lg">${v.solo ? 'The room is choosing.' : 'No vote needed on your side.'}</p>`;
         return `<div class="prompt">Who goes up for<br><b class="cgold">${esc(r.cat)}</b>?</div><div class="cchoices">${y.vote.map(x => { const p = v.players.find(z => z.rid === x)!; return btn('vote', `${face(v, p)}${x === me.rid ? 'Me!' : esc(p.name)}`, 'cchoice' + (y.voted === x ? ' on' : ''), `data-r="${x}"`); }).join('')}</div><p class="sub">${y.voted ? 'Voted. You can still change your mind.' : 'Nobody sees who you vote for.'}</p>${this.clock(v)}`;
-      case 'picked': if (!this.told) return `<div class="prompt huge">${v.solo ? 'Going up…' : 'The votes are in…'}</div><p class="sub lg">Look at the TV</p>`; return up ? `${body(v, me, 'happy', true, 'cbig')}<div class="prompt huge">It's you!</div><p class="sub lg">You're going up against ${this.nm(v, r.champs.find(x => x !== me.rid)!)}. Topic: ${esc(r.cat)}.</p>` : `<div class="prompt huge">Head to head</div>${this.versus(v)}`;
+      case 'picked': if (!this.told) return `<div class="prompt huge">${v.solo ? 'Going up…' : 'The votes are in…'}</div><p class="sub lg">Look at ${where.name}</p>`; return up ? `${body(v, me, 'happy', true, 'cbig')}<div class="prompt huge">It's you!</div><p class="sub lg">You're going up against ${this.nm(v, r.champs.find(x => x !== me.rid)!)}. Topic: ${esc(r.cat)}.</p>` : `<div class="prompt huge">Head to head</div>${this.versus(v)}`;
       case 'bet': {
         if (up) return `<div class="prompt huge">Get ready</div>${this.versus(v)}<p class="sub lg">The others are betting on you. Or against you.</p>`;
         const on = this.on || (y.bet ? y.bet.on : ''), max = Math.max(y.purse, STAKES[0]);
@@ -110,7 +111,7 @@ export class ChampionsPhone implements PhoneGame<View> {
         if (ph.by === me.rid) return `${q}<div class="prompt">${ph.k === 'board' ? 'Your go' : r.pot ? 'Can you beat that?' : "What's your answer?"}</div>${this.ask(v, 'Say it')}${this.clock(v)}`;
         if (y.stealer) return q + this.early(v);
         return `${q}<div class="prompt">${this.nm(v, ph.by)} ${ph.k === 'answer' ? 'is answering' : "is up"}</div>${mine && !v.solo ? '<p class="sub lg">Your side has the board. Help out loud if the room allows it.</p>' : this.versus(v)}`;
-      case 'said': return `${q}${y.stealer ? this.early(v) : `<div class="prompt huge">${ph.text ? `“${esc(ph.text)}”` : 'Out of time'}</div><p class="sub lg">Look at the TV</p>`}`;
+      case 'said': return `${q}${y.stealer ? this.early(v) : `<div class="prompt huge">${ph.text ? `“${esc(ph.text)}”` : 'Out of time'}</div><p class="sub lg">Look at ${where.name}</p>`}`;
       case 'won': {
         const b = y.betWon; return `${body(v, me, ph.by === me.rid || b > 0 ? 'happy' : up || b < 0 ? 'sad' : 'idle', up, 'cbig')}<div class="prompt huge">${ph.toss ? 'Nobody got one' : ph.by === me.rid ? 'You won it!' : `${this.nm(v, ph.by)} wins it`}</div>${ph.toss ? `<p class="sub lg">A coin toss gives ${this.nm(v, ph.by)} the board. All bets are off.</p>` : b ? pay(b, 'your secret bet') : ph.by === me.rid ? pay(DUEL, 'for the head to head') : ''}`;
       }
@@ -118,14 +119,14 @@ export class ChampionsPhone implements PhoneGame<View> {
         if (!y.stealer) return `${q}<div class="prompt huge">Three strikes</div><p class="sub lg">Cross your fingers. They get one go at stealing ${r.pot * r.mult} points.</p>`;
         if (y.locked && y.stealer !== 'help') return `${q}<div class="prompt huge">“${esc(y.idea)}”</div><p class="sub lg">Locked in.</p>`;
         return `${q}<div class="prompt">${y.stealer === 'help' ? 'Whisper an idea to your champion' : `One answer steals ${r.pot * r.mult} points`}</div><div id="cideas">${this.ideas(v)}</div>${y.idea ? `<p class="sub">${y.stealer === 'help' ? 'Sent' : 'Your idea so far'}: <b class="cgold">${esc(y.idea)}</b></p>${y.stealer !== 'help' && !this.sent ? btn('use', `Go with “${esc(y.idea)}”`, 'big', `data-t="${esc(y.idea)}"`) : ''}` : ''}${this.ask(v, y.stealer === 'help' ? 'Whisper it' : 'Steal!')}${this.clock(v)}`;
-      case 'steals': return `${q}<div class="prompt huge">Is it up there?</div><p class="sub lg">Look at the TV</p>`;
+      case 'steals': return `${q}<div class="prompt huge">Is it up there?</div><p class="sub lg">Look at ${where.name}</p>`;
       case 'reveal': case 'score': {
         const g = r.got[me.rid] || 0, w = v.sides.find(s => s.id === r.winner), glad = v.solo ? g > 0 : !!w && w.id === me.side; return `${q}${body(v, me, glad ? 'happy' : 'sad', false, 'cbig')}<div class="prompt huge">${v.solo ? (r.got[me.rid] ? 'Nicely done' : `${this.nm(v, r.winner)} takes it`) : w ? `${w.name} take ${r.pot * r.mult}` : ''}</div>${g ? pay(g, 'points of your own this round') : '<p class="sub lg">Nothing for you this round. Your turn will come.</p>'}`;
       }
       case 'finalintro': return `<div class="prompt huge">The final</div><p class="sub lg">Everyone at once, on your own. One question, ${FINAL_N} answers, one minute.</p><p class="sub lg">Topic: <b class="cgold">${esc(r.cat)}</b></p>`;
       case 'final': {
         const l = y.finals, list = l.map((t, i) => `<div class="cfin"><b>${esc(t)}</b>${y.done ? '' : `<button data-a="g-undo" data-i="${i}" aria-label="Remove ${esc(t)}">✕</button>`}</div>`).join('');
-        if (y.done) return `${q}${list}<p class="sub lg">All locked in. Look at the TV.</p>`;
+        if (y.done) return `${q}${list}<p class="sub lg">All locked in. Look at ${where.name}.</p>`;
         const left = FINAL_N - l.length; return `${q}<p class="sub">${left ? `${left} more ${left === 1 ? 'answer' : 'answers'}` : 'That\'s all five'}</p>${left ? this.ask(v, 'Add it') : ''}${list}${l.length ? btn('done', left ? "That's all I have" : 'Lock them in', left ? 'clink' : 'big') : ''}${this.clock(v)}`;
       }
       case 'finalshow': return `<div class="prompt huge">Your final</div>${y.finals.map(t => `<div class="cfin"><b>${esc(t)}</b></div>`).join('') || '<p class="sub lg">No answers this time.</p>'}${pay(r.got[me.rid] || 0, '')}`;

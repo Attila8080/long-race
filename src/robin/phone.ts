@@ -43,6 +43,12 @@ export class RobinPhone implements PhoneGame<View> {
   canLay(v: View) { const y = v.you!, ph = v.phase; return !!v.board && !v.board.quick && !v.board.dusk && !y.egg && hidden(v.board.m) > 0 && ['turn', 'spin', 'letter', 'hit', 'miss', 'bad', 'wrong'].includes(ph.k) && !(ph.k !== 'hit' && ph.k !== 'miss' && ph.k !== 'bad' && 'by' in ph && ph.by === y.rid); }
   gaps(m: string) { return m.split('').map((c, i) => (c === '_' ? i : -1)).filter(i => i >= 0); }
   next(m: string) { const g = this.gaps(m).find(i => !this.typed[i]); return g === undefined ? -1 : g; }
+  /** with no TV: a player who is spelling, spinning or choosing uses the phrase and the wreath on their own screen; everyone else watches the board */
+  busy(v: View) {
+    const y = v.you, ph = v.phase; if (!y) return false;
+    return !!this.doing(v) || (ph.k === 'toss' && !y.out) || (ph.k === 'pick' && !(y.fin && y.fin.picks)) || (['turn', 'spin', 'letter'].includes(ph.k) && (ph as any).by === y.rid);
+  }
+  watching(v: View) { return !!this.ctx && this.ctx.alone && !this.busy(v); }
   clear() { this.typed = {}; this.order = []; this.sent = false; }
   changed(v: View, was: View | null, c: PhoneCtx) {
     this.ctx = c; this.view = v; this.wire(); if (was) sounds(v, was, c.rid); const at = (x: View | null) => (x ? x.phase.k + ('at' in x.phase ? x.phase.at : 0) : ''), y = v.you, z = was && was.you;
@@ -92,11 +98,11 @@ export class RobinPhone implements PhoneGame<View> {
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
   head(v: View, t: string) { return `<div class="rhead"><div class="prompt">${t}</div>${this.clock(v)}</div>`; }
   board(v: View, typing = false, won = false) {
-    const b = v.board; if (!b || !v.you) return ''; const m = v.you.m, rows = layout(m, 12, 6), n = typing ? this.next(m) : -1, wide = Math.max(9, ...rows.map(r => r.length));
+    const b = v.board; if (!b || !v.you || this.watching(v)) return ''; const m = v.you.m, rows = layout(m, 12, 6), n = typing ? this.next(m) : -1, wide = Math.max(9, ...rows.map(r => r.length));
     return `<div class="rcat"><b>${esc(b.cat)}</b>${HINTS[b.cat] ? `<small>${HINTS[b.cat]}</small>` : ''}</div><div class="rboard${won ? ' won' : ''}" style="--n:${wide}">${rows.map(r => `<div>${r.map(i => (i < 0 ? '<s></s>' : m[i] !== '_' ? `<i data-i="${i}">${esc(m[i])}</i>` : `<i data-i="${i}" class="${typing && this.typed[i] ? 'typed' : i === n ? 'cur' : 'gap'}">${typing ? this.typed[i] || '' : ''}</i>`)).join('')}</div>`).join('')}</div>`;
   }
   wheel(v: View, live: boolean) {
-    const r = Math.max(0, v.round), k = r + (pic('F2_wreath') ? 'full' : 'bare');
+    if (this.watching(v)) return ''; const r = Math.max(0, v.round), k = r + (pic('F2_wreath') ? 'full' : 'bare');
     if (this.wheelFor !== k) { this.wheelFor = k; let s = document.getElementById('rwheelcss'); if (!s) { s = document.createElement('style'); s.id = 'rwheelcss'; document.head.appendChild(s); } const c = document.createElement('canvas'); c.width = c.height = 700; c.getContext('2d')!.drawImage(wheelPic(r), 0, 0, 700, 700); s.textContent = `.rwheel i{background-image:url(${c.toDataURL('image/png')})}`; }
     return `<div class="rwheel${live ? ' live' : ''}"><i style="transform:rotate(${this.turn}deg)"></i><em></em>${live ? '<button data-a="g-spin">SPIN</button>' : ''}</div>`;
   }

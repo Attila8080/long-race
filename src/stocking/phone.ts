@@ -1,4 +1,5 @@
 // Stocking Fillers on a player's phone: the line, a box to fill it in, and a secret vote. One thing to do at a time.
+import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { DAFTVOTE, ICONS, LAUGH, MATCH, MAX, SLOTS, type PubPlayer, type View } from './engine';
@@ -68,7 +69,7 @@ export class StockingPhone implements PhoneGame<View> {
   others(v: View) { const n = this.waiting(v); return `<p class="sub">${n > 0 ? `Waiting for ${n} more` : 'Everyone is in'}</p>`; }
   main(v: View, me: PubPlayer): string {
     const y = v.you!, r = v.round, ph = v.phase, mine = r ? r.answers.find(a => a.rid === me.rid) : undefined;
-    if (ph.k === 'intro') return v.solo ? '<div class="prompt huge">Everyone for themselves</div><p class="sub lg">Keep your answers to yourself until the TV tells.</p>' : `<div class="prompt huge">You're on ${v.sides.find(s => s.id === me.side)!.name}</div><div class="swho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div><p class="sub lg">Think like your own side.</p>`;
+    if (ph.k === 'intro') return v.solo ? `<div class="prompt huge">Everyone for themselves</div><p class="sub lg">Keep your answers to yourself until ${where.name} tells.</p>` : `<div class="prompt huge">You're on ${v.sides.find(s => s.id === me.side)!.name}</div><div class="swho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div><p class="sub lg">Think like your own side.</p>`;
     if (ph.k === 'over') {
       const best = Math.max(...v.players.map(p => p.total)), star = me.total === best, top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top);
       return `<div class="prompt huge">${v.solo ? (star ? 'You win!' : `${v.players.filter(p => p.total === best).map(p => esc(p.name)).join(' and ')} won`) : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`}</div><div class="spay">${me.total}<small>${star && !v.solo ? 'satsumas. You are the top player!' : 'satsumas'}</small></div>${me.laughs ? `<p class="sub lg">You made people laugh ${me.laughs} ${me.laughs === 1 ? 'time' : 'times'}.</p>` : ''}`;

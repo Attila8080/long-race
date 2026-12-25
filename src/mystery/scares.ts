@@ -17,7 +17,7 @@ const ROOM_BED: Record<number, Record<string, number>> = { 0: { Y4_wind: 0.5 }, 
 export const CALM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** a clock striking somewhere in the house */
 function strike(at = 0, vol = 0.09) { [[196, 1], [392, 0.5], [466, 0.35], [588, 0.25], [784, 0.15]].forEach(([f, a]) => tone(f, at, 2.6 * (0.4 + a * 0.6), 'sine', vol * a)); }
-export function knock(times: number, vol = 0.5) { for (let i = 0; i < times; i++) { noise(i * 0.24, 0.09, vol, 190, 1.2); tone(110, i * 0.24, 0.12, 'sine', vol * 0.3, 60); } }
+export function knock(times: number, vol = 0.5, at = 0) { for (let i = 0; i < times; i++) { noise(at + i * 0.24, 0.09, vol, 190, 1.2); tone(110, at + i * 0.24, 0.12, 'sine', vol * 0.3, 60); } }
 /** one beat of the heart, with a thump under it that a small speaker still carries */
 function beat(at: number, vol: number, rate = 1) { play('X7_heart', vol, at, 0.72 / rate, rate); tone(74, at, 0.16, 'sine', vol * 0.32, 42); tone(62, at + 0.24 / rate, 0.14, 'sine', vol * 0.2, 38); }
 
@@ -90,7 +90,7 @@ export class Scares {
   outTill = 0; shakeAt = -1e9;
   /** something a ghost asked for, from the phone of somebody who is out */
   spook(what: number, t: number) {
-    if (what === 0) { knock(3, 1.1); setTimeout(() => knock(2, 1.3), 1100); this.shakeAt = t; }
+    if (what === 0) { knock(3, 1.1); knock(2, 1.3, 1.1); this.shakeAt = t; }
     else if (what === 1) { play('Y4_wind', 1, 0, 5); this.outTill = t + 3600; }
     else if (what === 2) { play('Y1_whisper', 1.3, 0, 0, 0.9, -0.7); play('Y1_whisper', 1.1, 1.4, 0, 1.1, 0.7); this.lookOut(t); }
     else if (what === 3) { this.walk(t); play('Y4_wind', 0.8, 0, 6); play('X6_steps', 1, 0.5, 5, 0.8); }

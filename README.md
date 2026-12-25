@@ -31,7 +31,9 @@ dodge the cat. Each round opens with a quick phrase to buzz in on. Whoever is wa
 it is laid. Slow rounds get dark and finish themselves. More about it, and how to add phrases, in `src/robin/README.md`.
 
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
-watching on a TV, and a separate private view for every phone. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
+watching on a TV, and a separate private view for every phone. **No TV is needed:** when a phone hosts and no TV is watching, the TV's picture
+appears at the top of every phone (`src/party/board.ts`) and the hosting phone makes the sounds. A `TvGame` can say which part of the stage
+matters at each moment (`frame`); without that the whole stage is shown. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
 (see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
 
 **Adding a game** takes one folder and no shared file: `src/<game>/` with `game.json` (its place on the menu, name, icon and one line; the
@@ -76,6 +78,7 @@ npm test            # type check, board and quiz games with bots, relay checks
 npm run quize2e     # a TV, four phones and two computer players race a Short Quiz Race in headless Chromium
 npm run relay       # local relay on ws://localhost:8787
 npm run build       # dist/index.html
+npm run phonese2e   # every party game with phones alone, a TV coming and going (add game names to run just those)
 npm run e2e         # a TV and three phones in headless Chromium play a few rounds (screenshots in test/shots/)
 npm run friendstest # three phones add each other, ask to join and invite into a race
 ```

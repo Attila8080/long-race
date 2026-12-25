@@ -1,7 +1,7 @@
 // Mistletoe Manor on the TV: the floor plan on the left, whose turn and the detectives on the right, and the theory being
 // put to the table laid over the plan. Draws only from the view everyone may see, so it cannot show a secret.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { SUSPECTS, ROOMS, MIDDLE, cardName, kindOf, KIND_NAMES, xy, R0, MOTIVES, HAUNTS, ways, trail, type Way, type Pt } from './board';
 import { T, type View } from './engine';
 import { SCENE } from './scene';
@@ -22,11 +22,14 @@ export class ManorTv implements TvGame<View> {
   scares = new Scares();
   plan: HTMLCanvasElement | null = null; small: HTMLCanvasElement | null = null; before: View | null = null; confetti: { x: number; y: number; v: number; c: string; r: number }[] = [];
   cam = { x: BX + BW / 2, y: BY + BH / 2, z: 1 };
+  /** on a phone with no TV: the house. Whose turn it is and the theories are on the phone already */
+  frame(_: View, me: Watcher): Rect | null { return me.busy ? null : [BX - 10, BY - 10, BW + 20, BH + 20]; }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) this.scares.event(v, this.before); this.before = v; }
     if (!this.plan) this.plan = paintPlan(W, H, Math.max(1.5, Math.min(2, innerWidth * (devicePixelRatio || 1) / W))); // painted once, with some to spare for close-ups
     // and once more at the size it is normally seen, which old TVs copy much faster
-    if (!this.small || this.small.width !== g.canvas.width) { const s = this.small = document.createElement('canvas'), k = g.canvas.width / W; s.width = g.canvas.width; s.height = Math.round(H * k); s.getContext('2d')!.drawImage(this.plan, 0, 0, s.width, s.height); }
+    const m = g.getTransform ? g.getTransform() : null, wide = m ? Math.min(W, Math.max(480, Math.round(Math.hypot(m.a, m.b) * W))) : g.canvas.width;
+    if (!this.small || this.small.width !== wide) { const s = this.small = document.createElement('canvas'), k = wide / W; s.width = wide; s.height = Math.round(H * k); s.getContext('2d')!.drawImage(this.plan, 0, 0, s.width, s.height); }
     const c = this.look(v, i, v.phase.k === 'lobby' || v.phase.k === 'over' || v.phase.k === 'intro' ? null : this.where(v, i.now)); g.drawImage(this.small, 0, 0, W, H);
     const carrier = v.phase.k === 'lobby' || v.phase.k === 'over' || v.phase.k === 'intro' ? null : this.where(v, i.now);
     const e = c.z > 1.002 ? 0 : 10; // room for the pieces that stand at the very edge

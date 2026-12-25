@@ -4,14 +4,16 @@ import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } fro
 import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
 import { kickHtml } from '../kick';
 import { menuHref } from '../tvlock';
-import type { GameRules, PartyView, PhoneCtx, PhoneGame, ToHost, ToPhone } from './types';
+import type { GameRules, PartyView, PhoneCtx, PhoneGame, ToHost, ToPhone, TvGame } from './types';
 import { esc, joinLink, type HostApi } from './host';
 import { seats } from './seats';
 import { phoneHero } from './start';
+import { Board } from './board';
+import { board as where } from './where';
 import { unlock, tone } from './audio';
 import qrcode from 'qrcode-generator';
 
-export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host?: HostApi) {
+export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: string, host?: HostApi) {
   document.body.className = 'phone party-phone ' + G.id;
   const app = document.createElement('div'); app.id = 'app'; document.body.appendChild(app);
   const status = document.createElement('div'); status.className = 'status'; status.hidden = true; document.body.appendChild(status);
@@ -22,16 +24,18 @@ export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host
   let joined = false, waiting = false, wantJoin = false, error = '', lastKey = '', kickAsk = '', panel: '' | 'end' | 'switch' = '';
   const url = relayUrl(location.search);
   const send = (m: ToHost) => client?.send(m);
-  const ctx: PhoneCtx = { rid, now: () => Date.now() + offset, send: a => send({ t: 'act', a }), render: () => render(true) };
+  const ctx: PhoneCtx = { rid, get alone() { return board.on; }, now: () => Date.now() + offset, send: a => send({ t: 'act', a }), render: () => render(true) };
 
-  function leave(why: string) { error = why; joined = waiting = false; v = null; client?.close(); client = null; render(true); }
+  const board = new Board(tv, () => ({ rid, code, joinUrl: code ? joinLink(code) : '', now: ctx.now() }), !!host, P.busy ? () => !!v && P.busy!(v, ctx) : null); document.body.insertBefore(board.el, app);
+
+  function leave(why: string) { error = why; joined = waiting = false; v = null; board.show(null, false); client?.close(); client = null; render(true); }
   function join() {
     if (!url) { error = 'This game has no server address yet.'; render(true); return; }
     client?.close(); const c = new RelayClient(url); client = c;
     c.onEvent = e => {
       switch (e.k) {
         case 'welcome': case 'host': joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); break;
-        case 'gone': if (e.id === c.host) say('Waiting for the TV…'); break;
+        case 'gone': if (e.id === c.host) say(board.on ? "Waiting for the host's phone…" : 'Waiting for the TV…'); break;
         case 'down': say('Reconnecting…'); break;
         case 'error': if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) leave(e.msg); else { error = e.msg; render(true); } break;
         case 'msg': {
@@ -41,7 +45,8 @@ export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host
           else if (m.t === 'wait') { waiting = true; render(true); }
           else if (m.t === 'state' && m.s) {
             if (m.s.game !== G.id) { leave('That code is for a different game.'); break; }
-            const before = v; v = m.s; offset = m.now - Date.now(); waiting = false;
+            const before = v; v = m.s; offset = m.now - Date.now(); waiting = false; board.show(v, !!m.alone); where.name = m.alone ? 'the board' : 'the TV';
+            if (board.on && (!before || before.phase.k !== v.phase.k)) scrollTo(0, 0); // the new screen starts under the picture
             if (v.phase.k !== 'lobby') P.changed(v, before, ctx);
             render();
           }
@@ -63,7 +68,7 @@ export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host
   function screen(): { key: string; body: string } {
     if (!joined) {
       const boxes = Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i === code.length ? 'cur' : ''}">${code[i] || ''}</i>`).join('');
-      const pick = host || codeFromUrl ? '' : `<div class="card"><label class="fld">Room code, shown on the TV</label><div class="codebox">${boxes}</div>
+      const pick = host || codeFromUrl ? '' : `<div class="card"><label class="fld">Room code, from the TV or the host's phone</label><div class="codebox">${boxes}</div>
         <div class="letters">${[...CODE_ALPHABET].map(l => `<button class="lt" data-a="letter" data-l="${l}">${l}</button>`).join('')}<button class="lt del" data-a="del" aria-label="Delete">⌫</button></div></div>`;
       return { key: ['join', code, error, wantJoin].join('|'), body: `${phoneHero(P.start)}<div class="title"><h1 class="ptitle">${G.title}</h1><p>${G.tagline}</p></div>${pick}
         <div class="card"><label class="fld" for="name">Your name</label><input class="inp" id="name" maxlength="16" autocomplete="off" value="${esc(name)}" placeholder="Name"></div>
@@ -90,7 +95,7 @@ export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host
       <label class="fld">Computer players</label><div class="seg"><button data-a="h:nobot" ${bots.length ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots.length}</span><button data-a="h:bot" ${all.length < G.maxPlayers ? '' : 'disabled'}>+ Add</button></div>
       ${bots.length ? `<p class="hint">Tap a computer player to change how clever it is.</p><div class="seg wrap">${bots.map(p => `<button data-a="h:level" data-v="${p.rid}">${esc(p.name)}<small>${G.levels[p.level]}</small></button>`).join('')}</div>` : ''}
       ${people.length ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(people, kickAsk, '')}</div>` : ''}
-      <p class="hint">Keep this phone on this page. To add a TV, open the game on it and choose "Show a phone's game here".</p></div>`;
+      <p class="hint">Keep this phone on this page. No TV needed: the board is on every phone. To add one, open the game on it and choose "Show a phone's game here".</p></div>`;
   }
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
@@ -102,7 +107,8 @@ export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host
       else if (panel === 'switch') body = switchCardPhone(G.dir);
       else body += `<p class="foot hostfoot">${live ? '<button data-a="endask">End game</button> · ' : ''}<button data-a="switchask">Switch game</button></p>`;
     }
-    if (force || (key !== lastKey && !(document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)))) { lastKey = key; app.innerHTML = body; if (joined && P.drawn) P.drawn(app); }
+    if (joined && v && board.on && !panel) { key += '|' + board.speaker; body += `<p class="foot hostfoot spk"><button data-a="speaker">${board.speaker ? '🔊 Music and sounds: on' : '🔇 Music and sounds: off'}</button></p>`; } else if (joined && v) key += '|tv';
+    if (force || (key !== lastKey && !(document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)))) { lastKey = key; app.innerHTML = body; if (joined && P.drawn) P.drawn(app); board.acting(app); }
     tick();
   }
   /** countdowns: any element with data-until, and {s} in data-fmt for the seconds */
@@ -131,6 +137,7 @@ export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host
         if (code.length !== CODE_LEN) { error = `The room code has ${CODE_LEN} letters`; codeFromUrl = ''; break; }
         join(); return;
       }
+      case 'speaker': board.setSpeaker(!board.speaker); break;
       case 'endask': panel = 'end'; break;
       case 'switchask': panel = 'switch'; break;
       case 'panelno': case 'switchno': panel = ''; break;
