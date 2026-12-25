@@ -30,6 +30,10 @@ Tests: `npm run mincetest`, `npm run mincee2e`.
 dodge the cat. Each round opens with a quick phrase to buzz in on. Whoever is waiting can lay an egg, one secret answer that pays more the earlier
 it is laid. Slow rounds get dark and finish themselves. More about it, and how to add phrases, in `src/robin/README.md`.
 
+**Tinsel Town (a property-trading board game, its own page `/tinsel/`):** solo or teams. Buy the streets of a snowy town, plant trees on them, bid in
+secret and make deals by phone at any time. The town runs round the edge of the TV. It ends on the clock, and nobody is knocked out of a timed game.
+Prices, streets and crackers are in `src/tinsel/town.ts`; more in `src/tinsel/README.md`.
+
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. **No TV is needed:** when a phone hosts and no TV is watching, the TV's picture
 appears at the top of every phone (`src/party/board.ts`) and the hosting phone makes the sounds. A `TvGame` can say which part of the stage
