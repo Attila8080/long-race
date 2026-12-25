@@ -51,8 +51,8 @@ export interface GameRules<S extends PartyState = any, V extends PartyView = any
   speedUp(by: number): void;
 }
 
-/** rid: whose phone this is drawn on, when there is no TV */
-export interface TvInfo { code: string; joinUrl: string; now: number; dt: number; rid?: string }
+/** rid: whose phone this is drawn on, when there is no TV. quiet: that phone is not the one making the sounds */
+export interface TvInfo { code: string; joinUrl: string; now: number; dt: number; rid?: string; quiet?: boolean }
 /** x, y, width and height on the 1920x1080 stage */
 export type Rect = [number, number, number, number];
 /** whose phone the board is on. busy: that player's own screen is asking for something */
@@ -66,6 +66,8 @@ export interface TvGame<V extends PartyView = any> {
   /** with no TV, phones show this picture themselves (board.ts). The part of the stage to show at the top of rid's phone just now,
    *  or null when that player's own screen needs all the room. Without this, the whole stage */
   frame?(v: V, me: Watcher): Rect | null;
+  /** stop sounds that are not party/audio.ts's */
+  hush?(): void;
 }
 
 /** alone: there is no TV, so the board is at the top of this phone */

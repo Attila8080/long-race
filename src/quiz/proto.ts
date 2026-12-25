@@ -12,7 +12,7 @@ export type ToHost =
   | { t: 'opt'; a: string; n?: number; r?: string; pw?: string };  // the first phone in changes the game options
 
 export type ToPhone =
-  | { t: 'state'; s: State; now: number }
+  | { t: 'state'; s: State; now: number; tv?: boolean }
   | { t: 'full' }
   | { t: 'bye' }
   | { t: 'fammsg'; m: string };   // the host went back to the main menu
