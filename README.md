@@ -12,6 +12,12 @@ to 8, with our own house, cast and weapons. The TV is the board; each phone hold
 moves. Computer detectives play from the same view a phone gets. Rules in `src/mystery/engine.ts`, how the computers think in
 `brain.ts`. Tests: `npm run mysterytest`, `npm run mysterye2e`.
 
+**Champions (a team quiz, its own page `/champions/`):** girls v boys, adults v kids, picked or random teams, or solo. Each side
+secretly votes for a champion, everyone else secretly bets on the head to head, the winner's side plays the board, and three
+strikes let the others steal. Players also score for themselves, so one side and one star win. Rules in `src/champions/engine.ts`,
+the boards in `content.ts` (our own top answers, not a real poll), and how typed answers are matched in `match.ts`. Its music goes in
+`audio/` as `V3_champions_theme`, `V4_champions_duel` and `V5_champions_win`. Tests: `npm run championstest`, `npm run championse2e`.
+
 **Mince Words (a word-guessing game, its own page `/mince/`):** teams or solo, first letter given, five goes. Teammates take turns and
 whisper ideas by phone, and five misses let the other side steal. Solo, everyone works on the same word at once and the TV shows only colours.
 Each round ends with a clue and a long word to buzz in on; the final is private, with a secret double or nothing. Rules in

@@ -55,7 +55,7 @@ try {
   await tv.waitForSelector('.tile', { timeout: 10000 });
   await tv.screenshot({ path: SHOTS + '/menu-locked.png' });
   const links = await tv.$$eval('.tile', as => as.map(a => a.getAttribute('href')));
-  check(links.length === 6 && links.every(h => h.includes('?tv')), 'TV menu: six big game tiles, each opens as the TV ' + links.join(' '));
+  check(links.length === 7 && links.every(h => h.includes('?tv')), 'TV menu: seven big game tiles, each opens as the TV ' + links.join(' '));
   check(await tv.evaluate(() => document.activeElement && document.activeElement.classList.contains('tile')), 'first tile is highlighted for the remote');
   await tv.keyboard.press('ArrowRight');
   check(await tv.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-i') === '1'), 'arrow keys move between tiles');
@@ -67,7 +67,7 @@ try {
   check(true, 'Xmas Quiz opens on the locked TV, ready to set up');
   // the plain address on a TV or laptop shows the three games
   await tv.goto(`${BASE}?${R}`); await tv.waitForSelector('.tile');
-  check((await tv.$$('.tile')).length === 6, 'plain address on a TV: the games menu');
+  check((await tv.$$('.tile')).length === 7, 'plain address on a TV: the games menu');
   // unlock from the menu
   await tv.goto(`${BASE}?menu&${R}`); await tv.click('#c-lock');
   check(await tv.evaluate(() => localStorage.getItem('xmas.tvlock') === null), 'TV unlocked from the menu');
