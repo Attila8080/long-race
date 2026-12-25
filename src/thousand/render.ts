@@ -50,11 +50,14 @@ export class Renderer {
   confetti: { x: number; y: number; vx: number; vy: number; c: string; r: number }[] = [];
   last = performance.now();
 
+  /** on a phone with no TV (src/party/older.ts) */
+  place: DOMMatrix | null = null; quiet = false;
   constructor(public cv: HTMLCanvasElement, public view: () => View) {
     this.g = cv.getContext('2d')!;
     addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() {
+    if (this.place) return;
     const dpr = Math.min(2, devicePixelRatio || 1);
     this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr);
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
@@ -71,9 +74,9 @@ export class Renderer {
   frame() {
     const g = this.g, v = this.view(), s = v.s, now = Date.now() + (v.offset || 0), t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, this.cv.width, this.cv.height);
-    g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
+    if (this.place) { g.setTransform(this.place); this.scale = Math.hypot(this.place.a, this.place.b); } else g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    this.sounds(s, now);
+    if (!this.quiet) this.sounds(s, now);
     const ph = s.phase.k;
     if (ph === 'lobby') this.lobby(v, t);
     else if (ph === 'intro') this.intro(s, now, t);

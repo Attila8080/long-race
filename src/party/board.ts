@@ -22,14 +22,14 @@ export class Board {
     const loop = () => { const t = performance.now(); if (t - this.drawn >= (this.el.hidden ? 90 : 30)) { this.drawn = t; this.frame(t); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
   setSpeaker(on: boolean) { this.speaker = on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* */ } if (!on) this.hush(); }
-  private hush() { playMusic([]); bed({}); try { speechSynthesis.cancel(); } catch { /* no speech here */ } }
+  private hush() { this.tv.hush?.(); playMusic([]); bed({}); try { speechSynthesis.cancel(); } catch { /* no speech here */ } }
   /** the newest view. What only this player may know is taken out first, so the picture is the one a TV would show */
   show(v: PartyView | null, on: boolean) {
     if (this.on && !on) this.hush(); this.on = on;
     if (v) { const pub: any = { ...v }; delete pub.you; this.v = pub; } else this.v = null;
   }
   /** the player's own screen has changed. When it starts asking for something, the full-size picture gets out of the way */
-  acting(app: HTMLElement) { const n = app.querySelectorAll('[data-a^="g-"]:not([disabled]):not([data-a="g-tab"]),input').length; if (n > this.acts) this.full = false; this.acts = n; }
+  acting(app: HTMLElement, what = '[data-a^="g-"]:not([disabled]):not([data-a="g-tab"]),input') { const n = app.querySelectorAll(what).length; if (n > this.acts) this.full = false; this.acts = n; }
 
   /** follow the action across the stage smoothly; a picture of another shape is simply the next picture */
   private glide(to: Rect, dt: number): Rect {
@@ -54,7 +54,7 @@ export class Board {
     if (turn) g.setTransform(0, z, -z, 0, (c.width + H * z) / 2, (c.height - W * z) / 2);
     else g.setTransform(z, 0, 0, z, (c.width - r[2] * z) / 2 - r[0] * z, (c.height - r[3] * z) / 2 - r[1] * z);
     g.save(); g.beginPath(); g.rect(r[0], r[1], r[2], r[3]); g.clip();
-    const paint = () => this.tv.draw(g, v, { ...info, dt }); if (this.speaker) { if (this.tv.music) playMusic(this.tv.music(v)); paint(); } else quietly(paint);
+    const paint = () => this.tv.draw(g, v, { ...info, dt, quiet: !this.speaker }); if (this.speaker) { if (this.tv.music) playMusic(this.tv.music(v)); paint(); } else quietly(paint);
     g.restore();
   }
 }
