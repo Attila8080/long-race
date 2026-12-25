@@ -1,10 +1,12 @@
 // Champions: the rules. A team quiz for 2 to 8 where teammates are rivals too. No DOM.
 // Each round: a category is announced; each side secretly votes for who goes up; everyone else secretly bets on the head to
 // head; the two champions race to buzz; the winner's side fills in the rest of the board, three strikes and the other side
-// can steal the lot. Everyone also earns points of their own. The last round is everyone for themselves.
+// can steal the lot. The last round is everyone alone. In sides, a pot goes to the winner's people: your answers are yours, and
+// the rest is shared. Whoever is lent to the other side banks for the player they swapped with. So a side's score is what its people earned.
 // Playing solo, the room votes two people up, the winner plays the board alone, and everyone else can steal.
 // Secrets: votes, bets, purses, steal ideas and hidden answers never leave the host except through viewFor().
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
+import { perHead } from '../party/fair';
 import { BOARDS, type Board } from './content';
 import { find, norm } from './match';
 
@@ -100,6 +102,7 @@ function start(s: State, now: number) {
   if (s.settings.teams === 'random') all.forEach((p, i) => { side[p.rid] = i % 2 ? 'B' : 'A'; });
   all.forEach(p => Object.assign(p, fresh(), { side: side[p.rid], home: side[p.rid] }));
   s.order = all.map(p => p.rid); s.last = []; s.finals = {}; s.done = {}; s.rd = null;
+  all.forEach(p => { p.purse = Math.round(each(s, p.side, PURSE) / 5) * 5; });
   s.scores = {}; if (!solo(s)) { s.scores.A = 0; s.scores.B = 0; }
   const need = Number(s.settings.rounds) + 1, fits = BOARDS.map((_, i) => i).filter(i => s.settings.pack === 'mix' || BOARDS[i].pack === s.settings.pack);
   let left = fits.filter(i => !s.used.includes(i)); if (left.length < need) { s.used = s.used.filter(i => !fits.includes(i)); left = fits; }
@@ -135,14 +138,20 @@ const bettors = (s: State) => table(s).filter(p => !s.rd!.champs.includes(p.rid)
 const other = (s: State, r: string) => s.rd!.champs[s.rd!.champs[0] === r ? 1 : 0];
 
 function reveal(s: State, i: number, by: string) { const rd = s.rd!; rd.shown[i] = by; rd.pot += board(s).answers[i].p; }
-function earn(s: State, rid: string, n: number) { s.players[rid].pts += n; s.rd!.got[rid] = (s.rd!.got[rid] || 0) + n; }
+/** every point a side has belongs to somebody on it. On loan, what you win is banked by the player you swapped with, who does the same for you */
+function earn(s: State, rid: string, n: number) {
+  const p = s.players[rid], to = p.side === p.home ? rid : s.rd!.swap.find(r => r !== rid)!, g = s.rd!.got;
+  s.players[to].pts += n; g[to] = (g[to] || 0) + n; if (!solo(s)) s.scores[p.side] += n;
+}
+/** the final and the purses are worth more a head on the smaller side, so a bigger side has no head start */
+function each(s: State, side: string, n: number) { if (solo(s)) return n; const mine = members(s, side).length; return perHead(n, mine, s.order.length - mine); }
 
 /** someone gives an answer in the head to head or on the board. False if it doesn't count as a go */
 function say(s: State, p: Player, text: string, now: number): boolean {
   const rd = s.rd!, duel = s.phase.k === 'answer', hit = match(s, text);
   if (hit >= 0 && hit in rd.shown) { tell(p, `"${text}" is already up there. Try another.`); s.v++; return false; }
   if (hit < 0 && rd.missed.includes(norm(text))) { tell(p, `"${text}" has been tried. Try another.`); s.v++; return false; }
-  if (hit >= 0) { reveal(s, hit, p.rid); if (!solo(s)) earn(s, p.rid, board(s).answers[hit].p); } else if (text) rd.missed.push(norm(text));
+  if (hit >= 0) reveal(s, hit, p.rid); else if (text) rd.missed.push(norm(text));
   to(s, { k: 'said', at: now, by: p.rid, text, hit, duel }); return true;
 }
 function afterSaid(s: State, ph: Extract<Phase, { k: 'said' }>, now: number) {
@@ -188,14 +197,18 @@ function steal(s: State, now: number) {
   if (solo(s)) stealers(s).forEach(p => { if (rd.ideas[p.rid]) judge(p.rid, rd.ideas[p.rid]); });
   else { const l = lead(s), t = rd.ideas[l] || stealers(s).map(p => rd.ideas[p.rid]).find(Boolean); if (t) judge(l, t); }
   const right = list.filter(x => x.hit >= 0);
-  if (!solo(s) && right.length) stealers(s).forEach(p => { if (p.rid === right[0].rid || match(s, rd.ideas[p.rid] || '') === right[0].hit) earn(s, p.rid, board(s).answers[right[0].hit].p); });
   right.forEach(x => { if (!(x.hit in rd.shown)) reveal(s, x.hit, x.rid); });
   rd.stole = right.map(x => x.rid); to(s, { k: 'steals', at: now, list });
 }
 function finish(s: State, side: string, thieves: string[], now: number) {
   const rd = s.rd!;
   if (solo(s)) { const to = thieves.length ? thieves : [side], each = Math.round((rd.pot * rd.mult) / to.length); to.forEach(r => earn(s, r, each)); rd.winner = to[0]; }
-  else { rd.winner = side; s.scores[side] += rd.pot * rd.mult; }
+  else {
+    // the answers a side found belong to whoever found them; everything else in the pot is shared out between them all
+    rd.winner = side; const us = members(s, side), pay: Record<string, number> = {}; let rest = rd.pot * rd.mult; us.forEach(p => { pay[p.rid] = 0; });
+    Object.keys(rd.shown).forEach(i => { const r = rd.shown[+i]; if (r in pay) { const n = board(s).answers[+i].p * rd.mult; pay[r] += n; rest -= n; } });
+    us.forEach((p, i) => earn(s, p.rid, pay[p.rid] + Math.floor(rest / us.length) + (i < rest % us.length ? 1 : 0)));
+  }
   to(s, { k: 'reveal', at: now, list: hidden(s).reverse() });
 }
 
@@ -203,9 +216,7 @@ function finish(s: State, side: string, thieves: string[], now: number) {
 const finalHits = (s: State, rid: string) => { const out: number[] = []; (s.finals[rid] || []).forEach(t => { const i = match(s, t); if (i >= 0 && !out.includes(i)) out.push(i); }); return out; };
 function scoreFinal(s: State, now: number) {
   const b = board(s), sum: Record<string, number> = {};
-  table(s).forEach(p => { sum[p.rid] = finalHits(s, p.rid).reduce((n, i) => n + b.answers[i].p, 0) * (solo(s) ? 2 : 1); earn(s, p.rid, sum[p.rid]); });
-  // a side gets twice its players' average, so a bigger side has no head start
-  if (!solo(s)) for (const x of ['A', 'B']) { const all = members(s, x); s.scores[x] += Math.round((2 * all.reduce((n, p) => n + sum[p.rid], 0)) / all.length); }
+  table(s).forEach(p => { sum[p.rid] = finalHits(s, p.rid).reduce((n, i) => n + b.answers[i].p, 0) * (solo(s) ? 2 : 1); earn(s, p.rid, each(s, p.side, sum[p.rid])); });
   to(s, { k: 'finalshow', at: now });
 }
 
@@ -321,7 +332,7 @@ function advance(s: State, now: number): boolean {
     case 'score': openRound(s, rd.n + 1, now); break;
     case 'finalintro': to(s, { k: 'final', at: now }); break;
     case 'final': scoreFinal(s, now); break;
-    case 'finalshow': to(s, { k: 'over', at: now }); break;
+    case 'finalshow': if (!solo(s)) table(s).forEach(p => { s.scores[p.side] += p.purse; }); to(s, { k: 'over', at: now }); break; // the purses open, and count for the side too
   }
   return s.v !== before;
 }

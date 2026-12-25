@@ -91,7 +91,7 @@ export class MinceTv implements TvGame<View> {
     if (ph.k === 'shown') { a = !row.w ? 'Too slow!' : !landed ? row.w.toUpperCase() : w.won ? `${row.w.toUpperCase()} is right!` : row.m.includes('2') || row.m.includes('1') ? cap(tally(row.m)) : 'Not a crumb'; }
     if (ph.k === 'pass') { a = `${this.side(v, w.side)} can steal it!`; b = 'One extra letter, one go'; }
     if (ph.k === 'done') {
-      a = w.won ? `${w.value} pies to ${this.side(v, w.won)}` : 'Nobody got it'; b = w.won && w.steal ? 'Stolen, crumbs and all!' : '';
+      a = w.won ? `${w.value} pies to ${this.side(v, w.won)}` : 'Nobody got it'; b = w.won && w.steal ? 'Stolen, crumbs and all!' : w.won ? 'And ten for every letter placed' : '';
       if (!w.won) { g.fillStyle = 'rgba(43,8,18,.97)'; rr(g, x0 - 30, 330, w.len * (S + G) + 50, 260, 30); g.fill(); g.fillStyle = C.snow; g.textAlign = 'center'; g.font = `800 34px ${TEXT}`; g.fillText('It was', MID, 390); w.answer.split('').forEach((c, i) => tile(g, c, '2', x0 + i * (S + G), 424, S, Math.min(1, Math.max(0.05, ease((t - i * 120) / 300))))); }
     }
     g.textAlign = 'center'; g.fillStyle = C.snow; const s = fit(g, a, MW - 260, 58, 32), y = extra ? 948 : 860; g.fillText(a, MID, y, MW - 260); g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText(b, MID, y + 44, MW - 260); void s; if (ph.k === 'turn') this.clock(g, v, now, MX + MW - 66, y + 14, 84);
@@ -134,7 +134,7 @@ export class MinceTv implements TvGame<View> {
   final(g: G2, v: View, now: number) {
     const show = v.phase.k === 'finalshow', t = 'at' in v.phase ? now - v.phase.at : 0, n = v.players.length, rh = Math.min(118, 740 / n), y0 = 200, X = 70, WW = 1780, told = show && t > 3200;
     g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `84px ${DISP}`; g.fillText('The final', X, 120); g.font = `800 32px ${TEXT}`; g.fillStyle = C.dim; g.fillText(show ? (told ? `The seven-letter word was ${v.finWords[3].toUpperCase()}` : 'And who took the risk?') : 'Three words each, then a secret choice', X + 4, 168);
-    if (!show) this.clock(g, v, now, 1760, 140, 130); else if (!v.solo) { g.textAlign = 'right'; g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText("Each side adds double its players' average", X + WW, 150); }
+    if (!show) this.clock(g, v, now, 1760, 140, 130); else if (!v.solo) { g.textAlign = 'right'; g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText('Everything you win here goes to your side', X + WW, 150); }
     v.players.forEach((p, k) => {
       const f = v.final![p.rid], y = y0 + k * rh, h = rh - 10, m = y + h / 2; panel(g, X, y, WW, h); badge(g, p.icon, colour(v, p), X + 60, m, Math.min(42, h / 2 - 5)); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 38px ${TEXT}`; g.fillText(p.name, X + 124, m + 13, 330);
       FIN_PIES.forEach((q, i) => { const x = X + 520 + i * 190, got = f.step > i, r = Math.min(38, h / 2 - 5); if (got) pie(g, x, m, r); else { g.strokeStyle = f.busy && f.step === i ? C.gold : 'rgba(255,246,230,.3)'; g.lineWidth = 5; g.setLineDash([10, 9]); g.beginPath(); g.arc(x, m, r - 3, 0, 7); g.stroke(); g.setLineDash([]); g.fillStyle = f.busy && f.step === i ? C.gold : C.dim; g.textAlign = 'center'; g.font = `36px ${DISP}`; g.fillText(String(i + 4), x, m + 13); } g.textAlign = 'left'; g.font = `800 28px ${TEXT}`; g.fillStyle = got ? C.gold : C.dim; g.fillText(`+${q}`, x + 48, m + 10); });

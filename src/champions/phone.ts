@@ -2,7 +2,7 @@
 import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { STAKES, FINAL_N, DUEL, PURSE, type PubPlayer, type View } from './engine';
+import { STAKES, FINAL_N, DUEL, type PubPlayer, type View } from './engine';
 import { sounds, REVEAL } from './sound';
 import { SCENE } from './scene';
 import { CAST, faceUrl, figureUrl, type Mood } from '../party/cast';
@@ -22,7 +22,7 @@ export class ChampionsPhone implements PhoneGame<View> {
   start = SCENE;
   text = ''; buzzed = false; sent = ''; on = ''; ctx: PhoneCtx | null = null; view: View | null = null; wired = false; at = ''; pts = 0; told = true;
   rules = `<p><b>Vote.</b> You only see the category. Each side secretly picks who goes up.</p><p><b>Bet.</b> Everyone else secretly bets on who wins the head to head. Yes, you can bet against your own side.</p>
-    <p><b>Play.</b> The winner's side fills in the rest of the board. Three strikes and the others can steal the lot.</p><p><b>Shine.</b> Your answers, steals and bets earn you points of your own. One side wins, and so does one star.</p>
+    <p><b>Play.</b> The winner's side fills in the rest of the board. Three strikes and the others can steal the lot.</p><p><b>Shine.</b> If your side wins the pot, the answers you gave are yours and the rest is shared. What's in your purse counts for your side at the end. One side wins, and so does one star.</p>
     <p>The boards are our own top answers, not a real poll, so do argue.</p>`;
 
   lobby(v: View, c: PhoneCtx) {
@@ -72,7 +72,7 @@ export class ChampionsPhone implements PhoneGame<View> {
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
   intro(v: View, me: PubPlayer) {
     const s = v.sides.find(x => x.id === me.side);
-    return `${body(v, me, 'happy', false, 'cbig')}<div class="prompt huge">${s ? `You're playing for ${s.name}` : 'Everyone for themselves'}</div>${s ? `<div class="cwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div>` : ''}<p class="sub lg">You start with a secret purse of ${PURSE} to bet with. It counts at the end.</p>`;
+    return `${body(v, me, 'happy', false, 'cbig')}<div class="prompt huge">${s ? `You're playing for ${s.name}` : 'Everyone for themselves'}</div>${s ? `<div class="cwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div>` : ''}<p class="sub lg">You start with a secret purse of ${v.you!.purse} to bet with. It counts at the end${s ? ', for your side too' : ''}.</p>`;
   }
   chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${face(v, p)}${esc(p.name)}</span>`; }
   versus(v: View) { const [a, b] = v.round!.champs; return a ? `<div class="cvs">${this.chip(v, a)}<em>v</em>${this.chip(v, b)}</div>` : ''; }
@@ -89,7 +89,7 @@ export class ChampionsPhone implements PhoneGame<View> {
   main(v: View, me: PubPlayer): string {
     const y = v.you!, r = v.round!, ph = v.phase, up = r.champs.includes(me.rid), mine = !!r.control && r.control === me.side, q = `<div class="cq">${esc(r.q)}</div>`;
     switch (ph.k) {
-      case 'round': return `<p class="sub">Round ${r.n + 1} of ${r.of}${r.mult > 1 ? ', double points' : ''}</p><div class="prompt huge">${esc(r.cat)}</div>${r.swap.includes(me.rid) ? `<div class="ctwist">Swap! You play for ${esc(v.sides.find(s => s.id === me.side)!.name)} this round.</div>` : `<p class="sub lg">${r.swap.length ? `Two players have swapped sides. Look at ${where.name}.` : 'Who is good at this?'}</p>`}`;
+      case 'round': return `<p class="sub">Round ${r.n + 1} of ${r.of}${r.mult > 1 ? ', double points' : ''}</p><div class="prompt huge">${esc(r.cat)}</div>${r.swap.includes(me.rid) ? `<div class="ctwist">Swap! You play for ${esc(v.sides.find(s => s.id === me.side)!.name)} this round. What you win goes to ${this.nm(v, r.swap.find(x => x !== me.rid)!)}, and what they win goes to you.</div>` : `<p class="sub lg">${r.swap.length ? `Two players have swapped sides. Look at ${where.name}.` : 'Who is good at this?'}</p>`}`;
       case 'vote':
         if (!y.vote.length) return `<div class="prompt huge">${esc(r.cat)}</div><p class="sub lg">${v.solo ? 'The room is choosing.' : 'No vote needed on your side.'}</p>`;
         return `<div class="prompt">Who goes up for<br><b class="cgold">${esc(r.cat)}</b>?</div><div class="cchoices">${y.vote.map(x => { const p = v.players.find(z => z.rid === x)!; return btn('vote', `${face(v, p)}${x === me.rid ? 'Me!' : esc(p.name)}`, 'cchoice' + (y.voted === x ? ' on' : ''), `data-r="${x}"`); }).join('')}</div><p class="sub">${y.voted ? 'Voted. You can still change your mind.' : 'Nobody sees who you vote for.'}</p>${this.clock(v)}`;

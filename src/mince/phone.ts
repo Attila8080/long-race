@@ -3,7 +3,7 @@ import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { faceImg } from '../party/cast';
-import { FIN_PIES, GOES, type Pad, type PubPlayer, type View } from './engine';
+import { GOES, type Pad, type PubPlayer, type View } from './engine';
 import { keys } from './mark';
 import { sounds } from './sound';
 import { SCENE } from './scene';
@@ -97,7 +97,7 @@ export class MincePhone implements PhoneGame<View> {
   main(v: View, me: PubPlayer): string {
     const y = v.you!, ph = v.phase, w = v.word, z = v.puzzle, mine = !!w && w.side === me.side;
     switch (ph.k) {
-      case 'intro': return v.solo ? '<div class="prompt huge">Everyone for themselves</div><p class="sub lg">Spell your guesses here. Keep your screen to yourself!</p>' : `<div class="prompt huge">You're baking for ${this.side(v, me.side)}</div><div class="mwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div><p class="sub lg">Letters you place earn you pies of your own.</p>`;
+      case 'intro': return v.solo ? '<div class="prompt huge">Everyone for themselves</div><p class="sub lg">Spell your guesses here. Keep your screen to yourself!</p>' : `<div class="prompt huge">You're baking for ${this.side(v, me.side)}</div><div class="mwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div><p class="sub lg">Every letter you place earns pies, and cracking the word earns more.</p>`;
       case 'round': {
         const [x, z] = v.sides, behind = x && x.score !== z.score ? (x.score < z.score ? x : z) : null;
         return `<p class="sub">Round ${v.round + 1} of ${v.rounds}</p><div class="prompt huge">${LENGTHS[v.len].replace(/^./, c => c.toUpperCase())}-letter words</div><p class="sub lg">${v.solo ? 'Everyone gets the same word. Fewer guesses, more pies.' : behind ? `${behind.name} are behind, so they start.` : `Eyes on ${where.name}.`}</p>`;
@@ -128,7 +128,7 @@ export class MincePhone implements PhoneGame<View> {
       case 'final': {
         const f = y.fin!; if (f.state === 'choose') return `<div class="prompt huge">${pies(f.pies)} in the bag</div><p class="sub lg">Stop here, or risk them all on one seven-letter word? Get it in time and they double. Miss it and they're gone.</p>${btn('gamble', `Risk it for ${f.pies * 2}`, 'big', 'data-on="1"')}${btn('gamble', `Keep my ${f.pies}`, 'big alt')}<p class="sub">Nobody else can see what you choose.</p>${this.clock(v)}`;
         if (f.state !== 'go') return `<div class="prompt huge">${f.state === 'won' ? `Doubled! ${pies(f.pies)}` : `${pies(f.pies)}, safe`}</div><p class="sub lg">Keep a straight face until the time is up.</p>`;
-        return `${this.head(v, f.step < 3 ? `Word ${f.step + 1} of 3` : 'Double or nothing')}<div class="mstep"><b>For ${pies(f.step < 3 ? FIN_PIES[f.step] : f.pies * 2)}</b>${f.step < 3 && f.swaps ? btn('swap', `Change word (${f.swaps} left)`, 'mlink') : ''}</div>${this.grid(y.pad!, 4, !y.choices.length)}${this.ask(v, 'Try it')}`;
+        return `${this.head(v, f.step < 3 ? `Word ${f.step + 1} of 3` : 'Double or nothing')}<div class="mstep"><b>For ${pies(f.step < 3 ? f.pays[f.step] : f.pies * 2)}</b>${f.step < 3 && f.swaps ? btn('swap', `Change word (${f.swaps} left)`, 'mlink') : ''}</div>${this.grid(y.pad!, 4, !y.choices.length)}${this.ask(v, 'Try it')}`;
       }
       case 'finalshow': { const f = y.fin!; return `<div class="prompt huge">${f.state === 'won' ? 'You risked it and doubled!' : f.state === 'lost' ? 'You risked it. Ouch.' : f.state === 'stopped' ? 'A wise baker stops in time' : 'Time!'}</div><div class="mpay">+${f.pies}<small>pies from the final</small></div>`; }
       case 'over': {

@@ -4,6 +4,7 @@
 // bundle of prizes: bid on the first one or pass and take the second, sight unseen.
 // Secrets: prices, bids, answers and choices never leave the host except through viewFor(). A side sees its own side's bids.
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
+import { perHead } from '../party/fair';
 import { SMALL, THINGS, WINDOWS, SOURCES, pounds, type Item } from './items';
 
 export interface Player extends Seat { icon: number; picks: Record<string, string>; help: boolean; side: string; pts: number; note: string; noteN: number }
@@ -135,8 +136,10 @@ function settleBids(s: State, now: number) {
     rd.winners = ok.filter(r => rd.bids[r] === best);
   } else if (list.length) { const low = Math.min(...list.map(r => rd.bids[r])); rd.winners = list.filter(r => rd.bids[r] === low); }
   const from = rd.winners.length ? rd.winners : table(s).filter(here).map(q => q.rid); rd.picker = (from.length ? from : s.order)[Math.floor(Math.random() * (from.length || s.order.length))];
-  rd.doors = s.games.slice(0, 2); to(s, 'bids', now);
+  fair(s, rd.got); rd.doors = s.games.slice(0, 2); to(s, 'bids', now);
 }
+/** a side's score is what its people earned, so every prize pays more a head on the smaller side when sides are uneven */
+function fair(s: State, got: Record<string, number>) { if (!solo(s)) Object.keys(got).forEach(r => { const mine = table(s).filter(p => p.side === s.players[r].side).length; got[r] = perHead(got[r], mine, s.order.length - mine); }); }
 /** points land when the TV has finished showing how they were won */
 function pay(s: State, got: Record<string, number>) { Object.keys(got).forEach(r => { s.players[r].pts += got[r]; }); }
 const prize = (rd: Round, r: string, n: number) => { rd.got[r] = Math.round(n) * (r === rd.picker ? 2 : 1); };
@@ -157,7 +160,7 @@ function settleGame(s: State, now: number) {
   if (rd.game === 'hilo') s.order.forEach(r => { const t = rd.tries[r] || []; if (own(rd.left, r)) prize(rd, r, 100 + 100 * rd.left[r]); else if (t.length) { const p = pounds(rd.items[0].p), off = Math.min(...t.map(x => Math.abs(x - p))) / p; prize(rd, r, off < 0.05 ? 50 : off < 0.15 ? 25 : 0); } });
   if (rd.game === 'line') s.order.forEach(r => { prize(rd, r, [0, 50, 100, 100, 200][inPlace(rd, r).length]); });
   if (rd.game === 'stock') s.order.forEach(r => { const sum = (rd.order[r] || []).reduce((n, i) => n + rd.items[i].p, 0); prize(rd, r, sum > rd.limit ? 0 : 200 * Math.max(0, 1 - ((rd.limit - sum) / rd.limit) * 1.5)); });
-  to(s, 'show', now);
+  fair(s, rd.got); to(s, 'show', now);
 }
 const sorted = (rd: Round) => rd.items.map((_, i) => i).sort((a, b) => rd.items[a].p - rd.items[b].p);
 /** which places in someone's line-up hold the right prize */
@@ -171,7 +174,7 @@ function dropAll(s: State, now: number) {
     rd.paths[r] = Array.from({ length: balls(rd, r) }, () => { let x = from; const path = [x]; for (let i = 0; i < ROWS; i++) { x += x <= 0 ? 1 : x >= (COLS - 1) * 2 ? -1 : Math.random() < 0.5 ? 1 : -1; path.push(x); } sum += POTS[x / 2]; return path; });
     prize(rd, r, sum);
   });
-  to(s, 'drop', now);
+  fair(s, rd.got); to(s, 'drop', now);
 }
 const active = (s: State) => table(s).filter(p => s.rd!.game !== 'ladder' || !s.rd!.ladder[p.rid].fell);
 
@@ -180,7 +183,7 @@ const spinOne = () => WHEEL[Math.floor(Math.random() * WHEEL.length)];
 export const wheelSum = (w: { one: Record<string, number>; two: Record<string, number> }, r: string) => w.one[r] + (w.two[r] || 0);
 function settleWheel(s: State, now: number) {
   const w = s.wheel!, ok = s.order.filter(r => wheelSum(w, r) <= 100), top = Math.max(0, ...ok.map(r => wheelSum(w, r))); w.best = ok.filter(r => wheelSum(w, r) === top);
-  ok.forEach(r => { const n = wheelSum(w, r); w.got[r] = n + (n === 100 ? 100 : 0) + (n === top ? 50 : 0); }); to(s, 'wheelshow', now);
+  ok.forEach(r => { const n = wheelSum(w, r); w.got[r] = n + (n === 100 ? 100 : 0) + (n === top ? 50 : 0); }); fair(s, w.got); to(s, 'wheelshow', now);
 }
 
 // ---------- the grand windows ----------
@@ -191,7 +194,7 @@ function settleFinal(s: State, now: number) {
     const price = pounds(total(WINDOWS[w].items)), ok = s.order.filter(r => windowOf(s, r) === w && own(f.bids, r) && f.bids[r] <= price), top = Math.max(0, ...ok.map(r => f.bids[r]));
     ok.forEach(r => { const off = (price - f.bids[r]) / price; f.near[r] = off <= 0.03; f.got[r] = Math.round(400 * Math.max(0, 1 - off * 1.5)) + (f.bids[r] === top ? 150 : 0) + (f.near[r] ? 250 : 0); if (f.bids[r] === top) f.best.push(r); });
   }
-  to(s, 'fshow', now);
+  fair(s, f.got); to(s, 'fshow', now);
 }
 
 // ---------- what phones send ----------
@@ -321,9 +324,9 @@ export function viewFor(s: State, rid: string | null): View {
   const ph = s.phase, k = ph.k, lob = k === 'lobby', now = lob ? sidesNow(s) : null, alone = solo(s), rd = s.rd, f = s.fin, w = s.wheel, names = TEAMS[String(s.settings.teams)];
   const pub = (x: Item, open: boolean): PubItem => (open ? { n: x.n, d: x.d, e: x.e, p: x.p, src: `${SOURCES[x.s].name}, ${SOURCES[x.s].when}` } : { n: x.n, d: x.d, e: x.e });
   const wheely = ['wheelintro', 'spin', 'stick', 'respin', 'wheelshow'].includes(k), last = ['finalintro', 'win1', 'win2', 'fbid', 'fshow', 'over'].includes(k);
-  const avg = (id: string) => { const l = table(s).filter(p => p.side === id); return l.length && !lob ? Math.round(l.reduce((n, p) => n + p.pts, 0) / l.length) : 0; };
+  const sum = (id: string) => (lob ? 0 : table(s).reduce((n, p) => n + (p.side === id ? p.pts : 0), 0));
   const out: View = {
-    game: 'shoppers', v: s.v, settings: s.settings, phase: ph, until: deadline(s), solo: alone, sides: alone ? [] : ['A', 'B'].map((id, i) => ({ id, name: names[i], score: avg(id) })), done: lob ? [] : doneList(s),
+    game: 'shoppers', v: s.v, settings: s.settings, phase: ph, until: deadline(s), solo: alone, sides: alone ? [] : ['A', 'B'].map((id, i) => ({ id, name: names[i], score: sum(id) })), done: lob ? [] : doneList(s),
     players: table(s).map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, help: p.help, pts: p.pts })), round: null, wheel: null, fin: null,
   };
   if (rd && !lob && !wheely && !last) {

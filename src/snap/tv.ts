@@ -150,7 +150,7 @@ export class SnapTv implements TvGame<View> {
   intro(g: G2, v: View, t: number) {
     const a = ease(t / 500), pop = t > 1400; g.textAlign = 'center'; cracker(g, MID, 470, 1240, 280, PAPERS[0], pop ? 0.1 + ease((t - 1400) / 500) * 0.9 : 0.02 + 0.02 * Math.sin(t / 30), -0.05);
     if (pop) { this.fx.once('intro', () => { this.fx.flash = 1; this.fx.burst(MID, 470, 90, 1.9); }); const z = ease((t - 1400) / 350); g.fillStyle = C.cream; g.font = `${Math.round(150 * z) + 1}px ${DISP}`; g.fillText('Snap', MID, 440); g.fillText('Crackers', MID, 590); }
-    g.globalAlpha = a; g.fillStyle = C.cream; g.font = `64px ${DISP}`; g.fillText(v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, MID, 840); g.fillStyle = C.gold; g.font = `800 36px ${TEXT}`; g.fillText(v.solo ? 'See it, name it, on your phone' : 'If one of you knows it, your side scores. Your own points count too.', MID, 910);
+    g.globalAlpha = a; g.fillStyle = C.cream; g.font = `64px ${DISP}`; g.fillText(v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, MID, 840); g.fillStyle = C.gold; g.font = `800 36px ${TEXT}`; g.fillText(v.solo ? 'See it, name it, on your phone' : 'Everyone who names a picture scores for their side.', MID, 910);
     v.players.forEach((p, i) => badge(g, p.icon, colour(v, p), MID + (i - (v.players.length - 1) / 2) * 110, 1000, 44)); g.globalAlpha = 1;
   }
   round(g: G2, v: View, t: number) {

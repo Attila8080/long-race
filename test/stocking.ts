@@ -46,7 +46,7 @@ for (const [teams, people, bots, size] of [['solo', 0, 8, 'normal'], ['solo', 0,
   const end = until(s, () => {
     const k = s.phase.k; if (s.v !== was) { was = s.v; if (!seen.has(k)) seen.add(k); safe(s); const r = s.round; if (r && k === 'tally') { chairs[r.by] = (chairs[r.by] || 0) + 1; share.match += sum(r.got); share.laugh += sum(r.laughs) * LAUGH; } if (r && k === 'votes') share.daft += sum(r.got); if (r && k === 'boardshow' && r.shown === 3) share.board += sum(r.got); if (r && k === 'pairshow' && r.shown === s.order.length) share.pair += sum(r.got); } return k === 'over';
   });
-  ok(end, teams + ' reaches the end'); ok(s.order.every(r => chairs[r] === goes(size, s.order.length)), 'everyone has the chair as often'); ok(s.order.some(r => s.players[r].pts > 0), 'somebody scored');
+  ok(end, teams + ' reaches the end'); ok(s.order.every(r => chairs[r] === goes(size, s.order.length)), 'everyone has the chair as often'); ok(s.order.some(r => s.players[r].pts > 0), 'somebody scored'); if (teams !== 'solo') { const v = viewFor(s, null); ok(v.sides.every(x => v.players.reduce((t, p) => t + (p.side === x.id ? p.total : 0), 0) === x.score), 'the people on a side add up to its score'); }
   if (process.env.SHOW) console.log(teams, people + bots, size, ((now - t0) / 60000).toFixed(1) + ' min', s.order.map(r => s.players[r].pts + '+' + s.players[r].laughs).join(' '), viewFor(s, null).sides.map(x => x.score).join(' v '));
 }
 function sum(o: Record<string, number>) { return Object.keys(o).reduce((n, k) => n + o[k], 0); }
@@ -76,7 +76,7 @@ for (const k of ['intro', 'choose', 'write', 'show', 'laugh', 'tally', 'daftintr
 {
   const s = make('pick', 4, 0); G.start(s, now); until(s, () => s.phase.k === 'choose'); const r = s.round!, by = r.by, mate = s.order.find(p => p !== by && s.players[p].side === s.players[by].side)!, foe = s.order.find(p => s.players[p].side !== s.players[by].side)!;
   until(s, () => s.phase.k === 'write'); ok(r.line >= 0, 'too slow: a stocking is picked for you'); for (const p of [by, mate, foe]) G.act(s, p, { k: 'write', t: 'kazoo' }, now); until(s, () => s.phase.k === 'laugh'); ok(s.players[by].pts === MATCH && s.players[mate].pts === MATCH && s.players[foe].pts === MATCH, 'matched by a mate, pinched by a foe');
-  const v = viewFor(s, null); ok(v.sides.find(x => x.id === s.players[by].side)!.score === MATCH, "a side's score is its average"); until(s, () => s.phase.k === 'choose' && s.round !== r); ok(s.players[s.round!.by].side !== s.players[by].side, 'the chair changes sides');
+  const v = viewFor(s, null); ok(v.sides.find(x => x.id === s.players[by].side)!.score === 2 * MATCH, "a side's score is what its people earned"); until(s, () => s.phase.k === 'choose' && s.round !== r); ok(s.players[s.round!.by].side !== s.players[by].side, 'the chair changes sides');
   const gone = s.plan[s.at + 1].by; setOnline(s, gone, false, now); until(s, () => (s.phase.k === 'choose' || s.phase.k === 'daftintro') && s.round!.by !== s.plan[s.at - 1].by && s.at > 1); ok(s.round!.by !== gone, 'an empty chair is passed over');
 }
 console.log(fails ? fails + ' FAILED' : 'stocking: all good'); process.exit(fails ? 1 : 0);
