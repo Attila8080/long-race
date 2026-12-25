@@ -29,7 +29,7 @@ async function play(p, st, i) {
   if (await p.$('.tnag[data-t=trade]')) { await tap(p, '.tnag[data-t=trade]'); return; }
   if (await p.$('[data-a=g-yes]:not([disabled])')) { await shot(p, 'phone-offer'); if (await tap(p, '[data-a=g-yes]')) did.yes++; return; }
   if (st.k === 'turn' && mine) { await tap(p, '.tnag[data-t=play]'); await p.waitForTimeout(50); await shot(p, st.names[n].stuck ? 'phone-stuck' : 'phone-turn'); await tap(p, '[data-a=g-roll]'); }
-  else if (st.k === 'buy' && mine) { await p.waitForTimeout(50); await shot(p, 'phone-buy'); await tap(p, (st.pat % 4 === 0) ? '[data-a=g-pass]' : '[data-a=g-buy]'); }
+  else if (st.k === 'buy' && mine) { await p.waitForTimeout(50); await shot(p, 'phone-buy'); await tap(p, (!did.bid || st.pat % 4 === 0) ? '[data-a=g-pass]' : '[data-a=g-buy]'); }
   else if (st.k === 'auction' && !st.bids.includes(n)) { await p.waitForTimeout(40); await tap(p, '[data-a=g-bid][data-n="10"]'); await shot(p, 'phone-bid'); if (await tap(p, '[data-a=g-sendbid]')) did.bid++; }
   else if (st.k === 'card' && mine) { await shot(p, 'phone-card'); await p.waitForTimeout(140); await tap(p, '[data-a=g-ok]'); }
   else if (st.k === 'debt' && mine) { await shot(p, 'phone-debt'); await tap(p, '[data-a=g-asksell]'); if (await tap(p, '[data-a=g-sell]')) did.sell++; }
