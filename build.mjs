@@ -62,9 +62,18 @@ const page5 = html.replace(/<title>[^<]*<\/title>/, '<title>Mistletoe Manor</tit
   .replace('</head>', () => '<link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&display=swap" rel="stylesheet">\n<style>' + css_mystery + '</style>\n</head>');
 mkdirSync('dist/mystery', { recursive: true });
 writeFileSync('dist/mystery/index.html', page5.replace('/*BUNDLE*/', () => js5));
+// Champions: a team quiz on its own page, /champions/, on the same party layer.
+const r6 = await build({ entryPoints: ['src/champions/main.ts'], bundle: true, format: 'iife', target: TARGET, minify: process.argv.includes('--min'), write: false,
+  define: { __RELAY_URL__: JSON.stringify(relay), __ART__: JSON.stringify(art), __AUDIO__: JSON.stringify(audio) } });
+const js6 = r6.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), css_champions = await oldCss(readFileSync('src/party/start.css', 'utf8') + readFileSync('src/champions/style.css', 'utf8'));
+const page6 = html.replace(/<title>[^<]*<\/title>/, '<title>Champions</title>')
+  .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="Champions: a team quiz for up to 8 players. Vote for your champion, bet in secret, win the board. Phones are the controllers.">')
+  .replace('</head>', () => '<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&display=swap" rel="stylesheet">\n<style>' + css_champions + '</style>\n</head>');
+mkdirSync('dist/champions', { recursive: true });
+writeFileSync('dist/champions/index.html', page6.replace('/*BUNDLE*/', () => js6));
 // A wrong address inside the site (an old link, a typo, a TV that mangled the path) lands on the games menu, keeping ?tv, ?join=CODE and so on.
 writeFileSync('dist/404.html', `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Christmas Games</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<script>var p = location.pathname.split('/'), root = '/' + (p[1] || '') + '/', known = ['1000', 'snakes', 'race', 'mystery'], g = p[2] && known.indexOf(p[2]) >= 0 ? p[2] + '/' : '';
+<script>var p = location.pathname.split('/'), root = '/' + (p[1] || '') + '/', known = ['1000', 'snakes', 'race', 'mystery', 'champions'], g = p[2] && known.indexOf(p[2]) >= 0 ? p[2] + '/' : '';
 location.replace(root + g + location.search + location.hash);</script></head>
 <body style="background:#0E1A33;color:#fff;font:20px sans-serif;text-align:center;padding-top:20vh"><p>Taking you to the games… <a style="color:#F2B441" href="/long-race/">Tap here</a> if nothing happens.</p></body></html>`);
 console.log('built', (js.length / 1024).toFixed(1) + ' KB', relay ? 'relay ' + relay : '(no relay: set RELAY_URL or add ?relay= to the page address)', art.length + ' art files', audio.length + ' audio files');
