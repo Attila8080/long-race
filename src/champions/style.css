@@ -1,0 +1,60 @@
+/* Champions: a Christmas game show. Colours come from the stage pictures: midnight indigo, a red podium v a blue one, gold trees. */
+:root{--disp:'Bowlby One',Impact,sans-serif;--bg:#0e0c2b;--panel:#2a2560;--gold:#ffc95c;--snow:#fff8ec;--dim:#b9b4dc;--line:rgba(255,201,92,.32);--a:#ff6458;--b:#5aa6ff;--ink:#0e0c2b}
+body.party-phone{background:#0e0c2b;font-size:18px}
+.ptitle{font:400 40px/1.05 'Bowlby One',Impact,sans-serif!important;color:var(--gold)!important}
+.party-phone .card{background:#1a1742;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a8741a;font:800 23px Nunito,sans-serif;border-radius:14px;padding:18px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #07061a}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--gold);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#07061a}
+.party-phone .seg button{background:var(--panel);font:800 17px Nunito,sans-serif;border-color:var(--line)}
+.party-phone .seg button.on{background:var(--gold);color:var(--ink)}
+.party-phone .prompt{font:400 25px/1.2 'Bowlby One',Impact,sans-serif;overflow-wrap:break-word}.party-phone .prompt b{font-weight:400}
+.party-phone .prompt.huge{font-size:34px;margin-top:6px}
+.party-phone .sub{margin:0}.party-phone .timer{font:800 20px Nunito,sans-serif;margin:0;text-align:center}.party-phone .timer.low{color:#ff9d85}
+.party-phone .hostfoot{padding-top:18px}.party-phone .hostfoot button{font-size:15px;padding:8px}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b,.cgold{color:var(--gold)}.center{text-align:center}
+.cme{display:flex;align-items:center}.cme b{display:block;font-size:26px;font-weight:800;line-height:1.1}.cme small{color:var(--dim)}
+.cbadge{width:84px;height:84px;border-radius:50%;background:var(--c);font-size:46px;line-height:1;margin-right:16px;border:4px solid var(--snow);flex:none;padding:0}
+.csides{display:flex}.cside{flex:1;border-radius:16px;padding:24px 6px;font:400 22px 'Bowlby One',Impact,sans-serif;color:var(--ink);border:5px solid transparent;opacity:.75}
+.cside.s0{background:var(--a);margin-right:10px}.cside.s1{background:var(--b)}.cside.on{border-color:var(--snow);opacity:1}
+.cwho{display:flex;flex-wrap:wrap;margin-bottom:6px}.cwho.mid{justify-content:center}.cwho em{color:var(--dim);font-style:normal}
+.cwho span,.cvs span{background:var(--c);color:var(--ink);border-radius:999px;padding:5px 14px 5px 9px;font-weight:800;margin:0 8px 8px 0}
+.cbar{display:flex;align-items:center;background:var(--c);color:var(--ink);border-radius:14px;padding:8px 14px 8px 10px}
+.cbar i{font-style:normal;font-size:30px;line-height:1;margin-right:10px}.cbar div{flex:1}.cbar b{display:block;font-weight:800;font-size:20px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbar small{display:block;font-weight:800;font-size:14px;line-height:1.2}.cbar span{text-align:right;flex:none;margin-left:10px}.cbar span b{font-size:24px}
+.cq{background:var(--snow);color:var(--ink);border-radius:14px;padding:14px 16px;font-weight:800;font-size:21px;line-height:1.25;text-align:center}
+.cvs{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;font-size:22px}.cvs span{margin:4px}.cvs em{font:400 24px 'Bowlby One',Impact,sans-serif;color:var(--gold);margin:0 6px}
+.cbuzz{width:78vw;height:78vw;max-width:340px;max-height:340px;border-radius:50%;margin:10px auto 14px;display:flex;align-items:center;justify-content:center;background:#e8321f;color:#fff;font:400 58px 'Bowlby One',Impact,sans-serif;border:10px solid var(--snow);box-shadow:0 14px 0 #8d1a0e;touch-action:manipulation}
+.cbuzz:active{transform:translateY(10px);box-shadow:0 4px 0 #8d1a0e}.cbuzz.off{background:var(--panel);color:var(--dim);border-color:#474088;box-shadow:0 14px 0 #07061a;font-size:42px}
+.cchoices{display:flex;flex-direction:column}.cchoice{display:flex;align-items:center;background:var(--panel);border:3px solid transparent;border-radius:14px;padding:15px 16px;margin-bottom:9px;font-weight:800;font-size:21px;text-align:left;min-height:60px}
+.cchoice i{font-style:normal;font-size:28px;line-height:1;margin-right:12px}.cchoice small{margin-left:auto;color:var(--dim);font-size:16px}.cchoice.on{background:var(--gold);color:var(--ink)}.cchoice.on small{color:var(--ink)}
+.cstakes{display:flex}.cstake{flex:1;margin:0 4px;background:var(--panel);border:3px solid var(--gold);border-radius:50%;height:92px;max-width:92px;font:400 27px 'Bowlby One',Impact,sans-serif;color:var(--gold)}.cstakes{justify-content:center}
+.cstake.on{background:var(--gold);color:var(--ink)}.cstake[disabled]{opacity:.35}
+.clink{background:none;color:var(--dim);text-decoration:underline;padding:12px;font-size:18px;font-weight:800;width:100%}
+.cnote{margin:0;background:#7d2416;border-radius:12px;padding:10px 14px;font-weight:800;text-align:center}
+.cidea{display:flex;width:100%;align-items:center;background:#173a70;border:2px solid var(--b);border-radius:14px;padding:12px 14px;margin-bottom:8px;text-align:left}.cidea b{flex:1;font-size:20px;font-weight:800}.cidea small{color:#cfe2ff;font-size:15px}
+.cfin{display:flex;align-items:center;background:var(--panel);border-radius:12px;padding:0 0 0 16px;min-height:52px}.cfin b{flex:1;font-size:20px;font-weight:800}.cfin button{background:none;width:56px;height:52px;font-size:20px;color:var(--dim)}
+.cpay{text-align:center;font:400 58px/1.1 'Bowlby One',Impact,sans-serif;color:var(--gold)}.cpay.down{color:#ff9d85}.cpay small{display:block;font:700 17px Nunito,sans-serif;color:var(--dim)}
+.ctwist{background:var(--gold);color:var(--ink);border-radius:14px;padding:16px;font-weight:800;font-size:22px;text-align:center}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:6.2vh;flex-direction:column;flex-wrap:nowrap;gap:.75vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:5.5vh;width:auto}
+#hostui .lobbyctl.party .seg{display:flex;flex-wrap:wrap;justify-content:center;gap:.3vw}
+#hostui .lobbyctl.party .seg span{color:#b9b4dc;font:700 clamp(11px,.95vw,20px) Nunito,sans-serif;margin-right:.4vw}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#hostui .lobbyctl.party .seg .tvbtn{flex:0 0 auto;min-height:0;font-size:clamp(11px,.92vw,20px);padding:.4em .8em}
+#hostui .lobbyctl.party .tvbtn.on{background:var(--gold);color:var(--ink)}
+#resume .row.wrap{flex-wrap:wrap;max-width:60vw}#resume .row.wrap .tvbtn{margin-bottom:.8vh}
+/* the start screen: this picture is symmetrical, so the words stand in the middle, over the platform, not at the left */
+#start .spic{background-position:center;transform-origin:50% 60%}
+#start .sshade{background:linear-gradient(180deg,rgba(7,6,26,.62) 0%,rgba(7,6,26,.2) 45%,rgba(7,6,26,.1) 62%,rgba(7,6,26,.75) 100%)}
+#start .sbody{left:0;width:100%;align-items:center;justify-content:flex-start;padding-top:9vh;text-align:center}
+#start h1{max-width:none;font-size:9vw}#start .stag{max-width:none;margin:1.4vh 0 26vh;font-size:2vw;font-weight:800}
+#start .sbody>button,#start .sbody>a{width:22vw;margin-bottom:1.4vh}
+#start h2{margin-top:2vh}#start ol{background:rgba(14,12,43,.88);border-radius:1.6vw;padding:3vh 3vw 1vh;width:52vw;text-align:left}#start li{max-width:none}
+.phero{background-size:cover;background-position:50% 40%}
+/* small celebrations on the phone */
+.cpay.up{animation:cpop .5s cubic-bezier(.2,1.6,.4,1) both}.cpay.up::before{content:'🎄 🎁 🎄';display:block;font-size:26px;letter-spacing:.2em}.cpay.down::before{content:'⛄';display:block;font-size:34px}
+@keyframes cpop{from{transform:scale(.4)}to{transform:none}}@media (prefers-reduced-motion:reduce){.cpay.up{animation:none}}

@@ -13,3 +13,9 @@ Mistletoe Manor (`/mystery/`, optional, instrumental, looping): `V1_manor_theme`
 Mistletoe Manor's scares, `X1_thunder` to `Y4_wind`, are recordings from freesound.org, all marked Creative Commons 0 (free to use, no credit needed). Trimmed and levelled from the site's previews:
 thunder 399656 bajko, scream 169811 missozzy, wolf 398430 NaturesTemper, owl 465697 Breviceps, creak 219492 JarredGibb, footsteps 85687 tmkappelt, heartbeat 22416 Lunardrive, laugh 478934 kintana24, witch 237984 ZyryTSounds, whisper 234044 RaspberryTickle, strings 405612 DeVern, organ 175077 tomwilkinson, wind 22331 sleepCircle.
 The sound's page is `https://freesound.org/s/<number>/`.
+
+Champions (`/champions/`): `V3_champions_theme` (start screen, lobby, opening), `V4_champions_duel` (head to head) and `V5_champions_win` (the end). Attila's Suno tracks "Saturday Night Blitz", "The Final Question" and "Confetti Victory", converted to AAC. If one is missing, `J2_lofi` plays.
+
+Champions' effects, `Z1_sleighbells` to `Z7_partyhorn`, are also Creative Commons 0 recordings from freesound.org, trimmed and levelled from the previews: bells 453202, ho ho ho 110641, cheer 400590, big cheer 360620, snowball 378059, aww 124996, party horn 170583.
+
+Mince Words (`/mince/`): `V6_mince_theme` (start screen, lobby and ending) and `V7_mince_play` (while people think) are Attila's Suno tracks "Cookie Crisp Carol" and "Soft Marimba Christmas", converted to AAC. `V8_mince_final` (the final, against the clock) was composed in code by Claude: 32 bars at 135 bpm in D minor that build every eight bars and loop without a join.
