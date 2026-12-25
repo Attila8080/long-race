@@ -1,8 +1,14 @@
 // What happened between two views, as a sound. me = this phone's player, or '' for the TV.
-import { tone, noise } from '../party/audio';
+import { tone, noise, playMusic, hasMusic } from '../party/audio';
 import type { View } from './engine';
 const up = (l: number[], gap = 0.1, len = 0.35, vol = 0.09) => l.forEach((f, i) => tone(f, i * gap, len, 'triangle', vol));
 export const LAND = 900; // how long an answer hangs in the air before the board says yes or no
+/** Champions' own music, once the files are in audio/ (.m4a or .mp3). Until then the site's quiet lo-fi plays throughout. */
+const TRACKS = { start: 'C1_champions_start', duel: 'C2_champions_duel', win: 'C3_champions_win' }, QUIET = 'J2_lofi';
+export function music(v: View) {
+  const k = v.phase.k, want = k === 'lobby' || k === 'intro' ? 'start' : ['picked', 'bet', 'ready', 'buzz', 'answer', 'won'].includes(k) || (v.phase.k === 'said' && v.phase.duel) ? 'duel' : k === 'over' ? 'win' : '';
+  playMusic(want && hasMusic(TRACKS[want]) ? TRACKS[want] : QUIET);
+}
 export function sounds(v: View, was: View, me: string) {
   const a = v.phase, b = was.phase, tv = !me; if (a.k === b.k && 'at' in a && 'at' in b && a.at === b.at) return;
   switch (a.k) {

@@ -59,6 +59,7 @@ for (const [r, n] of [['ann', 'Ann'], ['bea', 'Bea'], ['cat', 'Cat'], ['dan', 'D
 ok(/5 people/.test(G.canStart(s)), 'nobody is put on a side by guesswork'); s.settings.twist = false; s.settings.rounds = 3;
 for (const r of ['ann', 'bea', 'cat']) G.act(s, r, { k: 'side', s: 'A' }, now); G.act(s, 'dan', { k: 'side', s: 'B' }, now); ok(/^Ed still/.test(G.canStart(s)), 'says who has not chosen');
 G.act(s, 'ed', { k: 'side', s: 'B' }, now); ok(G.canStart(s) === '', 'ready'); s.settings.teams = 'ak'; ok(G.canStart(s) !== '', 'a new kind of sides asks again'); s.settings.teams = 'gb';
+setOnline(s, 'ed', false, now); sit(G, s, 'ed2', 'Ed'); ok(!s.players.ed && Object.keys(s.players).length === 5, 'coming back on another page leaves no empty seat'); setOnline(s, 'ed2', false, now); sit(G, s, 'ed', 'Ed'); G.act(s, 'ed', { k: 'side', s: 'B' }, now);
 addBot(G, s); ok(sidesNow(s).bot1 === 'B', 'the computer evens it up'); delete s.players.bot1;
 G.start(s, now); const board0 = () => BOARDS[s.rd!.q], phase = () => s.phase as any;
 step(T.intro); step(T.round); ok(phase().k === 'vote', 'the vote'); G.act(s, 'ann', { k: 'vote', r: 'dan' }, now); ok(!s.rd!.votes.ann, "no voting for the other side's champion");

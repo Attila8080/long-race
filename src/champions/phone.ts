@@ -3,14 +3,16 @@ import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { ICONS, STAKES, FINAL_N, DUEL, PURSE, type PubPlayer, type View } from './engine';
 import { sounds } from './sound';
+import { SCENE } from './scene';
 
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`;
-export const SOLO = ['#ff6b4a', '#35c9b5', '#ffc53d', '#ff9ecb', '#9fdc5c', '#8fb8ff', '#ffa03d', '#e3d3b5'];
+export const SOLO = ['#ff6458', '#5aa6ff', '#ffc95c', '#ff9ecb', '#9fdc5c', '#c3a5ff', '#ffa03d', '#7fe0d4'];
 /** a player's colour: their side's, or their own when it's everyone for themselves */
-export const colour = (v: View, p: PubPlayer) => (v.solo ? SOLO[v.players.indexOf(p) % SOLO.length] : p.side === 'A' ? SOLO[0] : p.side === 'B' ? SOLO[1] : '#8d7668');
+export const colour = (v: View, p: PubPlayer) => (v.solo ? SOLO[v.players.indexOf(p) % SOLO.length] : p.side === 'A' ? SOLO[0] : p.side === 'B' ? SOLO[1] : '#7f79b5');
 const box = () => document.getElementById('canswer') as HTMLInputElement | null;
 
 export class ChampionsPhone implements PhoneGame<View> {
+  start = SCENE;
   text = ''; buzzed = false; sent = ''; on = ''; ctx: PhoneCtx | null = null; view: View | null = null; wired = false; at = '';
   rules = `<p><b>Vote.</b> You only see the category. Each side secretly picks who goes up.</p><p><b>Bet.</b> Everyone else secretly bets on who wins the head to head. Yes, you can bet against your own side.</p>
     <p><b>Play.</b> The winner's side fills in the rest of the board. Three strikes and the others can steal the lot.</p><p><b>Shine.</b> Your answers, steals and bets earn you points of your own. One side wins, and so does one star.</p>

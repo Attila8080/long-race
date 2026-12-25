@@ -63,7 +63,7 @@ const board = (s: State): Board => BOARDS[s.rd!.q];
 const hidden = (s: State) => board(s).answers.map((_, i) => i).filter(i => !(i in s.rd!.shown));
 const match = (s: State, t: string) => find(t, board(s).answers.map(a => a.says));
 const isFinal = (s: State) => !!s.rd && s.rd.n >= Number(s.settings.rounds);
-function to(s: State, p: Phase) { s.phase = p; s.v++; }
+function to(s: State, p: Phase) { s.phase = p; s.v++; for (const r of s.order) s.players[r].note = ''; }
 function tell(p: Player, t: string) { p.note = t; p.noteN++; }
 
 // ---------- the lobby ----------
@@ -233,12 +233,12 @@ function act(s: State, rid: string, a: any, now: number) {
     case 'idea': case 'steal': {
       const early = ph.k === 'board' || (ph.k === 'said' && !ph.duel); if ((!early && ph.k !== 'steal') || p.side === rd.control || !real) return;
       const h = match(s, text); if (h >= 0 && h in rd.shown) { tell(p, `"${text}" is already up there. Try another.`); s.v++; return; }
-      rd.ideas[rid] = text; if (ph.k === 'steal') rd.locked[rid] = true; s.v++; return;
+      rd.ideas[rid] = text; p.note = ''; if (ph.k === 'steal') rd.locked[rid] = true; s.v++; return;
     }
     case 'final': {
       const l = (s.finals[rid] = s.finals[rid] || []); if (ph.k !== 'final' || !real || l.length >= FINAL_N || s.done[rid]) return;
       const h = match(s, text); if (l.some(t => norm(t) === norm(text) || (h >= 0 && match(s, t) === h))) { tell(p, "You've said that one."); s.v++; return; }
-      l.push(text); s.v++; return;
+      l.push(text); p.note = ''; s.v++; return;
     }
     case 'unfinal': if (ph.k === 'final' && !s.done[rid] && own(s.finals, rid)) { s.finals[rid] = s.finals[rid].filter((_, i) => i !== Number(a.i)); s.v++; } return;
     case 'done': if (ph.k === 'final') { s.done[rid] = true; s.v++; } return;

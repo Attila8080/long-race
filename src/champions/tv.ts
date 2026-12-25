@@ -1,27 +1,27 @@
 // Champions on the TV: a side down each edge, the question on top and the board in the middle. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { TvGame, TvInfo } from '../party/types';
-import { playMusic } from '../party/audio';
 import { FINAL_N, ICONS, T, DUEL, type PubPlayer, type View } from './engine';
 import { colour, SOLO } from './phone';
-import { sounds, LAND } from './sound';
+import { sounds, music, LAND } from './sound';
+import { SCENE, backdrop } from './scene';
 
-const C = { bg: '#24110c', dark: '#150906', panel: '#361d14', slot: '#4a2a1e', gold: '#ffc53d', snow: '#fff3dc', dim: '#d3b7a0', ink: '#24110c', red: '#e8321f', A: SOLO[0], B: SOLO[1] };
+const C = { bg: '#0e0c2b', dark: '#07061a', panel: '#1a1742', slot: '#2a2560', gold: '#ffc95c', snow: '#fff8ec', dim: '#b9b4dc', ink: '#0e0c2b', red: '#e8321f', A: SOLO[0], B: SOLO[1] };
 const DISP = "'Bowlby One', Impact, sans-serif", TEXT = 'Nunito, system-ui, sans-serif';
 const MX = 432, MW = 1056, MID = 960, BY = 222, SH = 132, SG = 12, SW = (MW - SG) / 2;
 const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3));
 const cap = (t: string) => t.slice(0, 1).toUpperCase() + t.slice(1);
 
 export class ChampionsTv implements TvGame<View> {
-  set: HTMLCanvasElement | null = null; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = [];
+  start = SCENE; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = [];
   draw(g: G2, v: View, i: TvInfo) {
-    playMusic('J2_lofi');
+    music(v);
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.before = v; }
-    if (!this.set) this.set = studio(); g.drawImage(this.set, 0, 0, W, H);
-    const ph = v.phase, now = i.now;
+    const ph = v.phase, now = i.now, show = ph.k === 'picked' || ph.k === 'bet' || ph.k === 'ready';
+    g.drawImage(backdrop(show ? 'duel' : ['intro', 'round', 'vote', 'finalintro'].includes(ph.k) ? 'round' : ph.k === 'lobby' ? 'start' : 'board'), 0, 0, W, H);
     if (ph.k === 'lobby') { this.lobby(g, v, i); return; }
     if (ph.k === 'over') { this.over(g, v, now, i.dt); return; }
-    this.bits = []; this.wings(g, v, now);
+    this.bits = []; if (!show) this.wings(g, v, now);
     const t = now - ph.at;
     switch (ph.k) {
       case 'intro': this.title(g, v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, 'Champions', 'One side wins. So does one star. Watch your teammates.', t); break;
@@ -54,9 +54,9 @@ export class ChampionsTv implements TvGame<View> {
     const ph = v.phase, r = v.round, act = (ph.k === 'answer' || ph.k === 'board' || ph.k === 'said') && ph.by === p.rid, m = y + h / 2, R = Math.min(38, h / 2 - 4), c = colour(v, p);
     if (act) { g.fillStyle = C.snow; rr(g, x, y, 356, h, 18); g.fill(); }
     g.globalAlpha = p.online ? 1 : 0.45; badge(g, p, c, x + 12 + R, m, R);
-    const tx = x + 24 + R * 2, tw = 356 - (tx - x) - 86; g.textAlign = 'left'; g.fillStyle = act ? C.ink : C.snow; g.font = `800 29px ${TEXT}`;
+    const tx = x + 24 + R * 2, tw = 356 - (tx - x) - 100; g.textAlign = 'left'; g.fillStyle = act ? C.ink : C.snow; g.font = `800 29px ${TEXT}`;
     const tag = !p.online ? 'Away' : r && r.champs.includes(p.rid) && ph.k !== 'finalintro' && ph.k !== 'final' && ph.k !== 'finalshow' ? 'Champion' : p.loan ? 'On loan' : '';
-    g.fillText(p.name, tx, m + (tag && h > 70 ? 2 : 10), tw); if (tag && h > 70) { g.fillStyle = act ? '#7a4a2a' : C.gold; g.font = `800 21px ${TEXT}`; g.fillText(tag, tx, m + 28); }
+    g.fillText(p.name, tx, m + (tag && h > 70 ? 2 : 10), tw); if (tag && h > 70) { g.fillStyle = act ? '#5b4bb0' : C.gold; g.font = `800 21px ${TEXT}`; g.fillText(tag, tx, m + 28); }
     g.textAlign = 'right';
     if (r && ['vote', 'bet', 'final'].includes(ph.k)) {
       const need = ph.k === 'final' || (ph.k === 'bet' && !r.champs.includes(p.rid)) || ph.k === 'vote', done = r.done.includes(p.rid);
@@ -76,21 +76,26 @@ export class ChampionsTv implements TvGame<View> {
     const left = Math.max(0, v.until - now) / 1000; if (left > 99) return;
     g.textAlign = 'center'; g.fillStyle = left < 6 ? '#ff9d85' : C.gold; g.font = `60px ${DISP}`; g.fillText(String(Math.ceil(left)), MID, y);
   }
+  /** the two champions stand behind the podiums in the picture, so this one fills the screen */
   versus(g: G2, v: View, now: number) {
-    const ph = v.phase, r = v.round!, at = 'at' in ph ? ph.at : 0, a = ph.k === 'picked' ? ease((now - at) / 600) : 1;
-    g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `800 44px ${TEXT}`; g.fillText(r.cat, MID, 120, MW);
+    const ph = v.phase, r = v.round!, at = 'at' in ph ? ph.at : 0, a = ph.k === 'picked' ? ease((now - at) / 600) : 1, X = [389, 1505];
+    g.textAlign = 'center'; g.fillStyle = C.gold; const cs = fit(g, r.cat, 1000, 76, 44); g.fillText(r.cat, MID, 96 + cs * 0.3, 1000);
     r.champs.forEach((id, n) => {
-      const p = v.players.find(q => q.rid === id)!, x = n ? MX + MW - 262 + (1 - a) * 900 : MX + 262 - (1 - a) * 900, c = colour(v, p); g.save(); g.beginPath(); g.rect(MX - 12, 0, MW + 24, H); g.clip();
-      g.fillStyle = c; rr(g, x - 240, 190, 480, 500, 34); g.fill(); g.fillStyle = 'rgba(36,17,12,.16)'; g.beginPath(); g.arc(x, 390, 168, 0, 7); g.fill(); emoji(g, ICONS[p.icon], x, 390, 210);
-      g.fillStyle = C.ink; g.textAlign = 'center'; const s = fit(g, p.name, 430, 62, 34); g.fillText(p.name, x, 632 + s * 0.2, 440); g.restore();
+      const p = v.players.find(q => q.rid === id)!, x = X[n] + (n ? 1 : -1) * (1 - a) * 700, c = colour(v, p), s = v.sides.find(z => z.id === p.side), y = 330;
+      badge(g, p, c, x, y, 156);
+      g.fillStyle = c; rr(g, x - 270, 770, 540, s ? 128 : 96, 26); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; const z = fit(g, p.name, 500, 58, 34); g.fillText(p.name, x, 818 + z * 0.35, 500); if (s) { g.font = `800 28px ${TEXT}`; g.fillText(s.name, x, 880); }
     });
-    g.fillStyle = C.snow; g.beginPath(); g.arc(MID, 440, 70 * a, 0, 7); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `62px ${DISP}`; if (a > 0.6) g.fillText('v', MID, 458);
-    if (ph.k === 'bet') { g.fillStyle = C.snow; g.font = `800 42px ${TEXT}`; g.fillText('Secret bets, please. Who wins this?', MID, 784, MW); this.clock(g, v, now, 890); }
-    if (ph.k === 'ready') { const n = 3 - Math.floor((now - at) / (T.ready / 3)); g.fillStyle = C.gold; g.font = `130px ${DISP}`; g.fillText(String(Math.max(1, n)), MID, 880); }
-    if (ph.k === 'picked') { g.fillStyle = C.snow; g.font = `800 42px ${TEXT}`; g.fillText('The votes are in', MID, 784, MW); }
+    g.fillStyle = C.snow; g.textAlign = 'center'; g.font = `150px ${DISP}`; g.globalAlpha = a; g.fillText('v', MID, 440); g.globalAlpha = 1;
+    const say = (t: string, y = 640) => { g.fillStyle = C.snow; g.textAlign = 'center'; g.font = `800 46px ${TEXT}`; g.fillText(t, MID, y, 640); };
+    if (ph.k === 'picked') say('The votes are in');
+    if (ph.k === 'ready') { g.fillStyle = C.gold; g.font = `190px ${DISP}`; g.fillText(String(Math.max(1, 3 - Math.floor((now - at) / (T.ready / 3)))), MID, 760); }
+    if (ph.k === 'bet') {
+      say('Secret bets, please.'); say('Who wins this?', 700); this.clock(g, v, now, 850);
+      const l = v.players.filter(p => !r.champs.includes(p.rid)); l.forEach((p, k) => { const x = MID + (k - (l.length - 1) / 2) * 104, done = r.done.includes(p.rid); g.globalAlpha = done ? 1 : 0.4; badge(g, p, colour(v, p), x, 972, 42); g.globalAlpha = 1; if (done) { g.fillStyle = C.gold; g.beginPath(); g.arc(x + 32, 942, 17, 0, 7); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `800 25px ${TEXT}`; g.fillText('✓', x + 32, 951); } });
+    }
   }
   question(g: G2, v: View) {
-    const r = v.round!; g.fillStyle = C.snow; rr(g, MX, 24, MW, 174, 26); g.fill(); g.textAlign = 'center'; g.fillStyle = '#8a4a1c'; g.font = `800 25px ${TEXT}`;
+    const r = v.round!; g.fillStyle = C.snow; rr(g, MX, 24, MW, 174, 26); g.fill(); g.textAlign = 'center'; g.fillStyle = '#5b4bb0'; g.font = `800 25px ${TEXT}`;
     g.fillText(r.final ? 'The final' : `Round ${r.n + 1} of ${r.of}${r.mult > 1 ? ', double points' : ''}`, MID, 62); g.fillStyle = C.ink; g.font = `800 45px ${TEXT}`;
     const two = g.measureText(r.q).width > MW - 80; if (two) g.font = `800 41px ${TEXT}`; wrap(g, r.q, MID, two ? 112 : 136, MW - 80, 50, 2);
   }
@@ -105,7 +110,7 @@ export class ChampionsTv implements TvGame<View> {
       if (s && ph.k === 'finalshow') turn = ease((now - ph.at - i * 700) / 350);
       const open = turn > 0.5, k = Math.abs(turn * 2 - 1), hh = Math.max(4, h * k), yy = y + (h - hh) / 2, by = s ? v.players.find(p => p.rid === s.by) : undefined;
       const late = !!s && !s.by && !r.final; // nobody found it
-      g.fillStyle = open ? (late ? '#6b4534' : C.gold) : C.slot; rr(g, x, yy, SW, hh, Math.min(20, hh / 2)); g.fill(); if (k < 0.55) return;
+      g.fillStyle = open ? (late ? '#474088' : C.gold) : C.slot; rr(g, x, yy, SW, hh, Math.min(20, hh / 2)); g.fill(); if (k < 0.55) return;
       if (!open) { g.fillStyle = C.dark; g.beginPath(); g.arc(x + SW / 2, y + h / 2, 36, 0, 7); g.fill(); g.fillStyle = C.dim; g.textAlign = 'center'; g.font = `38px ${DISP}`; g.fillText(String(i + 1), x + SW / 2, y + h / 2 + 14); return; }
       g.fillStyle = late ? C.snow : C.ink; g.textAlign = 'left'; const w = SW - 130, size = fit(g, s!.t, w, 38, 27, TEXT, '800 '), who = s!.who || [];
       const lines = g.measureText(s!.t).width > w ? 2 : 1, has = !!by || who.length > 0, ty = y + h / 2 + size * 0.35 - (lines - 1) * size * 0.55 - (has ? 20 : 0);
@@ -173,7 +178,7 @@ export class ChampionsTv implements TvGame<View> {
     const head = v.solo ? (t > 5200 ? `${stars}!` : 'And the champion is…') : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`;
     g.fillStyle = v.solo || win.length > 1 ? C.gold : colour(v, { side: win[0].id } as PubPlayer); fit(g, head, 1500, 120, 60); g.fillText(head, MID, 160, 1700);
     g.fillStyle = C.snow; g.font = `800 38px ${TEXT}`; g.fillText(v.solo ? 'Points, plus what is left in the secret purses' : `${v.sides[0].name} ${v.sides[0].score}, ${v.sides[1].name} ${v.sides[1].score}. ${t > 5200 ? `Star of the show: ${stars}!` : 'And the star of the show is…'}`, MID, 226, 1700);
-    const w = 1240, x = MID - w / 2, rh = Math.min(92, 640 / l.length), most = Math.max(1, sum(l[0]));
+    const w = 1240, x = MID - w / 2, rh = Math.min(92, 600 / l.length), most = Math.max(1, sum(l[0]));
     // the purses open after a moment, and the order settles
     const f = ease((t - 2600) / 2200), a = v.players.slice().sort((p, q) => q.pts - p.pts);
     l.forEach((p, k) => {
@@ -181,19 +186,13 @@ export class ChampionsTv implements TvGame<View> {
       g.fillStyle = C.slot; rr(g, x + 440, m - 24, bw, 48, 12); g.fill(); const one = (p.pts / most) * bw, two = (((p.purse || 0) * f) / most) * bw; g.fillStyle = c; if (one + two > 1) { g.fillRect(x + 440, m - 24, one, 48); g.fillStyle = C.gold; g.fillRect(x + 440 + one, m - 24, two, 48); }
       g.fillStyle = C.snow; g.font = `42px ${DISP}`; g.fillText(String(Math.round(p.pts + (p.purse || 0) * f)), x + 440 + bw + 24, m + 15); if (k === 0 && t > 5200) emoji(g, '🏆', x + w - 10, m, 54);
     });
-    g.fillStyle = C.gold; g.fillRect(MID - 150, 934, 26, 26); g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 26px ${TEXT}`; g.fillText('Secret purse, after the bets', MID - 112, 956);
+    g.fillStyle = C.gold; g.fillRect(MID - 170, 884, 26, 26); g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 26px ${TEXT}`; g.fillText('Secret purse, after the bets', MID - 132, 906);
     if (t > 5200) { if (!this.bits.length) for (let i = 0; i < 90; i++) this.bits.push({ x: Math.random() * W, y: -Math.random() * H, v: 160 + Math.random() * 240, c: SOLO[i % 5], r: Math.random() * 6 }); for (const b of this.bits) { b.y += b.v * dt; b.r += dt * 3; if (b.y > H + 20) b.y = -20; g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.fillStyle = b.c; g.fillRect(-9, -5, 18, 10); g.restore(); } }
   }
 }
 
 /** set the font to the largest size at which the text fits the width */
 function fit(g: G2, t: string, w: number, max: number, min: number, face = DISP, weight = '') { let s = max; g.font = `${weight}${s}px ${face}`; const m = g.measureText(t).width; if (m > w) s = Math.max(min, Math.floor((s * w) / m)); g.font = `${weight}${s}px ${face}`; return s; }
-function emoji(g: G2, e: string, x: number, y: number, s: number) { const f = g.font, a = g.textAlign; g.font = `${s}px sans-serif`; g.textAlign = 'center'; g.fillText(e, x, y + s * 0.36); g.font = f; g.textAlign = a; }
+function emoji(g: G2, e: string, x: number, y: number, s: number) { const f = g.font, a = g.textAlign, c = g.fillStyle; g.fillStyle = '#000'; g.font = `${s}px sans-serif`; g.textAlign = 'center'; g.fillText(e, x, y + s * 0.36); g.font = f; g.textAlign = a; g.fillStyle = c; }
 function badge(g: G2, p: PubPlayer, c: string, x: number, y: number, r: number) { g.fillStyle = C.snow; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r - 3, 0, 7); g.fill(); g.fillStyle = '#000'; emoji(g, ICONS[p.icon], x, y, r * 1.15); }
 function cross(g: G2, x: number, y: number, r: number, c: string) { g.lineCap = 'round'; for (const [w, col] of [[r * 0.62, C.dark], [r * 0.44, c]] as [number, string][]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); } g.lineCap = 'butt'; }
-/** the studio wall: 1970s stripes sweeping round the set, drawn once */
-function studio() {
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
-  ['#3d1c12', '#5c2a16', '#7a3a1a', '#5c2a16', '#3d1c12'].forEach((col, i) => { g.strokeStyle = col; g.lineWidth = 46; g.beginPath(); g.moveTo(-50, 1010 - i * 46); g.lineTo(560, 1010 - i * 46); g.arcTo(960 + i * 18, 1010 - i * 46, 960 + i * 18, 500, 330 - i * 40); g.lineTo(960 + i * 18, 420); g.arcTo(960 + i * 18, 240 - i * 46, 1500, 240 - i * 46, 260 + i * 20); g.lineTo(2000, 240 - i * 46); g.stroke(); });
-  return c;
-}

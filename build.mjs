@@ -65,7 +65,7 @@ writeFileSync('dist/mystery/index.html', page5.replace('/*BUNDLE*/', () => js5))
 // Champions: a team quiz on its own page, /champions/, on the same party layer.
 const r6 = await build({ entryPoints: ['src/champions/main.ts'], bundle: true, format: 'iife', target: TARGET, minify: process.argv.includes('--min'), write: false,
   define: { __RELAY_URL__: JSON.stringify(relay), __ART__: JSON.stringify(art), __AUDIO__: JSON.stringify(audio) } });
-const js6 = r6.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), css_champions = await oldCss(readFileSync('src/champions/style.css', 'utf8'));
+const js6 = r6.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), css_champions = await oldCss(readFileSync('src/party/start.css', 'utf8') + readFileSync('src/champions/style.css', 'utf8'));
 const page6 = html.replace(/<title>[^<]*<\/title>/, '<title>Champions</title>')
   .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="Champions: a team quiz for up to 8 players. Vote for your champion, bet in secret, win the board. Phones are the controllers.">')
   .replace('</head>', () => '<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&display=swap" rel="stylesheet">\n<style>' + css_champions + '</style>\n</head>');
