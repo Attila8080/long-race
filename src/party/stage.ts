@@ -1,7 +1,8 @@
 // The TV's canvas: a 1920x1080 stage scaled to fit any screen, the join block with its QR code, and small drawing helpers.
 import qrcode from 'qrcode-generator';
-import { bed, playMusic } from './audio';
+import { bed, playMusic, quietly } from './audio';
 import { showing } from './start';
+import { light } from './light';
 import type { PartyView, TvGame, TvInfo } from './types';
 export const W = 1920, H = 1080;
 export type G2 = CanvasRenderingContext2D;
@@ -27,25 +28,32 @@ export function qrCanvas(text: string) {
   qr = { text, c }; return c;
 }
 
+/** a TV's picture is at most this wide, in dots, and at most this many times a second */
+const WIDE = 1280, FPS = 30;
+
 export class Stage<V extends PartyView> {
-  /** phones that have dropped out, and since when */
-  private gone = new Map<string, number>();
   g: G2; scale = 1; ox = 0; oy = 0; last = performance.now();
   constructor(public cv: HTMLCanvasElement, public game: TvGame<V>, public get: () => { v: V | null; info: Omit<TvInfo, 'dt'>; netError: string }) {
-    this.g = cv.getContext('2d')!; addEventListener('resize', () => this.resize()); this.resize();
+    light.on = true; this.g = cv.getContext('2d')!; addEventListener('resize', () => this.resize()); this.resize();
+  }
+  /** the share of full sharpness drawn: a TV that can't keep up gets a softer picture, and a smoother one */
+  private q = 1; private load = 0; private gone = new Map<string, number>();
+  private pace(ms: number) {
+    if (ms > 400) return; this.load += (ms - this.load) * 0.02; if (this.load < 60 || this.q < 0.55 || document.hidden) return;
+    this.q *= 0.75; this.load = 0; this.resize();
   }
   resize() {
-    const d = Math.min(2, devicePixelRatio || 1), c = this.cv;
+    const d = Math.min(devicePixelRatio || 1, WIDE / innerWidth) * this.q, c = this.cv;
     c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d);
     this.scale = Math.min(c.width / W, c.height / H); this.ox = (c.width - W * this.scale) / 2; this.oy = (c.height - H * this.scale) / 2;
   }
-  start() { const loop = () => { this.frame(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  start() { let due = 0; const loop = (t: number) => { requestAnimationFrame(loop); if (t < due - 4) return; due = Math.max(due + 1000 / FPS, t); this.frame(); }; requestAnimationFrame(loop); }
   frame() {
-    const g = this.g, t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000), { v, info, netError } = this.get(); this.last = t;
+    const g = this.g, t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000), { v, info, netError } = this.get(); this.pace(t - this.last); this.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d0813'; g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy); g.textBaseline = 'alphabetic'; g.globalAlpha = 1;
-    const tune = showing && showing.music || (v && this.game.music ? this.game.music(v) : null); if (tune) playMusic(tune); if (v && !showing && this.game.air) bed(this.game.air(v));
-    if (v && !showing) { this.game.draw(g, v, { ...info, dt }); if (!netError) this.back(g, v, info.code); }
+    const tune = showing && showing.music || (v && this.game.music ? this.game.music(v) : null); if (tune) playMusic(tune); if (v && !showing && this.game.air && !info.fx) bed(this.game.air(v));
+    if (v && !showing) { const paint = () => this.game.draw(g, v, { ...info, dt }); if (info.fx) quietly(paint); else paint(); if (!netError) this.back(g, v, info.code); }
     if (netError) { g.fillStyle = '#7a1626'; rr(g, 560, 12, 800, 50, 25); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 24px Nunito, sans-serif'; g.fillText(netError, 960, 45, 760); }
   }
   /** a phone has dropped out of a game: for a while, how to get back in */

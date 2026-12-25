@@ -79,7 +79,7 @@ try {
     return st;
   };
   let st = await run(tv, phones, s => s.n === 1 && s.k === 'vote'); check(st.n === 1, 'round one is played from the phones ' + JSON.stringify(st.scores));
-  const before = await kst(tv); await tv.reload(); await tv.click('[data-a=resume]'); await tv.waitForFunction(() => window.__k.code && Object.values(window.__k.s.players).every(p => p.online), null, { timeout: 15000 });
+  const before = await kst(tv); await tv.reload(); await tv.waitForFunction(() => window.__k.code && Object.values(window.__k.s.players).every(p => p.online), null, { timeout: 15000 });
   const after = await kst(tv); check(after.n === before.n && JSON.stringify(after.scores) === JSON.stringify(before.scores), 'a reloaded TV picks the game up, and the phones come back');
   await phones[0].reload(); await phones[0].waitForSelector('.cbar'); check(true, 'a reloaded phone is back in its seat');
   st = await run(tv, phones, s => s.k === 'over'); check(st.k === 'over', 'the game ends ' + JSON.stringify(st.scores)); await tv.waitForTimeout(6000); await shot(tv, 'tv-end'); await shot(phones[2], 'phone-end');

@@ -91,6 +91,10 @@ try {
   };
   let st = await run(s => s.theories >= 7 && s.k === 'turn');
   check(st.theories >= 7, `the table heard ${st.theories} theories in ${st.turns} turns`);
+  // the TV hands its effects to the phones, and takes them back
+  await tv.click('.corner [data-a=fx]'); await phones[0].waitForSelector('[data-a=fx]'); check(await phones[1].isVisible('[data-a=fx]') && await phones[0].isHidden('#pboard'), 'the TV can leave its effects to the phones');
+  await phones[0].click('[data-a=fx]'); check(/off/.test(await phones[0].textContent('[data-a=fx]')), 'and each phone can switch its own off');
+  await tv.click('.corner [data-a=fx]'); await phones[0].waitForSelector('[data-a=fx]', { state: 'detached' }); check(true, 'and the TV takes them back');
   // the relay restarts in the middle of the game, as it does when a new one is deployed: same code, same seats, same cards
   { const was = await tv.evaluate(() => ({ code: window.__k.code, hands: JSON.stringify(window.__k.s.order.map(r => window.__k.s.players[r].hand)) })), n = phones.map(p => p.heard.length);
     const socks = [...relay.rooms.values()].flatMap(r => [...r.peers.values()].map(p => p.sock)); relay.rooms.clear(); socks.forEach(s => s.close(1001, 'restart'));
@@ -100,6 +104,7 @@ try {
   await phones[0].waitForSelector('.mboard'); check(await phones[0].$$eval('.mtok', a => a.length) === 8 && await phones[0].$$eval('.mwpn', a => a.length) === 8, 'the phone has the board, with all the pieces on it'); await shot(phones[0], 'phone-board');
   await phones[0].click('[data-a=g-big]'); check(await phones[0].evaluate(() => { const w = document.querySelector('.mwin.wide'); return w.scrollWidth > w.clientWidth * 2; }), 'the board can be made bigger'); await phones[0].waitForTimeout(100); await shot(phones[0], 'phone-big'); await phones[0].click('[data-a=g-big]');
   for (const [t, n] of [['cards', 'cards'], ['log', 'log'], ['notes', 'notes']]) { await phones[0].click(`[data-t=${t}]`); await phones[0].waitForTimeout(150); await shot(phones[0], 'phone-' + n); }
+  if (!await phones[0].$('[data-a=g-mark]')) { await phones[0].click('[data-t=notes]'); await phones[0].waitForSelector('[data-a=g-mark]'); } // being asked for a card brings the Play screen back
   const free = await phones[0].$('[data-a=g-mark]'); const c = await free.getAttribute('data-c'); await free.click();
   check((await phones[0].textContent(`[data-a=g-mark][data-c="${c}"]`)).trim() === '✗', 'a mark goes in the notebook');
   await phones[0].click('[data-g="1"]'); await phones[0].waitForTimeout(150); await shot(phones[0], 'phone-grid');
@@ -107,7 +112,7 @@ try {
   check((await phones[0].textContent(`[data-a=g-mark][data-c="${c}"]`)).trim() === '✗', 'a reloaded phone is back in its seat, with its notes'); await phones[0].click('[data-t=play]');
 
   // the TV is reloaded half way: Resume carries on in the same room
-  const before = await kst(tv); await tv.reload(); await tv.click('[data-a=resume]'); await tv.waitForFunction(() => window.__k.code);
+  const before = await kst(tv); await tv.reload(); await tv.waitForFunction(() => window.__k.code);
   await tv.waitForFunction(() => Object.values(window.__k.s.players).every(p => p.online), null, { timeout: 15000 });
   const after = await kst(tv);
   check(after.env.join() === before.env.join() && after.theories >= before.theories && await tv.evaluate(() => window.__k.code) === code, 'a reloaded TV resumes the same game, and the phones come back');
