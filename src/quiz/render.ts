@@ -3,6 +3,8 @@
 // Text is big on purpose: it has to be read from the back of the sofa.
 
 import qrcode from 'qrcode-generator';
+import { animate, light, pixels, still } from '../light';
+import { dropped } from '../dropped';
 import { State, Racer, racers, active, standings, places, courseLength, roundInfo, PACES, DEFAULT_PACE, correctAnswerText } from './engine';
 import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
 import { xMusic, xSfx, xSay } from './xmas-audio';
@@ -40,12 +42,12 @@ export class QuizRenderer {
   }
   resize() {
     if (this.place) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = pixels();
     this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr);
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
     this.ox = (this.cv.width - W * this.scale) / 2; this.oy = (this.cv.height - H * this.scale) / 2;
   }
-  start() { const loop = () => { this.frame(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  start() { animate(() => this.frame(), () => this.resize()); }
   toast(t: string) { this.toastText = t; this.toastUntil = performance.now() + 3000; }
   event(k: 'join' | 'start') { xSfx(k); }
 
@@ -55,7 +57,7 @@ export class QuizRenderer {
     if (this.layer && (this.layerArt || !pic)) return;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d')!;
-    if (pic) { drawCover(g, pic, W, H); this.layer = c; this.layerArt = true; return; } // Leonardo scenery replaces the drawn one
+    if (pic) { drawCover(g, pic, W, H); if (light()) this.aurora(g, 0); this.layer = c; this.layerArt = true; return; } // Leonardo scenery replaces the drawn one
     const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#07102a'); sky.addColorStop(0.55, '#13254d'); sky.addColorStop(1, '#1d3463');
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
     let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -86,6 +88,7 @@ export class QuizRenderer {
       g.save(); g.shadowColor = '#ffcf6a'; g.shadowBlur = 24; g.fillStyle = '#ffd98a'; g.fillRect(-28, -34, 18, 16); g.fillRect(10, -34, 18, 16); g.restore();
       g.restore();
     }
+    if (light()) this.aurora(g, 0); // the light version's northern lights stand still
     this.layer = c;
   }
 
@@ -99,7 +102,7 @@ export class QuizRenderer {
     if (this.place) { g.setTransform(this.place); this.scale = Math.hypot(this.place.a, this.place.b); } else g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
     g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     this.buildLayer(); g.drawImage(this.layer!, 0, 0);
-    this.aurora(g, now);
+    if (!light()) this.aurora(g, now);
     christmasTree(g, 1800, 652, 470, now);
     this.course(g, s, wall, now, dt);
     switch (s.phase.k) {
@@ -112,6 +115,7 @@ export class QuizRenderer {
       case 'over': this.over(g, s, now, dt); break;
     }
     this.snowfall(g, dt);
+    if (!v.netError) dropped(g, s.phase.k !== 'lobby' && s.phase.k !== 'over', Object.values(s.players), v.code);
     if (v.netError) pill(g, W / 2, 24, v.netError, '#5a1220', 22);
     if (now < this.toastUntil) pill(g, W / 2, 200, this.toastText, '#1C2A4A', 30);
     g.restore();
@@ -125,11 +129,11 @@ export class QuizRenderer {
     if (key !== this.seen) {
       this.seen = key;
       switch (ph.k) {
-        case 'lobby': xMusic('lobby'); break;
-        case 'intro': xMusic('lobby'); xSay(`Ho ho ho! Welcome to the race to the North Pole! ${s.rounds} rounds. Take your time: speed never scores.`); break;
+        case 'lobby': xMusic('lobby', 'think'); break;
+        case 'intro': xMusic('lobby', 'think'); xSay(`Ho ho ho! Welcome to the race to the North Pole! ${s.rounds} rounds. Take your time: speed never scores.`); break;
         case 'title': if (r) { xSfx('round'); xSay(`Round ${r.n + 1}. ${roundInfo(r).title}.${r.double ? ' Final round, double points!' : ''}`); } break;
-        case 'ask': if (r) { this.answered = 0; xMusic('think'); xSay(askText(r)); } break;
-        case 'reveal': if (r) { xMusic('results'); xSfx(r.kind === 'lucky' ? 'present' : 'reveal'); const t = correctAnswerText(r); if (t && r.kind !== 'order') xSay('The answer is ' + t); } break;
+        case 'ask': if (r) { this.answered = 0; xMusic('think', 'results'); xSay(askText(r)); } break;
+        case 'reveal': if (r) { xMusic('results', s.round >= s.schedule.length - 1 ? 'victory' : 'think'); xSfx(r.kind === 'lucky' ? 'present' : 'reveal'); const t = correctAnswerText(r); if (t && r.kind !== 'order') xSay('The answer is ' + t); } break;
         case 'move': xSfx('sleighs'); break;
         case 'over': xMusic('victory'); xSfx('win'); { const w = standings(s)[0]; if (w) xSay(`${w.name} wins the race! Merry Christmas!`); } this.burst(); break;
       }
@@ -153,6 +157,11 @@ export class QuizRenderer {
 
   snowfall(g: CanvasRenderingContext2D, dt: number) {
     g.fillStyle = 'rgba(255,255,255,.8)';
+    if (light()) { // less than half the flakes, filled together
+      g.beginPath();
+      for (const f of this.snow.slice(0, 70)) { f.y += f.v * dt; f.w += dt; f.x += Math.sin(f.w) * 0.6; if (f.y > H) { f.y = -5; f.x = Math.random() * W; } g.moveTo(f.x + f.r, f.y); g.arc(f.x, f.y, f.r, 0, 7); }
+      g.fill(); return;
+    }
     for (const f of this.snow) {
       f.y += f.v * dt; f.w += dt; f.x += Math.sin(f.w) * 0.3;
       if (f.y > H) { f.y = -5; f.x = Math.random() * W; }
@@ -223,9 +232,13 @@ export class QuizRenderer {
 
   // ---------- panels above the course ----------
   panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-    g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 30; g.fillStyle = C.panel; roundRect(g, x, y, w, h, 30); g.fill(); g.restore();
-    g.strokeStyle = C.line; g.lineWidth = 2; roundRect(g, x, y, w, h, 30); g.stroke();
-    snowCap(g, x, y, w);
+    const paint = (g: CanvasRenderingContext2D) => {
+      g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 30; g.fillStyle = C.panel; roundRect(g, x, y, w, h, 30); g.fill(); g.restore();
+      g.strokeStyle = C.line; g.lineWidth = 2; roundRect(g, x, y, w, h, 30); g.stroke();
+      snowCap(g, x, y, w);
+    };
+    if (light()) g.drawImage(still(['panel', x, y, w, h].join('|'), w + 80, h + 80, c => { c.translate(40 - x, 40 - y); paint(c); }), x - 40, y - 40);
+    else paint(g);
     fairyLights(g, x + 40, y + 8, x + w - 40, y + 8, 12, 64, performance.now(), 6);
   }
 

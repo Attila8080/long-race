@@ -36,6 +36,10 @@ appears at the top of every phone (`src/party/board.ts`) and the hosting phone m
 matters at each moment (`frame`); without that the whole stage is shown. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
 (see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
 
+**On a TV the older games run light** (`src/light.ts`: Xmas Quiz, Snakes & Ladders, The Long Race, 1000 to 1): small tunes unpacked one at a time, no echo, 30 pictures
+a second, glows painted once, and a softer picture if the TV still can't keep up. Phones alone keep the full version. Add `&light=0` to a TV's address to compare.
+Test: `npm run lighte2e`.
+
 **Adding a game** takes one folder and no shared file: `src/<game>/` with `game.json` (its place on the menu, name, icon and one line; the
 fields are at the top of `games.mjs`), an optional `tile.jpg` for its menu picture, `main.ts` and `style.css`. The build makes its page, puts it on
 the Christmas Games menu and in Switch game, and `npm test` runs `test/<game>.ts`. `npm run gamee2e -- <game>` runs `test/<game>-e2e.mjs`.

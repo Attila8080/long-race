@@ -4,6 +4,8 @@
 // Players sit among the 1,000 as big coloured dots. Drawn on a 1920x1080 stage scaled to fit any screen.
 
 import qrcode from 'qrcode-generator';
+import { animate, light, pixels, still } from '../light';
+import { dropped } from '../dropped';
 import { State, list, inPlay, standings, COLORS, SEATS, SAVE_FROM, SUDDEN_FROM, STAGES, stageOf, timeFor, T } from './engine';
 import { inputFor, type Puzzle } from './check';
 import { art, drawCover } from './art';
@@ -58,7 +60,7 @@ export class Renderer {
   }
   resize() {
     if (this.place) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = pixels();
     this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr);
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
     this.ox = (this.cv.width - W * this.scale) / 2; this.oy = (this.cv.height - H * this.scale) / 2;
@@ -66,8 +68,7 @@ export class Renderer {
   start() {
     // one bad frame must never freeze the TV: log it and carry on drawing
     let errs = 0;
-    const loop = () => { try { this.frame(); } catch (e) { if (errs++ < 5) console.error(e); } requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
+    animate(() => { try { this.frame(); } catch (e) { if (errs++ < 5) console.error(e); } }, () => this.resize());
   }
   toast(t: string) { this.toastText = t; this.toastUntil = performance.now() + 3000; }
 
@@ -84,6 +85,7 @@ export class Renderer {
     else if (ph === 'ask') this.ask(s, now);
     else if (ph === 'reveal') this.reveal(s, now, t);
     else this.over(v, dt);
+    if (!v.netError) dropped(g, s.phase.k !== 'lobby' && s.phase.k !== 'over', Object.values(s.players), v.code);
     if (v.netError) { g.fillStyle = 'rgba(90,18,32,.9)'; rr(g, 660, 14, 600, 46, 23); g.fill(); g.fillStyle = '#fff'; g.font = `700 24px ${TEXT}`; g.fillText(v.netError, 960, 45); }
     if (this.lastStanding && t > this.lastStanding && t < this.lastStanding + 5000 && ph !== 'lobby') {
       g.fillStyle = 'rgba(18,5,9,.92)'; rr(g, 560, 440, 800, 170, 30); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 4; rr(g, 560, 440, 800, 170, 30); g.stroke();
@@ -218,11 +220,12 @@ export class Renderer {
   lobby(v: View, t: number) {
     const g = this.g, s = v.s;
     const key = art('T3_keyart') || art('S0_thousand');
-    if (key) { drawCover(g, key, W, H); g.fillStyle = 'rgba(10,2,4,.3)'; g.fillRect(0, 0, W, H); } else { g.drawImage(this.houseLayer(), 0, 0); this.seats(s, null, t); }
+    if (key && light()) g.drawImage(still('foyer|' + key.src, W, H, c => { drawCover(c, key, W, H); c.fillStyle = 'rgba(10,2,4,.3)'; c.fillRect(0, 0, W, H); }), 0, 0);
+    else if (key) { drawCover(g, key, W, H); g.fillStyle = 'rgba(10,2,4,.3)'; g.fillRect(0, 0, W, H); } else { g.drawImage(this.houseLayer(), 0, 0); this.seats(s, null, t); }
     // title
     const logo = art('T5_logo');
     if (logo) { const h = 230, w = h * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, 960 - w / 2, 20, w, h); }
-    else title(g, 960, 150, 150);
+    else sign(g, 960, 150, 150);
     g.fillStyle = 'rgba(18,5,9,.82)'; rr(g, 400, 182, 1120, 56, 28); g.fill();
     g.fillStyle = C.cream; g.font = `italic 600 34px ${DISP}`; g.fillText('Every puzzle has been put to 1,000 people. How many got it right?', 960, 221);
     // join box
@@ -349,7 +352,7 @@ export class Renderer {
   over(v: View, dt: number) {
     const g = this.g, s = v.s;
     g.drawImage(this.stageLayer(), 0, 0);
-    title(g, 960, 195, 96);
+    sign(g, 960, 195, 96);
     const st = standings(s);
     g.fillStyle = C.panel; rr(g, 260, 230, 860, 680, 30); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 3; rr(g, 260, 230, 860, 680, 30); g.stroke();
     g.fillStyle = C.gold; g.font = `700 44px ${DISP}`; g.fillText('Tonight', 690, 290);
@@ -383,7 +386,8 @@ export class Renderer {
     const lit = new Set<number>();
     if (r) { const k = Math.max(0, Math.floor(r.lit.length * Math.min(1, (t - this.litStart) / 2200))); for (let i = 0; i < k; i++) lit.add(r.lit[i]); }
     const mood = r ? stageOf(r.rung) : 0;
-    for (let i = 0; i < SEATS; i++) {
+    if (light()) this.seatsStill(r, lit.size, mood);
+    else for (let i = 0; i < SEATS; i++) {
       const p = SEAT_POS[i];
       g.fillStyle = lit.has(i) ? C.gold : mood === 2 ? 'rgba(120,40,50,.35)' : mood === 1 ? 'rgba(150,50,60,.55)' : 'rgba(190,70,80,.7)';
       g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
@@ -399,6 +403,25 @@ export class Renderer {
       g.fillStyle = 'rgba(18,5,9,.85)'; rr(g, at.x - w / 2, at.y - 66, w, 34, 17); g.fill();
       g.fillStyle = COLORS[p.color]; g.fillText(p.name, at.x, at.y - 41);
     }
+  }
+
+  /** the light version's seats: kept on a picture of their own, where only the newly lit ones are painted */
+  lamps: { key: string; n: number; c: HTMLCanvasElement } | null = null;
+  seatsStill(r: State['cur'], n: number, mood: number) {
+    const key = mood + '|' + (r ? r.n + '|' + this.litStart : '');
+    if (!this.lamps || this.lamps.key !== key || this.lamps.n > n) {
+      const c = this.lamps ? this.lamps.c : document.createElement('canvas'), g = c.getContext('2d')!;
+      if (c.width !== W) { c.width = W; c.height = H; } else g.clearRect(0, 0, W, H);
+      g.fillStyle = mood === 2 ? 'rgba(120,40,50,.35)' : mood === 1 ? 'rgba(150,50,60,.55)' : 'rgba(190,70,80,.7)';
+      g.beginPath(); for (const p of SEAT_POS) { g.moveTo(p.x + p.r, p.y); g.arc(p.x, p.y, p.r, 0, 7); } g.fill();
+      this.lamps = { key, n: 0, c };
+    }
+    const L = this.lamps, g = L.c.getContext('2d')!;
+    if (r) for (; L.n < n; L.n++) {
+      const p = SEAT_POS[r.lit[L.n]]; if (!p) continue;
+      g.fillStyle = C.gold; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,220,140,.25)'; g.beginPath(); g.arc(p.x, p.y, p.r * 2.2, 0, 7); g.fill();
+    }
+    this.g.drawImage(L.c, 0, 0);
   }
 
   /** the 27 rungs down the left of the stage */
@@ -520,6 +543,12 @@ function banner(g: CanvasRenderingContext2D, a: string, b: string) {
   g.fillStyle = 'rgba(18,5,9,.88)'; rr(g, 260, 380, 1400, 220, 30); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 3; rr(g, 260, 380, 1400, 220, 30); g.stroke();
   g.fillStyle = C.gold; g.font = `700 64px ${DISP}`; fit(g, a, 960, 475, 1320);
   g.fillStyle = C.cream; g.font = `600 34px ${TEXT}`; fit(g, b, 960, 545, 1320);
+}
+/** the title. The light version paints it once the letters have arrived, and copies it from then on */
+function sign(g: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const fonts = document.fonts;
+  if (!light() || (fonts && !fonts.check(`900 ${size}px "Playfair Display"`))) { title(g, x, y, size); return; }
+  const w = size * 7, h = size * 1.8; g.drawImage(still('title|' + size, w, h, c => { c.textAlign = 'center'; title(c, w / 2, size * 1.2, size); }), x - w / 2, y - size * 1.2);
 }
 export function title(g: CanvasRenderingContext2D, x: number, y: number, size: number) {
   g.save(); g.font = `900 ${size}px ${DISP}`;
