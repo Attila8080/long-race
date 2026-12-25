@@ -1,0 +1,11 @@
+{
+  "order": 20,
+  "dir": "1000/",
+  "id": "1000to1",
+  "name": "1000 to 1",
+  "icon": "🎭",
+  "sub": "How many in a thousand would get it right?",
+  "about": "1000 to 1: a puzzle show for up to 8 players. Every puzzle has been put to 1,000 people. How many got it right?",
+  "fonts": "Playfair+Display:ital,wght@0,700;0,900;1,600",
+  "party": false
+}

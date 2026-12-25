@@ -30,6 +30,11 @@ Tests: `npm run mincetest`, `npm run mincee2e`.
 watching on a TV, and a separate private view for every phone. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
 (see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
 
+**Adding a game** takes one folder and no shared file: `src/<game>/` with `game.json` (its place on the menu, name, icon and one line; the
+fields are at the top of `games.mjs`), an optional `tile.jpg` for its menu picture, `main.ts` and `style.css`. The build makes its page, puts it on
+the Christmas Games menu and in Switch game, and `npm test` runs `test/<game>.ts`. `npm run gamee2e -- <game>` runs `test/<game>-e2e.mjs`.
+Keep notes about a game in `src/<game>/README.md`.
+
 **The original board game** below is still here: open the TV with `?game=board`.
 
 **Dad's Snakes & Ladders (third game, its own page `/snakes/`):** classic 100-square snakes and ladders for up to
