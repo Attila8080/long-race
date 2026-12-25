@@ -34,6 +34,10 @@ it is laid. Slow rounds get dark and finish themselves. More about it, and how t
 secret and make deals by phone at any time. The town runs round the edge of the TV. It ends on the clock, and nobody is knocked out of a timed game.
 Prices, streets and crackers are in `src/tinsel/town.ts`; more in `src/tinsel/README.md`.
 
+**Buzz the Table (a drone race, its own page `/buzz/`):** tiny drones race through rings round a 3D dining room full of cartoon giants. Each phone shows
+the view from its own drone and flies it with one thumb; the TV shows the race with one moving camera, the order and a map. An autopilot helps as much as
+each pilot wants. How the room is made and changed is in `src/buzz/README.md`.
+
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. **No TV is needed:** when a phone hosts and no TV is watching, the TV's picture
 appears at the top of every phone (`src/party/board.ts`) and the hosting phone makes the sounds. A `TvGame` can say which part of the stage

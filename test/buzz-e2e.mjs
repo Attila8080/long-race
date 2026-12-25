@@ -21,7 +21,7 @@ const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fa
 const R = 'relay=ws://localhost:8815', URL0 = 'http://localhost:8816/buzz/';
 const shot = async (p, n) => { if (!shots.has(n)) { shots.add(n); await p.screenshot({ path: `${SHOTS}/z-${n}.png` }).catch(() => {}); } };
 async function open(url, name, phone = true) {
-  const p = await (await browser.newContext(phone ? { viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } })).newPage();
+  const p = await (await browser.newContext(phone ? { viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: +(process.env.DSF || 1) } : { viewport: { width: 1280, height: 720 } })).newPage();
   p.heard = []; p.nick = name; p.on('pageerror', e => errors.push(name + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load|WebSocket/.test(m.text())) errors.push(name + ': ' + m.text()); });
   p.on('websocket', ws => ws.on('framereceived', f => { try { const m = JSON.parse(f.payload); if (m.k === 'm' && m.d.t === 'state') p.heard.push(m.d.s); } catch { /* */ } }));
   p.setDefaultTimeout(8000); await p.goto(url); return p;
