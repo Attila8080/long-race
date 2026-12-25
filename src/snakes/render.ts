@@ -3,6 +3,8 @@
 // Drawn on a 1920x1080 stage scaled to fit any screen.
 
 import qrcode from 'qrcode-generator';
+import { animate, pixels } from '../light';
+import { dropped } from '../dropped';
 import { State, list, current, wording, JOKERS, COLORS, walk, LADDERS, SNAKES, standings, T, TIMES, SIZE, type Joker } from './engine';
 import { drawBoard, drawTokens, drawDie, cellXY, rr } from './board';
 import { art, drawCover } from './art';
@@ -33,12 +35,12 @@ export class Renderer {
   }
   resize() {
     if (this.place) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = pixels();
     this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr);
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
     this.ox = (this.cv.width - W * this.scale) / 2; this.oy = (this.cv.height - H * this.scale) / 2;
   }
-  start() { const loop = () => { this.frame(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  start() { animate(() => this.frame(), () => this.resize()); }
   toast(t: string) { this.toastText = t; this.toastUntil = performance.now() + 3000; }
 
   frame() {
@@ -61,6 +63,7 @@ export class Renderer {
       if (ph.k === 'over') this.over(s, dt);
     }
     this.dad(s, now);
+    if (!v.netError) dropped(g, s.phase.k !== 'lobby' && s.phase.k !== 'over', Object.values(s.players), v.code);
     if (v.netError) { g.fillStyle = 'rgba(90,18,32,.92)'; rr(g, 660, 14, 600, 46, 23); g.fill(); g.fillStyle = '#fff'; g.font = `700 24px ${TEXT}`; g.textAlign = 'center'; g.fillText(v.netError, 960, 45); }
     if (t < this.toastUntil) { g.fillStyle = C.panel; rr(g, 560, 960, 800, 70, 35); g.fill(); g.fillStyle = C.snow; g.font = `700 30px ${TEXT}`; g.textAlign = 'center'; g.fillText(this.toastText, 960, 1006); }
   }

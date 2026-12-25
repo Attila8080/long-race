@@ -44,6 +44,7 @@ body.party-phone{background:#101c3e;font-size:18px}
 .wtable div{display:flex;align-items:center;padding:7px 4px;font-size:20px}.wtable div+div{border-top:1px solid var(--line)}.wtable em{font-style:normal;color:var(--dim);width:26px}.wtable i{font-style:normal;margin-right:10px}.wtable b{flex:1;font-weight:800}.wtable span{font-weight:900;color:var(--gold)}.wtable .me b{color:var(--gold)}
 /* three prizes and the keys have to fit on one screen */
 .wtrio{display:flex}.wtrio .witem{flex:1;min-width:0;display:block;text-align:center;padding:7px 5px}.wtrio .witem+.witem{margin-left:7px}.wtrio .witem i{display:block;margin:0}.wtrio .witem b{font-size:16px}.wtrio .witem small{font-size:13px}
+.witem i img,.wpick i img,.wcall>i img,.wshelf i img{display:block;width:104px;height:104px;border-radius:12px;object-fit:cover}.witem.sm i img{width:58px;height:58px;border-radius:9px}.wpick i img{width:64px;height:64px;border-radius:10px}.wcall>i img{width:58px;height:58px;border-radius:9px}.wshelf i img{width:100%;height:74px;border-radius:9px;margin-bottom:3px}.wtrio .witem i img{width:100%;height:84px;margin-bottom:4px}
 /* the TV lobby's buttons sit in the right-hand panel */
 #hostui .lobbyctl.party{left:81%;bottom:6vh;flex-direction:column;flex-wrap:nowrap;gap:1vh;width:31.5vw;max-width:31.5vw}
 #hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:6vh;width:auto}

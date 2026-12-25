@@ -1,6 +1,7 @@
 // Window Shoppers: the stock, whole games played by computers in every mode, the sums, and that no view gives a price or a bid away.
 import { RULES as G, viewFor, T, GAMES, POTS, WHEEL, RUNGS, HILO, wheelSum, type State, type GameId } from '../src/shoppers/engine';
 import { SMALL, THINGS, WINDOWS, SOURCES, pounds, money } from '../src/shoppers/items';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { addBot, sit, setOnline, cycleLevel } from '../src/party/seats';
 let fails = 0; const ok = (c: unknown, m: string) => { if (!c) { fails++; if (fails < 40) console.log('FAIL', m); } };
 
@@ -9,7 +10,11 @@ const all = [...SMALL, ...THINGS, ...WINDOWS.flatMap(w => w.items)];
 for (const x of all) { ok(x.n && x.d && x.e && Number.isInteger(x.p) && x.p > 0, `${x.n}: complete`); ok(SOURCES[x.s], `${x.n}: has a source`); ok(x.n.length <= 38 && x.d.length <= 72, `${x.n}: fits its label`); }
 for (const k of Object.keys(SOURCES)) { ok(all.some(x => x.s === k), `source ${k} is used`); ok(/^https:/.test(SOURCES[k].url) && /202\d/.test(SOURCES[k].when), `source ${k} says where and when`); }
 for (const l of [SMALL, THINGS]) ok(new Set(l.map(x => x.n + x.d)).size === l.length, 'nothing is listed twice');
-ok(SMALL.every(x => x.p < 1000) && THINGS.every(x => x.p >= 800), 'groceries are small, presents are not'); ok(THINGS.filter(x => x.p >= HILO[0] * 100 && x.p <= HILO[1] * 100).length >= 20, 'enough prizes for Higher, Lower'); ok(WINDOWS.every(w => w.items.length === 3), 'three prizes to a window');
+ok(SMALL.every(x => x.p < 1000) && THINGS.every(x => x.p >= 800), 'little things are small, prizes are not'); ok(THINGS.filter(x => x.p >= HILO[0] * 100 && x.p <= HILO[1] * 100).length >= 20, 'enough prizes for Higher, Lower'); ok(WINDOWS.every(w => w.items.length === 3), 'three prizes to a window');
+// every prize has its own photo, small enough for a slow TV, and whoever took it is thanked
+const DIR = 'src/shoppers/public/pics/', pics = readdirSync(DIR), credits: { file: string; by: string; from: string; licence: string }[] = JSON.parse(readFileSync('src/shoppers/credits.json', 'utf8')), thanks = readFileSync('src/shoppers/public/credits.html', 'utf8');
+const shown = new Set(all.map(x => x.f + '.jpg')); for (const f of shown) ok(pics.includes(f), `${f}: the photo is there`); for (const f of pics) { ok(shown.has(f), `${f}: the photo is used`); ok(statSync(DIR + f).size < 130000, `${f}: small enough`); const c = credits.find(x => x.file === f); ok(c && c.by && c.licence && /^https?:/.test(c.from) && thanks.includes(c.from.replace(/&/g, '&amp;')), `${f}: credited`); }
+for (const l of [SMALL, THINGS]) ok(new Set(l.map(x => x.f)).size === l.length, 'no photo stands for two prizes'); ok(shown.size >= 1000, 'a thousand prizes');
 ok(money(315) === '£3.15' && money(1476500) === '£14,765' && money(8999) === '£89.99' && money(60) === '£0.60' && pounds(8999) === 9000, 'prices are written properly');
 ok(WHEEL.slice().sort((a, b) => a - b).join() === Array.from({ length: 20 }, (_, i) => (i + 1) * 5).join(), 'the wheel has every 5p from 5p to £1');
 
@@ -22,7 +27,7 @@ function secrets(s: State) {
       if (k === 'bid') ok(!('p' in v.round.item) && !v.round.bids && !v.round.winners.length, 'no price and no bids while people are bidding');
       if (k === 'bids' && rd.over && !rd.cap) ok(!('p' in v.round.item), 'the price stays secret when everybody bids again');
       if (k === 'play') { v.round.items.forEach((x, i) => ok(!('p' in x) || (rd.game === 'ladder' && i < rd.step), `${rd.game}: no price during play`)); ok(!v.round.order && !v.round.balls && !/"(guess|calls|left)":\{/.test(JSON.stringify(v.round)), `${rd.game}: answers stay secret`); }
-      if (k === 'play' && rd.game === 'ladder') ok(v.round.items.length === rd.step + 1, 'the next grocery is not shown early');
+      if (k === 'play' && rd.game === 'ladder') ok(v.round.items.length === rd.step + 1, 'the next little thing is not shown early');
     }
     if (v.fin && f && ['win1', 'win2', 'fbid'].includes(k)) { ok(v.fin.windows.every(w => !w.total && w.items.every(x => !('p' in x))) && !v.fin.bids, 'the windows keep their prices'); if (k === 'win1') ok(v.fin.windows.length === 1 && !v.fin.on, 'the second window is not shown, nor who passed'); }
     if (y) { ok(!y.tip || s.wheel!.best.includes(id!), 'only the wheel winner gets the tip'); ok(!y.choices.length || s.players[id!].help, 'choices only for those who asked'); const mates = s.order.filter(r => r !== id && s.players[r].side === s.players[id!].side).map(r => s.players[r].name); ok(y.mates.every(m => mates.includes(m.name)), "only your own side's bids"); }
@@ -47,7 +52,7 @@ for (const k of ['bid', 'bids', 'doors', 'play', 'show', 'aim', 'drop', 'score',
 // ---- people ----
 let now = 1e6; const s = G.newGame() as State, step = (ms: number) => { now += ms; G.advance(s, now); }, k = () => s.phase.k as string, rd = () => s.rd!, ids = ['ann', 'bea', 'cat'];
 for (const r of ids) sit(G, s, r, r[0].toUpperCase() + r.slice(1)); G.start(s, now); step(T.intro); ok(k() === 'bid', 'straight to a bid');
-const item = (p: number) => { rd().item = { n: 'Thing', d: 'x', e: 'x', p, s: 'jl' }; }, bid = (r: string, p: number) => G.act(s, r, { k: 'bid', p }, now), pt = (r: string) => s.players[r].pts;
+const item = (p: number) => { rd().item = { n: 'Thing', d: 'x', e: 'x', p, s: 'jl', f: 'x' }; }, bid = (r: string, p: number) => G.act(s, r, { k: 'bid', p }, now), pt = (r: string) => s.players[r].pts;
 item(8999); bid('ann', 9000); bid('bea', 5000); bid('cat', 9100); step(50); ok(k() === 'bids' && rd().winners.join() === 'ann' && rd().got.ann === 200 && rd().got.bea === 50 && !rd().got.cat, '£89.99 counts as £90: exact, second, over'); ok(pt('ann') === 0, 'points wait for the TV'); step(T.bids); ok(pt('ann') === 200 && k() === 'doors' && rd().picker === 'ann', 'then they land, and the winner picks');
 /** play one game by hand, chosen from the test's side */
 const open = (g: GameId) => { rd().doors = [g, g]; rd().picker = 'ann'; s.phase = { k: 'doors', at: now }; G.act(s, 'bea', { k: 'door', g }, now); ok(k() === 'doors', 'only the winner picks'); G.act(s, 'ann', { k: 'door', g }, now); step(T.gintro); ok(k() === 'play', g + ' begins'); };
@@ -67,4 +72,4 @@ for (const bad of [{}, { k: 'bid', p: 'x' }, { k: 'bid', p: -5 }, { k: 'bid', p:
 // nobody touches a phone: the clock still brings it to an end
 const idle = G.newGame() as State; for (const r of ids) sit(G, idle, r, r); G.start(idle, now); let guard = 0; while (idle.phase.k !== 'over' && guard++ < 200) { now += 90000; G.advance(idle, now); } ok(idle.phase.k === 'over', 'a game nobody plays still ends');
 const mean = (l: number[]) => Math.round(l.reduce((a, b) => a + b, 0) / l.length);
-console.log(fails ? `${fails} FAILED` : `shoppers ok: ${SMALL.length} groceries, ${THINGS.length} prizes, ${WINDOWS.length} windows, ${games} games, about ${(secs / games / 60).toFixed(1)} minutes each with computers. Average points: ${Object.keys(pts).map(x => x + ' ' + mean(pts[x])).join(', ')}`); process.exit(fails ? 1 : 0);
+console.log(fails ? `${fails} FAILED` : `shoppers ok: ${SMALL.length} little things, ${THINGS.length} prizes, ${WINDOWS.length} windows, ${games} games, about ${(secs / games / 60).toFixed(1)} minutes each with computers. Average points: ${Object.keys(pts).map(x => x + ' ' + mean(pts[x])).join(', ')}`); process.exit(fails ? 1 : 0);

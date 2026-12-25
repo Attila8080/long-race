@@ -1,5 +1,6 @@
 // A TV that shows a 1000 to 1 show someone is hosting on their phone. It only watches: it never plays or
 // runs the game, so if it is switched off or reloaded the show carries on.
+import { goLight, light } from '../light';
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN } from '../net/relay';
 import type { ToPhone, HofView } from './host';
 import { esc } from './host';
@@ -10,6 +11,7 @@ import { LinkGuard } from './link';
 import { follow } from '../handoff';
 
 export function startWatch(codeFromUrl: string) {
+  goLight();
   document.body.className = 'host';
   const cv = document.createElement('canvas'); cv.id = 'cv'; document.body.appendChild(cv);
   const ui = document.createElement('div'); ui.id = 'hostui'; document.body.appendChild(ui);
@@ -90,5 +92,6 @@ export function startWatch(codeFromUrl: string) {
 
   if (code.length === CODE_LEN) { ui.innerHTML = corner(); watch(); } else form();
   r.start();
+  if (light()) unlock();
   (window as any).__k = { get s() { return s; }, get code() { return code; } }; // for automated tests
 }

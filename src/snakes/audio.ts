@@ -2,6 +2,8 @@
 // and quiet music on the TV from Attila's Suno jingles (audio/J1-J4) when they are there.
 // This page lives at /snakes/, so the files are at ../audio/.
 
+import { decode, mind, newAudio } from '../light';
+
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id);
@@ -16,12 +18,12 @@ export function saveSound() { try { localStorage.setItem('snakes.sound', JSON.st
 export function unlock() {
   try {
     if (!ac) {
-      const C = (window as any).AudioContext || (window as any).webkitAudioContext; if (!C) return;
       try { const as = (navigator as any).audioSession; if (as) as.type = 'playback'; } catch { /* older Safari */ } // iPhone: play on silent too
-      ac = new C() as AudioContext;
+      ac = newAudio(); if (!ac) return;
       master = ac.createGain(); master.connect(ac.destination);
       music = ac.createGain(); music.connect(master);
       volumes();
+      mind(ac, () => { ac = null; wantSong = wantSong || songId; songId = ''; song = null; unlock(); });
       if (wantSong) { const w = wantSong; wantSong = ''; playMusic(w); }
     }
     if (ac.state === 'suspended') ac.resume().catch(() => {});
@@ -33,7 +35,7 @@ function load(id: string): Promise<AudioBuffer | null> {
   const f = fileFor(id); if (!f || !ac) return Promise.resolve(null);
   if (buffers.has(id)) return Promise.resolve(buffers.get(id) || null);
   buffers.set(id, null);
-  return fetch('../audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => new Promise<AudioBuffer>((ok, no) => ac!.decodeAudioData(b, ok, no)))
+  return fetch('../audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => decode(ac!, b))
     .then(buf => { buffers.set(id, buf); return buf; }).catch(() => null);
 }
 export function preload(ids: string[]) { for (const id of ids) load(id); }

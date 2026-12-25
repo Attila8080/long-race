@@ -3,6 +3,8 @@
 // stage scaled to fit the screen. Adapted from the Dec 16 board game's TV (src/host/render.ts), which is left alone.
 
 import qrcode from 'qrcode-generator';
+import { animate, light, pixels, still } from '../light';
+import { dropped } from '../dropped';
 import { State, board, T, stormOdds, standings, playersOf, cityName, canStart, Phase, wording, remaining, captain, isActive, botName, miniScores, cur } from './engine';
 import { W, H, wraps } from './map';
 import { TEAMS, GIFTS, WORDS, LENGTHS, SKILLS, card as eventCard, type Theme } from './content';
@@ -35,12 +37,12 @@ export class Renderer {
   }
   resize() {
     if (this.place) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = pixels();
     this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr);
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
     this.ox = (this.cv.width - W * this.scale) / 2; this.oy = (this.cv.height - H * this.scale) / 2;
   }
-  start() { const loop = () => { this.frame(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  start() { animate(() => this.frame(), () => this.resize()); }
 
   // ---------- the static board layer ----------
   buildLayer(theme: Theme) {
@@ -95,6 +97,7 @@ export class Renderer {
       g.stroke(); g.setLineDash([]);
     }
     for (const sp of board.spaces) drawSpace(g, sp.kind, sp.x, sp.y, sp.kind === 'pole' ? WORDS[theme].homeShort : sp.name);
+    if (light() && theme === 'xmas') this.aurora(g, 0); // the light version's northern lights stand still
     this.layer = c; this.layerKey = key;
   }
 
@@ -109,7 +112,7 @@ export class Renderer {
     g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     this.buildLayer(s.theme);
     g.drawImage(this.layer!, 0, 0);
-    if (s.theme === 'xmas') this.aurora(g, now);
+    if (s.theme === 'xmas' && !light()) this.aurora(g, now);
     if (s.phase.k === 'lobby') this.lobby(g, v, now);
     else {
       this.boardLive(g, s, wall, now);
@@ -120,6 +123,7 @@ export class Renderer {
       this.dad(g, s, wall, now);
     }
     if (WORDS[s.theme].snowy) this.snowfall(g, dt);
+    if (!v.netError) dropped(g, s.phase.k !== 'lobby' && s.phase.k !== 'over', Object.values(s.players), v.code);
     if (v.netError) pill(g, W / 2, H - 20, v.netError, '#5a1220', 22);
     g.restore();
   }
@@ -181,6 +185,11 @@ export class Renderer {
   }
   snowfall(g: CanvasRenderingContext2D, dt: number) {
     g.fillStyle = 'rgba(244,241,234,.8)';
+    if (light()) { // less than half the flakes, filled together
+      g.globalAlpha = 0.65; g.beginPath();
+      for (const f of this.snow.slice(0, 60)) { f.y += f.v * dt; f.w += dt; f.x += Math.sin(f.w) * 12 * dt; if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; } g.moveTo(f.x + f.r, f.y); g.arc(f.x, f.y, f.r, 0, 7); }
+      g.fill(); g.globalAlpha = 1; return;
+    }
     for (const f of this.snow) {
       f.y += f.v * dt; f.w += dt; f.x += Math.sin(f.w) * 12 * dt;
       if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
@@ -193,12 +202,12 @@ export class Renderer {
   lobby(g: CanvasRenderingContext2D, v: View, now: number) {
     const s = v.s, w = WORDS[s.theme];
     // Attila's sleigh over the world at Christmas, otherwise the map, darkened
-    const pic = s.theme === 'xmas' ? art('S0_race') : null; if (pic) g.drawImage(pic, 0, 0, W, H); g.fillStyle = pic ? 'rgba(10,18,40,.3)' : 'rgba(14,26,51,.82)'; g.fillRect(0, 0, W, H);
+    const pic = s.theme === 'xmas' ? art('S0_race') : null; if (pic) g.drawImage(light() ? still('lobby|' + pic.src, W, H, c => c.drawImage(pic, 0, 0, W, H)) : pic, 0, 0, W, H); g.fillStyle = pic ? 'rgba(10,18,40,.3)' : 'rgba(14,26,51,.82)'; g.fillRect(0, 0, W, H);
     const logo = art('R3_logo');
     if (logo) { const h = 200, lw = logo.naturalWidth / logo.naturalHeight * h; g.drawImage(logo, W / 2 - lw / 2, 30, lw, h); }
     else {
       g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `700 110px ${DISP}`;
-      g.shadowColor = 'rgba(242,180,65,.5)'; g.shadowBlur = 30; g.fillText(w.title, W / 2, 150); g.shadowBlur = 0;
+      if (!light()) { g.shadowColor = 'rgba(242,180,65,.5)'; g.shadowBlur = 30; } g.fillText(w.title, W / 2, 150); g.shadowBlur = 0;
       g.fillStyle = C.snow; g.font = `600 32px ${TEXT}`; g.fillText(w.tagline + ' · teams of 1 to 4', W / 2, 200);
     }
     // QR panel
@@ -485,8 +494,8 @@ export class Renderer {
       case 'over': {
         const t = s.teams[ph.winner];
         g.fillStyle = 'rgba(14,26,51,.72)'; g.fillRect(0, 0, W, H);
-        const glow = g.createRadialGradient(960, 400, 40, 960, 400, 600); glow.addColorStop(0, t.color + 'aa'); glow.addColorStop(1, 'transparent');
-        g.fillStyle = glow; g.fillRect(0, 0, W, H);
+        const shine = (g: CanvasRenderingContext2D) => { const glow = g.createRadialGradient(960, 400, 40, 960, 400, 600); glow.addColorStop(0, t.color + 'aa'); glow.addColorStop(1, 'transparent'); g.fillStyle = glow; g.fillRect(0, 0, W, H); };
+        if (light()) g.drawImage(still('win|' + t.color, W, H, shine), 0, 0); else shine(g);
         drawCraft(g, s.theme, 960, 330 + Math.sin(now / 300) * 10, t.color, 5, 1, now, C.gold);
         center(g, `${t.name} win The Long Race!`, 530, 76, C.gold, DISP);
         center(g, ph.byTime ? `Time ran out, and ${t.name} were closest to finishing.` : `${t.companion} flew them home to ${w.home}.`, 595, 32);
@@ -557,8 +566,9 @@ export function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: 
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, edge = C.gold) {
-  g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 40;
-  roundRect(g, x, y, w, h, 34); g.fillStyle = 'rgba(20,32,62,.95)'; g.fill(); g.restore();
+  if (light()) g.drawImage(still(['panel', w, h].join('|'), w + 100, h + 100, c => { c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 40; roundRect(c, 50, 50, w, h, 34); c.fillStyle = 'rgba(20,32,62,.95)'; c.fill(); }), x - 50, y - 50);
+  else { g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 40;
+  roundRect(g, x, y, w, h, 34); g.fillStyle = 'rgba(20,32,62,.95)'; g.fill(); g.restore(); }
   roundRect(g, x, y, w, h, 34); g.strokeStyle = edge; g.lineWidth = 4; g.stroke();
 }
 function center(g: CanvasRenderingContext2D, text: string, y: number, size: number, color = C.snow, font = TEXT) {
@@ -660,7 +670,7 @@ function drawSpace(g: CanvasRenderingContext2D, kind: string, x: number, y: numb
 /** AI hologram portraits: a drawn teal glyph per character */
 function drawPortrait(g: CanvasRenderingContext2D, who: string, x: number, y: number, r: number, now: number) {
   g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#062a2a'; g.fill(); g.clip();
-  g.strokeStyle = C.ai; g.fillStyle = C.ai; g.lineWidth = 3; g.shadowColor = C.ai; g.shadowBlur = 14;
+  g.strokeStyle = C.ai; g.fillStyle = C.ai; g.lineWidth = 3; if (!light()) { g.shadowColor = C.ai; g.shadowBlur = 14; }
   const t = now / 600;
   switch (who) {
     case 'MERIDIAN': g.beginPath(); g.ellipse(x, y, r * 0.75, r * 0.3, Math.sin(t) * 0.3, 0, 7); g.stroke(); g.beginPath(); g.arc(x, y, r * 0.35, 0, 7); g.stroke(); break;
