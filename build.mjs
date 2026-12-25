@@ -56,7 +56,7 @@ writeFileSync('dist/race/index.html', page4.replace('/*BUNDLE*/', () => js4));
 // Mistletoe Manor: a whodunnit on its own page, /mystery/, on the shared TV-and-phones layer in src/party/.
 const r5 = await build({ entryPoints: ['src/mystery/main.ts'], bundle: true, format: 'iife', target: TARGET, minify: process.argv.includes('--min'), write: false,
   define: { __RELAY_URL__: JSON.stringify(relay), __ART__: JSON.stringify(art), __AUDIO__: JSON.stringify(audio) } });
-const js5 = r5.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), css_mystery = await oldCss(readFileSync('src/mystery/style.css', 'utf8'));
+const js5 = r5.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), css_mystery = await oldCss(readFileSync('src/party/start.css', 'utf8') + readFileSync('src/mystery/style.css', 'utf8'));
 const page5 = html.replace(/<title>[^<]*<\/title>/, '<title>Mistletoe Manor</title>')
   .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="Mistletoe Manor: a country-house whodunnit for up to 8 detectives. The TV is the board, your phone holds your secret cards.">')
   .replace('</head>', () => '<link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&display=swap" rel="stylesheet">\n<style>' + css_mystery + '</style>\n</head>');

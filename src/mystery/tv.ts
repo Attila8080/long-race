@@ -5,6 +5,7 @@ import type { TvGame, TvInfo } from '../party/types';
 import { playMusic } from '../party/audio';
 import { SUSPECTS, WEAPONS, ROOMS, COLS, ROWS, MIDDLE, cardName, cardIcon, kindOf, KIND_NAMES, xy, isCorridor, R0 } from './board';
 import { T, type View } from './engine';
+import { SCENE } from './scene';
 import { sounds } from './sound';
 
 const S = 42, BX = 24, BY = 36, BW = COLS * S, BH = ROWS * S, PX = 1228, PW = 664;
@@ -14,6 +15,7 @@ const FLOOR = ['#26345c', '#5b2f49', '#6b5a3c', '#5a3a22', '#5c2630', '#2f4a36',
 const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 
 export class ManorTv implements TvGame<View> {
+  start = SCENE;
   plan: HTMLCanvasElement | null = null; lettered = false; before: View | null = null; confetti: { x: number; y: number; v: number; c: string; r: number }[] = [];
   draw(g: G2, v: View, i: TvInfo) {
     playMusic('J3_jazz');

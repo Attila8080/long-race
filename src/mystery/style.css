@@ -1,5 +1,5 @@
 /* Mistletoe Manor: an old house on Christmas night. Aubergine walls, brass, cream paper for anything you hold or write on. */
-:root{--bg:#1a0f20;--panel:#38243f;--gold:#e0b25c;--snow:#fbf5ea;--dim:#c4b3c4;--line:rgba(224,178,92,.35);--paper:#f4ead2;--ink:#2a1a24}
+:root{--disp:'Abril Fatface',Georgia,serif;--bg:#1a0f20;--panel:#38243f;--gold:#e0b25c;--snow:#fbf5ea;--dim:#c4b3c4;--line:rgba(224,178,92,.35);--paper:#f4ead2;--ink:#2a1a24}
 body.party-phone{background:#1a0f20;font-size:18px}
 .ptitle{font:400 42px/1.05 'Abril Fatface',Georgia,serif!important;color:var(--gold)!important}
 .party-phone .card{background:#26172e;border-color:var(--line)}

@@ -6,6 +6,8 @@ Anything missing is drawn in code as a placeholder, so the game always works.
 
 Quiz Race (the main game): Dad's faces `D1_neutral`, `D2_surprise`, `D3_sarcasm`, `D4_despair`, `D5_elation`, `D6_meltdown`, `D7_winner`, `D8_sadpout` (square-ish selfies, cropped to a circle); `Q5_scenery` (TV race scenery, 16:9) and `Q6_phonebg` (phone background, 9:16).
 
+Mistletoe Manor (`/mystery/`): `S1_manor` (start screen and phone header, 16:9, 1920x1080 or bigger, the house on the right and the left third dark and clear for the words).
+
 Board game, wired up so far: `A1_keyart` (title background), `B1_board` (board map), `C1_meridian`, `C2_sprig`, `C2_beacon`, `C2_rivet`, `C2_nook` (AI portraits).
 
 Dad's Snakes & Ladders (`/snakes/`, optional): `L1_backdrop` (behind the board on the TV, 16:9), `L2_phonebg` (phone background, 9:16), `L3_logo` (title lettering, transparent PNG). It reuses Dad's faces `D1`-`D8`.

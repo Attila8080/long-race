@@ -8,6 +8,7 @@ import { tvLocked, menuHref } from '../tvlock';
 import type { GameRules, PhoneGame, TvGame } from './types';
 import { startHost } from './host';
 import { startPhone } from './phone';
+import { phoneHero } from './start';
 import { startWatch } from './watch';
 
 export function startParty(G: GameRules, tv: TvGame, phone: PhoneGame) {
@@ -21,7 +22,7 @@ export function startParty(G: GameRules, tv: TvGame, phone: PhoneGame) {
   else if (q.has('tv') || !phoneLike || tvLocked()) startHost(G, tv);
   else {
     document.body.className = 'phone party-phone ' + G.id;
-    document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1 class="ptitle">${G.title}</h1><p>${G.tagline}</p></div>
+    document.body.insertAdjacentHTML('beforeend', `<div id="app">${phoneHero(phone.start)}<div class="title"><h1 class="ptitle">${G.title}</h1><p>${G.tagline}</p></div>
       <button class="big" data-go="play">Join a game<small>The TV or the host shows a 4-letter code</small></button>
       <button class="big alt" data-go="host">Host a game on this phone<small>No TV needed. You play too</small></button>
       <button class="big alt" data-go="tv">Use this screen as the TV<small>Show the board here</small></button>

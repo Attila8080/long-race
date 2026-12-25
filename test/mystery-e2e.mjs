@@ -58,11 +58,13 @@ function secrets(p, rid) {
 try {
   const tv = await open(`${URL0}?tv&speed=${SPEED}&${R}`, 'tv', false);
   await tv.waitForFunction(() => window.__k && window.__k.code, null, { timeout: 8000 });
+  await tv.waitForSelector('#start [data-s=play]'); await tv.waitForTimeout(700); await shot(tv, 'tv-start'); await tv.click('[data-s=how]'); await shot(tv, 'tv-how'); await tv.click('[data-s=back]'); await tv.click('[data-s=play]');
+  check(!await tv.$('#start') && await tv.isVisible('.lobbyctl'), 'Play goes from the start screen to the lobby');
   const code = await tv.evaluate(() => window.__k.code), names = ['Grandma', 'Leo', 'Attila'], phones = [];
   for (const n of names) {
     const p = await open(n === 'Attila' ? `${URL0}?play&${R}` : `${URL0}?join=${code}&${R}`, n);
     if (n === 'Attila') for (const ch of code) await p.click(`[data-a=letter][data-l="${ch}"]`);
-    if (n === 'Leo') await shot(p, 'phone-join');
+    if (n === 'Leo') await p.waitForTimeout(500), await shot(p, 'phone-join');
     await p.fill('#name', n); await p.click('[data-a=join]'); await p.waitForSelector('[data-a=g-suspect]'); phones.push(p);
   }
   const was = await phones[0].textContent('.ptitle'); await phones[0].click('[data-a=g-suspect]'); await phones[0].waitForFunction(w => document.querySelector('.ptitle').textContent !== w, was);
