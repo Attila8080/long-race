@@ -183,14 +183,14 @@ function settle(s: State, now: number) {
     const at = s.found[p.rid] || {}, l = Object.keys(at).map(Number);
     if (st.kind === 'board' && p.side !== st.control) { const loot = l.filter(i => !(i in mine)); s.got[p.rid] = loot.length * EACH.board; loot.forEach(i => { (s.stole[i] = s.stole[i] || []).push(p.rid); }); continue; }
     s.got[p.rid] = count(at) + (st.kind === 'final' ? prize(l.length) : 0);
-    if (st.kind === 'streak') { p.run = l.length ? p.run + 1 : 0; if (p.run === RUN) { s.got[p.rid] += 100; if (alone) s.full.push(p.rid); } }
+    if (st.kind === 'streak') { p.run = l.length ? p.run + 1 : 0; if (l.length && p.run % RUN === 0) { s.got[p.rid] += 100; if (alone) s.full.push(p.rid); } }
     else if (alone && st.kind !== 'frost' && l.length === n) s.full.push(p.rid);
   }
   if (!alone) for (const x of ['A', 'B']) {
     const at = team(x), l = Object.keys(at).length; let sum = 0;
     if (st.kind === 'board') { sum = x === st.control ? count(at) : Object.keys(at).filter(i => !(i in mine)).length * EACH.board; if (x === st.control && l === n) s.full.push(x); }
     else if (st.kind === 'final') { const f = Object.keys(s.first).filter(i => s.first[+i] === x).length, g = Object.keys(s.first).length - f; sum = f * EACH.final + (f > g ? 500 : 0); if (f > g) s.full.push(x); }
-    else { sum = count(at); if (st.kind === 'streak') { s.runs[x] = l ? s.runs[x] + 1 : 0; if (s.runs[x] === RUN) { sum += 100; s.full.push(x); } } else if (st.kind === 'warm' && l === n) s.full.push(x); }
+    else { sum = count(at); if (st.kind === 'streak') { s.runs[x] = l ? s.runs[x] + 1 : 0; if (l && s.runs[x] % RUN === 0) { sum += 100; s.full.push(x); } } else if (st.kind === 'warm' && l === n) s.full.push(x); }
     s.gotSide[x] = sum; s.scores[x] += sum;
   }
   all.forEach(p => { p.pts += s.got[p.rid]; }); to(s, { k: 'show', at: now });

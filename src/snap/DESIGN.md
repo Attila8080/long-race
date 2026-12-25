@@ -1,3 +1,18 @@
+# Where this stands (paused 2026-12-25, unfinished, does not build yet)
+
+Attila paused this game while Mistletoe Manor and Champions are polished. This list is newer than anything below it.
+
+- Written: engine.ts (rules), pics.ts and pics/ (473 pictures, credits in pics/credits.json), art.ts, scene.ts, words.ts, tv.ts, phone.ts, style.css, main.ts.
+- None of it has been run or tested. engine.ts passed the typecheck; tv.ts, phone.ts and the rest have not been checked, because they import sound.ts, which is not written.
+- In audio/: our own tunes K1_snap_theme, K2_snap_play, K3_snap_final (made by compose.py, raw output turned into AAC with ffmpeg), and CC0 freesound.org effects L1_shutter 538142, L2_popper 26349, L3_ice 262635, L4_rip 102422. Nobody has listened to them. Not yet listed in audio/README.md.
+
+Still to do:
+1. sound.ts: export TUNES ({theme: [...]} at least), tune(v), sounds(v, was, me), tick(left). Champions' src/champions/sound.ts is the model. Time it with landAt and bangAt in words.ts; the opening cracker goes off at 1400 ms.
+2. credits.html: photos from credits.json, emoji art (Microsoft Fluent Emoji, MIT, (c) Microsoft), flags (flag-icons, MIT, (c) 2013 Panayiotis Lipiridis), country shapes (world-atlas, ISC, (c) Michael Bostock; Natural Earth). Say the photos were cropped and resized.
+3. Wiring: build.mjs (page /snap/, copy pics/, 404 list, Titan One font), src/main.ts, src/handoff.ts, src/tvlock.ts, src/quiz/phone.ts, src/quiz/watch.ts, package.json, the READMEs, and the counts in the links, menu and switch tests. Mince Words' pull request, 35, shows every place.
+4. Tests: test/snap.ts and test/snap-e2e.mjs, then look at screenshots of every screen.
+5. Leonardo prompt for art/S4_snap, and Suno prompts.
+
 # Snap Crackers (working title): design notes
 
 Status, 25 Dec 2026: researched and designed, no code yet. Paused: it is fourth in the queue, after Mistletoe Manor, Champions and Lingo.
