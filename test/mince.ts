@@ -47,7 +47,7 @@ for (const [teams, people, bots, size] of [['pick', 0, 4, 'normal'], ['random', 
   ok(end, teams + ' reaches the end'); ok(s.order.every(r => s.players[r].pies >= 0) && s.order.some(r => s.players[r].pies > 0), 'somebody scored');
   if (process.env.SHOW) console.log(teams, people, bots, size, Math.round((now - t0) / 60000) + ' min', JSON.stringify(s.scores), s.order.map(r => s.players[r].pies).join());
 }
-for (const k of ['intro', 'round', 'turn', 'shown', 'done', 'race', 'raced', 'puzzle', 'solved', 'score', 'finalintro', 'final', 'finalshow', 'over']) ok(seen.has(k), 'games go through ' + k);
+for (const k of ['intro', 'round', 'turn', 'shown', 'done', 'race', 'raced', 'ready', 'puzzle', 'solved', 'score', 'finalintro', 'final', 'finalshow', 'over']) ok(seen.has(k), 'games go through ' + k);
 
 // ---- a team word, by hand ----
 {
@@ -67,8 +67,10 @@ for (const k of ['intro', 'round', 'turn', 'shown', 'done', 'race', 'raced', 'pu
 // ---- the puzzle, the race and the final, by hand ----
 {
   const s = make('solo', 3, 0); G.start(s, now); until(s, () => s.phase.k === 'race'); s.word!.w = 'snow'; G.act(s, 'p0', { k: 'guess', w: 'snow' }, now); ok(s.runs.p0.done && s.runs.p0.pies === 50, 'first go: 50 pies'); G.act(s, 'p1', { k: 'guess', w: 'slow' }, now); G.act(s, 'p1', { k: 'guess', w: 'snow' }, now); ok(s.runs.p1.pies === 40, 'second go: 40');
-  ok(!JSON.stringify(viewFor(s, 'p2')).includes('slow'), 'letters stay private'); until(s, () => s.phase.k === 'puzzle'); const a = PUZZLES[(s.plan[s.at] as any).p].w; ok(a.length > 8, 'a long word');
-  G.act(s, 'p0', { k: 'buzz' }, now); G.act(s, 'p1', { k: 'buzz' }, now); ok((s.phase as any).by === 'p0', 'first to buzz'); G.act(s, 'p1', { k: 'answer', w: a }, now); G.act(s, 'p0', { k: 'answer', w: 'nonsense' }, now); ok(s.phase.k === 'wrong', 'wrong'); until(s, () => s.phase.k === 'puzzle'); G.act(s, 'p0', { k: 'buzz' }, now); ok(s.phase.k === 'puzzle', 'out of this one');
+  ok(!JSON.stringify(viewFor(s, 'p2')).includes('slow'), 'letters stay private');
+  until(s, () => s.phase.k === 'ready'); const t0 = now; G.act(s, 'p2', { k: 'buzz' }, now + T.ready - 1); ok(s.phase.k === 'ready' && viewFor(s, 'p2').until === t0 + T.ready, 'a buzz before go does not count, and every screen is told the same go'); { const c = JSON.parse(JSON.stringify(s)) as State; G.act(c, 'p2', { k: 'buzz' }, now + T.ready); ok((c.phase as any).by === 'p2', 'on the stroke of go it does'); }
+  until(s, () => s.phase.k === 'puzzle'); ok(now - t0 >= T.ready && viewFor(s, null).puzzle!.closes > now + T.lastletter, 'then the buzzers open, with the time left'); const a = PUZZLES[(s.plan[s.at] as any).p].w; ok(a.length > 8, 'a long word');
+  G.act(s, 'p0', { k: 'buzz' }, now); G.act(s, 'p1', { k: 'buzz' }, now); ok((s.phase as any).by === 'p0', 'first to buzz'); G.act(s, 'p1', { k: 'answer', w: a }, now); G.act(s, 'p0', { k: 'answer', w: 'nonsense' }, now); ok(s.phase.k === 'wrong', 'wrong'); until(s, () => s.phase.k === 'ready'); G.act(s, 'p1', { k: 'buzz' }, now); ok(s.phase.k === 'ready', 'a count again before the buzzers reopen'); until(s, () => s.phase.k === 'puzzle'); G.act(s, 'p0', { k: 'buzz' }, now); ok(s.phase.k === 'puzzle', 'out of this one');
   const n = s.puz!.shown, had = s.players.p1.pies; G.act(s, 'p1', { k: 'buzz' }, now); G.act(s, 'p1', { k: 'answer', w: a.toUpperCase() }, now); ok(s.phase.k === 'solved' && s.players.p1.pies === had + puzWorth(n), 'solved');
   until(s, () => s.phase.k === 'final'); const before = s.order.map(r => s.players[r].pies); s.finWords[0][0] = 'star';
   G.act(s, 'p0', { k: 'swap' }, now); ok(s.fins.p0.swaps === 1, 'one swapped');

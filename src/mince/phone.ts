@@ -20,7 +20,7 @@ export class MincePhone implements PhoneGame<View> {
   start = SCENE; text = ''; sent = false; ctx: PhoneCtx | null = null; view: View | null = null; wired = false;
   rules = `<p><b>Guess.</b> You get the first letter and five goes. On a team, take turns, and whisper ideas to whoever is guessing.</p>
     <p><b>Read the icing.</b> Green with holly means the right place. Gold and round means it's in the word, but somewhere else. Dull means it isn't there.</p>
-    <p><b>Steal.</b> Miss all five and the other side gets an extra letter and one go.</p><p><b>Buzz.</b> Each round ends with a long word and a clue. The sooner you buzz, the more pies.</p>
+    <p><b>Steal.</b> Miss all five and the other side gets an extra letter and one go.</p><p><b>Buzz.</b> Each round ends with a long word and a clue. Read the clue, wait for the count, then buzz. The sooner you buzz, the more pies.</p>
     <p><b>The final.</b> Three words on your own, against the clock. Then stop, or secretly risk your final's pies on one more word: double or nothing.</p>`;
 
   lobby(v: View, c: PhoneCtx) {
@@ -44,10 +44,22 @@ export class MincePhone implements PhoneGame<View> {
   pad(v: View): Pad | null { return this.doing(v) === 'answer' ? { len: v.puzzle!.letters.length, known: v.puzzle!.letters, rows: [] } : v.you ? v.you.pad : null; }
   changed(v: View, was: View | null, c: PhoneCtx) {
     this.ctx = c; this.view = v; this.wire(); if (was) sounds(v, was, c.rid);
+    if (v.phase.k === 'ready' && (!was || was.phase.k !== 'ready')) this.count(v, c);
+    if (v.phase.k === 'puzzle') this.buzzer(v);
     const at = (x: View | null) => (x && x.you ? [x.phase.k, 'at' in x.phase ? x.phase.at : 0, x.you.pad ? x.you.pad.rows.length : 0, x.you.fin ? x.you.fin.step + '.' + x.you.fin.swaps : ''].join() : '');
     if (at(v) !== at(was)) { this.text = ''; this.sent = false; } else if (was && was.you && v.you && (was.you.noteN !== v.you.noteN || was.you.idea !== v.you.idea)) { this.sent = false; if (was.you.idea !== v.you.idea) this.text = ''; }
     const d = this.doing(v), need = d && d !== 'idea', had = was && this.doing(was); if (need && (d !== had || (v.phase.k === 'turn' && at(v) !== at(was)))) { scrollTo(0, 0); try { navigator.vibrate?.(180); } catch { /* */ } }
   }
+  /** redraw on each stroke of the count, by the host's clock, so every phone and the TV turn over together */
+  count(v: View, c: PhoneCtx) {
+    scrollTo(0, 0); const until = v.until; for (let n = Math.ceil((until - c.now()) / 1000); n >= 0; n--) setTimeout(() => { if (this.view && this.view.until === until) c.render(); }, Math.max(0, until - n * 1000 - c.now()) + 5);
+  }
+  /** a new letter changes what the buzzer is worth, but must not replace the button under somebody's thumb */
+  buzzer(v: View) {
+    const el = document.querySelector<HTMLElement>('.mbuzz small'), t = document.querySelector<HTMLElement>('.mleft'); if (el) el.textContent = pies(v.puzzle!.value); if (t) { t.dataset.until = String(v.puzzle!.closes); t.dataset.fmt = '{s}s left to buzz'; }
+  }
+  /** can this player buzz right now? The phone opens the button itself on the stroke of go; the host still decides */
+  live(v: View, c: PhoneCtx) { return !v.you!.out && (v.phase.k === 'puzzle' || (v.phase.k === 'ready' && c.now() >= v.until)); }
   /** a real keyboard works too, for anyone playing on a laptop */
   wire() {
     if (this.wired) return; this.wired = true;
@@ -92,6 +104,7 @@ export class MincePhone implements PhoneGame<View> {
     const s = v.sides.find(x => x.id === me.side), busy = v.phase.k === 'race' || v.phase.k === 'final';
     const bar = `<div class="mbar" style="--c:${colour(v, me)}"><i>${faceImg(me.icon, colour(v, me))}</i><div><b>${esc(me.name)}</b><small>${s ? s.name : 'Solo'}</small></div><span><b>${me.pies}</b><small>your pies</small></span></div>`;
     // while everyone is busy on their own word, other people's news must not redraw this page
+    if (this.live(v, c)) return { key: 'buzz' + v.puzzle!.clue + v.puzzle!.out.join(), body: bar + this.main(v, me) };
     return { key: JSON.stringify([v.phase, v.you, busy ? me.pies : v.v]), body: bar + this.main(v, me) };
   }
   main(v: View, me: PubPlayer): string {
@@ -114,13 +127,15 @@ export class MincePhone implements PhoneGame<View> {
         return `<div class="prompt huge">${r.pies ? `Got it! +${r.pies}` : 'Not this time'}</div>${this.grid(y.pad!)}<p class="sub lg">${r.pies ? "Don't say it out loud!" : 'You will see the word when everyone has finished.'}</p>`;
       }
       case 'raced': { const r = v.runs![me.rid]; return `<div class="prompt huge">${r.pies ? `+${pies(r.pies)}` : 'It was'}</div>${this.row(w!.answer, '2'.repeat(w!.len), w!.len).replace('mrow', 'mrow big')}`; }
-      case 'puzzle': case 'wrong': case 'buzzed': {
+      case 'ready': case 'puzzle': case 'wrong': case 'buzzed': {
         const clue = `<div class="mclue">${esc(z!.clue)}</div>`;
         if (ph.k === 'buzzed' && ph.by === me.rid) return `${clue}${this.head(v, "What's the word?")}${y.choices.length ? this.row(z!.letters.join('|').split('|').map(x => x || ' ').join(''), '', z!.letters.length).replace('mrow', 'mrow n12') : this.grid(this.pad(v)!, 0, true).replace(/n\d+/, 'n12')}${this.ask(v, 'Say it')}`;
-        if (ph.k === 'buzzed') return `${clue}<div class="prompt huge">${this.nm(v, ph.by)} buzzed</div>`;
+        if (ph.k === 'buzzed') return `${clue}<div class="prompt huge">${this.nm(v, ph.by)} buzzed</div><p class="timer mleft" data-until="${v.until}" data-fmt="{s}s to answer"></p>`;
         if (ph.k === 'wrong') return `${clue}<div class="prompt huge">${ph.by === me.rid ? 'Not that one' : `${this.nm(v, ph.by)} missed`}</div>`;
         if (y.out) return `${clue}<div class="prompt huge">${v.solo ? "You're" : 'Your side is'} out of this one</div>`;
-        return `${clue}<button class="mbuzz" data-a="g-buzz">BUZZ<small>${pies(z!.value)}</small></button>`;
+        // the same page with the same heights before and after "go", so the button is where the thumb already is
+        if (!this.live(v, this.ctx!)) return `${clue}<p class="timer mleft">Buzzers open in</p><button class="mbuzz wait" disabled>${Math.max(1, Math.ceil((v.until - this.ctx!.now()) / 1000))}<small>Get ready</small></button>`;
+        return `${clue}<p class="timer mleft" data-until="${z!.closes || v.until + 1000 * 60}" data-fmt="${z!.closes ? '{s}s left to buzz' : 'Go!'}"></p><button class="mbuzz" data-a="g-buzz">BUZZ<small>${pies(z!.value)}</small></button>`;
       }
       case 'solved': return `<div class="prompt huge">${!z!.won ? 'Nobody got it' : z!.won === me.rid ? `Yes! +${z!.value}` : `${this.nm(v, z!.won)} got it`}</div><div class="prompt mgold">${z!.answer.toUpperCase()}</div>`;
       case 'score': return `<div class="prompt huge">${v.solo ? pies(me.pies) : `${this.side(v, me.side)}: ${v.sides.find(s => s.id === me.side)!.score}`}</div><p class="sub lg">${v.solo ? "That's your tray so far." : `You've earned ${me.pies} of your own.`}</p>`;
