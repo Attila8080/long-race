@@ -12,6 +12,22 @@ export const SUSPECTS: Suspect[] = [
   { name: 'Professor Tinsel', short: 'Tinsel', color: '#28c4bd', ink: '#04302e', icon: '🎓' },
   { name: 'Nanny Snow', short: 'Snow', color: '#f1ece2', ink: '#2a2030', icon: '🧶' },
 ];
+/** why they did it, told at the end. In the order of SUSPECTS */
+export const MOTIVES = [
+  'Lord Mistletoe had wrapped up last year\'s present and given it straight back.',
+  'Lord Mistletoe had called the ship a dinghy. In front of the crew.',
+  'The patient would not stop whistling Jingle Bells.',
+  'Somebody had been watering down the brandy butter.',
+  'The crystal ball said it would happen, and it seemed rude to argue.',
+  'Lord Mistletoe had asked for a little less singing. In December.',
+  'Forty years of research, and Lord Mistletoe had used it to light the fire.',
+  'Elbows on the table. Every single Christmas.',
+];
+/** what a detective who is out can do to the living, from their phone. [button, what the TV says after the name] */
+export const HAUNTS: [string, string][] = [
+  ['Knock on the walls', 'is knocking on the walls'], ['Blow out the candles', 'has blown out the candles'], ['Whisper in the dark', 'is whispering in the dark'],
+  ['Walk the halls', 'is walking the halls'], ['Slam a door', 'has slammed a door'], ['Play the organ', 'is playing the organ'],
+];
 export const WEAPONS = [
   { name: 'Frozen Turkey', icon: '🦃' }, { name: 'Fairy Lights', icon: '💡' }, { name: 'Carving Knife', icon: '🔪' }, { name: 'Giant Icicle', icon: '🧊' },
   { name: 'Poisoned Punch', icon: '🍷' }, { name: 'Candy Cane', icon: '🍭' }, { name: 'Snow Globe', icon: '🔮' }, { name: 'Silver Bell', icon: '🔔' },

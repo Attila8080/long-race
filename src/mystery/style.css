@@ -52,7 +52,7 @@ button.mcard:active{transform:translateY(-4px)}
 .mlog div{background:#26172e;border-radius:12px;border-left:6px solid var(--c);padding:10px 12px;margin-bottom:8px}.mlog small{display:block;color:var(--dim);font-size:15px}
 /* the TV lobby's buttons sit in the right-hand panel */
 #hostui .lobbyctl.party{left:81.25%;bottom:6.6vh;flex-direction:column;flex-wrap:nowrap;gap:.8vh;width:33vw;max-width:33vw}
-#hostui .lobbyctl.party.over{flex-direction:row;left:32%;bottom:20vh}
+#hostui .lobbyctl.party.over{flex-direction:row;left:32%;bottom:9.5vh}
 #hostui .lobbyctl.party .seg{display:flex;flex-wrap:wrap;justify-content:center;gap:.35vw}
 #hostui .lobbyctl.party .seg span{color:#c4b3c4;font:700 clamp(11px,.95vw,20px) Nunito,sans-serif;margin-right:.4vw}
 #hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
@@ -99,3 +99,12 @@ button.mcard:active{transform:translateY(-4px)}
 .mroll b{display:table;margin:5px auto 0;background:var(--gold);color:var(--ink);border-radius:99px;padding:2px 9px;font:800 14px/1.3 Nunito,sans-serif}.mwin.wide .mroll b{font-size:24px}
 .late{animation:mlater 1.3s both}@keyframes mlater{0%,75%{opacity:0}to{opacity:1}}
 .mtok b{position:absolute;left:50%;bottom:105%;transform:translateX(-50%);background:var(--gold);color:var(--ink);border-radius:99px;padding:0 6px;font:800 14px/1.35 Nunito,sans-serif}.mtok b:empty{display:none}
+/* notebook pictures, ghosts, the shown card turning over, and who held what */
+.pic.mini{width:32px;height:32px;border-radius:7px;flex:none}
+.mbook .n div{display:flex;align-items:center}.mbook .n .mini{margin-right:10px}.mbook tr.done .mini,.mbook tr.mine .mini{opacity:.4;filter:grayscale(1)}
+.mbook.grid .mini{width:24px;height:24px;margin-right:6px}
+.mleft{margin:0;text-align:center;color:var(--dim);font-size:17px}.mleft b{color:var(--gold);font-size:21px}
+.mghost{text-align:center;background:#16203c!important;border-color:rgba(169,208,255,.5)!important}.mghost>b{font:400 25px 'Abril Fatface',Georgia,serif;color:#dcebff}.mghost p{margin:4px 0 10px;color:#a9bfe0}
+.mghost .mpick{background:#24345e;color:#eef5ff;justify-content:center;text-align:center}.mghost .mpick[disabled]{opacity:.45}.mghost .timer{margin:10px 0 0!important}
+.mflip .mcard{animation:mturn .9s cubic-bezier(.3,.8,.3,1) both}@keyframes mturn{from{transform:perspective(700px) translateY(-60px) rotateY(92deg) scale(.8);filter:brightness(.3)}to{transform:none}}
+.mlog.held div{padding:8px 12px}.mlog.held span{display:flex;flex-wrap:wrap;margin-top:6px}.mlog.held .mini{width:42px;height:42px;margin:0 6px 6px 0}

@@ -72,7 +72,10 @@ G.act(s, 'ann', { k: 'show', c: W0 + 1 }, now); G.act(s, 'cat', { k: 'show', c: 
 G.act(s, 'cat', { k: 'show', c: 3 }, now); ok(viewFor(s, 'bob').you!.seen[0].c === 3 && !viewFor(s, 'ann').you!.seen.length && !JSON.stringify(viewFor(s, null)).includes('"seen"'), 'only Bob sees it');
 G.act(s, 'bob', { k: 'accuse', cards: [0, 1, 2] }, now); ok(s.phase.k === 'end', 'an accusation needs one of each');
 G.act(s, 'bob', { k: 'accuse', cards: [0, W0, R0 + 1] }, now); tick(T.drum); ok(s.phase.k === 'wrong' && s.players.bob.out && !viewFor(s, null).envelope, 'wrong: Bob is out, the envelope stays shut');
-tick(T.wrong); ok(s.turn === 'cat', 'on to Cat'); setOnline(s, 'cat', false, now); tick(T.away); ok(s.turn === 'ann', "an away player's turn is skipped");
+G.act(s, 'bob', { k: 'haunt', what: 1 }, now); ok(!s.haunt, 'ghosts leave the big moments alone');
+tick(T.wrong); G.act(s, 'cat', { k: 'haunt', what: 1 }, now); ok(!s.haunt, 'only somebody who is out can haunt');
+{ const k = s.phase.k, t0 = s.turn; G.act(s, 'bob', { k: 'haunt', what: 1 }, now); ok(s.haunt!.by === 'bob' && viewFor(s, null).haunt!.what === 1 && s.phase.k === k && s.turn === t0, 'Bob haunts, and the game goes on'); G.act(s, 'bob', { k: 'haunt', what: 2 }, now + 5000); ok(s.haunt!.what === 1, 'and has to rest before the next one'); }
+ok(s.turn === 'cat', 'on to Cat'); setOnline(s, 'cat', false, now); tick(T.away); ok(s.turn === 'ann', "an away player's turn is skipped");
 G.act(s, 'ann', { k: 'stay' }, now); G.act(s, 'ann', { k: 'theory', s: 2, w: W0 }, now); tick(T.ask); ok(s.phase.k === 'show' && s.phase.by === 'bob', 'Bob still answers after he is out');
 G.act(s, 'ann', { k: 'end' }, now); ok(s.phase.k === 'show', 'Ann waits for the card'); tick(T.show); ok(s.phase.k === 'end' && s.theories[1].card === 2, 'a slow player has a card shown for them');
 G.act(s, 'ann', { k: 'accuse', cards: s.envelope }, now); tick(T.drum); ok(s.phase.k === 'over' && s.phase.winner === 'ann' && viewFor(s, null).envelope, 'Ann solves it');

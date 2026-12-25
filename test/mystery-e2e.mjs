@@ -81,6 +81,7 @@ try {
     const t0 = Date.now(); let st;
     while (Date.now() - t0 < limit) {
       st = await kst(tv); if (until(st)) return st;
+      if (st.k === 'turn' && names.includes(st.name) && !shots.has('tv-turn')) { await tv.waitForTimeout(600); await shot(tv, 'tv-turn'); }
       for (const k of ['move', 'ask', 'show', 'rolled', 'accuse', 'wrong']) if (st.k === k) { if (k === 'accuse' || k === 'wrong') await tv.waitForTimeout(300); await shot(tv, 'tv-' + k); }
       for (let i = 0; i < 3; i++) await play(phones[i], st, names[i], accuse(names[i], st));
       await tv.waitForTimeout(40);
@@ -106,8 +107,9 @@ try {
 
   st = await run(s => s.out.includes('Leo') || s.k === 'over', (n, s) => (n === 'Leo' ? [(s.env[0] + 1) % 8, s.env[1], s.env[2]] : null));
   check(st.out.includes('Leo') || st.k === 'over', 'Leo accuses wrongly and is out: ' + st.out.join(', '));
+  if (st.k !== 'over') { const leo = phones[1]; await leo.waitForSelector('[data-a=g-haunt]:not([disabled])', { timeout: 20000 }); await shot(leo, 'phone-ghost'); await leo.click('[data-a=g-haunt][data-c="1"]'); await tv.waitForFunction(() => window.__k.s.haunt, null, { timeout: 3000 }); check(true, 'Leo comes back as a ghost and haunts the TV'); await tv.waitForTimeout(500); await shot(tv, 'tv-haunt'); }
   st = await run(s => s.k === 'over', (n, s) => (n === 'Attila' ? s.env : null));
-  check(st.k === 'over', 'the case is closed'); await tv.waitForTimeout(600); await shot(tv, 'tv-over'); await shot(phones[2], 'phone-over');
+  check(st.k === 'over', 'the case is closed'); await tv.waitForTimeout(8000); await shot(tv, 'tv-over'); await shot(phones[2], 'phone-over');
   phones.forEach((p, i) => check(p.heard.length > 20 && secrets(p, rids[i]), `${names[i]}'s phone was never sent anyone else's secrets (${p.heard.length} messages)`));
   await tv.click('.lobbyctl [data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby' && Object.keys(window.__k.s.players).length === 5); await phones[1].waitForSelector('[data-a=g-suspect]');
   check(true, 'play again: same people, back in the lobby');
@@ -115,7 +117,9 @@ try {
   for (let i = 0; i < 3; i++) await tv.click('[data-a=bot]');
   await tv.click('[data-a="set:walk"][data-v="1"]'); await tv.click('[data-a="set:scare"][data-v="1"]'); check(await tv.evaluate(() => window.__k.s.settings.scare === false), 'scares can be set to gentle'); await tv.waitForTimeout(300); await shot(tv, 'tv-lobby8'); await tv.click('[data-a=start]');
   check(await tv.evaluate(() => window.__k.s.order.length === 8), 'eight at the table');
-  await run(s => s.theories >= 6 && s.k === 'ask'); await tv.waitForTimeout(250); await shot(tv, 'tv-eight'); await phones[1].click('[data-t=notes]').catch(() => {}); await tap(phones[1], '[data-g="1"]'); await shot(phones[1], 'phone-grid8');
+  // the cards are really shuffled, so once in a while a game is solved before this: deal again
+  for (let i = 0; i < 3; i++) { st = await run(s => s.k === 'over' || (s.theories >= 4 && s.k === 'ask')); if (st.k !== 'over') break; await tv.click('.lobbyctl [data-a=again]'); await tv.click('[data-a=start]'); }
+  check(st.k !== 'over', `eight are still playing after ${st.theories} theories`); await tv.waitForTimeout(250); await shot(tv, 'tv-eight'); await phones[1].click('[data-t=notes]').catch(() => {}); await tap(phones[1], '[data-g="1"]'); await shot(phones[1], 'phone-grid8');
   await tv.click('[data-a=endask]'); await tv.click('[data-a=end]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby'); check(true, 'ending a game part way asks first');
 
   // a phone hosts, a TV watches, and the wrong page finds the right one
@@ -128,7 +132,7 @@ try {
   while (Date.now() - t0 < 40000 && n < 3) { const s = await kst(hp); n = s.theories; await play(hp, s, 'Dad'); await play(lost, s, 'Mo'); await hp.waitForTimeout(40); }
   check(n >= 3 && await w.evaluate(() => window.__k.v.theories.length) >= 2, 'a phone hosts and plays, and the watching TV follows');
   await shot(w, 'tv-watch'); check(w.heard.length > 5 && secrets(w, null), 'the watching TV is sent no secrets');
-} catch (e) { console.log('FAIL', e.stack); fails++; }
+} catch (e) { console.log('FAIL', e.stack); fails++; console.log(await kst(tv).then(s => ({ ...s, env: 0 }), () => 'no TV')); }
 for (const e of errors) { console.log('page error:', e); fails++; }
 await browser.close(); relay.close?.(); web.close();
 console.log(fails ? fails + ' FAILED' : 'all good');

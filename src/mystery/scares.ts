@@ -60,12 +60,16 @@ export class Scares {
   event(v: View, was: View) {
     const a = v.phase, b = was.phase, t = performance.now(), on = v.settings.scare !== false;
     if (!this.ready) { echo(0.3); preload(ALL); preload(ARMS); this.ready = true; }
+    if (v.haunt && v.haunt.at !== was.haunt?.at) this.spook(v.haunt.what, t);
     if (a.k === 'lobby') { if (v.players.length > was.players.length) knock(3); return; }
     if (a.k === b.k && 'at' in a && 'at' in b && a.at === b.at) return;
     const where = v.places[v.players[v.turn].suspect], pan = panOf(where), told = v.theories.length;
     switch (a.k) {
-      case 'intro': if (on) { this.lightning(t, 0.9); play('X2_scream', 0.7, 1.1); } play('Y4_wind', 0.8, 0.4, 7); organ([26, 38], 0.2, 5.4, 0.05, 0.3); organ([50, 53, 56], 2.6, 3, 0.03, 0.5); for (let i = 0; i < 3; i++) strike(2.6 + i * 1.3); break;
-      case 'turn': strike(); break;
+      case 'intro': if (on) { this.lightning(t, 0.9); play('X2_scream', 0.7, 1.1); } play('Y4_wind', 0.8, 0.4, 7); {
+        // the story, then three cards into the envelope, the seal, and the deal (see opening() in tv.ts)
+        const c = T.intro / 1000; organ([26, 38], 0.2, c * 0.52, 0.05, 0.3); organ([50, 53, 56], c * 0.26, c * 0.26, 0.03, 0.5); [0.54, 0.6, 0.66].forEach(q => { noise(q * c, 0.16, 0.5, 2600, 0.8); strike(q * c, 0.07); }); noise(0.75 * c, 0.14, 1, 150, 1); tone(90, 0.75 * c, 0.25, 'sine', 0.3, 45); for (let i = 0; i < 12; i++) noise((0.79 + i * 0.013) * c, 0.05, 0.4, 3200, 1);
+      } break;
+      case 'turn': strike(); if (!v.players[v.turn].bot) { knock(2, 0.7); } break;
       case 'rolled': if (a.dice.length) for (let i = 0; i < 9; i++) { noise(i * 0.07, 0.05, 0.5, 1500 + (i * 577) % 1400, 3); tone(700 + (i * 311) % 500, i * 0.07, 0.04, 'triangle', 0.05); } break; // bones
       case 'move': {
         const s = a.path.length * T.hop / 1000;
@@ -83,6 +87,22 @@ export class Scares {
       case 'over': if (a.why === 'solved') triumph(); else if (a.why === 'escaped') { duck(0.1, 6); play('X8_laugh', 1.2); organ([26, 38, 44, 50, 56], 0, 4, 0.05, 1, 0.7); if (on) this.lightning(t, 0.9); } else { strike(0, 0.12); organ([38, 50, 57, 62, 66, 69], 0.6, 3, 0.05, 0.8); } break;
     }
   }
+  outTill = 0; shakeAt = -1e9;
+  /** something a ghost asked for, from the phone of somebody who is out */
+  spook(what: number, t: number) {
+    if (what === 0) { knock(3, 1.1); setTimeout(() => knock(2, 1.3), 1100); this.shakeAt = t; }
+    else if (what === 1) { play('Y4_wind', 1, 0, 5); this.outTill = t + 3600; }
+    else if (what === 2) { play('Y1_whisper', 1.3, 0, 0, 0.9, -0.7); play('Y1_whisper', 1.1, 1.4, 0, 1.1, 0.7); this.lookOut(t); }
+    else if (what === 3) { this.walk(t); play('Y4_wind', 0.8, 0, 6); play('X6_steps', 1, 0.5, 5, 0.8); }
+    else if (what === 4) { play('X5_creak', 1, 0, 0, 0.7); play('Z9_door', 1.8, 1.1, 0, 0.8); this.shakeAt = t + 1100; }
+    else this.tune(0.04);
+  }
+  walk(t: number) { this.ghostAt = t; this.ghostRow = Math.random() < 0.5 ? 0.29 : 0.73; }
+  lookOut(t: number) { this.eyesAt = t; this.eyes = Array.from({ length: 4 }, () => [Math.random(), Math.random(), Math.random() * 900]); }
+  /** somebody practising, far away or not */
+  tune(vol: number) { [[62, 0.5], [61, 0.25], [62, 1.2], [60, 0.25], [58, 0.25], [57, 0.25], [55, 0.25], [54, 0.6], [55, 1.8]].reduce((at, [n, d]) => { organ([n, n - 12], at, d * 0.92, vol, 0.8); return at + d; }, 0); }
+  /** how far the picture is knocked sideways this instant */
+  shake() { const s = (performance.now() - this.shakeAt) / 500; return CALM || s < 0 || s > 1 ? 0 : Math.sin(s * 40) * 7 * (1 - s); }
   /** a room greets whoever walks in */
   enter(r: number, pan: number) {
     if (r === 1) [62, 65, 69, 68, 65, 62, 61].forEach((n, i) => tone(440 * Math.pow(2, (n - 57) / 12), 1 + i * 0.34, 1.7, 'triangle', 0.07)); // the piano, on its own
@@ -102,9 +122,9 @@ export class Scares {
     const kinds = on ? ['storm', 'ghost', 'eyes', 'organ', 'wind', 'creak'] : ['eyes', 'organ', 'wind', 'creak'], all = kinds.filter(k => k !== this.last), k = this.last = all[Math.floor(Math.random() * all.length)];
     switch (k) {
       case 'storm': this.lightning(t, 0.7); break;
-      case 'ghost': this.ghostAt = t; this.ghostRow = Math.random() < 0.5 ? 0.29 : 0.73; play('Y1_whisper', 0.9); play('Y4_wind', 0.6, 0, 6); break;
-      case 'eyes': this.eyesAt = t; this.eyes = Array.from({ length: 4 }, () => [Math.random(), Math.random(), Math.random() * 900]); play('X4_owl', 0.8, 0, 0, 1, -0.6); break;
-      case 'organ': [[62, 0.5], [61, 0.25], [62, 1.2], [60, 0.25], [58, 0.25], [57, 0.25], [55, 0.25], [54, 0.6], [55, 1.8]].reduce((at, [n, d]) => { organ([n, n - 12], at, d * 0.92, 0.016, 0.8); return at + d; }, 0); break; // somebody practising, far away
+      case 'ghost': this.walk(t); play('Y1_whisper', 0.9); play('Y4_wind', 0.6, 0, 6); break;
+      case 'eyes': this.lookOut(t); play('X4_owl', 0.8, 0, 0, 1, -0.6); break;
+      case 'organ': this.tune(0.016); break;
       case 'wind': play('Y4_wind', 0.9, 0, 11); this.darkAt = t; break;
       case 'creak': play('X5_creak', 0.9, 0, 0, 0.8, 0.6); play('X6_steps', 0.9, 1.6, 4, 0.85, 0.4); break;
     }
@@ -113,7 +133,7 @@ export class Scares {
   // ---------- light ----------
   /** how brightly the house should be lit at this point in the story */
   want(v: View, now: number) {
-    const p = v.phase; if (p.k === 'lobby') return 1.15; if (!('at' in p)) return 1; const s = now - p.at;
+    const p = v.phase; if (p.k === 'lobby') return 1.15; if (!('at' in p)) return 1; const s = now - p.at; if (performance.now() < this.outTill) return 0;
     if (p.k === 'accuse') return s < T.drum * HUSH ? 0.5 - 0.3 * s / T.drum : 0; if (p.k === 'wrong') return s < 3200 ? 0.1 : 0.7;
     if (p.k === 'over') return p.why === 'solved' ? (s < T.howl ? 0 : 1.9) : 0.7; return p.k === 'ask' || p.k === 'show' ? 0.75 : 1;
   }

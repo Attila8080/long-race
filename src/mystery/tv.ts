@@ -2,7 +2,7 @@
 // put to the table laid over the plan. Draws only from the view everyone may see, so it cannot show a secret.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { TvGame, TvInfo } from '../party/types';
-import { SUSPECTS, ROOMS, MIDDLE, cardName, kindOf, KIND_NAMES, xy, R0, ways, trail, type Way, type Pt } from './board';
+import { SUSPECTS, ROOMS, MIDDLE, cardName, kindOf, KIND_NAMES, xy, R0, MOTIVES, HAUNTS, ways, trail, type Way, type Pt } from './board';
 import { T, type View } from './engine';
 import { SCENE } from './scene';
 import { Scares, CALM } from './scares';
@@ -31,9 +31,10 @@ export class ManorTv implements TvGame<View> {
     const carrier = v.phase.k === 'lobby' || v.phase.k === 'over' || v.phase.k === 'intro' ? null : this.where(v, i.now);
     const e = c.z > 1.002 ? 0 : 10; // room for the pieces that stand at the very edge
     g.save(); g.beginPath(); g.rect(BX - e, BY - e, BW + e * 2, BH + e * 2); g.clip();
+    const jolt = this.scares.shake(); if (jolt) g.translate(jolt, 0);
     if (c.z > 1.002) { g.translate(BX + BW / 2, BY + BH / 2); g.scale(c.z, c.z); g.translate(-c.x, -c.y); g.drawImage(this.plan, 0, 0, W, H); }
     this.scares.light(g, v, i.now, i.dt, carrier); this.routes(g, v, i.now); this.pieces(g, v, i.now); if (v.phase.k !== 'lobby') this.scares.haunt(g); this.labels(g); this.throw(g, v, i.now);
-    g.restore();
+    g.restore(); this.banner(g, v, i.now);
     g.fillStyle = C.panel; rr(g, PX, BY, PW, BH - 24, 22); g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke();
     if (v.phase.k === 'lobby') { this.lobby(g, v, i); return; }
     this.panel(g, v, i.now);
@@ -51,6 +52,16 @@ export class ManorTv implements TvGame<View> {
     const ph = v.phase; if (ph.k !== 'move') return point(v.places[v.players[v.turn].suspect]);
     const stops = [ph.from, ...ph.path], t = Math.max(0, Math.min(ph.path.length, (now - ph.at) / T.hop)), k = Math.min(ph.path.length - 1, Math.floor(t)), f = ph.tunnel ? ease(t) : t - k, a = point(stops[k]), b = point(stops[k + 1]);
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - Math.sin(Math.min(1, f) * Math.PI) * 9 };
+  }
+  /** across the house: whose turn it is, when that is a person, and what a ghost is up to */
+  banner(g: G2, v: View, now: number) {
+    const ph = v.phase, p = v.players[v.turn], mid = BX + BW / 2;
+    if (ph.k === 'turn' && !p.bot && p.online && now - ph.at < 2600) {
+      const s = now - ph.at, a = ease(s / 300) * (1 - ease((s - 2200) / 400)), y = BY + BH / 2, x = CALM ? 0 : (1 - ease(s / 380)) * -160; g.save(); g.globalAlpha = a; const q = g.createLinearGradient(BX, 0, BX + BW, 0); q.addColorStop(0, 'rgba(20,8,26,0)'); q.addColorStop(0.2, 'rgba(20,8,26,.95)'); q.addColorStop(0.8, 'rgba(20,8,26,.95)'); q.addColorStop(1, 'rgba(20,8,26,0)'); g.fillStyle = q; g.fillRect(BX, y - 105, BW, 210); g.fillStyle = C.brass; g.fillRect(BX + 160, y - 105, BW - 320, 3); g.fillRect(BX + 160, y + 102, BW - 320, 3);
+      g.font = `66px ${DISP}`; const w = Math.min(560, g.measureText(p.name).width), l = mid - (w + 190) / 2 + x; head(g, p.suspect, l + 80, y, 82); g.textAlign = 'left'; g.fillStyle = C.snow; g.fillText(p.name, l + 190, y + 8, 560); g.fillStyle = C.brass; g.font = `800 32px ${TEXT}`; g.fillText('It\'s your turn', l + 192, y + 58); g.restore();
+    }
+    const h = v.haunt, s = h ? now - h.at : -1; if (!h || s < 0 || s > 4500 || ph.k === 'over') return;
+    const t = `${v.players[h.by].name}'s ghost ${HAUNTS[h.what][1]}`, a = ease(s / 400) * (1 - ease((s - 3900) / 600)); g.save(); g.globalAlpha = a; g.font = `800 30px ${TEXT}`; const w = g.measureText(t).width + 120, y = BY + BH - 78; g.fillStyle = 'rgba(16,24,48,.94)'; rr(g, mid - w / 2, y, w, 60, 30); g.fill(); g.strokeStyle = '#a9d0ff'; g.lineWidth = 2; g.stroke(); g.globalAlpha = a * 0.75; head(g, v.players[h.by].suspect, mid - w / 2 + 38, y + 30, 25); g.globalAlpha = a; g.fillStyle = '#dcebff'; g.textAlign = 'left'; g.fillText(t, mid - w / 2 + 80, y + 41); g.restore();
   }
   labels(g: G2) { g.textAlign = 'center'; g.font = `25px ${DISP}`; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = 'rgba(12,5,16,.8)'; g.fillStyle = C.snow; ROOMS.forEach(r => { const x = BX + (r.x + r.w / 2) * S, y = BY + r.y * S + 58; g.strokeText(r.name, x, y); g.fillText(r.name, x, y); }); }
 
@@ -140,12 +151,15 @@ export class ManorTv implements TvGame<View> {
       for (let c = 0; c < Math.min(q.cards, 11); c++) { g.fillStyle = '#7a2438'; rr(g, PX + PW - 48 - c * 10, y + 13, 18, 26, 3); g.fill(); g.strokeStyle = C.paper; g.lineWidth = 1.5; g.stroke(); }
       g.globalAlpha = 1;
     });
-    const top = y0 + 8 * rh + 34, rows = v.theories.slice(ph.k === 'ask' || ph.k === 'show' ? -5 : -4, ph.k === 'ask' || ph.k === 'show' ? -1 : undefined).reverse();
-    g.fillStyle = C.brass; g.font = `800 23px ${TEXT}`; g.fillText('Theories so far', PX + 32, top);
-    if (!rows.length) { g.fillStyle = C.dim; g.font = `600 22px ${TEXT}`; g.fillText('None yet.', PX + 32, top + 36); }
-    rows.forEach((t, n) => {
-      const y = top + 36 + n * 66; g.fillStyle = C.snow; g.font = `700 22px ${TEXT}`; g.fillText(`${v.players[t.who].name}: ${t.cards.map(cardName).join(', ')}`, PX + 32, y, PW - 64);
-      g.fillStyle = C.dim; g.font = `600 20px ${TEXT}`; g.fillText((t.passed.length ? `${names(v, t.passed)} had nothing. ` : '') + (t.by >= 0 ? `${v.players[t.by].name} showed a card.` : 'Nobody could show a card!'), PX + 32, y + 26, PW - 64);
+    // the latest theories, as many as there is room for: who asked, the three cards, and what came of it
+    const live = ph.k === 'ask' || ph.k === 'show', top = y0 + v.players.length * rh + 40, high = 76, fit = Math.floor((BY + BH - 50 - top) / high), all = live ? v.theories.slice(0, -1) : v.theories;
+    g.fillStyle = C.brass; g.font = `800 23px ${TEXT}`; g.fillText('Theories so far', PX + 32, top); if (all.length > fit) { g.textAlign = 'right'; g.fillStyle = C.dim; g.font = `600 19px ${TEXT}`; g.fillText(`latest ${fit} of ${all.length}`, PX + PW - 32, top); g.textAlign = 'left'; }
+    if (!all.length) { g.fillStyle = C.dim; g.font = `600 22px ${TEXT}`; g.fillText('None yet. Walk to a room to start one.', PX + 32, top + 36); }
+    all.slice(-fit).reverse().forEach((t, n) => {
+      const y = top + 16 + n * high; head(g, v.players[t.who].suspect, PX + 52, y + 30, 21);
+      t.cards.forEach((c, k) => { const x = PX + 88 + k * 62; g.save(); rr(g, x, y + 3, 56, 56, 8); g.clip(); g.drawImage(picture(c) as CanvasImageSource, x, y + 3, 56, 56); g.restore(); g.strokeStyle = '#b0843c'; g.lineWidth = 1.5; rr(g, x, y + 3, 56, 56, 8); g.stroke(); });
+      g.fillStyle = C.snow; g.font = `700 21px ${TEXT}`; g.fillText(t.cards.map((c, k) => (k ? cardName(c) : SUSPECTS[c].short)).join(', '), PX + 288, y + 26, PW - 316);
+      g.fillStyle = t.by >= 0 ? C.dim : C.red; g.font = `600 20px ${TEXT}`; g.fillText(t.by < 0 ? 'Nobody could show a card!' : `${v.players[t.by].name} showed a card`, PX + 288, y + 52, PW - 316);
     });
   }
   status(v: View, now: number): string {
@@ -176,19 +190,30 @@ export class ManorTv implements TvGame<View> {
     g.strokeStyle = C.brass; g.lineWidth = 3; g.stroke(); g.textAlign = 'center';
     return { x, y, w, mid: x + w / 2 };
   }
+  /** the story, then the three secret cards go into the envelope and the rest are dealt. s runs 0 to 1 */
+  opening(g: G2, v: View, s: number, a: number) {
+    const b = this.sheet(g, 620, a);
+    if (s < 0.52) {
+      g.globalAlpha = a * (1 - ease((s - 0.48) / 0.04)); g.fillStyle = C.brass; g.font = `76px ${DISP}`; g.fillText('Mistletoe Manor', b.mid, b.y + 150);
+      g.fillStyle = C.snow; g.font = `700 36px ${TEXT}`; wrap(g, 'Lord Mistletoe was found under the Christmas tree, and he was not wrapped. Someone in this house did it, with something, somewhere.', b.mid, b.y + 250, b.w - 120, 52, 5); g.globalAlpha = 1; return;
+    }
+    const y = b.y + 330, sealed = s > 0.75, hit = sealed ? Math.max(0, 1 - (s - 0.75) / 0.03) : 0; g.fillStyle = C.brass; g.font = `50px ${DISP}`; g.fillText(s < 0.76 ? 'Who, with what, and where?' : 'The rest are yours', b.mid, b.y + 80);
+    // dealt cards fly out from behind the envelope to everyone's portrait
+    const n = v.players.length, gap = Math.min(130, 800 / n), total = v.players.reduce((m, p) => m + p.cards, 0), px = (k: number) => b.mid + (k - (n - 1) / 2) * gap, py = b.y + 510;
+    if (s > 0.74) { g.globalAlpha = ease((s - 0.74) / 0.04); v.players.forEach((p, k) => { head(g, p.suspect, px(k), py, 34); g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `700 20px ${TEXT}`; g.fillText(p.name, px(k), py + 62, gap - 8); }); g.globalAlpha = 1; }
+    for (let k = 0; k < total; k++) { const f = ease((s - 0.79 - k * 0.0072) / 0.03); if (f <= 0 || f >= 1) continue; const w = k % n; mini(g, b.mid + (px(w) - b.mid) * f, y + (py - y) * f, f * 5 + k); }
+    // the three go in from left, middle and right
+    ['Who', 'What with', 'Where'].forEach((name, k) => { const f = ease((s - 0.54 - k * 0.06) / 0.05), x = b.mid + (k - 1) * 240; if (f >= 1) return; g.save(); g.globalAlpha = Math.min(1, (s - 0.52) / 0.02) * (1 - Math.max(0, f - 0.85) / 0.15); g.translate(x + (b.mid - x) * f, b.y + 200 + (y - b.y - 200) * f); g.rotate(f * (k - 1) * -0.5); g.scale(1 - f * 0.45, 1 - f * 0.45); back(g, -60, -80, 120, 160); if (!f) { g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `700 24px ${TEXT}`; g.fillText(name, 0, 112); } g.restore(); });
+    envelope(g, null, b.mid, y, (sealed ? 2.3 : 2.2) + hit * 0.45); g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `700 28px ${TEXT}`; if (s < 0.74) g.fillText('Three cards are sealed in the envelope', b.mid, b.y + 560); else g.fillText('Look at your phone. Nothing you hold is in the envelope.', b.mid, b.y + 126);
+  }
   story(g: G2, v: View, i: TvInfo) {
     const ph = v.phase, now = i.now; if (!('at' in ph)) return;
     const a = ease((now - ph.at) / 350), who = v.players[v.turn].name;
-    if (ph.k === 'intro') {
-      const b = this.sheet(g, 430, a); g.fillStyle = C.brass; g.font = `64px ${DISP}`; g.fillText('Mistletoe Manor', b.mid, b.y + 96);
-      g.fillStyle = C.snow; g.font = `700 32px ${TEXT}`;
-      wrap(g, 'Lord Mistletoe was found under the Christmas tree, and he was not wrapped. Someone in this house did it, with something, somewhere.', b.mid, b.y + 164, b.w - 120, 44, 4);
-      g.fillStyle = C.dim; g.font = `600 28px ${TEXT}`; g.fillText('Your cards are on your phone. Whoever you see there is innocent.', b.mid, b.y + 370, b.w - 80); g.globalAlpha = 1; return;
-    }
+    if (ph.k === 'intro') { this.opening(g, v, (now - ph.at) / T.intro, a); return; }
     if (ph.k === 'ask' || ph.k === 'show' || ph.k === 'end') {
       const t = v.theories[v.theories.length - 1]; if (!t) return;
       const n = v.players.length, b = this.sheet(g, 640, t.passed.length || ph.k !== 'ask' ? 1 : a, t.cards[2] - R0);
-      g.fillStyle = C.snow; g.font = `44px ${DISP}`; g.fillText(`${who}'s theory`, b.mid, b.y + 72, b.w - 80);
+      g.fillStyle = C.snow; g.font = `44px ${DISP}`; g.fillText(`${who}'s theory`, b.mid, b.y + 72, b.w - 240); head(g, v.players[t.who].suspect, b.x + 72, b.y + 66, 42);
       t.cards.forEach((c, k) => card(g, c, b.mid - 285 + k * 200, b.y + 106, 170, 226));
       const gap = Math.min(150, 780 / Math.max(1, n - 1)), asking = ph.k === 'ask' ? (t.who + ph.i) % n : ph.k === 'show' ? v.players.findIndex(q => q.rid === ph.by) : t.by;
       for (let k = 1; k < n; k++) {
@@ -196,11 +221,13 @@ export class ManorTv implements TvGame<View> {
         g.globalAlpha = passed || (q === asking && !(ph.k === 'ask' && ph.i >= n)) ? 1 : 0.35;
         head(g, p.suspect, x, y, 34);
         if (q === asking && ph.k !== 'end') { g.strokeStyle = C.snow; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 38 + Math.sin(now / 150) * 3, 0, 7); g.stroke(); }
-        g.fillStyle = C.snow; g.font = `700 21px ${TEXT}`; g.fillText(p.name, x, y + 60, gap - 8);
-        g.fillStyle = passed ? C.dim : C.green; g.font = `700 19px ${TEXT}`; if (passed) g.fillText('nothing', x, y + 85, gap - 8); else if (t.by === q) g.fillText('a card!', x, y + 85, gap - 8);
+        g.fillStyle = C.snow; g.font = `700 21px ${TEXT}`; const two = p.name.length > 9 && gap < 140 && p.name.indexOf(' ') > 0, low = two ? 22 : 0; if (two) { const c = p.name.lastIndexOf(' '); g.fillText(p.name.slice(0, c), x, y + 60, gap - 8); g.fillText(p.name.slice(c + 1), x, y + 82, gap - 8); } else g.fillText(p.name, x, y + 60, gap - 8);
+        g.fillStyle = passed ? C.dim : C.green; g.font = `700 19px ${TEXT}`; if (passed) g.fillText('nothing', x, y + 85 + low, gap - 8); else if (t.by === q) g.fillText('a card!', x, y + 85 + low, gap - 8);
       }
       g.globalAlpha = 1; g.fillStyle = ph.k === 'end' && t.by < 0 ? C.red : C.snow; g.font = `800 32px ${TEXT}`;
       g.fillText(ph.k === 'end' ? (t.by >= 0 ? `${v.players[t.by].name} secretly showed ${who} a card.` : 'Nobody could show a card. Interesting…') : ph.k === 'show' ? `${v.players[asking].name} has something to show…` : ph.i < n ? `Can ${v.players[asking].name} prove it wrong?` : 'Nobody?', b.mid, b.y + 584, b.w - 60);
+      // the card itself goes across the table, face down
+      if (ph.k === 'end' && t.by >= 0) { const f = ease((now - ph.at - 150) / 800), k = (t.by - t.who + n) % n, x = b.mid + (k - n / 2) * gap; if (f > 0 && f < 1) mini(g, x + (b.x + 72 - x) * f, b.y + 408 + (66 - 408) * f - Math.sin(f * Math.PI) * 50, f * 6.28, 1.5); }
       return;
     }
     if (ph.k === 'accuse' || ph.k === 'wrong') {
@@ -219,11 +246,13 @@ export class ManorTv implements TvGame<View> {
     }
     if (ph.k === 'over' && ph.why === 'solved' && now < ph.at + T.howl) { moonrise(g, (now - ph.at) / T.howl); return; }
     if (ph.k === 'over' && v.envelope) {
-      const since = now - ph.at - (ph.why === 'solved' ? T.howl : 0), b = this.sheet(g, 700, ease(since / 350), v.envelope[2] - R0), w = v.players.find(p => p.rid === ph.winner);
-      g.fillStyle = C.brass; g.font = `62px ${DISP}`; g.fillText(w ? `${w.name} ${ph.why === 'solved' ? 'solved it!' : 'wins!'}` : 'The murderer got away!', b.mid, b.y + 94, b.w - 80);
-      g.fillStyle = C.snow; g.font = `700 28px ${TEXT}`; g.fillText(ph.why === 'last' ? 'The last detective still on the case.' : ph.why === 'escaped' ? 'Every detective accused the wrong person.' : `It took ${v.turns} turn${v.turns === 1 ? '' : 's'} and ${v.theories.length} ${v.theories.length === 1 ? 'theory' : 'theories'}.`, b.mid, b.y + 140);
-      v.envelope.forEach((c, k) => card(g, c, b.mid - 315 + k * 220, b.y + 172, 190, 252));
-      g.fillStyle = C.snow; g.font = `700 31px ${TEXT}`; wrap(g, `It was ${cardName(v.envelope[0])}, in the ${cardName(v.envelope[2])}, with the ${cardName(v.envelope[1])}.`, b.mid, b.y + 484, b.w - 100, 42, 2);
+      const since = now - ph.at - (ph.why === 'solved' ? T.howl : 0), b = this.sheet(g, 900, ease(since / 350), v.envelope[2] - R0), w = v.players.find(p => p.rid === ph.winner), soon = (n: number) => { g.globalAlpha = ease((since - n) / 450); };
+      g.fillStyle = C.brass; g.font = `62px ${DISP}`; g.fillText(w ? `${w.name} ${ph.why === 'solved' ? 'solved it!' : 'wins!'}` : 'The murderer got away!', b.mid, b.y + 88, b.w - 80);
+      g.fillStyle = C.snow; g.font = `700 27px ${TEXT}`; g.fillText(ph.why === 'last' ? 'The last detective still on the case.' : ph.why === 'escaped' ? 'Every detective accused the wrong person.' : `It took ${v.turns} turn${v.turns === 1 ? '' : 's'} and ${v.theories.length} ${v.theories.length === 1 ? 'theory' : 'theories'}.`, b.mid, b.y + 130);
+      v.envelope.forEach((c, k) => { soon(500 + k * 350); card(g, c, b.mid - 315 + k * 220, b.y + 158, 190, 252); }); soon(1700);
+      g.fillStyle = C.snow; g.font = `700 30px ${TEXT}`; g.fillText(`It was ${cardName(v.envelope[0])}, in the ${cardName(v.envelope[2])}, with the ${cardName(v.envelope[1])}.`, b.mid, b.y + 462, b.w - 70); soon(2500);
+      g.fillStyle = C.brass; g.font = `700 28px ${TEXT}`; g.fillText('Why?', b.mid, b.y + 516); g.fillStyle = C.snow; g.font = `italic 600 26px ${TEXT}`; wrap(g, MOTIVES[v.envelope[0]], b.mid, b.y + 554, b.w - 60, 36, 2);
+      honours(v).forEach((h, k, all) => { soon(3400 + k * 300); const x = b.mid + (k - (all.length - 1) / 2) * 268; g.fillStyle = 'rgba(12,5,16,.72)'; rr(g, x - 126, b.y + 626, 252, 156, 16); g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke(); head(g, h.suspect, x, b.y + 668, 30); g.fillStyle = C.brass; g.font = `800 21px ${TEXT}`; g.fillText(h.title, x, b.y + 724, 236); g.fillStyle = C.snow; g.font = `700 20px ${TEXT}`; g.fillText(h.who, x, b.y + 748, 236); g.fillStyle = C.dim; g.font = `600 17px ${TEXT}`; g.fillText(h.why, x, b.y + 770, 236); }); g.globalAlpha = 1;
       if (w) { while (this.confetti.length < 120) this.confetti.push({ x: BX + Math.random() * BW, y: -Math.random() * H, v: 130 + Math.random() * 170, c: SUSPECTS[this.confetti.length % 8].color, r: 6 + Math.random() * 7 });
         this.confetti.forEach(c => { c.y += c.v * i.dt; if (c.y > H) c.y = -20; g.save(); g.translate(c.x, c.y); g.rotate(c.y / 60); g.scale(1, Math.cos(c.y / 23)); g.fillStyle = c.c; g.fillRect(-c.r / 2, -c.r * 0.3, c.r, c.r * 0.6); g.restore(); }); }
     }
@@ -251,6 +280,20 @@ function card(g: G2, c: number, x: number, y: number, w: number, h: number) {
   g.save(); rr(g, x + 10, y + 10, p, q, 9); g.clip(); const z = Math.max(p, q); g.drawImage(picture(c) as CanvasImageSource, x + 10 + (p - z) / 2, y + 10 + (q - z) / 2, z, z); g.restore(); g.strokeStyle = '#b0843c'; g.lineWidth = 2.5; rr(g, x + 10, y + 10, p, q, 9); g.stroke();
   g.textAlign = 'center'; g.fillStyle = '#7a6470'; g.font = `700 ${Math.round(w * 0.1)}px ${TEXT}`; g.fillText(KIND_NAMES[k], x + w / 2, y + h * 0.77);
   g.fillStyle = C.ink; g.font = `800 ${Math.round(w * 0.128)}px ${TEXT}`; g.fillText(cardName(c), x + w / 2, y + h * 0.89, w - 16);
+}
+/** a small card face down, in the air */
+function mini(g: G2, x: number, y: number, turn: number, z = 1) { g.save(); g.translate(x, y); g.rotate(turn); g.scale(z, z); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 10; g.shadowOffsetY = 6; g.fillStyle = C.paper; rr(g, -17, -24, 34, 48, 5); g.fill(); g.shadowColor = 'transparent'; g.fillStyle = '#7a2438'; rr(g, -13, -20, 26, 40, 3); g.fill(); g.strokeStyle = C.brass; g.lineWidth = 1.2; rr(g, -9, -16, 18, 32, 2); g.stroke(); g.restore(); }
+/** up to three small awards for the end, from what everybody saw */
+function honours(v: View): { title: string; suspect: number; who: string; why: string }[] {
+  const out: { title: string; suspect: number; who: string; why: string }[] = [], env = v.envelope!, times = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const top = (f: (i: number) => number) => { let b = -1, m = 0, tie = false; v.players.forEach((_, i) => { const n = f(i); if (n > m) { m = n; b = i; tie = false; } else if (n === m) tie = true; }); return b < 0 || tie ? null : { p: v.players[b], n: m }; };
+  const near = v.theories.map((t, i) => ({ t, i, hits: t.cards.filter(c => env.includes(c)).length })).filter(x => x.hits > 1).sort((a, b) => b.hits - a.hits || a.i - b.i)[0];
+  if (near) { const p = v.players[near.t.who]; out.push({ title: 'First on the scent', suspect: p.suspect, who: p.name, why: `${near.hits === 3 ? 'all three' : 'two of three'} in theory ${near.i + 1}` }); }
+  const busy = top(i => v.theories.filter(t => t.who === i).length); if (busy) out.push({ title: 'Busiest mind', suspect: busy.p.suspect, who: busy.p.name, why: times(busy.n, 'theor').replace(/theors?$/, busy.n === 1 ? 'theory' : 'theories') });
+  const spoil = top(i => v.theories.filter(t => t.by === i).length); if (spoil) out.push({ title: 'Chief spoilsport', suspect: spoil.p.suspect, who: spoil.p.name, why: `showed ${times(spoil.n, 'card')}` });
+  const named = SUSPECTS.map((u, i) => ({ u, i, n: v.theories.filter(t => t.cards[0] === i).length })).filter(x => x.i !== env[0]).sort((a, b) => b.n - a.n)[0];
+  if (named.n > 1) out.push({ title: 'Wrongly suspected', suspect: named.i, who: named.u.name, why: times(named.n, 'time') });
+  return out.slice(0, 3);
 }
 /** a card face down */
 function back(g: G2, x: number, y: number, w: number, h: number) {

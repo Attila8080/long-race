@@ -6,10 +6,10 @@
 // The host keeps all of this. Phones and the TV only ever get viewFor().
 
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
-import { SUSPECTS, WEAPONS, ROOMS, STARTS, KINDS, N_S, N_CARDS, W0, R0, route, kindOf } from './board';
+import { SUSPECTS, WEAPONS, ROOMS, STARTS, HAUNTS, KINDS, N_S, N_CARDS, W0, R0, route, kindOf } from './board';
 import { botAct } from './brain';
 
-export interface Detective extends Seat { suspect: number; hand: number[]; out: boolean; dragged: boolean; theories: number }
+export interface Detective extends Seat { suspect: number; hand: number[]; out: boolean; dragged: boolean; theories: number; haunted?: number }
 /** cards: [suspect, weapon, room]. passed: who had nothing. by: who showed a card. card: which one, a secret */
 export interface Theory { who: string; cards: [number, number, number]; passed: string[]; by: string; card: number }
 export type Phase =
@@ -28,6 +28,8 @@ export type Phase =
 export interface State extends PartyState {
   game: 'mystery'; players: Record<string, Detective>; phase: Phase; gid: string;
   order: string[]; turn: string; envelope: number[]; places: number[]; weapons: number[]; theories: Theory[]; turns: number;
+  /** the last thing a ghost did, for the TV to act out */
+  haunt?: { by: string; what: number; at: number };
 }
 
 /** what everyone may know */
@@ -36,13 +38,14 @@ export interface PubPlayer { rid: string; name: string; bot: boolean; level: num
 export interface View {
   game: 'mystery'; v: number; gid: string; settings: Record<string, SettingValue>; phase: Phase; until: number;
   players: PubPlayer[]; turn: number; places: number[]; weapons: number[]; theories: PubTheory[]; turns: number;
-  /** only when the game is over */
-  envelope?: number[];
-  /** only on that player's own phone. seen: cards shown to them. gave: cards they showed. n = the theory's number */
-  you?: { i: number; hand: number[]; seen: { c: number; by: number; n: number }[]; gave: { c: number; to: number; n: number }[]; must: number[] };
+  haunt?: { by: number; what: number; at: number };
+  /** only when the game is over: the envelope, and the cards each player held */
+  envelope?: number[]; held?: number[][];
+  /** only on that player's own phone. rest: when a ghost may haunt again. seen: cards shown to them. gave: cards they showed. n = the theory's number */
+  you?: { i: number; hand: number[]; seen: { c: number; by: number; n: number }[]; gave: { c: number; to: number; n: number }[]; must: number[]; rest: number };
 }
 
-export const T = { intro: 6500, bot: 1700, away: 7000, awayShow: 3500, hop: 190, land: 700, ask: 1350, show: 45000, drum: 11500, wrong: 7500, howl: 2600, roll: 900 };
+export const T = { intro: 11000, bot: 1700, away: 7000, awayShow: 3500, hop: 190, land: 700, ask: 1350, show: 45000, drum: 11500, wrong: 7500, howl: 2600, roll: 900, haunt: 12000, hush: 4500 };
 export const LEVELS = ['Sleepy', 'Sharp', 'Brilliant'];
 const MANY = 999;
 const pick = <X>(a: X[]) => a[Math.floor(Math.random() * a.length)];
@@ -67,13 +70,13 @@ function freeSuspect(s: State, from: number, me: string) {
 function seated(s: State, rid: string) { Object.assign(s.players[rid], { suspect: freeSuspect(s, 0, rid), hand: [], out: false, dragged: false, theories: 0 }); }
 
 function start(s: State, now: number) {
-  s.order = shuffle(inOrder(s).map(p => p.rid)); s.turn = s.order[0]; s.turns = 1; s.theories = [];
+  s.order = shuffle(inOrder(s).map(p => p.rid)); s.turn = s.order[0]; s.turns = 1; s.theories = []; delete s.haunt;
   s.envelope = KINDS.map(([a, b]) => a + Math.floor(Math.random() * (b - a)));
   s.places = STARTS.slice();
   const rooms = shuffle(ROOMS.map((_, i) => i)); s.weapons = WEAPONS.map((_, i) => rooms[i]);
   // deal from the end of the table, so whoever plays later gets the odd cards
   const deck = shuffle(Array.from({ length: N_CARDS }, (_, c) => c).filter(c => !s.envelope.includes(c))), n = s.order.length;
-  for (const id of s.order) Object.assign(s.players[id], { hand: [], out: false, dragged: false, theories: 0 });
+  for (const id of s.order) Object.assign(s.players[id], { hand: [], out: false, dragged: false, theories: 0, haunted: 0 });
   deck.forEach((c, i) => s.players[s.order[n - 1 - (i % n)]].hand.push(c));
   s.order.forEach(id => s.players[id].hand.sort((a, b) => a - b));
   s.phase = { k: 'intro', at: now }; s.v++;
@@ -139,6 +142,11 @@ function act(s: State, rid: string, a: any, now: number) {
   const p = s.players[rid]; if (!p || !own(s.players, rid)) return;
   if (a.k === 'suspect') { if (s.phase.k === 'lobby') { p.suspect = freeSuspect(s, p.suspect + 1, rid); s.v++; } return; }
   if (a.k === 'show') { if (s.phase.k === 'show' && s.phase.by === rid) show(s, Number(a.c), now); return; }
+  if (a.k === 'haunt') { // ghosts take it in turns, and leave the big moments alone
+    const what = Number(a.what), k = s.phase.k; if (!p.out || !HAUNTS[what] || k === 'lobby' || k === 'accuse' || k === 'wrong' || k === 'over') return;
+    if (now < (p.haunted || 0) + T.haunt || (s.haunt && now < s.haunt.at + T.hush)) return;
+    p.haunted = now; s.haunt = { by: rid, what, at: now }; s.v++; return;
+  }
   if (rid !== s.turn || p.out) return;
   const at = placeOf(s, p), ph = s.phase.k;
   switch (a.k) {
@@ -204,12 +212,13 @@ export function viewFor(s: State, rid: string | null): View {
     players: ids.map(r => { const p = s.players[r]; return { rid: r, name: p.name, bot: p.bot, level: p.level, online: p.online, suspect: p.suspect, cards: p.hand.length, out: p.out, dragged: p.dragged }; }),
     theories: s.theories.map(t => ({ who: ix(t.who), cards: t.cards, passed: t.passed.map(ix), by: ix(t.by) })),
   };
-  if (s.phase.k === 'over') out.envelope = s.envelope;
+  if (s.haunt) out.haunt = { ...s.haunt, by: ix(s.haunt.by) };
+  if (s.phase.k === 'over') { out.envelope = s.envelope; out.held = ids.map(r => s.players[r].hand); }
   const me = rid === null ? undefined : s.players[rid];
   if (me && s.phase.k !== 'lobby') {
     const t = theoryNow(s), seen: any[] = [], gave: any[] = [];
     s.theories.forEach((x, n) => { if (x.card < 0) return; if (x.who === rid) seen.push({ c: x.card, by: ix(x.by), n }); if (x.by === rid) gave.push({ c: x.card, to: ix(x.who), n }); });
-    out.you = { i: ix(me.rid), hand: me.hand, seen, gave, must: s.phase.k === 'show' && s.phase.by === rid && t ? canShow(me, t) : [] };
+    out.you = { i: ix(me.rid), hand: me.hand, seen, gave, must: s.phase.k === 'show' && s.phase.by === rid && t ? canShow(me, t) : [], rest: Math.max((me.haunted || 0) + T.haunt, s.haunt ? s.haunt.at + T.hush : 0) };
   }
   return out;
 }
