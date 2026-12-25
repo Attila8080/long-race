@@ -1,7 +1,7 @@
 // Builds the whole game into one HTML file (dist/index.html), plus any art and audio files next to it.
 // Adapted from Brinkline's build. Run: npm run build   (add --min to minify)
 import { build, transform } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync, rmSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, cpSync, existsSync, rmSync } from 'fs';
 import { readGames, menuList } from './games.mjs';
 // RELAY_URL: address of the online relay (set by the deploy workflow). Empty = phones cannot join.
 const relay = (process.env.RELAY_URL || '').trim();
@@ -43,6 +43,7 @@ await Promise.all(games.filter(g => g.dir).map(async g => {
     + '<style>' + (g.party ? partyCss : '') + await css(`src/${g.folder}/style.css`) + '</style>\n</head>';
   const code = await bundle(`src/${g.folder}/main.ts`);
   mkdirSync('dist/' + g.dir, { recursive: true });
+  if (existsSync(`src/${g.folder}/public`)) cpSync(`src/${g.folder}/public`, 'dist/' + g.dir, { recursive: true }); // files of its own, served as they are
   writeFileSync(`dist/${g.dir}index.html`, page.replace('</head>', () => own).replace('/*BUNDLE*/', () => code));
 }));
 // A wrong address inside the site (an old link, a typo, a TV that mangled the path) lands on the games menu, keeping ?tv, ?join=CODE and so on.
