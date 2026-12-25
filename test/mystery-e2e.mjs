@@ -31,6 +31,7 @@ async function open(url, name, phone = true) {
 }
 const kst = p => p.evaluate(() => { const s = window.__k.s; return { k: s.phase.k, turn: s.turn, by: s.phase.by, name: s.players[s.turn] && s.players[s.turn].name, byName: s.phase.by && s.players[s.phase.by].name, env: s.envelope, turns: s.turns, theories: s.theories.length, out: Object.values(s.players).filter(p => p.out).map(p => p.name) }; });
 const tap = async (p, sel) => { const b = await p.$(sel); if (!b) return false; return b.click({ timeout: 1500 }).then(() => true, () => false); };
+let rolled = false;
 /** one press on a phone whose move it is */
 async function play(p, st, name, accuse) {
   if (st.k === 'show' && st.byName === name) { if (await p.$('[data-a=g-show]')) { await shot(p, 'phone-show'); return tap(p, '[data-a=g-show]'); } return; }
@@ -41,7 +42,7 @@ async function play(p, st, name, accuse) {
     await shot(p, 'phone-accuse'); await tap(p, '[data-a=g-accuse-sure]'); await shot(p, 'phone-certain'); await tap(p, '[data-a=g-accuse-yes]'); return;
   }
   if (st.k === 'turn' && await p.$('[data-k=roll]')) { await shot(p, 'phone-turn'); return await tap(p, '[data-k=stay]') || await tap(p, '[data-k=tunnel]') || tap(p, '[data-k=roll]'); }
-  if (st.k === 'rolled' && await p.$('[data-a=g-go]')) { await shot(p, 'phone-rolled'); return tap(p, '[data-a=g-go]'); }
+  if (st.k === 'rolled' && await p.$('[data-a=g-go]')) { if (!rolled) { rolled = true; check(await p.$$eval('.mdie', d => d.length) === 2 && await p.$$eval('.mways g', g => g.length) > 0, 'the phone\'s map shows the dice and the ways to go'); await p.waitForTimeout(400); } await shot(p, 'phone-rolled'); return tap(p, '[data-a=g-go]'); }
   if (st.k === 'theory' && await p.$('[data-a=g-pick]')) {
     const free = async k => { const all = await p.$$(`[data-a=g-pick][data-k=${k}]`), open = []; for (const b of all) if (!await b.$('em')) open.push(b); return (open[0] || all[0]); };
     await (await free('s')).click(); await (await free('w')).click(); await shot(p, 'phone-theory'); return tap(p, '[data-a=g-theory]');
@@ -80,6 +81,7 @@ try {
     const t0 = Date.now(); let st;
     while (Date.now() - t0 < limit) {
       st = await kst(tv); if (until(st)) return st;
+      if (st.k === 'turn' && names.includes(st.name) && !shots.has('tv-turn')) { await tv.waitForTimeout(600); await shot(tv, 'tv-turn'); }
       for (const k of ['move', 'ask', 'show', 'rolled', 'accuse', 'wrong']) if (st.k === k) { if (k === 'accuse' || k === 'wrong') await tv.waitForTimeout(300); await shot(tv, 'tv-' + k); }
       for (let i = 0; i < 3; i++) await play(phones[i], st, names[i], accuse(names[i], st));
       await tv.waitForTimeout(40);
@@ -88,6 +90,8 @@ try {
   };
   let st = await run(s => s.theories >= 7 && s.k === 'turn');
   check(st.theories >= 7, `the table heard ${st.theories} theories in ${st.turns} turns`);
+  await phones[0].waitForSelector('.mboard'); check(await phones[0].$$eval('.mtok', a => a.length) === 8 && await phones[0].$$eval('.mwpn', a => a.length) === 8, 'the phone has the board, with all the pieces on it'); await shot(phones[0], 'phone-board');
+  await phones[0].click('[data-a=g-big]'); check(await phones[0].evaluate(() => { const w = document.querySelector('.mwin.wide'); return w.scrollWidth > w.clientWidth * 2; }), 'the board can be made bigger'); await phones[0].waitForTimeout(100); await shot(phones[0], 'phone-big'); await phones[0].click('[data-a=g-big]');
   for (const [t, n] of [['cards', 'cards'], ['log', 'log'], ['notes', 'notes']]) { await phones[0].click(`[data-t=${t}]`); await phones[0].waitForTimeout(150); await shot(phones[0], 'phone-' + n); }
   const free = await phones[0].$('[data-a=g-mark]'); const c = await free.getAttribute('data-c'); await free.click();
   check((await phones[0].textContent(`[data-a=g-mark][data-c="${c}"]`)).trim() === '✗', 'a mark goes in the notebook');
@@ -103,8 +107,9 @@ try {
 
   st = await run(s => s.out.includes('Leo') || s.k === 'over', (n, s) => (n === 'Leo' ? [(s.env[0] + 1) % 8, s.env[1], s.env[2]] : null));
   check(st.out.includes('Leo') || st.k === 'over', 'Leo accuses wrongly and is out: ' + st.out.join(', '));
+  if (st.k !== 'over') { const leo = phones[1]; await leo.waitForSelector('[data-a=g-haunt]:not([disabled])', { timeout: 20000 }); await shot(leo, 'phone-ghost'); await leo.click('[data-a=g-haunt][data-c="1"]'); await tv.waitForFunction(() => window.__k.s.haunt, null, { timeout: 3000 }); check(true, 'Leo comes back as a ghost and haunts the TV'); await tv.waitForTimeout(500); await shot(tv, 'tv-haunt'); }
   st = await run(s => s.k === 'over', (n, s) => (n === 'Attila' ? s.env : null));
-  check(st.k === 'over', 'the case is closed'); await tv.waitForTimeout(600); await shot(tv, 'tv-over'); await shot(phones[2], 'phone-over');
+  check(st.k === 'over', 'the case is closed'); await tv.waitForTimeout(8000); await shot(tv, 'tv-over'); await shot(phones[2], 'phone-over');
   phones.forEach((p, i) => check(p.heard.length > 20 && secrets(p, rids[i]), `${names[i]}'s phone was never sent anyone else's secrets (${p.heard.length} messages)`));
   await tv.click('.lobbyctl [data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby' && Object.keys(window.__k.s.players).length === 5); await phones[1].waitForSelector('[data-a=g-suspect]');
   check(true, 'play again: same people, back in the lobby');
@@ -112,7 +117,9 @@ try {
   for (let i = 0; i < 3; i++) await tv.click('[data-a=bot]');
   await tv.click('[data-a="set:walk"][data-v="1"]'); await tv.click('[data-a="set:scare"][data-v="1"]'); check(await tv.evaluate(() => window.__k.s.settings.scare === false), 'scares can be set to gentle'); await tv.waitForTimeout(300); await shot(tv, 'tv-lobby8'); await tv.click('[data-a=start]');
   check(await tv.evaluate(() => window.__k.s.order.length === 8), 'eight at the table');
-  await run(s => s.theories >= 6 && s.k === 'ask'); await tv.waitForTimeout(250); await shot(tv, 'tv-eight'); await phones[1].click('[data-t=notes]').catch(() => {}); await tap(phones[1], '[data-g="1"]'); await shot(phones[1], 'phone-grid8');
+  // the cards are really shuffled, so once in a while a game is solved before this: deal again
+  for (let i = 0; i < 3; i++) { st = await run(s => s.k === 'over' || (s.theories >= 4 && s.k === 'ask')); if (st.k !== 'over') break; await tv.click('.lobbyctl [data-a=again]'); await tv.click('[data-a=start]'); }
+  check(st.k !== 'over', `eight are still playing after ${st.theories} theories`); await tv.waitForTimeout(250); await shot(tv, 'tv-eight'); await phones[1].click('[data-t=notes]').catch(() => {}); await tap(phones[1], '[data-g="1"]'); await shot(phones[1], 'phone-grid8');
   await tv.click('[data-a=endask]'); await tv.click('[data-a=end]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby'); check(true, 'ending a game part way asks first');
 
   // a phone hosts, a TV watches, and the wrong page finds the right one

@@ -57,10 +57,19 @@ try {
   await tv.screenshot({ path: SHOTS + '/menu-locked.png' });
   const links = await tv.$$eval('.tile', as => as.map(a => a.getAttribute('href')));
   check(links.length === readGames().length && links.every(h => h.includes('?tv')), 'TV menu: a tile for every game, each opens as the TV ' + links.join(' '));
-  check(await tv.evaluate(() => [...document.querySelectorAll('.hubwrap h1,.tile,.hubfoot')].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })), 'the whole menu fits on the screen');
+const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), sel);
+  check(await inView('.hubleft h1,.hubname,.hubfoot,.tile:focus'), 'the title, the picked game and the buttons fit on the screen');
   check(await tv.evaluate(() => document.activeElement && document.activeElement.classList.contains('tile')), 'first tile is highlighted for the remote');
   await tv.keyboard.press('ArrowRight');
   check(await tv.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-i') === '1'), 'arrow keys move between tiles');
+  for (let i = 0; i < readGames().length; i++) await tv.keyboard.press('ArrowDown');
+  await tv.waitForTimeout(900);
+  const last = await tv.evaluate(() => { const t = document.activeElement; return { i: +t.getAttribute('data-i'), name: t.querySelector('b').textContent, big: document.querySelector('.hubname h2').textContent }; });
+  check(last.i >= readGames().length - 2 && await inView('.tile:focus') && last.name === last.big, 'pressing down reaches the last row, scrolled into view, with its name written large: ' + last.name);
+  for (let i = 0; i < 3 && await tv.evaluate(() => document.activeElement.className === 'tile'); i++) await tv.keyboard.press('ArrowLeft');
+  check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');
+  await tv.keyboard.press('ArrowRight');
+  check(await tv.evaluate(() => document.activeElement.className === 'tile'), 'and right goes back to the tiles');
   await ph.waitForSelector('a.big[href*="menu"]', { timeout: 10000 });
   check(true, 'the phone is told the TV went to the main menu');
   // pick Xmas Quiz: straight back to its TV setup

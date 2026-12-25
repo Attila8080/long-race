@@ -9,12 +9,15 @@
 //   }
 // The folder's main.ts becomes the page /<folder>/, with src/party/start.css and the folder's style.css.
 // src/<folder>/tile.jpg (16:9, 640x360, under 80 KB) is its picture on the menu; without one the menu shows the icon.
+// Anything in src/<folder>/public/ is copied to the page's own address as it is.
 // "dir" and "id" are only for games whose address or state.game differs from the folder's name, and "party": false is for
 // games older than src/party/. test/<folder>.ts runs with npm test, and test/<folder>-e2e.mjs with npm run gamee2e -- <folder>.
+// Its big picture behind the TV menu is found by name: art/S<digit>_<folder>.jpg, the one its start screen uses. If yours is called something
+// else, say so with "art": "S1_manor". Without one, tile.jpg is stretched to fill.
 import { readFileSync, readdirSync, existsSync, statSync } from 'fs';
 
 export function readGames(root = 'src') {
-  const out = [];
+  const out = [], arts = existsSync('art') ? readdirSync('art') : [];
   for (const folder of readdirSync(root).sort()) {
     const file = `${root}/${folder}/game.json`; if (!existsSync(file)) continue;
     const bad = why => { throw new Error(`${file}: ${why}`); };
@@ -26,6 +29,8 @@ export function readGames(root = 'src') {
     if (g.dir && !/^[a-z0-9]+\/$/.test(g.dir)) bad('"dir" must look like "mince/"');
     const pic = `${root}/${folder}/tile.jpg`;
     if (existsSync(pic)) { if (statSync(pic).size > 80 * 1024) bad('tile.jpg is over 80 KB'); g.tile = pic; }
+    g.big = arts.find(f => (g.art ? f.replace(/\.\w+$/, '') === g.art : new RegExp('^S\\d_' + folder + '\\.').test(f))) || '';
+    if (g.art && !g.big) bad(`art/${g.art} is not there`);
     for (const o of out) if (o.dir === g.dir || o.id === g.id) bad(`same address or id as ${o.folder}`);
     out.push(g);
   }
@@ -33,5 +38,5 @@ export function readGames(root = 'src') {
 }
 /** what the pages themselves know about the games (__GAMES__, read by src/menu/list.ts) */
 export function menuList(games = readGames()) {
-  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + '.jpg' : '' }));
+  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + '.jpg' : '', big: g.big ? 'art/' + g.big : '' }));
 }
