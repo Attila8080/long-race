@@ -45,7 +45,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
           else if (m.t === 'wait') { waiting = true; render(true); }
           else if (m.t === 'state' && m.s) {
             if (m.s.game !== G.id) { leave('That code is for a different game.'); break; }
-            const before = v; v = m.s; offset = m.now - Date.now(); waiting = false; board.show(v, !!m.alone); where.name = m.alone ? 'the board' : 'the TV';
+            const before = v; v = m.s; offset = m.now - Date.now(); waiting = false; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
             if (board.on && (!before || before.phase.k !== v.phase.k)) scrollTo(0, 0); // the new screen starts under the picture
             if (v.phase.k !== 'lobby') P.changed(v, before, ctx);
             render();
@@ -107,7 +107,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
       else if (panel === 'switch') body = switchCardPhone(G.dir);
       else body += `<p class="foot hostfoot">${live ? '<button data-a="endask">End game</button> · ' : ''}<button data-a="switchask">Switch game</button></p>`;
     }
-    if (joined && v && board.on && !panel) { key += '|' + board.speaker; body += `<p class="foot hostfoot spk"><button data-a="speaker">${board.speaker ? '🔊 Music and sounds: on' : '🔇 Music and sounds: off'}</button></p>`; } else if (joined && v) key += '|tv';
+    if (joined && v && board.on && !panel) { key += '|' + board.speaker; body += `<p class="foot hostfoot spk"><button data-a="speaker">${board.speaker ? '🔊 Music and sounds: on' : '🔇 Music and sounds: off'}</button></p>`; } else if (joined && v && board.fx && !panel) { key += '|fx' + board.fxOn; body += `<p class="foot hostfoot spk"><button data-a="fx">${board.fxOn ? '🔊 Sound effects on this phone: on' : '🔇 Sound effects on this phone: off'}</button></p>`; } else if (joined && v) key += '|tv';
     if (force || (key !== lastKey && !(document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)))) { lastKey = key; app.innerHTML = body; if (joined && P.drawn) P.drawn(app); board.acting(app); }
     tick();
   }
@@ -138,6 +138,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
         join(); return;
       }
       case 'speaker': board.setSpeaker(!board.speaker); break;
+      case 'fx': board.setFx(!board.fxOn); break;
       case 'endask': panel = 'end'; break;
       case 'switchask': panel = 'switch'; break;
       case 'panelno': case 'switchno': panel = ''; break;

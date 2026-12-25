@@ -58,7 +58,7 @@ async function solo() {
   await phones[1].click('[data-a=g-help][data-h="1"]'); await phones[0].click('[data-a=g-doll]'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await shot(phones[1], 'phone-lobby'); check(await tv.evaluate(() => Object.keys(window.__k.s.players).length === 7), 'seven in the chain');
   await tv.click('[data-a=start]'); await run(tv, phones, s => s.round === 2 && s.k === 'ask', tv, ''); check((await kst(tv)).out.length === 2, 'a short game snips two at a time');
   // the TV and a phone both reload in the middle of it
-  await tv.reload(); await phones[2].reload(); await tv.waitForSelector('[data-a=resume]', { timeout: 6000 }); await tv.click('[data-a=resume]'); await phones[2].waitForSelector('.pbar', { timeout: 15000 }).then(() => check(true, 'a reloaded TV and phone carry on'), () => check(false, 'a reloaded TV and phone carry on'));
+  await tv.reload(); await phones[2].reload(); await phones[2].waitForSelector('.pbar', { timeout: 15000 }).then(() => check(true, 'a reloaded TV and phone carry on'), () => check(false, 'a reloaded TV and phone carry on'));
   const end = await run(tv, phones, s => s.k === 'over', tv, ''); void end; return { tv, phones };
 }
 async function finish(tv, phones, tag, hostRid) {

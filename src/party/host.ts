@@ -7,7 +7,7 @@ import { gameHref, menuHref } from '../tvlock';
 import type { GameRules, PartyState, PartyView, ToHost, ToPhone, TvGame } from './types';
 import { seats, sit, setOnline, addBot, removeBot, cycleLevel, choose } from './seats';
 import { Stage } from './stage';
-import { sound, saveSound, unlock } from './audio';
+import { sound, saveSound, unlock, blocked, bed } from './audio';
 import { showStart } from './start';
 
 export interface HostApi {
@@ -74,13 +74,16 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   function flush() {
     timer = null; sentAt = Date.now(); if (!client || !client.connected) return;
     const alone = headless && !watchers.size; // the phones then show the board themselves
+    const fx = away();
     const put = (to: number, v: PartyView) => {
-      const { v: _n, ...rest } = v, k = alone + JSON.stringify(rest); if (last.get(to) === k) return;
-      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: Date.now(), ...(alone ? { alone } : {}) } as ToPhone);
+      const { v: _n, ...rest } = v, k = alone + '|' + fx + JSON.stringify(rest); if (last.get(to) === k) return;
+      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: Date.now(), ...(alone ? { alone } : {}), ...(fx ? { fx } : {}) } as ToPhone);
     };
     peers.forEach((p, id) => { if (s.players[p]) put(id, G.viewFor(s, p)); });
     if (watchers.size) { const v = G.viewFor(s, null); watchers.forEach(id => put(id, v)); }
   }
+  /** the phones make the effects, and this TV only the music */
+  const away = () => !headless && !!tv && !!tv.phoneFx && sound.on && sound.phones;
   let seenV = -1;
   function after(force = false) {
     if (!force && s.v === seenV) return; seenV = s.v;
@@ -99,7 +102,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: t })); } catch { /* */ }
   }
   addEventListener('pagehide', () => { if (saveLater) save(true); });
-  function load(): { s: PartyState; code: string } | null {
+  function load(): { s: PartyState; code: string; at: number } | null {
     try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d && d.s && d.s.game === G.id && Date.now() - d.at < 4 * 3600e3 && d.s.phase.k !== 'lobby' && d.s.phase.k !== 'over') return d; } catch { /* */ }
     return null;
   }
@@ -136,11 +139,11 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     const ph = s.phase.k, all = seats(s), bots = all.filter(p => p.bot), people = all.filter(p => !p.bot), why = G.canStart(s);
     if ((ph === 'lobby' || ph === 'over') && panel === 'end') panel = '';
     if (ph !== 'lobby' && panel === 'people') panel = '';
-    const k = [ph, panel, kickAsk, sound.on, sound.music, JSON.stringify(s.settings), all.map(p => p.rid + p.name + p.level).join(), why].join('|');
+    const k = [ph, panel, kickAsk, sound.on, sound.music, sound.phones, JSON.stringify(s.settings), all.map(p => p.rid + p.name + p.level).join(), why].join('|');
     if (k === key && !force) return; key = k;
     const b = (a: string, text: string, cls = '', v = '') => `<button class="tvbtn ${cls}" data-a="${a}" data-v="${esc(v)}">${text}</button>`;
     const box = (h: string, p: string, row: string) => `<div id="resume"><h2>${h}</h2><p>${p}</p><div class="row">${row}</div></div>`;
-    const corner = `<div class="corner">${b('sound', sound.on ? 'Sound on' : 'Sound off')}${b('music', sound.music ? 'Music on' : 'Music off')}${b('full', 'Full screen')}
+    const corner = `<div class="corner">${b('sound', !sound.on ? 'Sound off' : blocked() ? 'Press for sound' : 'Sound on')}${sound.on && tv && tv.phoneFx ? b('fx', sound.phones ? 'Effects: phones' : 'Effects: TV') : ''}${b('music', sound.music ? 'Music on' : 'Music off')}${b('full', 'Full screen')}
       ${ph === 'lobby' ? b('watch', "Show a phone's game") + b('menu', 'Main menu') : ph === 'over' ? '' : b('endask', 'End game')}${b('switchask', 'Switch game')}</div>`;
     let h = '';
     if (panel === 'resume' && saved) h = box('A game is still going', seats(saved.s).length + ' players. Carry on?', b('resume', 'Resume', 'go') + b('fresh', 'New game'));
@@ -160,7 +163,8 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   function press(b: HTMLButtonElement) {
     const a = b.dataset.a || '', v = b.dataset.v || '', rq = new URLSearchParams(location.search).get('relay');
     switch (a) {
-      case 'sound': sound.on = !sound.on; saveSound(); break;
+      case 'sound': if (b.textContent === 'Press for sound') break; sound.on = !sound.on; saveSound(); after(true); break;
+      case 'fx': sound.phones = !sound.phones; saveSound(); if (away()) bed({}); after(true); break;
       case 'music': sound.music = !sound.music; saveSound(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'menu': location.href = menuHref(); return;
@@ -190,16 +194,19 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     ui.addEventListener('click', e => { unlock(); const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (b && !b.disabled) press(b); });
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
     let view: PartyView = G.viewFor(s, null), at = '';
-    new Stage(cv, tv, () => { const k = s.v + s.phase.k; if (k !== at) { at = k; view = G.viewFor(s, null); } return { v: view, info: { code, joinUrl: code ? joinLink(code) : '', now: Date.now() }, netError }; }).start();
+    new Stage(cv, tv, () => { const k = s.v + s.phase.k; if (k !== at) { at = k; view = G.viewFor(s, null); } return { v: view, info: { code, joinUrl: code ? joinLink(code) : '', now: Date.now(), fx: away() }, netError }; }).start();
+    // the button says so when the browser is still holding the sound back. Only its words change, so nobody's press is lost
+    setInterval(() => { const b = ui!.querySelector('.corner [data-a=sound]'), w = !sound.on ? 'Sound off' : blocked() ? 'Press for sound' : 'Sound on'; if (b && b.textContent !== w) b.textContent = w; }, 1000);
   }
   saved = load();
   if (hand) { resumed = true; connect(hand.code); }
   else if (headless && saved) { resumed = true; resume(saved); }
+  else if (saved && seed === null && Date.now() - saved.at < 180000) { resumed = true; resume(saved); } // the page fell over or was reloaded a moment ago: straight back in
   else if (saved && seed === null) panel = 'resume';
   else connect();
   controls(true);
   // the start screen comes first, unless there is a game to carry on or people already on their way here
-  if (tv && tv.start && ui && !hand && !panel && seed === null) { unlock(); showStart(tv.start, G.title, G.tagline, ui, () => { unlock(); (ui!.querySelector('[data-a=bot]') as HTMLElement | null)?.focus(); }); }
+  if (tv && tv.start && ui && !hand && !panel && !resumed && seed === null) { unlock(); showStart(tv.start, G.title, G.tagline, ui, () => { unlock(); (ui!.querySelector('[data-a=bot]') as HTMLElement | null)?.focus(); }); }
   setInterval(() => { G.advance(s, Date.now()); after(); }, 50);
   (window as any).__k = { get s() { return s; }, get code() { return code; } }; // for automated tests
   return api;

@@ -6,6 +6,7 @@ import type { G2 } from '../party/stage';
 import type { View } from './engine';
 import { T } from './engine';
 import { ROOMS, W0, xy } from './board';
+import { light } from '../party/light';
 import { LAMPS, TREE, BX, BY, BW, BH } from './art';
 
 const ALL = ['X1_thunder', 'X2_scream', 'X3_howl', 'X4_owl', 'X5_creak', 'X6_steps', 'X7_heart', 'X8_laugh', 'X9_witch', 'Y1_whisper', 'Y2_stab', 'Y3_organ', 'Y4_wind', 'Z5_pages', 'Z6_gasp', 'Z7_glass', 'Z9_door'];
@@ -142,7 +143,7 @@ export class Scares {
     const t = performance.now(); if (v.phase.k !== 'lobby' && v.phase.k !== 'over') this.stir(v, t); this.air(v);
     const w = this.want(v, now); this.level += (w - this.level) * Math.min(1, dt * (w > 1.5 ? 6 : 2.6));
     const d = (t - this.darkAt) / 1000, gut = d >= 0 && d < 1.8 ? 1 - (0.75 * Math.max(0, Math.sin(d * 6.2)) + 0.15) * (1 - d / 1.8) : 1, l = this.level * gut, fl = this.flash();
-    this.slow += ((dt > 0.042 ? 1 : 0) - this.slow) * 0.02; const skip = this.slow > 0.6 && !!this.map && ++this.tick % 3 !== 0;
+    this.slow += ((dt > 0.042 ? 1 : 0) - this.slow) * 0.02; if (light.on) this.slow = 1; const skip = this.slow > 0.6 && !!this.map && ++this.tick % 3 !== 0;
     if (!this.map) { this.map = document.createElement('canvas'); this.map.width = BW / Q; this.map.height = BH / Q; }
     if (!skip) this.lamps(this.map.getContext('2d')!, t, l, gut, fl, at);
     g.save(); g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.drawImage(this.map, BX, BY, BW, BH); g.restore();

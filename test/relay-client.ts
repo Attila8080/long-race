@@ -64,5 +64,12 @@ Object.assign(LINK_TIMING, { connect: 150, ping: 60, silent: 250 });
   made.length = 0; plan = ['open', 'open']; const h = new RelayClient('ws://x'); h.open({ create: true, name: 'TV', rid: 'r6' }); await sleep(40); made[0].readyState = 3; made[0].onclose?.(); await sleep(800);
   check(!made[0].url.includes('host=1') && made[1].url.includes('code=ABCD') && made[1].url.includes('host=1'), 'a TV coming back says it is the host'); h.close();
 }
+// 5. a phone that slept: its link says open and is dead. Waking finds out quickly, and a live link is left alone
+{
+  LINK_TIMING.silent = 60000; LINK_TIMING.ping = 60000; LINK_TIMING.answer = 120;
+  made.length = 0; plan = ['mute', 'open']; const c = new RelayClient('ws://x'); c.open({ code: 'ABCD', name: 'Eve', rid: 'r7' }); await sleep(60); c.wake(); await sleep(1100);
+  check(made.length === 2 && made[0].closed && c.connected, 'waking finds a dead link and replaces it');
+  c.wake(); await sleep(300); check(made.length === 2 && c.connected, 'and leaves a live one alone'); c.close();
+}
 console.log(fails ? fails + ' failures' : 'relay client ok');
 process.exit(fails ? 1 : 0);
