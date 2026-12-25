@@ -55,3 +55,5 @@ body.party-phone{background:#3a0b19;font-size:18px}
 #hostui .lobbyctl.party .seg .tvbtn{background:var(--panel);flex:0 0 auto;min-height:0;font-size:clamp(11px,.92vw,20px);padding:.4em .8em}
 #hostui .lobbyctl.party .tvbtn.on{background:var(--gold);color:var(--ink)}
 #resume .row.wrap{flex-wrap:wrap;max-width:60vw}#resume .row.wrap .tvbtn{margin-bottom:.8vh}
+/* the start screen's shade, in the kitchen's own cranberry */
+#start .sshade{background:linear-gradient(90deg,rgba(28,4,11,.72) 0%,rgba(28,4,11,.45) 28%,rgba(28,4,11,0) 50%)}
