@@ -22,7 +22,7 @@ const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 let fails = 0, links = 0; const errors = [];
 const check = (ok, msg) => { if (!ok) { console.log('FAIL', msg); fails++; } };
 const R = 'relay=ws://localhost:8789', ORIGIN = 'http://localhost:8790', SITE = ORIGIN + BASE_PATH;
-const GAMES = ['', '1000/', 'snakes/', 'race/', 'mystery/', 'champions/'];
+const GAMES = ['', '1000/', 'snakes/', 'race/', 'mystery/', 'champions/', 'mince/'];
 const inside = u => { const x = new URL(u); return x.origin === ORIGIN && x.pathname.startsWith(BASE_PATH); };
 
 // every link and every button that names a place to go, resolved the way the browser would
