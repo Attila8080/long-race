@@ -1,6 +1,7 @@
 // Top of the Tree: the lists. Each was checked against the source named on it (December 2026). Lists that move, such as
 // populations and box office, carry their date, which the TV shows with the list: check those again now and then.
 // A list is written as: pack | category | question | source and date, then ten lines of  answer | fact | other ways to say it,
+// (a way that starts with = must be the whole answer, so that "spaniel" fits but "King Charles spaniel" doesn't),
 // then five wrong answers, which computer players and "Give me choices" use. A wrong one never counts, even if it looks close.
 export interface Item { t: string; fact: string; says: string[] }
 export interface List { pack: 'xmas' | 'any'; cat: string; q: string; src: string; items: Item[]; wrong: string[] }
@@ -9,7 +10,7 @@ const RAW = `
 xmas | Seventies Christmas number ones | Who had the UK Christmas number one each year from 1970 to 1979? | Wikipedia, in year order
 Dave Edmunds | 1970 | edmunds
 Benny Hill | 1971 | ernie; fastest milkman
-Jimmy Osmond | 1972 | little jimmy osmond; osmond; donny osmond's brother
+Jimmy Osmond | 1972 | little jimmy osmond; =osmond
 Slade | 1973 | noddy holder
 Mud | 1974 |
 Queen | 1975 | freddie mercury
@@ -29,7 +30,7 @@ Shakin' Stevens | 1985 | shaky; shaking stevens
 Jackie Wilson | 1986 |
 Pet Shop Boys | 1987 |
 Cliff Richard | 1988 | cliff
-Band Aid II | 1989 | band aid 2; band aid
+Band Aid II | 1989 | band aid 2; =band aid
 - Wham!; The Pogues; Madonna; Paul McCartney; Duran Duran
 
 xmas | Noughties Christmas number ones | Name the songs that were UK Christmas number one from 2000 to 2009. | Wikipedia, in year order
@@ -78,8 +79,8 @@ Alvin and the Chipmunks | $365m | the chipmunks
 Home Alone 2: Lost in New York | $359m | home alone 2; lost in new york
 How the Grinch Stole Christmas (2000) | $350m | the grinch; grinch; how the grinch stole christmas; jim carrey grinch
 The Polar Express | $329m | polar express
-A Christmas Carol (2009) | $325m | a christmas carol; christmas carol; jim carrey christmas carol
-Batman Returns | $267m | batman
+A Christmas Carol (2009) | $325m | =a christmas carol; =christmas carol; jim carrey christmas carol
+Batman Returns | $267m | =batman
 Love Actually | $245m |
 Die Hard 2 | $240m |
 - Elf; It's a Wonderful Life; The Holiday; The Santa Clause; The Muppet Christmas Carol
@@ -111,7 +112,7 @@ I Wish It Could Be Christmas Everyday | Wizzard | i wish it could be christmas; 
 - Driving Home for Christmas; Merry Xmas Everybody; Stay Another Day; White Christmas; Mistletoe and Wine
 
 xmas | On the Christmas dinner plate | What are the ten things Britons are most likely to have with their Christmas dinner? | YouGov, December 2020
-Roast potatoes | 88% | roasties; potatoes; roast spuds; roast potato
+Roast potatoes | 88% | roasties; =potatoes; roast spuds; roast potato
 Gravy | 80% |
 Carrots | 74% |
 Brussels sprouts | 66% | sprouts; brussel sprouts
@@ -320,9 +321,9 @@ Australia | 180 |
 
 any | Football champions | Which ten clubs have been champions of England the most times? | Wikipedia, to 2025-26
 Liverpool | 20 |
-Manchester United | 20 | man united; man utd; man u; united
+Manchester United | 20 | man united; man utd; man u; =united
 Arsenal | 14 |
-Manchester City | 10 | man city; city
+Manchester City | 10 | man city; =city
 Everton | 9 |
 Aston Villa | 7 | villa
 Sunderland | 6 |
@@ -336,7 +337,7 @@ Alan Shearer | 260 | shearer
 Harry Kane | 213 | kane
 Wayne Rooney | 208 | rooney
 Mohamed Salah | 193 | mo salah; salah
-Andy Cole | 187 | andrew cole; cole
+Andy Cole | 187 | andrew cole; =cole
 Sergio Agüero | 184 | aguero
 Frank Lampard | 177 | lampard
 Thierry Henry | 175 | henry
@@ -387,9 +388,9 @@ any | US presidents | Name the ten most recent US presidents. | Wikipedia, Decem
 Donald Trump | 2025, 2017 | trump
 Joe Biden | 2021 | biden
 Barack Obama | 2009 | obama
-George W. Bush | 2001 | bush; george bush; george bush junior; dubya
-Bill Clinton | 1993 | clinton
-George H. W. Bush | 1989 | bush; george bush; george bush senior; hw bush
+George W. Bush | 2001 | =bush; =george bush; george bush junior; dubya
+Bill Clinton | 1993 | =clinton
+George H. W. Bush | 1989 | =bush; =george bush; george bush senior; hw bush
 Ronald Reagan | 1981 | reagan; regan
 Jimmy Carter | 1977 | carter
 Gerald Ford | 1974 | ford
@@ -416,7 +417,7 @@ Princess Diana | 3rd | diana; diana princess of wales; lady diana
 Charles Darwin | 4th | darwin
 William Shakespeare | 5th | shakespeare
 Isaac Newton | 6th | newton
-Elizabeth I | 7th | queen elizabeth i; elizabeth 1; elizabeth the first; queen elizabeth the first; queen elizabeth
+Elizabeth I | 7th | queen elizabeth i; elizabeth 1; elizabeth the first; queen elizabeth the first; =queen elizabeth
 John Lennon | 8th | lennon
 Horatio Nelson | 9th | nelson; lord nelson; admiral nelson
 Oliver Cromwell | 10th | cromwell
@@ -425,13 +426,13 @@ Oliver Cromwell | 10th | cromwell
 any | Box office | Which ten films have made the most money at the cinema, worldwide? | Wikipedia, September 2026, not adjusted for inflation
 Avatar | $2.92bn |
 Avengers: Endgame | $2.88bn | endgame; avengers end game
-Spider-Man: Brand New Day | $2.50bn | brand new day; spiderman brand new day; spiderman
+Spider-Man: Brand New Day | $2.50bn | brand new day; spiderman brand new day; =spiderman
 Avatar: The Way of Water | $2.33bn | way of water; avatar 2; avatar way of water
 Titanic | $2.26bn |
 Ne Zha 2 | $2.22bn | nezha 2; ne zha; nezha
-Star Wars: The Force Awakens | $2.07bn | the force awakens; star wars; force awakens
+Star Wars: The Force Awakens | $2.07bn | the force awakens; =star wars; force awakens
 Avengers: Infinity War | $2.05bn | infinity war
-Spider-Man: No Way Home | $1.92bn | no way home; spiderman no way home; spiderman
+Spider-Man: No Way Home | $1.92bn | no way home; spiderman no way home; =spiderman
 Zootropolis 2 | $1.87bn | zootopia 2; zootropolis; zootopia
 - Jurassic Park; Frozen; Barbie; The Lion King; E.T.
 
@@ -466,8 +467,8 @@ Iron Man | 2008 | iron man 1
 The Incredible Hulk | 2008 | hulk; incredible hulk
 Iron Man 2 | 2010 |
 Thor | 2011 |
-Captain America: The First Avenger | 2011 | captain america; the first avenger
-The Avengers | 2012 | avengers assemble; avengers
+Captain America: The First Avenger | 2011 | =captain america; the first avenger
+The Avengers | 2012 | avengers assemble; =avengers
 Iron Man 3 | 2013 |
 Thor: The Dark World | 2013 | thor 2; the dark world
 Captain America: The Winter Soldier | 2014 | captain america 2; winter soldier; the winter soldier
@@ -478,9 +479,9 @@ any | Doctor Who | Name the first ten actors to play the Doctor in Doctor Who, i
 William Hartnell | 1st Doctor | hartnell
 Patrick Troughton | 2nd Doctor | troughton
 Jon Pertwee | 3rd Doctor | pertwee; john pertwee
-Tom Baker | 4th Doctor | baker
+Tom Baker | 4th Doctor | =baker
 Peter Davison | 5th Doctor | davison; peter davidson; davidson
-Colin Baker | 6th Doctor | baker
+Colin Baker | 6th Doctor | =baker
 Sylvester McCoy | 7th Doctor | mccoy
 Paul McGann | 8th Doctor | mcgann
 Christopher Eccleston | 9th Doctor | eccleston
@@ -531,7 +532,7 @@ The Lord of the Rings | 1st | lord of the rings; lotr
 Pride and Prejudice | 2nd |
 His Dark Materials | 3rd | northern lights
 The Hitchhiker's Guide to the Galaxy | 4th | hitchhikers guide; hitchhikers; hitch hikers guide to the galaxy
-Harry Potter and the Goblet of Fire | 5th | goblet of fire; harry potter
+Harry Potter and the Goblet of Fire | 5th | goblet of fire; =harry potter
 To Kill a Mockingbird | 6th |
 Winnie-the-Pooh | 7th | winnie the pooh; pooh bear
 Nineteen Eighty-Four | 8th | 1984
@@ -580,11 +581,11 @@ Archie | 2,575 |
 
 any | Top dogs | Which ten dog breeds are registered most often in the UK? | Kennel Club, 2024 registrations
 Labrador | 34,141 | labrador retriever; lab
-Cocker Spaniel | 23,177 | cocker; spaniel
+Cocker Spaniel | 23,177 | cocker; =spaniel
 French Bulldog | 13,789 | frenchie
 Miniature Dachshund | 11,664 | dachshund; sausage dog; smooth haired dachshund
-Golden Retriever | 10,201 | retriever
-Springer Spaniel | 6,527 | english springer spaniel; springer; spaniel
+Golden Retriever | 10,201 | =retriever
+Springer Spaniel | 6,527 | english springer spaniel; springer; =spaniel
 Staffordshire Bull Terrier | 5,447 | staffie; staffy; staffordshire
 German Shepherd | 4,817 | alsatian
 Bulldog | 3,865 | english bulldog; british bulldog
@@ -639,7 +640,7 @@ Pentonville Road | £120 | pentonville
 Pall Mall | £140 |
 Whitehall | £140 |
 Northumberland Avenue | £160 | northumberland
-Bow Street | £180 | bow
+Bow Street | £180 | =bow
 Marlborough Street | £180 | great marlborough street; marlborough
 - Vine Street; The Strand; Fleet Street; Mayfair; Regent Street
 
@@ -647,7 +648,7 @@ any | Games consoles | Which ten games consoles have sold the most? | Wikipedia,
 PlayStation 2 | 160m | ps2
 Nintendo Switch | 157m | switch
 Nintendo DS | 154m | ds
-Game Boy | 119m | gameboy; gameboy color; game boy colour
+Game Boy | 119m | =gameboy; gameboy color; game boy colour
 PlayStation 4 | 117m | ps4
 PlayStation | 102m | ps1; playstation 1
 Nintendo Wii | 102m | wii

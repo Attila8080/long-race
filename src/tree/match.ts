@@ -12,11 +12,11 @@ function near(a: string, b: string): boolean {
 /** every place the answer fits, best kind of match first; [] if none */
 export function places(text: string, answers: string[][], never: string[] = []): number[] {
   const t = norm(text); if (!t || never.some(w => norm(w) === t)) return [];
-  const keys = answers.map(a => a.map(norm)), all = (f: (k: string) => boolean) => keys.map((ks, i) => (ks.some(f) ? i : -1)).filter(i => i >= 0), flat = (x: string) => x.replace(/ /g, '');
+  const whole = answers.map(a => a.map(k => k[0] === '=')), keys = answers.map(a => a.map(norm)), all = (f: (k: string) => boolean) => keys.map((ks, i) => (ks.some(f) ? i : -1)).filter(i => i >= 0), flat = (x: string) => x.replace(/ /g, '');
   let hit = all(k => k === t); if (hit.length) return hit;
   hit = all(k => flat(k) === flat(t)); if (hit.length) return hit;
   // "mount everest i think" holds "everest": the longest match wins
-  const n = num(t); let len = 2; keys.forEach(ks => ks.forEach(k => { if (k.length > len && num(k) === n && (' ' + t + ' ').includes(' ' + k + ' ')) len = k.length; }));
+  const n = num(t); let len = 2; keys.forEach((ks, i) => ks.forEach((k, j) => { if (!whole[i][j] && k.length > len && num(k) === n && (' ' + t + ' ').includes(' ' + k + ' ')) len = k.length; }));
   if (len > 2) return all(k => k.length === len && num(k) === n && (' ' + t + ' ').includes(' ' + k + ' '));
   // a typing slip; but not if it is a slip for one of the wrong ones too
   const best = Math.min(...keys.map(ks => Math.min(...ks.map(k => (near(t, k) ? slips(t, k) : 99))))); if (best > 2 || never.some(w => slips(t, norm(w)) <= best)) return [];
