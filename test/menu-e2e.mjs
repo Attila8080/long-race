@@ -74,7 +74,7 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   check(last.i >= readGames().length - 3 && await inView('.tile:focus') && last.name === last.big, 'pressing down reaches the last row, with its name written large: ' + last.name);
   for (let i = 0; i < 4 && await tv.evaluate(() => document.activeElement.className === 'tile'); i++) await tv.keyboard.press('ArrowLeft');
   check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');
-  await tv.keyboard.press('ArrowRight');
+  for (let i = 0; i < 3 && await tv.evaluate(() => document.activeElement.className !== 'tile'); i++) await tv.keyboard.press('ArrowRight'); // along the buttons first
   check(await tv.evaluate(() => document.activeElement.className === 'tile'), 'and right goes back to the tiles');
   await ph.waitForFunction(() => /choosing the next game/.test(document.body.innerText), null, { timeout: 10000 });
   check(true, 'the phone is told the TV is choosing the next game');
