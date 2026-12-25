@@ -171,7 +171,7 @@ let bedNow: Bed = null, bedTimer: any = null, bedLevel = 0, wanted: [Bed, number
 /** level: how tense (0 the Hundreds, 1 the Tens, 2 the Ones) */
 export function bed(b: Bed, level = 0, keepMusic = false) {
   wanted = [b, level, keepMusic]; if (!sound.on && b) return;
-  if (b === bedNow && level === bedLevel) return;
+  if (b === bedNow && level === bedLevel) { if (!b && !keepMusic) music(''); return; } // a reveal keeps the tune with no bed, so silence still has to stop it
   bedNow = b; bedLevel = level; clearInterval(bedTimer); bedTimer = null;
   // a music file, where there is one, replaces the synth loop
   const file = b === 'murmur' || b === 'house' ? 'T6_house' : b === 'think' ? (level >= 2 && fileFor('T8_final') ? 'T8_final' : 'T7_think') : '';
