@@ -16,7 +16,7 @@ const TUMBLE = 1000;
 const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 
 export class ManorTv implements TvGame<View> {
-  start = SCENE;
+  start = SCENE; phoneFx = true;
   // the start theme carries on through the lobby and comes back for the ending
   music(v: View) { return v.phase.k === 'lobby' || v.phase.k === 'over' ? SCENE.music! : ['V2_manor_play', 'J3_jazz']; }
   scares = new Scares();

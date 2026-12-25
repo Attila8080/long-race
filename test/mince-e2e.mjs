@@ -82,7 +82,7 @@ async function team() {
   await phones[1].click('[data-a=g-help][data-h="1"]'); phones[1].help = true; await tv.click('[data-a=bot]'); await tv.click('[data-a=bot]'); await tv.click('[data-a="set:size"][data-v="0"]'); await tv.waitForTimeout(500);
   await shot(tv, 'tv-lobby'); await shot(phones[0], 'phone-lobby'); await tv.click('[data-a=start]');
   let st = await run(tv, phones, s => s.at === 3); check(st.at === 3 && st.scores.A + st.scores.B > 0, 'round one is played from the phones ' + JSON.stringify(st.scores));
-  const before = await kst(tv); await tv.reload(); await tv.click('[data-a=resume]'); await hook(tv); await tv.waitForFunction(() => window.__k.code && Object.values(window.__k.s.players).every(p => p.online), null, { timeout: 15000 });
+  const before = await kst(tv); await tv.reload(); await hook(tv); await tv.waitForFunction(() => window.__k.code && Object.values(window.__k.s.players).every(p => p.online), null, { timeout: 15000 });
   const after = await kst(tv); check(after.at >= before.at && JSON.stringify(after.words) === JSON.stringify(before.words), 'a reloaded TV picks the game up, and the phones come back');
   await phones[0].reload(); await phones[0].waitForSelector('.mbar'); check(true, 'a reloaded phone is back in its seat');
   st = await run(tv, phones, s => s.k === 'over'); check(st.k === 'over', 'the game ends ' + JSON.stringify(st.scores)); await tv.waitForTimeout(1500); await shot(tv, 'tv-end'); await play(phones[2], st, 2);

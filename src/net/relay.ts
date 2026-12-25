@@ -10,7 +10,8 @@ export const CODE_LEN = 4;
 export const LINK_TIMING = {
   connect: 8000,  // a socket still not open after this is thrown away and tried again
   ping: 10000,    // how often we ping the relay
-  lost: 180000,   // a room we were in is missing (the relay restarted): keep knocking this long while the TV opens it again
+  lost: 600000,   // a room we were in is missing (the relay restarted): keep knocking this long while the TV opens it again
+  answer: 3000,   // back from a locked screen or another app: a link that doesn't answer a ping this soon is dead
   silent: 30000,  // heard nothing at all (not even a pong) for this long: the link is dead
 };
 
@@ -44,13 +45,19 @@ export class RelayClient {
   private retryTimer: any = null;
   private pingTimer: any = null;
   private connectTimer: any = null;
-  private lastHeard = 0;
+  private lastHeard = 0; private askedAt = 0;
 
   constructor(public url: string) {}
+  /** a phone unlocked, back from another app, or back on the Wi-Fi: look at the link at once instead of waiting to find out */
+  private back = () => { if (typeof document === 'undefined' || document.visibilityState !== 'hidden') this.wake(); };
+  private listen(on: boolean) {
+    if (typeof document === 'undefined' || typeof addEventListener === 'undefined') return;
+    const f = on ? 'addEventListener' : 'removeEventListener'; document[f]('visibilitychange', this.back); for (const e of ['online', 'pageshow', 'focus']) window[f](e, this.back);
+  }
 
   open(params: { create?: boolean; code?: string; name: string; rid: string }) {
     this.params = params; this.closedByMe = false; this.fatal = false; this.been = false; this.lostAt = 0;
-    this.connect();
+    this.connect(); this.listen(true);
     if (!this.pingTimer) this.pingTimer = setInterval(() => this.heartbeat(), LINK_TIMING.ping);
   }
 
@@ -114,14 +121,18 @@ export class RelayClient {
   }
 
   private scheduleRetry() {
-    const wait = Math.min(8000, 500 * 2 ** this.retry++);
+    const wait = Math.min(5000, 500 * 2 ** this.retry++) * (0.8 + Math.random() * 0.4); // not all the phones at the same moment
     this.retryTimer = setTimeout(() => this.connect(), wait);
   }
 
   // call when the page becomes visible again: reconnect right away instead of waiting for the backoff
   wake() {
     if (this.closedByMe || this.fatal || !this.params) return;
-    if (this.ws && this.ws.readyState === 1 && Date.now() - this.lastHeard < LINK_TIMING.silent) return;
+    if (this.ws && this.ws.readyState === 1 && Date.now() - this.lastHeard < LINK_TIMING.silent) {
+      // it says it is open, but a phone that slept often finds it isn't: ask, and don't wait long
+      const ws = this.ws, asked = Date.now(); if (asked - this.askedAt < 1000) return; this.askedAt = asked; this.send({ k: 'ping', t: asked });
+      setTimeout(() => { if (this.ws === ws && this.lastHeard < asked) this.drop(ws); }, LINK_TIMING.answer); return;
+    }
     if (this.ws && this.ws.readyState === 0) return; // still trying; the connect timeout looks after a hang
     if (this.ws) { const old = this.ws; this.ws = null; try { old.onclose = null; old.close(); } catch { /* */ } }
     this.retry = 0; this.connect();
@@ -130,7 +141,7 @@ export class RelayClient {
   get connected() { return !!this.ws && this.ws.readyState === 1; }
   send(d: any) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(d)); }
   sendTo(id: number, d: any) { this.send({ ...d, to: id }); }
-  close() { this.closedByMe = true; clearInterval(this.pingTimer); this.pingTimer = null; clearTimeout(this.retryTimer); clearTimeout(this.connectTimer); try { this.ws?.close(); } catch { /* ignore */ } this.ws = null; }
+  close() { this.closedByMe = true; this.listen(false); clearInterval(this.pingTimer); this.pingTimer = null; clearTimeout(this.retryTimer); clearTimeout(this.connectTimer); try { this.ws?.close(); } catch { /* ignore */ } this.ws = null; }
 }
 
 // Where the relay lives: ?relay=... on the page URL wins (for testing), then the address baked in at build time.

@@ -52,7 +52,7 @@ export interface GameRules<S extends PartyState = any, V extends PartyView = any
 }
 
 /** rid: whose phone this is drawn on, when there is no TV. quiet: that phone is not the one making the sounds */
-export interface TvInfo { code: string; joinUrl: string; now: number; dt: number; rid?: string; quiet?: boolean }
+export interface TvInfo { code: string; joinUrl: string; now: number; dt: number; rid?: string; quiet?: boolean; /** this TV leaves the effects to the phones */ fx?: boolean }
 /** x, y, width and height on the 1920x1080 stage */
 export type Rect = [number, number, number, number];
 /** whose phone the board is on. busy: that player's own screen is asking for something */
@@ -68,6 +68,8 @@ export interface TvGame<V extends PartyView = any> {
   /** with no TV, phones show this picture themselves (board.ts). The part of the stage to show at the top of rid's phone just now,
    *  or null when that player's own screen needs all the room. Without this, the whole stage */
   frame?(v: V, me: Watcher): Rect | null;
+  /** its effects still make sense from several phones at once (nothing spoken), so the TV may hand them over */
+  phoneFx?: boolean;
   /** stop sounds that are not party/audio.ts's */
   hush?(): void;
 }
@@ -95,4 +97,4 @@ export interface PhoneGame<V extends PartyView = any> {
 
 /** messages, the same shape as the site's other games so a code typed into the wrong game is recognised */
 export type ToHost = { t: 'hello'; rid: string; name: string } | { t: 'act'; a: any } | { t: 'watch' };
-export type ToPhone = { t: 'state'; s: PartyView; now: number; /** a phone is hosting and no TV is watching */ alone?: boolean } | { t: 'full' } | { t: 'wait' };
+export type ToPhone = { t: 'state'; s: PartyView; now: number; /** a phone is hosting and no TV is watching */ alone?: boolean; /** the TV leaves the effects to the phones */ fx?: boolean } | { t: 'full' } | { t: 'wait' };
