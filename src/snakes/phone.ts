@@ -2,6 +2,7 @@
 // and Dad's 8-bit head popping up (with his voice when it's about you).
 // Joining and reconnecting work exactly as in Quiz Race and 1000 to 1.
 
+import { Sure, holdTaps } from '../steady';
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone, HostApi } from './host';
 import { esc } from './host';
@@ -61,6 +62,10 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     };
   }
 
+  // a throw, a joker or an answer the host didn't hear is sent again, for as long as the game stands where it stood
+  const sure = new Sure<ToHost>(send, () => joined && !!client?.connected, () => send({ t: 'hello', rid, name }));
+  const spot = () => { const ph: any = s!.phase; return [ph.k, s!.turn.pid, s!.turn.again, s!.qn, ph.at, ph.changed, me()?.jokers].join(); };
+  const act = (m: ToHost) => { const at = s ? spot() : ''; sure.do(m, () => !!s && spot() === at && !(s.phase.k === 'quiz' && s.phase.answers[rid])); };
   function join() {
     if (!url) { error = 'This game has no server address yet.'; render(true); return; }
     client?.close();
@@ -79,7 +84,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== 'snakes') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
             const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(changed); } else if (changed) render(true);
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
           }
           break;
         }
@@ -136,6 +141,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (!host || !joined || !s) return v;
     return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
   }
+  const pressing = holdTaps(app, () => render());
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     top.show(joined && s ? s as any : null, !tv && joined); sounds(); board = top.on ? whereLine() : LITTLE;
@@ -143,6 +149,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (joined && s) v.body += speakerFoot(top);
     const k = v.key + '|' + (dc ? s!.dad!.n : '') + (top.on ? 'b' + top.speaker + s!.order.map(id => s!.players[id]?.pos) : '');
     if (!force && k === lastKey) { tick(); return; }
+    if (!force && pressing()) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
     lastKey = k;
     app.innerHTML = v.body.replace('<!--DAD-->', dc);
@@ -353,15 +360,15 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       // only the host (or the TV) starts the game or plays again
       case 'start': host?.act('start'); return;
       case 'again': host?.act('again'); return;
-      case 'roll': if (s) sentTurn = key(s); sfx('tap'); send({ t: 'roll' }); render(true); return;
-      case 'j-double': if (s) sentTurn = key(s); sfx('tap'); send({ t: 'roll', j: 'double' }); render(true); return;
+      case 'roll': if (s) sentTurn = key(s); sfx('tap'); act({ t: 'roll' }); render(true); return;
+      case 'j-double': if (s) sentTurn = key(s); sfx('tap'); act({ t: 'roll', j: 'double' }); render(true); return;
       case 'j-pick': jmode = 'pick'; render(true); return;
       case 'j-swap': jmode = 'swap'; render(true); return;
       case 'jcancel': jmode = ''; render(true); return;
-      case 'picked': if (s) sentTurn = key(s); jmode = ''; send({ t: 'roll', j: 'pick', n }); render(true); return;
-      case 'swapto': if (s) sentTurn = key(s); jmode = ''; send({ t: 'swap', to: b.dataset.r || '' }); render(true); return;
-      case 'keep': case 'up': case 'down': case 'reroll': case 'stay': case 'bounce': sfx('tap'); send({ t: 'change', c: b.dataset.a as Change }); break;
-      case 'ans': if (s && s.phase.k === 'quiz') { answered = s.phase.n; sfx('tap'); send({ t: 'ans', n: s.phase.n, v: n }); render(true); } return;
+      case 'picked': if (s) sentTurn = key(s); jmode = ''; act({ t: 'roll', j: 'pick', n }); render(true); return;
+      case 'swapto': if (s) sentTurn = key(s); jmode = ''; act({ t: 'swap', to: b.dataset.r || '' }); render(true); return;
+      case 'keep': case 'up': case 'down': case 'reroll': case 'stay': case 'bounce': sfx('tap'); act({ t: 'change', c: b.dataset.a as Change }); break;
+      case 'ans': if (s && s.phase.k === 'quiz') { answered = s.phase.n; sfx('tap'); act({ t: 'ans', n: s.phase.n, v: n }); render(true); } return;
       default: return;
     }
     b.disabled = true;

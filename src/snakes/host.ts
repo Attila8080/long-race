@@ -2,6 +2,7 @@
 // Networking and saving follow 1000 to 1's TV (src/thousand/host.ts), which this deliberately leaves alone.
 import { goLight, light } from '../light';
 import { justNow } from '../dropped';
+import { GameClock } from '../steady';
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import { T, State, newGame, advance, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, cycleSkill, roll, swap, change, answer, rematch, list, MAX_PLAYERS, TIMES, SKILLS, CHANGES, type Change } from './engine';
 import { Renderer } from './render';
@@ -65,7 +66,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let code = '', netError = '';
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
-  const r: Renderer | null = headless ? null : new Renderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError }));
+  const clock = new GameClock(() => client, () => s.phase.k !== 'lobby' && s.phase.k !== 'over' && Object.values(s.players).some(p => !p.bot && p.online), () => sendState());
+  const r: Renderer | null = headless ? null : new Renderer(cv, () => ({ s, code, joinUrl: joinUrl(), netError, offset: clock.offset }));
 
   function joinUrl() {
     if (!code) return '';
@@ -94,7 +96,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
 
   function onMsg(from: number, m: ToHost) {
     if (!m || typeof m !== 'object') return;
-    const now = Date.now();
+    const now = clock.now();
     if (m.t === 'watch') { const first = !watchers.size; watchers.add(from); if (first) sendState(); else sendState(from); return; } // a TV that only shows the game
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
@@ -118,14 +120,14 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let lastSent = 0, timer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now(), tv: !headless || watchers.size > 0 };
+    const msg: ToPhone = { t: 'state', s: forPhones(s), now: clock.now(), tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {
     if (s.v === lastSent || timer) return;
     timer = setTimeout(() => { timer = null; lastSent = s.v; sendState(); save(); controls(); api.onChange(); }, 40);
   }
-  function begin() { if (canStart(s)) return; start(s, Date.now()); after(); }
+  function begin() { if (canStart(s)) return; start(s, clock.now()); after(); }
   function again() { s = rematch(s); after(); }
 
   // ---------- saving: a reloaded TV picks the game up again ----------
@@ -133,14 +135,14 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function forget() { clearTimeout(saveLater); saveLater = -1; try { localStorage.removeItem(SAVE); } catch { /* */ } } // leaving for another game
   function save() {
     const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 1000); return; } saveAt = now;
-    try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now })); } catch { /* */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: now, clock: clock.now() })); } catch { /* */ }
   }
-  function loadSaved(): { s: State; code: string; at: number } | null {
+  function loadSaved(): { s: State; code: string; at: number; clock?: number } | null {
     try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d?.s?.game === 'snakes' && Date.now() - d.at < 4 * 3600e3 && d.s.phase.k !== 'lobby' && d.s.phase.k !== 'over') return d; } catch { /* */ }
     return null;
   }
-  /** a saved game's clocks are in the past: give whoever is on the clock a fresh go */
-  function wake(st: State) { const ph: any = st.phase; if (ph.until) ph.until = Date.now() + 3000; if (ph.k === 'move') ph.started = Date.now() - 1e6; st.v += 1000; return st; }
+  /** a saved game goes on where it stopped */
+  function wake(d: { s: State; at: number; clock?: number }) { clock.resume(d.clock || d.at); d.s.v += 1000; return d.s; }
 
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
   let key = '', resumeOpen = false, endOpen = false, saved: ReturnType<typeof loadSaved> = null;
@@ -203,7 +205,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       case 'endyes': endOpen = false; if (s.phase.k !== 'lobby') again(); break;
       case 'game': { const rq = new URLSearchParams(location.search).get('relay'); location.href = v + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
       case 'watchphone': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
-      case 'resume': if (saved) { s = wake(saved.s); resumeOpen = false; connect(saved.code); } break;
+      case 'resume': if (saved) { s = wake(saved); resumeOpen = false; connect(saved.code); } break;
       case 'fresh': resumeOpen = false; try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); break;
     }
     after(); controls(true);
@@ -244,13 +246,13 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (speed > 1) for (const k of Object.keys(T) as (keyof typeof T)[]) T[k] = Math.round(T[k] / speed);
   if (seed) for (let i = 0; i < Math.max(1, Math.min(MAX_PLAYERS, +seed || 2)); i++) addBot(s);
   if (hand) { resumed = true; connect(hand.code); controls(true); }
-  else if (headless) { if (saved) { resumed = true; s = wake(saved.s); connect(saved.code); } else connect(); } // a phone host carries straight on
-  else if (saved && !seed && justNow(saved)) { s = wake(saved.s); connect(saved.code); controls(true); } // the TV's page reloaded
+  else if (headless) { if (saved) { resumed = true; s = wake(saved); connect(saved.code); } else connect(); } // a phone host carries straight on
+  else if (saved && !seed && justNow(saved)) { s = wake(saved); connect(saved.code); controls(true); } // the TV's page reloaded
   else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
-  setInterval(() => { if (advance(s, Date.now())) after(); }, 50);
+  setInterval(() => { clock.tick(); if (advance(s, clock.now())) after(); }, 50);
   r?.start();
   if (light()) unlock(); // where the browser allows sound before a press, such as on the way from another game
-  (window as any).__k = { get s() { return s; }, get code() { return code; }, push: () => { s.v++; after(); } }; // for automated tests
+  (window as any).__k = { get s() { return s; }, get code() { return code; }, get link() { return client; }, clock, push: () => { s.v++; after(); } }; // for automated tests
   return api;
 }
 

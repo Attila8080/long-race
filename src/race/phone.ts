@@ -2,6 +2,7 @@
 // your companion's powers, the team questions, the mini-games, a little map, and Dad's 8-bit head
 // (with his voice when it's about your team). Joining and reconnecting work exactly as in the other games.
 
+import { Sure, holdTaps } from '../steady';
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone, HostApi } from './host';
 import { esc } from './host';
@@ -37,12 +38,15 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const carried = host ? handName() : nameFromUrl(); if (carried) { name = carried; localStorage.setItem(NAME, name); }
   let code = cleanCode(codeFromUrl);
   let s: State | null = null, offset = 0, client: RelayClient | null = null, joined = false, error = '', lastKey = '';
-  let picking: '' | 'pick' = '', sent = '', taps = 0, tapSent = 0, tapKey = '';
+  let picking: '' | 'pick' = '', sent = '', taps = 0, tapSent = 0, tapAt = 0, tapKey = '';
   const url = relayUrl(location.search);
   const me = (): Player | undefined => (s ? s.players[rid] : undefined);
   const myTeam = (): Team | undefined => { const p = me(); return s && p && p.team >= 0 ? s.teams[p.team] : undefined; };
   const send = (m: ToHost) => client?.send(m);
-  const doAct = (x: Action) => send({ t: 'act', x });
+  // a move or an answer the host didn't hear is sent again, for as long as the race stands where it stood
+  const sure = new Sure<ToHost>(send, () => joined && !!client?.connected, () => send({ t: 'hello', rid, name }));
+  const spot = () => { const ph: any = s!.phase; return [ph.k, s!.round, ph.team, ph.step, ph.n, ph.qi, ph.pushes, ph.rolling, ph.total, ph.note, ph.steps, ph.bonus, myTeam()?.gifts, myTeam()?.charges].join(); };
+  const doAct = (x: Action) => { const at = s ? spot() : ''; sure.do({ t: 'act', x }, () => { const ph = s?.phase; return !!ph && spot() === at && !((ph.k === 'question' || ph.k === 'mini') && rid in ph.answers); }); };
   const hostNow = () => Date.now() + offset;
   let wantJoin = false, hostTick = '';
   // no TV: the world map, with everything a TV would show on it, stays at the top of this phone
@@ -82,7 +86,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== 'race') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
             const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(changed); } else if (changed) render(true);
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
           }
           break;
         }
@@ -141,6 +145,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (!host || !joined || !s) return v;
     return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
   }
+  const pressing = holdTaps(app, () => render());
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     top.show(joined && s ? s as any : null, !tv && joined); sounds(); map = top.on ? '' : LITTLE;
@@ -148,6 +153,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (joined && s) v.body += speakerFoot(top);
     const k = v.key + '|' + (dc ? s!.dad!.n : '') + (top.on ? 'b' + top.speaker : '');
     if (!force && k === lastKey) { tick(); return; }
+    if (!force && pressing()) { tick(); return; }
     if (!force && document.activeElement?.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
     lastKey = k;
     app.innerHTML = v.body.replace('<!--DAD-->', dc);
@@ -165,7 +171,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
   setInterval(() => render(), 250);
   // tap race: send the running count a few times a second
-  setInterval(() => { if (s?.phase.k === 'mini' && s.phase.step === 'play' && s.phase.game === 'tap' && taps !== tapSent) { tapSent = taps; doAct({ a: 'tap', n: taps }); } }, 200);
+  setInterval(() => { if (s?.phase.k === 'mini' && s.phase.step === 'play' && s.phase.game === 'tap' && (taps !== tapSent || Date.now() - tapAt > 1000)) { tapSent = taps; tapAt = Date.now(); send({ t: 'act', x: { a: 'tap', n: taps } }); } }, 200);
   const loop = () => {
     requestAnimationFrame(loop);
     if (!s) return;

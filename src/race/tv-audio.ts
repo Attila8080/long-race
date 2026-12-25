@@ -48,7 +48,7 @@ function load(id: string) {
   const f = fileFor(id); if (!f || buffers.has(id) || !ac) return;
   buffers.set(id, null);
   fetch('../audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => decode(ac!, b))
-    .then(buf => { if (shelf.keep(id)) buffers.set(id, buf); else buffers.delete(id); }).catch(() => { failed.add(id); }).then(() => { if (light() && FILE_FOR[mode] === id) again(); });
+    .then(buf => { if (shelf.keep(id)) buffers.set(id, buf); else buffers.delete(id); }).catch(() => { failed.add(id); }).then(() => { if (FILE_FOR[mode] === id) again(); }); // its moment may have begun without it
 }
 
 // ---------- music ----------
