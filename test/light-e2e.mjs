@@ -38,7 +38,7 @@ async function game(g) {
     check(await until(async () => !!(await st(tv)).code, 8000), 'the TV opens a room'); const { code } = await st(tv);
     check(await tv.evaluate(() => document.querySelector('#cv').width) <= 1920, 'its picture is at most 1920 wide, even on a 4K screen');
     await tv.mouse.click(700, 20); check(await until(async () => await tv.evaluate(() => window.L.level()) > 0.004, 12000), 'a tune reaches the speakers');
-    check(await tv.evaluate(() => window.L.all[0].opts && window.L.all[0].opts.latencyHint === 'playback' && window.L.rates.length > 0 && window.L.rates.every(r => r === '32000x1')), 'unpacked small, with long sound buffers');
+    check(await tv.evaluate(() => window.L.all[0].opts && window.L.all[0].opts.latencyHint >= 0.15 && window.L.rates.length > 0 && window.L.rates.every(r => r === '32000x1')), 'unpacked small, with long sound buffers');
     check(await until(async () => !(await tv.$('#soundhint')), 3000), 'nothing asks for a press once there is sound');
     // the sound system says it is running, but its clock has stopped
     await tv.evaluate(() => { Object.defineProperty(window.L.all[0], 'currentTime', { get: () => 5 }); });

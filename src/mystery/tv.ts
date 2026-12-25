@@ -1,5 +1,6 @@
 // Mistletoe Manor on the TV: the floor plan on the left, whose turn and the detectives on the right, and the theory being
 // put to the table laid over the plan. Draws only from the view everyone may see, so it cannot show a secret.
+import { low } from '../party/light';
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { SUSPECTS, ROOMS, MIDDLE, cardName, kindOf, KIND_NAMES, xy, R0, MOTIVES, HAUNTS, ways, trail, type Way, type Pt } from './board';
@@ -20,13 +21,13 @@ export class ManorTv implements TvGame<View> {
   // the start theme carries on through the lobby and comes back for the ending
   music(v: View) { return v.phase.k === 'lobby' || v.phase.k === 'over' ? SCENE.music! : ['V2_manor_play', 'J3_jazz']; }
   scares = new Scares();
-  plan: HTMLCanvasElement | null = null; small: HTMLCanvasElement | null = null; before: View | null = null; confetti: { x: number; y: number; v: number; c: string; r: number }[] = [];
+  plain = false; plan: HTMLCanvasElement | null = null; small: HTMLCanvasElement | null = null; before: View | null = null; confetti: { x: number; y: number; v: number; c: string; r: number }[] = [];
   cam = { x: BX + BW / 2, y: BY + BH / 2, z: 1 };
   /** on a phone with no TV: the house. Whose turn it is and the theories are on the phone already */
   frame(_: View, me: Watcher): Rect | null { return me.busy ? null : [BX - 10, BY - 10, BW + 20, BH + 20]; }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) this.scares.event(v, this.before); this.before = v; }
-    if (!this.plan) this.plan = paintPlan(W, H, Math.max(1.5, Math.min(2, innerWidth * (devicePixelRatio || 1) / W))); // painted once, with some to spare for close-ups
+    const plain = low(); if (!this.plan || this.plain !== plain) { this.plain = plain; this.small = null; this.plan = paintPlan(W, H, plain ? 1 : Math.max(1.5, Math.min(2, innerWidth * (devicePixelRatio || 1) / W))); } // painted once, with some to spare for close-ups
     // and once more at the size it is normally seen, which old TVs copy much faster
     const m = g.getTransform ? g.getTransform() : null, wide = m ? Math.min(W, Math.max(480, Math.round(Math.hypot(m.a, m.b) * W))) : g.canvas.width;
     if (!this.small || this.small.width !== wide) { const s = this.small = document.createElement('canvas'), k = wide / W; s.width = wide; s.height = Math.round(H * k); s.getContext('2d')!.drawImage(this.plan, 0, 0, s.width, s.height); }
@@ -35,8 +36,8 @@ export class ManorTv implements TvGame<View> {
     const e = c.z > 1.002 ? 0 : 10; // room for the pieces that stand at the very edge
     g.save(); g.beginPath(); g.rect(BX - e, BY - e, BW + e * 2, BH + e * 2); g.clip();
     const jolt = this.scares.shake(); if (jolt) g.translate(jolt, 0);
-    if (c.z > 1.002) { g.translate(BX + BW / 2, BY + BH / 2); g.scale(c.z, c.z); g.translate(-c.x, -c.y); g.drawImage(this.plan, 0, 0, W, H); }
-    this.scares.light(g, v, i.now, i.dt, carrier); this.routes(g, v, i.now); this.pieces(g, v, i.now); if (v.phase.k !== 'lobby') this.scares.haunt(g); this.labels(g); this.throw(g, v, i.now);
+    if (c.z > 1.002) { g.translate(BX + BW / 2, BY + BH / 2); g.scale(c.z, c.z); g.translate(-c.x, -c.y); if (!plain) g.drawImage(this.plan, 0, 0, W, H); }
+    this.scares.light(g, v, i.now, i.dt, carrier, plain ? this.small : null); this.routes(g, v, i.now); this.pieces(g, v, i.now); if (v.phase.k !== 'lobby') this.scares.haunt(g); this.labels(g); this.throw(g, v, i.now);
     g.restore(); this.banner(g, v, i.now);
     g.fillStyle = C.panel; rr(g, PX, BY, PW, BH - 24, 22); g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke();
     if (v.phase.k === 'lobby') { this.lobby(g, v, i); return; }

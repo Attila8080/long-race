@@ -5,6 +5,7 @@ import { tvLocked, setTvLock, gameHref, siteRoot } from '../tvlock';
 import { esc, face } from './face';
 import { RelayClient, relayUrl } from '../net/relay';
 import { homeRoom } from '../handoff';
+import { quality, setQuality } from '../quality';
 import { menuMusic, musicOn, setMusicOn } from './music';
 
 function rq(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
@@ -37,7 +38,7 @@ export function tvMenu() {
     const lock = tvLocked();
     document.body.innerHTML = `<div class="hubback"></div><div class="hubpic"></div><div class="hubwrap">
       <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a game. Everyone plays on their phones. <span class="hubcount"></span></p>
-        <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">Show a phone's game here</a><button id="c-lock">${lock ? '🔒 Locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><button id="c-music">${musicOn() ? 'Music on 🎵' : 'Music off'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
+        <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">Show a phone's game here</a><button id="c-lock">${lock ? '🔒 Locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><button id="c-music">${musicOn() ? 'Music on 🎵' : 'Music off'}</button><button id="c-pic">Picture: ${quality.high ? 'high' : 'low'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
       <div class="tiles">${GAME_LIST.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}</a>`).join('')}</div></div>`;
     // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from any column
     $('.tiles').addEventListener('keydown', e => {
@@ -47,6 +48,7 @@ export function tvMenu() {
       if (to >= 0 && to !== i) (document.querySelectorAll('.tile')[to] as HTMLElement).focus();
     });
     document.getElementById('c-lock')!.onclick = () => { setTvLock(!lock); draw('#c-lock'); };
+    document.getElementById('c-pic')!.onclick = () => { setQuality(!quality.high); draw('#c-pic'); };
     document.getElementById('c-music')!.onclick = () => { setMusicOn(!musicOn()); draw('#c-music'); };
     Array.from(document.querySelectorAll<HTMLElement>('.tile')).forEach((t, i) => {
       t.onfocus = () => show(i);

@@ -3,6 +3,7 @@ import qrcode from 'qrcode-generator';
 import { bed, playMusic, quietly } from './audio';
 import { showing } from './start';
 import { light } from './light';
+import { quality } from '../quality';
 import type { PartyView, TvGame, TvInfo } from './types';
 export const W = 1920, H = 1080;
 export type G2 = CanvasRenderingContext2D;
@@ -28,28 +29,28 @@ export function qrCanvas(text: string) {
   qr = { text, c }; return c;
 }
 
-/** a TV's picture is at most this wide, in dots, and at most this many times a second */
-const WIDE = 1280, FPS = 30;
+/** a TV's picture is at most this wide, in dots. Never less than the screen has: words have to stay sharp, and a smaller picture was hardly quicker to draw */
+const WIDE = 1920;
+/** pictures a second */
+const rate = () => (quality.high ? 30 : 20);
 
 export class Stage<V extends PartyView> {
   g: G2; scale = 1; ox = 0; oy = 0; last = performance.now();
   constructor(public cv: HTMLCanvasElement, public game: TvGame<V>, public get: () => { v: V | null; info: Omit<TvInfo, 'dt'>; netError: string }) {
-    light.on = true; this.g = cv.getContext('2d')!; addEventListener('resize', () => this.resize()); this.resize();
+    (window as any).__stage = this; light.on = true; this.g = cv.getContext('2d')!; addEventListener('resize', () => this.resize()); this.resize();
   }
-  /** the share of full sharpness drawn: a TV that can't keep up gets a softer picture, and a smoother one */
-  private q = 1; private load = 0; private gone = new Map<string, number>();
-  private pace(ms: number) {
-    if (ms > 400) return; this.load += (ms - this.load) * 0.02; if (this.load < 60 || this.q < 0.55 || document.hidden) return;
-    this.q *= 0.75; this.load = 0; this.resize();
-  }
+  private gone = new Map<string, number>();
+  /** milliseconds between pictures, and spent on each */
+  gap = 0; work = 0;
+  report() { return `${this.gap ? Math.round(1000 / this.gap) : 0} a second, ${this.work.toFixed(0)} ms each, ${this.cv.width} × ${this.cv.height}`; }
   resize() {
-    const d = Math.min(devicePixelRatio || 1, WIDE / innerWidth) * this.q, c = this.cv;
+    const d = Math.min(devicePixelRatio || 1, WIDE / innerWidth), c = this.cv;
     c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d);
     this.scale = Math.min(c.width / W, c.height / H); this.ox = (c.width - W * this.scale) / 2; this.oy = (c.height - H * this.scale) / 2;
   }
-  start() { let due = 0; const loop = (t: number) => { requestAnimationFrame(loop); if (t < due - 4) return; due = Math.max(due + 1000 / FPS, t); this.frame(); }; requestAnimationFrame(loop); }
+  start() { let due = 0; const loop = (t: number) => { requestAnimationFrame(loop); if (t < due - 4) return; due = Math.max(due + 1000 / rate(), t); this.frame(); this.work += (performance.now() - this.last - this.work) * 0.05; }; requestAnimationFrame(loop); }
   frame() {
-    const g = this.g, t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000), { v, info, netError } = this.get(); this.pace(t - this.last); this.last = t;
+    const g = this.g, t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000), { v, info, netError } = this.get(); if (t - this.last < 1000) this.gap += (t - this.last - this.gap) * 0.05; this.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d0813'; g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy); g.textBaseline = 'alphabetic'; g.globalAlpha = 1;
     const tune = showing && showing.music || (v && this.game.music ? this.game.music(v) : null); if (tune) playMusic(tune); if (v && !showing && this.game.air && !info.fx) bed(this.game.air(v));

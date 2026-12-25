@@ -2,11 +2,11 @@
 // The 'Scares' setting: true is everything; false keeps the lamplight and the gentle sounds, with no flashes, scream or ghost.
 // Lightning is one soft double flash, never a strobe.
 import { play, preload, tone, noise, organ, echo, duck, bed } from '../party/audio';
-import type { G2 } from '../party/stage';
+import { W, H, type G2 } from '../party/stage';
 import type { View } from './engine';
 import { T } from './engine';
 import { ROOMS, W0, xy } from './board';
-import { light } from '../party/light';
+import { light, low } from '../party/light';
 import { LAMPS, TREE, BX, BY, BW, BH } from './art';
 
 const ALL = ['X1_thunder', 'X2_scream', 'X3_howl', 'X4_owl', 'X5_creak', 'X6_steps', 'X7_heart', 'X8_laugh', 'X9_witch', 'Y1_whisper', 'Y2_stab', 'Y3_organ', 'Y4_wind', 'Z5_pages', 'Z6_gasp', 'Z7_glass', 'Z9_door'];
@@ -56,7 +56,7 @@ const Q = 4; // the light is worked out at a quarter of the size, where nobody c
 export class Scares {
   flashAt = -1e9; darkAt = -1e9; ghostAt = -1e9; ghostRow = 0; eyesAt = -1e9; eyes: number[][] = []; next = 0; last = ''; fog: HTMLCanvasElement | null = null; ready = false;
   /** a device that can't keep up gets no fog, and light worked out every third frame */
-  slow = 0; tick = 0; level = 1; map: HTMLCanvasElement | null = null;
+  lit: HTMLCanvasElement | null = null; litAt = -1; slow = 0; tick = 0; level = 1; map: HTMLCanvasElement | null = null;
   /** the TV's sounds, and the effects that go with them, when the story moves on */
   event(v: View, was: View) {
     const a = v.phase, b = was.phase, t = performance.now(), on = v.settings.scare !== false;
@@ -139,14 +139,21 @@ export class Scares {
     if (p.k === 'over') return p.why === 'solved' ? (s < T.howl ? 0 : 1.9) : 0.7; return p.k === 'ask' || p.k === 'show' ? 0.75 : 1;
   }
   /** darkens the floor plan and lets every lamp, fire and candle light its own corner. at = whoever's turn it is, carrying a candle */
-  light(g: G2, v: View, now: number, dt: number, at: { x: number; y: number } | null) {
+  light(g: G2, v: View, now: number, dt: number, at: { x: number; y: number } | null, house: HTMLCanvasElement | null = null) {
     const t = performance.now(); if (v.phase.k !== 'lobby' && v.phase.k !== 'over') this.stir(v, t); this.air(v);
     const w = this.want(v, now); this.level += (w - this.level) * Math.min(1, dt * (w > 1.5 ? 6 : 2.6));
     const d = (t - this.darkAt) / 1000, gut = d >= 0 && d < 1.8 ? 1 - (0.75 * Math.max(0, Math.sin(d * 6.2)) + 0.15) * (1 - d / 1.8) : 1, l = this.level * gut, fl = this.flash();
-    this.slow += ((dt > 0.042 ? 1 : 0) - this.slow) * 0.02; if (light.on) this.slow = 1; const skip = this.slow > 0.6 && !!this.map && ++this.tick % 3 !== 0;
+    this.slow += ((dt > 0.042 ? 1 : 0) - this.slow) * 0.02; if (low()) this.slow = 1; else if (light.on) this.slow = 0.5; const skip = this.slow > 0.6 && !!this.map && ++this.tick % 3 !== 0;
     if (!this.map) { this.map = document.createElement('canvas'); this.map.width = BW / Q; this.map.height = BH / Q; }
     if (!skip) this.lamps(this.map.getContext('2d')!, t, l, gut, fl, at);
-    g.save(); g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.drawImage(this.map, BX, BY, BW, BH); g.restore();
+    if (house) {
+      // a slow TV gets the house and its light as one picture, made again four or five times a second, and at once in a lightning flash
+      if (!this.lit || this.lit.width !== house.width) { this.lit = document.createElement('canvas'); this.lit.width = house.width; this.lit.height = house.height; this.litAt = -1; }
+      if (this.litAt < 0 || t - this.litAt > 220 || fl > 0) {
+        const m = this.lit.getContext('2d')!, k = house.width / W; this.litAt = t; m.globalCompositeOperation = 'source-over'; m.drawImage(house, 0, 0); m.globalCompositeOperation = 'multiply'; m.drawImage(this.map, BX * k, BY * k, BW * k, BH * k);
+      }
+      g.drawImage(this.lit, 0, 0, W, H);
+    } else { g.save(); g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.drawImage(this.map, BX, BY, BW, BH); g.restore(); }
     this.flames(g, t, l);
   }
   lamps(m: G2, t: number, l: number, gut: number, fl: number, at: { x: number; y: number } | null) {
