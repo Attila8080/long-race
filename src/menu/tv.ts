@@ -1,4 +1,4 @@
-// The TV's top menu. On the right, two columns of picture tiles that scroll with the remote, however many games there are.
+// The TV's top menu. On the right, every game as a picture tile, sized so that they all fit on the screen with no scrolling.
 // On the left, the picked game's own picture, large, with its name and one line. Pressing OK makes this screen that game's TV.
 import { GAME_LIST } from './list';
 import { tvLocked, setTvLock, gameHref, siteRoot } from '../tvlock';
@@ -15,7 +15,13 @@ export function tvMenu() {
   menuMusic();
   let at = 0;
   const $ = (s: string) => document.querySelector(s) as HTMLElement;
-  const fit = () => document.body.style.setProperty('--u', Math.min(innerWidth, innerHeight * 1.9) / 100 + 'px');
+  // three tiles across, and one more for each time that would need over six rows; the rows share the screen's height
+  let cols = 3; while (GAME_LIST.length > cols * 6) cols++;
+  const rows = Math.max(4, Math.ceil(GAME_LIST.length / cols));
+  const fit = () => {
+    const u = Math.min(innerWidth, innerHeight * 1.9) / 100, st = document.body.style;
+    st.setProperty('--u', u + 'px'); st.setProperty('--tw', 100 / cols + '%'); st.setProperty('--th', Math.floor((innerHeight - 3.2 * u) / rows) + 'px');
+  };
   fit(); addEventListener('resize', fit);
   const show = (i: number, first = false) => {
     const g = GAME_LIST[i]; if (!g || (i === at && !first)) return; at = i;
@@ -27,27 +33,23 @@ export function tvMenu() {
       el.appendChild(pic); while (el.children.length > 2) el.removeChild(el.firstChild!); // the last picture stays underneath while this one fades in
     }
   };
-  // glide the list so the picked tile sits in the middle
-  let aim = 0, gliding = false;
-  const glide = () => { const box = $('.tiles'); if (!box) { gliding = false; return; } const d = aim - box.scrollTop; if (Math.abs(d) < 2) { box.scrollTop = aim; gliding = false; return; } const was = box.scrollTop; box.scrollTop = was + (Math.abs(d) < 8 ? d : d * 0.2); if (box.scrollTop === was) { gliding = false; return; } requestAnimationFrame(glide); };
-  const centre = (t: HTMLElement) => { const box = $('.tiles'); aim = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, t.offsetTop - (box.clientHeight - t.offsetHeight) / 2)); if (!gliding) { gliding = true; requestAnimationFrame(glide); } };
   const draw = (focus: string) => {
     const lock = tvLocked();
     document.body.innerHTML = `<div class="hubback"></div><div class="hubpic"></div><div class="hubwrap">
       <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a game. Everyone plays on their phones. <span class="hubcount"></span></p>
         <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">Show a phone's game here</a><button id="c-lock">${lock ? '🔒 Locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><button id="c-music">${musicOn() ? 'Music on 🎵' : 'Music off'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
       <div class="tiles">${GAME_LIST.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}</a>`).join('')}</div></div>`;
-    // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from either column
+    // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from any column
     $('.tiles').addEventListener('keydown', e => {
       const down = e.key === 'ArrowDown' || e.key === 'Down' || e.keyCode === 40, up = e.key === 'ArrowUp' || e.key === 'Up' || e.keyCode === 38; if (!down && !up) return;
       e.preventDefault();
-      const n = GAME_LIST.length, i = Number((e.target as HTMLElement).getAttribute('data-i')), row = Math.floor(i / 2), to = up ? i - 2 : row < Math.floor((n - 1) / 2) ? Math.min(n - 1, i + 2) : i;
-      if (to >= 0 && to !== i) (document.querySelectorAll('.tile')[to] as HTMLElement).focus({ preventScroll: true });
+      const n = GAME_LIST.length, i = Number((e.target as HTMLElement).getAttribute('data-i')), row = Math.floor(i / cols), to = up ? i - cols : row < Math.floor((n - 1) / cols) ? Math.min(n - 1, i + cols) : i;
+      if (to >= 0 && to !== i) (document.querySelectorAll('.tile')[to] as HTMLElement).focus();
     });
     document.getElementById('c-lock')!.onclick = () => { setTvLock(!lock); draw('#c-lock'); };
     document.getElementById('c-music')!.onclick = () => { setMusicOn(!musicOn()); draw('#c-music'); };
     Array.from(document.querySelectorAll<HTMLElement>('.tile')).forEach((t, i) => {
-      t.onfocus = () => { show(i); centre(t); };
+      t.onfocus = () => show(i);
       t.onmouseenter = () => show(i);
     });
     show(at, true);

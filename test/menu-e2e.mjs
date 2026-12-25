@@ -59,14 +59,20 @@ try {
   check(links.length === readGames().length && links.every(h => h.includes('?tv')), 'TV menu: a tile for every game, each opens as the TV ' + links.join(' '));
 const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), sel);
   check(await inView('.hubleft h1,.hubname,.hubfoot,.tile:focus'), 'the title, the picked game and the buttons fit on the screen');
+  const wide = tv.viewportSize();
+  for (const [width, height] of [[1280, 720], [1920, 1080], [1280, 620], [960, 540]]) {
+    await tv.setViewportSize({ width, height }); await tv.waitForTimeout(250);
+    check(await inView('.tile') && await tv.evaluate(() => { const b = document.querySelector('.tiles'); return b.scrollHeight <= b.clientHeight + 1; }), `every game fits with no scrolling at ${width} by ${height}`);
+  }
+  await tv.setViewportSize(wide);
   check(await tv.evaluate(() => document.activeElement && document.activeElement.classList.contains('tile')), 'first tile is highlighted for the remote');
   await tv.keyboard.press('ArrowRight');
   check(await tv.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-i') === '1'), 'arrow keys move between tiles');
   for (let i = 0; i < readGames().length; i++) await tv.keyboard.press('ArrowDown');
   await tv.waitForTimeout(900);
   const last = await tv.evaluate(() => { const t = document.activeElement; return { i: +t.getAttribute('data-i'), name: t.querySelector('b').textContent, big: document.querySelector('.hubname h2').textContent }; });
-  check(last.i >= readGames().length - 2 && await inView('.tile:focus') && last.name === last.big, 'pressing down reaches the last row, scrolled into view, with its name written large: ' + last.name);
-  for (let i = 0; i < 3 && await tv.evaluate(() => document.activeElement.className === 'tile'); i++) await tv.keyboard.press('ArrowLeft');
+  check(last.i >= readGames().length - 3 && await inView('.tile:focus') && last.name === last.big, 'pressing down reaches the last row, with its name written large: ' + last.name);
+  for (let i = 0; i < 4 && await tv.evaluate(() => document.activeElement.className === 'tile'); i++) await tv.keyboard.press('ArrowLeft');
   check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');
   await tv.keyboard.press('ArrowRight');
   check(await tv.evaluate(() => document.activeElement.className === 'tile'), 'and right goes back to the tiles');
