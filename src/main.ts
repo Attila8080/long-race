@@ -34,17 +34,19 @@ function games() { return [
   { dir: 'snakes/', name: 'Dad\'s Snakes & Ladders', icon: '🐍', sub: 'Phones are the dice. First to 100 wins' },
   { dir: 'race/', name: 'The Long Race', icon: '🛷', sub: 'Teams race around the world to deliver presents' },
   { dir: 'mystery/', name: 'Mistletoe Manor', icon: '🔍', sub: 'Who did it, with what, and where?' },
+  { dir: 'champions/', name: 'Champions', icon: '🏆', sub: 'Team quiz. Vote, bet, buzz, steal' },
+  { dir: 'mince/', name: 'Mince Words', icon: '🥧', sub: 'Guess the word, steal the pies. Teams or solo' },
 ]; }
 function rq(sep: string) { const r = q.get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
 
-// The TV's top menu: a big tile for each game, three to a row. Picking one makes this screen that game's TV, showing a big QR code to join.
+// The TV's top menu: a big tile for each game, three to a row, or four smaller ones once there are more than six. Picking one makes this screen that game's TV, showing a big QR code to join.
 function tvHub() {
   history.replaceState(null, '', '?menu' + rq('&'));
   document.body.className = 'hub';
   const draw = () => {
     const lock = tvLocked();
     document.body.innerHTML = `<div class="hubwrap"><h1>Christmas Games</h1><p class="hubsub">Pick a game. Everyone plays on their phones.</p>
-      <div class="tiles">${games().map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}"><span class="ticon">${g.icon}</span><b>${g.name}</b><small>${g.sub}</small></a>`).join('')}</div>
+      <div class="tiles${games().length > 6 ? ' many' : ''}">${games().map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}"><span class="ticon">${g.icon}</span><b>${g.name}</b><small>${g.sub}</small></a>`).join('')}</div>
       <div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">📺 Show a phone's game here</a></div>
       <div class="hubfoot"><button id="c-lock">${lock ? '🔒 This screen is locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>`;
     document.getElementById('c-lock')!.onclick = () => { setTvLock(!lock); draw(); };
@@ -56,7 +58,7 @@ function tvHub() {
 // A phone opening the link: joining comes first; hosting without a TV is one tap more.
 function phoneHub() {
   document.body.className = 'phone';
-  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>Christmas Games</h1><p>Xmas Quiz · 1000 to 1 · Snakes &amp; Ladders · The Long Race · Mistletoe Manor</p></div>
+  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>Christmas Games</h1><p>Xmas Quiz · 1000 to 1 · Snakes &amp; Ladders · The Long Race · Mistletoe Manor · Champions · Mince Words</p></div>
     <button class="big" id="c-join">Join a game<small>Type the 4-letter code on the TV or the host's phone</small></button>
     <p class="hubhead">No TV? Host a game on this phone</p>
     ${games().map(g => `<a class="big alt hosttile" href="${siteRoot() + g.dir}?host${rq('&')}"><span>${g.icon}</span> ${g.name}<small>${g.sub}</small></a>`).join('')}

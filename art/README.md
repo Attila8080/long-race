@@ -11,3 +11,5 @@ Mistletoe Manor (`/mystery/`): `S1_manor` (start screen and phone header, 16:9, 
 Board game, wired up so far: `A1_keyart` (title background), `B1_board` (board map), `C1_meridian`, `C2_sprig`, `C2_beacon`, `C2_rivet`, `C2_nook` (AI portraits).
 
 Dad's Snakes & Ladders (`/snakes/`, optional): `L1_backdrop` (behind the board on the TV, 16:9), `L2_phonebg` (phone background, 9:16), `L3_logo` (title lettering, transparent PNG). It reuses Dad's faces `D1`-`D8`.
+
+Mince Words (`/mince/`, optional): `S3_mince` (start screen, phone header and, blurred, behind the game; 16:9, 1920x1080 or bigger, the bakery on the right and the left third dark and clear for the words). It is one of Attila's Leonardo pictures, with the wall and table carried on to the left.
