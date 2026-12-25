@@ -1,6 +1,6 @@
 // Champions on the TV: a side down each edge, the question on top and the board in the middle. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FINAL_N, T, DUEL, type PubPlayer, type View } from './engine';
 import { colour, SOLO } from './phone';
 import { sounds, tune, tick, LAND, REVEAL } from './sound';
@@ -21,6 +21,13 @@ const STAR = 5200, FLY = 420;
 
 export class ChampionsTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = []; fx = new Fx(); ticked = ''; held: { pts: Record<string, number>; pot: number } | null = null;
+  /** on a phone with no TV: the board without the question, which the phone has in bigger letters */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k; if (k === 'picked' || k === 'over') return [0, 0, W, H];
+    if ((k === 'ready' || k === 'buzz') && v.round!.champs.includes(me.rid)) return null; // a thumb on the buzzer, and nothing in the way
+    if (me.busy && ['vote', 'bet', 'final'].includes(k)) return null;
+    return k === 'bet' || k === 'ready' ? [0, 0, W, H] : ['intro', 'round', 'vote', 'finalintro', 'final'].includes(k) ? [MX, 290, MW, 640] : [MX - 8, BY - 12, MW + 16, 806];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     const f = this.fx, s = f.shake; g.save(); if (s > 0) { g.translate((Math.random() - 0.5) * 44 * s, (Math.random() - 0.5) * 34 * s); f.shake = Math.max(0, s - i.dt * 2.6); }
     this.scene(g, v, i); f.draw(g, i.now, i.dt); g.restore();

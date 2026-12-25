@@ -1,6 +1,6 @@
 // Snap Crackers on the TV: players down each edge, the pictures in the middle as instant photos. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { ICONS, T, span, worth, type PubPlayer, type View } from './engine';
 import { Fx, lights } from '../champions/fx';
 import { C, DISP, TEXT, PAPERS, card, cracker, wall } from './art';
@@ -16,6 +16,12 @@ const GRID: Record<number, [number, number]> = { 1: [1, 1000], 4: [2, 460], 5: [
 
 export class SnapTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; fx = new Fx(); ticked = '';
+  /** on a phone with no TV: phones that show the pictures themselves only need the board in between */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k, st = v.step, x = MID - MW / 2, own = v.settings.pics === 'both'; if (me.busy && (own || k === 'pick')) return null;
+    if (own && st && (k === 'play' || (k === 'show' && (st.kind === 'streak' || st.kind === 'frost')))) return null;
+    return k === 'over' || k === 'ready' || k === 'round' ? [0, 60, W, 1000] : [x, 0, MW, H];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.before = v; if (v.step) fetchPics(v.step.pics.map(p => p.id).concat(v.load)); }
     this.scene(g, v, i); this.fx.draw(g, i.now, i.dt);

@@ -1,7 +1,7 @@
 // Paper Chain on the TV: the chain across the top, the question on a card, and the players as paper dolls holding hands along the bottom.
 // Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FULL, LADDER, SHOTS, clockLeft, finalScore, type PubPlayer, type View } from './engine';
 import { colour } from './phone';
 import { sounds, speak, ticking, tune } from './sound';
@@ -18,6 +18,11 @@ function tag(g: G2, t: string, x: number, y: number, w: number, c: string, ink =
 
 export class PaperTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; sec = -1; grown = 0; bits: { x: number; y: number; v: number; r: number; c: string }[] = [];
+  /** on a phone with no TV: the paper dolls, the chain and Madam Snip */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k; if (me.busy) return null;
+    return k === 'over' || k === 'snip' ? [0, 0, W, H] : [0, 30, W, 1000];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) { sounds(v, this.before, ''); speak(v, this.before); } this.before = v; }
     g.drawImage(backdrop(), 0, 0); const ph = v.phase, now = i.now; if (ph.k !== 'over') this.bits = []; if (ph.k === 'lobby') { this.lobby(g, v, i); return; }

@@ -1,6 +1,6 @@
 // Round Robin on the TV: the board on the left, the wreath on the right, the sides along the bottom. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FIN_BASE, FIN_EXTRA, FIN_PICKS, T, type PubPlayer, type View } from './engine';
 import { HINTS, VOWELS, isLetter, layout } from './puzzles';
 import { WEDGE, WEDGES, turned, under, worth } from './wheel';
@@ -16,6 +16,11 @@ const poss = (n: string) => n + (/s$/.test(n) ? "'" : "'s"), many = (n: number, 
 
 export class RobinTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; m = ''; cat = ''; pop: number[] = []; tick = 0; tickAt = 0; bits: { x: number; y: number; v: number; r: number; s: number }[] = [];
+  /** on a phone with no TV: the phrase, the letters called and the news; the wreath when it matters. The phone keeps both at hand for its own player */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k; if (me.busy) return null;
+    return ['toss', 'buzzed', 'wrong', 'turn', 'letter', 'hit', 'miss', 'solve', 'solved', 'pick', 'final', 'finalshow'].includes(k) ? [BX - 16, 20, BW + 32, 795] : [0, 0, W, H];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     const now = i.now, ph = v.phase; if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.notice(v, now); this.before = v; }
     g.drawImage(backdrop(), 0, 0, W, H);

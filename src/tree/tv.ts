@@ -2,7 +2,7 @@
 // Draws only from the view everyone may see. A verdict is in the view as soon as the light sets off, so nothing here may show it
 // (the answer, the count, a slip) before the light arrives: see landed().
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { Fx } from '../champions/fx';
 import { FINAL, ICONS, LADDER, SAFE, STANDING, T, land, type PubPlayer, type View } from './engine';
 import { colour, SOLO } from './phone';
@@ -19,6 +19,11 @@ const WIDE = ['lobby', 'intro', 'round', 'vote', 'choose', 'picked', 'guess', 'f
 
 export class TreeTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; fx = new Fx(); tree: HTMLCanvasElement | null = null; ticked = 0;
+  /** on a phone with no TV: the tree and its answers. The question and the climber are on the phone */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k; if (me.busy && ['vote', 'guess', 'choose', 'said'].includes(k)) return null;
+    return k === 'over' ? [0, 0, W, H] : WIDE.includes(k) ? [60, 200, 1800, 800] : [120, TOP - 16, 1160, ROW * 10 + 32];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.before = v; }
     const ph = v.phase, now = i.now, t = 'at' in ph ? now - ph.at : 0; g.drawImage(backdrop(WIDE.includes(ph.k) ? 'wide' : 'board'), 0, 0, W, H);

@@ -1,6 +1,6 @@
 // Thin Ice on the TV: the lake from shore to shore, with whoever is crossing standing on it. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { CREAK, HOLD, ICONS, LIVES, type PubPlayer, type View } from './engine';
 import { colOf, laneOf } from './lake';
 import { Before, SOLO, colour, creaking, letter } from './phone';
@@ -17,6 +17,12 @@ type P = { x: number; y: number };
 export class IceTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; old = new Before(); shapes = new Map<string, [number, number][]>(); fits = new Map<string, number>();
   from: P = { x: 60, y: 480 }; now: P = { x: 60, y: 480 }; walkAt = -1e9; spot = ''; flakes = Array.from({ length: 90 }, (_, i) => ({ x: rnd(i, 1) * W, y: rnd(i, 2) * H, r: 1.4 + rnd(i, 3) * 3 }));
+  /** on a phone with no TV: the ice around whoever is crossing, near enough to read, and the whole lake once they are off it */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k, c = v.trip; if (me.busy) return null; if (['intro', 'subject', 'vote', 'picked', 'finalintro'].includes(k)) return [60, 270, 1800, 740];
+    if (!c || !['choose', 'call', 'advice', 'step'].includes(k)) return k === 'ashore' ? [0, 100, W, 830] : [0, 0, W, H];
+    const at = k === 'choose' || c.pick < 0 ? c.at : c.pick, x = at < 0 ? 0 : this.floeAt(at, c.cols).x - 420; return [Math.max(0, Math.min(W - 960, x)), 112, 960, 740];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.old.note(v, this.before); this.before = v; }
     const ph = v.phase, now = i.now, t = 'at' in ph ? now - ph.at : 0;

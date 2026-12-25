@@ -73,9 +73,10 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   const last = new Map<number, string>(); let sentAt = 0, timer: any = null;
   function flush() {
     timer = null; sentAt = Date.now(); if (!client || !client.connected) return;
+    const alone = headless && !watchers.size; // the phones then show the board themselves
     const put = (to: number, v: PartyView) => {
-      const { v: _n, ...rest } = v, k = JSON.stringify(rest); if (last.get(to) === k) return;
-      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: Date.now() } as ToPhone);
+      const { v: _n, ...rest } = v, k = alone + JSON.stringify(rest); if (last.get(to) === k) return;
+      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: Date.now(), ...(alone ? { alone } : {}) } as ToPhone);
     };
     peers.forEach((p, id) => { if (s.players[p]) put(id, G.viewFor(s, p)); });
     if (watchers.size) { const v = G.viewFor(s, null); watchers.forEach(id => put(id, v)); }

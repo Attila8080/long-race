@@ -1,6 +1,6 @@
 // Gingerbread Getaway on the TV: the question on top, the snowy trail below. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FACES, HOME, T, type PubPlayer, type Runner, type View } from './engine';
 import { SCENE, COLOURS, backdrop, chaser, house, runner, head, mug, tin, cane } from './scene';
 import { sounds, tune, tick, BEAT } from './sound';
@@ -14,6 +14,12 @@ const LETTER = ['A', 'B', 'C'];
 
 export class GetawayTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; held: View | null = null; crumbs: { x: number; y: number; vx: number; vy: number; r: number; c: string }[] = []; once = new Set<string>(); ticked = ''; pan = { x: 0, w: 110, c: 0 };
+  /** on a phone with no TV: the trail and the chaser. The question is on the phone */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k; if (k === 'rush' && me.busy) return [0, 590, W, 480];
+    if (['relay', 'hunt', 'push', 'pushed'].includes(k)) return [0, 290, W, 770];
+    return ['ask', 'show'].includes(k) ? [0, 360, W, 700] : [0, 40, W, 1030];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     const now = i.now;
     // the view before the answers were settled is kept, so that everyone can be seen to move

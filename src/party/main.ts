@@ -15,8 +15,8 @@ export function startParty(G: GameRules, tv: TvGame, phone: PhoneGame) {
   installRemote();
   const q = new URLSearchParams(location.search), code = q.get('join') || q.get('room'), rq = q.get('relay');
   const phoneLike = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 700;
-  const hostPhone = () => startPhone(G, phone, '', startHost(G, null));
-  if (code !== null || q.has('play')) startPhone(G, phone, code || '');
+  const hostPhone = () => startPhone(G, phone, tv, '', startHost(G, null));
+  if (code !== null || q.has('play')) startPhone(G, phone, tv, code || '');
   else if (q.has('host')) hostPhone();
   else if (q.has('watch')) startWatch(G, tv, q.get('watch') || '');
   else if (q.has('tv') || !phoneLike || tvLocked()) startHost(G, tv);
@@ -28,7 +28,7 @@ export function startParty(G: GameRules, tv: TvGame, phone: PhoneGame) {
       <button class="big alt" data-go="tv">Use this screen as the TV<small>Show the board here</small></button>
       <button class="big alt" data-go="watch">Show a phone's game here<small>For a TV, when a phone is hosting</small></button>
       <a class="big alt" href="${menuHref()}">Main menu<small>All the games</small></a></div>`);
-    const go: Record<string, () => void> = { play: () => startPhone(G, phone, ''), host: hostPhone, tv: () => { startHost(G, tv); }, watch: () => startWatch(G, tv, '') };
+    const go: Record<string, () => void> = { play: () => startPhone(G, phone, tv, ''), host: hostPhone, tv: () => { startHost(G, tv); }, watch: () => startWatch(G, tv, '') };
     Array.from(document.querySelectorAll<HTMLElement>('[data-go]')).forEach(b => { b.onclick = () => { const k = b.dataset.go!; history.replaceState(null, '', '?' + k + (rq ? '&relay=' + encodeURIComponent(rq) : '')); document.body.innerHTML = ''; go[k](); }; });
   }
 }

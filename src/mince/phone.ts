@@ -1,4 +1,5 @@
 // Mince Words on a player's phone: the letters so far, a keyboard coloured by what is known, and one thing to do at a time.
+import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { ICONS, FIN_PIES, GOES, type Pad, type PubPlayer, type View } from './engine';
@@ -98,14 +99,14 @@ export class MincePhone implements PhoneGame<View> {
       case 'intro': return v.solo ? '<div class="prompt huge">Everyone for themselves</div><p class="sub lg">Spell your guesses here. Keep your screen to yourself!</p>' : `<div class="prompt huge">You're baking for ${this.side(v, me.side)}</div><div class="mwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div><p class="sub lg">Letters you place earn you pies of your own.</p>`;
       case 'round': {
         const [x, z] = v.sides, behind = x && x.score !== z.score ? (x.score < z.score ? x : z) : null;
-        return `<p class="sub">Round ${v.round + 1} of ${v.rounds}</p><div class="prompt huge">${LENGTHS[v.len].replace(/^./, c => c.toUpperCase())}-letter words</div><p class="sub lg">${v.solo ? 'Everyone gets the same word. Fewer guesses, more pies.' : behind ? `${behind.name} are behind, so they start.` : 'Eyes on the TV.'}</p>`;
+        return `<p class="sub">Round ${v.round + 1} of ${v.rounds}</p><div class="prompt huge">${LENGTHS[v.len].replace(/^./, c => c.toUpperCase())}-letter words</div><p class="sub lg">${v.solo ? 'Everyone gets the same word. Fewer guesses, more pies.' : behind ? `${behind.name} are behind, so they start.` : `Eyes on ${where.name}.`}</p>`;
       }
       case 'turn': {
         if (ph.by === me.rid) return `${this.head(v, w!.steal ? `Steal ${pies(w!.value)}!` : w!.rows.length === GOES - 1 ? 'Last go!' : 'Your go')}${this.grid(y.pad!, 6, !y.choices.length)}${y.ideas.length ? `<div class="mideas"><small>Whispered:</small>${y.ideas.map(x => `<button data-a="g-use" data-w="${esc(x.t)}"><b>${esc(x.t.toUpperCase())}</b> ${esc(x.name)}</button>`).join('')}</div>` : ''}${this.ask(v, 'Say it')}`;
         if (mine) return `<div class="prompt">${this.nm(v, ph.by)} is guessing</div>${this.grid(y.pad!, 6, true)}<p class="sub">${y.idea ? `You whispered <b class="mgold">${y.idea.toUpperCase()}</b>. Another idea?` : `Whisper an idea. Only ${this.nm(v, ph.by)} sees it.`}</p>${this.ask(v, 'Whisper it')}`;
-        return `<div class="prompt">${w!.steal ? `${this.side(v, w!.side)} can steal it` : `${this.nm(v, ph.by)} is guessing`}</div>${this.grid(y.pad!, 6)}<p class="sub lg">${w!.steal ? 'Fingers crossed.' : 'If they miss all five, you get a go. Any ideas? Keep a straight face.'}</p>`;
+        return `<div class="prompt">${w!.steal ? `${this.side(v, w!.side)} can steal it` : `${this.nm(v, ph.by)} is guessing`}</div>${this.ctx!.alone ? '' : this.grid(y.pad!, 6)}<p class="sub lg">${w!.steal ? 'Fingers crossed.' : 'If they miss all five, you get a go. Any ideas? Keep a straight face.'}</p>`;
       }
-      case 'shown': case 'pass': return `<div class="prompt huge">${ph.k === 'pass' ? (mine ? 'Your side can steal!' : 'They can steal it') : 'Look at the TV'}</div>`;
+      case 'shown': case 'pass': return `<div class="prompt huge">${ph.k === 'pass' ? (mine ? 'Your side can steal!' : 'They can steal it') : `Look at ${where.name}`}</div>`;
       case 'done': return `<div class="prompt huge">${w!.won ? (w!.won === me.side ? `Yours! +${w!.value}` : `${this.side(v, w!.won)} get it`) : 'Nobody got it'}</div>${this.row(w!.answer, '2'.repeat(w!.len), w!.len).replace('mrow', 'mrow big')}`;
       case 'race': {
         const r = v.runs![me.rid]; if (!r.done) return `${this.head(v, `Go ${r.marks.length + 1} of ${GOES}`)}${this.grid(y.pad!, 5, !y.choices.length)}${this.ask(v, 'Try it')}`;

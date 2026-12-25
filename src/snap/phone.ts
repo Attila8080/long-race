@@ -1,5 +1,6 @@
 // Snap Crackers on a player's phone: one box to name pictures in, a tile for each picture, and the pictures themselves when they
 // are switched on for phones. The box stays put while the rest changes around it, so the keyboard stays open.
+import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { ICONS, T, span, type PubPlayer, type View } from './engine';
@@ -18,7 +19,7 @@ const hosting = () => new URLSearchParams(location.search).has('host');
 export class SnapPhone implements PhoneGame<View> {
   start = SCENE;
   text = ''; open = 0; sure = 0; zoom = -1; ctx: PhoneCtx | null = null; wired = false; told = false; thaw = { id: '', css: '' }; shown = { at: 0, late: 0 }; had: Record<string, string> = {};
-  rules = `<p><b>Name what you see.</b> Pictures come up on the TV, or on your phone if the host switches that on. Type every one you know, in any order. Wrong guesses cost nothing.</p><p><b>Get the full set</b> and a cracker goes off, with bonus points.</p>
+  rules = `<p><b>Name what you see.</b> Pictures come up on the board, or on your phone if the host switches that on. Type every one you know, in any order. Wrong guesses cost nothing.</p><p><b>Get the full set</b> and a cracker goes off, with bonus points.</p>
     <p><b>Pick a cracker.</b> Choose a theme and get six pictures of your own. Any you miss, the others can take.</p><p><b>Teams.</b> If one of you knows it, your side scores. You have points of your own too.</p>
     <p><a href="credits.html">Who took the pictures</a></p>`;
 
@@ -82,7 +83,7 @@ export class SnapPhone implements PhoneGame<View> {
     let head = ROUND[st.kind].go; if (one) head = `Picture ${st.part + 1} of ${st.parts}`; if (st.kind === 'board') head = `${theme(st.theme)}: ${st.control === me.side ? 'your six!' : 'grab what they miss'}`;
     const snap = st.kind === 'streak' ? `<div class="ssnap">${'SNAP'.split('').map((l, i) => `<i class="${i < lit(v.solo ? me.run : v.sides.find(s => s.id === me.side)!.run) ? 'on' : ''}">${l}</i>`).join('')}</div>` : '';
     const p: Record<string, string> = { bar: this.bar(v, me), head: `<div class="shead"><b>${head}</b>${snap}${play ? `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>` : ''}</div>` };
-    if (one) p.pic = both ? this.img(v, 0) : `<p class="sub center">${play ? (st.kind === 'frost' ? 'Look at the TV. The sooner the better!' : 'Look at the TV. What is it?') : ''}</p>`;
+    if (one) p.pic = both ? this.img(v, 0) : `<p class="sub center">${play ? (st.kind === 'frost' ? `Look at ${where.name}. The sooner the better!` : `Look at ${where.name}. What is it?`) : ''}</p>`;
     let note = '';
     if (!play) { const q = st.pics[0], mine = !!y.have[0]; note = `<div class="snote ${mine ? 'yes' : 'no'} later" ${this.after(v, 250)}>${mine ? '✓ ' : ''}${esc(q.ans!)}${st.got[me.rid] ? ` <b>+${st.got[me.rid]}</b>` : ''}</div>`; }
     else if (y.note) note = `<div class="snote ${y.good ? 'yes' : 'no'}" data-n="${y.noteN}">${y.good ? '✓ ' : ''}${esc(y.note)}${one && y.good ? '. Got it!' : ''}</div>`;
@@ -106,7 +107,7 @@ export class SnapPhone implements PhoneGame<View> {
   still(v: View, me: PubPlayer): string {
     const st = v.step!, y = v.you, both = v.settings.pics === 'both', ph = v.phase.k;
     switch (ph) {
-      case 'intro': { const s = v.sides.find(x => x.id === me.side); return `<div class="prompt huge">${s ? `You're playing for ${s.name}` : 'Everyone for themselves'}</div>${s ? `<div class="cwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div>` : ''}<p class="sub lg center">See it, name it. ${both ? 'The pictures will be right here on your phone.' : 'Keep your eyes on the TV.'}</p>`; }
+      case 'intro': { const s = v.sides.find(x => x.id === me.side); return `<div class="prompt huge">${s ? `You're playing for ${s.name}` : 'Everyone for themselves'}</div>${s ? `<div class="cwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div>` : ''}<p class="sub lg center">See it, name it. ${both ? 'The pictures will be right here on your phone.' : `Keep your eyes on ${where.name}.`}</p>`; }
       case 'round': return `<p class="sub center">Round ${st.round + 1} of ${st.rounds}</p><div class="prompt huge">${ROUND[st.kind].name}</div><p class="sub lg center">${how(v)}</p>${st.round ? this.table(v) : ''}`;
       case 'pick':
         if (st.picker !== me.rid) return `<div class="prompt huge">${esc(nameOf(v, st.picker))} is choosing</div><p class="sub lg center">${st.control === me.side && !v.solo ? 'These six are for your side. Shout out what you want!' : 'You can take any that they miss.'}</p><div class="scrackers">${st.offers.map((o, i) => `<div class="scracker p${i}"><i>${icon(o)}</i>${theme(o)}</div>`).join('')}</div>`;
@@ -115,7 +116,7 @@ export class SnapPhone implements PhoneGame<View> {
       case 'play': return '';
       case 'show': {
         const got = st.got[me.rid] || 0, n = st.pics.length, full = st.full.includes(me.rid) || st.full.includes(me.side);
-        return `${both ? '' : '<p class="sub center">Look at the TV</p>'}<div class="sshow${both ? ' thumbs' : ''}">${st.pics.map((q, i) => `<div class="${y && y.have[i] ? 'got' : ''}">${both ? this.img(v, i) : ''}<b class="later" ${this.after(v, i * T.each + 250)}>${both ? '' : i + 1 + '. '}${esc(q.ans!)}${y && y.have[i] ? ' ✓' : ''}</b></div>`).join('')}</div>
+        return `${both ? '' : `<p class="sub center">Look at ${where.name}</p>`}<div class="sshow${both ? ' thumbs' : ''}">${st.pics.map((q, i) => `<div class="${y && y.have[i] ? 'got' : ''}">${both ? this.img(v, i) : ''}<b class="later" ${this.after(v, i * T.each + 250)}>${both ? '' : i + 1 + '. '}${esc(q.ans!)}${y && y.have[i] ? ' ✓' : ''}</b></div>`).join('')}</div>
           <div class="later" ${this.after(v, landAt(n))}>${got ? `<div class="cpay up">+${got}<small>${full ? 'Full set! ' : ''}${st.kind === 'board' && st.control !== me.side ? 'for pictures they missed' : 'points of your own'}</small></div>` : '<p class="sub lg center">Nothing for you this time.</p>'}</div>`;
       }
       case 'over': {

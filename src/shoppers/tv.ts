@@ -1,7 +1,7 @@
 // Window Shoppers on the TV: a shop window with the prizes in it, and the players on the snowy pavement underneath.
 // Draws only from the view everyone may see. Results are in the view as soon as a reveal starts, so nothing is shown before its beat.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { ABOUT, ICONS, POTS, COLS, ROWS, RUNGS, WHEEL, wheelSum, type PubItem, type PubPlayer, type View } from './engine';
 import { money, pounds } from './items';
 import { sounds, tune, tock, pop, rung, fall, flip, till, good, landAt } from './sound';
@@ -26,6 +26,11 @@ export class ShoppersTv implements TvGame<View> {
   /** confetti from both sides of something, so that it isn't hidden */
   sides(x: number, y: number, w: number, n: number) { this.burst(x - w, y, n / 2, 1.1); this.burst(x + w, y, n / 2, 1.1); }
 
+  /** on a phone with no TV: the shop window, and the pavement too when it has everyone's bids on it */
+  frame(v: View, me: Watcher): Rect | null {
+    if (me.busy) return null; const k = v.phase.k;
+    return ['bids', 'show', 'drop', 'wheelshow', 'fshow', 'over', 'score', 'respin'].includes(k) ? [0, 40, W, 980] : [150, 80, 1620, 740];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.before = v; }
     const ph = v.phase, now = i.now; this.at = 'at' in ph ? ph.at : 0; const t = 'at' in ph ? now - ph.at : 0;

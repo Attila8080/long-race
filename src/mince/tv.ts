@@ -1,6 +1,6 @@
 // Mince Words on the TV: a side down each edge and the word in the middle, in iced letters. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
-import type { TvGame, TvInfo } from '../party/types';
+import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FIN_PIES, GOES, ICONS, T, type PubPlayer, type View } from './engine';
 import { colour, LENGTHS, SOLO } from './phone';
 import { sounds, tune } from './sound';
@@ -14,6 +14,13 @@ const poss = (n: string) => n + (/s$/.test(n) ? "'" : "'s");
 
 export class MinceTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; r: number; s: number }[] = [];
+  /** on a phone with no TV: the word, without the sides */
+  frame(v: View, me: Watcher): Rect | null {
+    const k = v.phase.k, all: Rect = [0, 0, W, H];
+    if (k === 'puzzle' && me.busy) return [MX, 430, MW, 150]; // the letters so far, over the buzzer
+    if (me.busy) return null; if (['race', 'raced', 'final', 'finalshow', 'over'].includes(k)) return all;
+    return ['turn', 'shown', 'pass', 'done'].includes(k) ? [MX, 30, MW, 975] : ['puzzle', 'buzzed', 'wrong', 'solved'].includes(k) ? [MX, 420, MW, 560] : [MX, 280, MW, 520];
+  }
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.before = v; }
     const ph = v.phase, now = i.now; g.drawImage(backdrop(), 0, 0, W, H);
