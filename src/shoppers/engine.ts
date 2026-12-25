@@ -10,7 +10,7 @@ export interface Player extends Seat { icon: number; picks: Record<string, strin
 export const GAMES = ['ladder', 'hilo', 'line', 'snow', 'stock'] as const;
 export type GameId = typeof GAMES[number];
 export const ABOUT: Record<GameId, { name: string; icon: string; line: string }> = {
-  ladder: { name: 'Up the Ladder', icon: '🪜', line: 'Three groceries. Every 10p you are out sends you up a rung. There are 25 rungs, then a long drop.' },
+  ladder: { name: 'Up the Ladder', icon: '🪜', line: 'Three little things. Every 10p you are out sends you up a rung. There are 25 rungs, then a long drop.' },
   hilo: { name: 'Higher, Lower', icon: '⏱️', line: 'One prize, one clock. Keep guessing: your phone says higher or lower until you hit it.' },
   line: { name: 'Line Them Up', icon: '📏', line: 'Four prizes. Put them in order, cheapest first.' },
   snow: { name: 'Snowball Drop', icon: '❄️', line: 'Four wrong price tags. Too high or too low? Each one you get right is another snowball to drop.' },
@@ -304,7 +304,7 @@ function advance(s: State, now: number): boolean {
     case 'stick': s.order.forEach(r => { const stay = w.one[r] === 100 || (own(w.stick, r) ? w.stick[r] : w.one[r] >= 60); if (!stay) w.two[r] = spinOne(); }); if (Object.keys(w.two).length) to(s, 'respin', now); else settleWheel(s, now); break;
     case 'respin': settleWheel(s, now); break;
     case 'wheelshow': pay(s, w.got); to(s, 'finalintro', now); break;
-    case 'finalintro': { const l = draw(s, WINDOWS.map(x => ({ n: x.name, d: '', e: '', p: 0, s: '' })), 2).map(x => WINDOWS.findIndex(y => y.name === x.n)); s.fin = { a: l[0], b: l[1], pick: {}, bids: {}, got: {}, near: {}, best: [] }; to(s, 'win1', now); break; }
+    case 'finalintro': { const l = draw(s, WINDOWS.map(x => ({ n: x.name, d: '', e: '', p: 0, s: '', f: '' })), 2).map(x => WINDOWS.findIndex(y => y.name === x.n)); s.fin = { a: l[0], b: l[1], pick: {}, bids: {}, got: {}, near: {}, best: [] }; to(s, 'win1', now); break; }
     case 'win1': s.order.forEach(r => { if (!own(f.pick, r)) f.pick[r] = 'bid'; }); to(s, s.order.some(r => f.pick[r] === 'pass') ? 'win2' : 'fbid', now); break;
     case 'win2': to(s, 'fbid', now); break;
     case 'fbid': settleFinal(s, now); break;

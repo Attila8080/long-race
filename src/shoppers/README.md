@@ -13,9 +13,13 @@ Prices count in whole pounds, so £89.99 counts as £90. Sides (girls v boys, ad
 
 ## The prices
 
-They are in `items.ts`. Every item names a source from `SOURCES`, which holds the shop or list, the date and the web address, and the TV shows it with the answer. They are real UK prices, but they were true on the day they were read and will drift.
+There are 1,000 prizes, each with its own photo. They are in `stock.ts`, and the grand windows are at the end of `items.ts`. Every item names a source from `SOURCES` in `items.ts`, which holds the shop or list, the date and the web address, and the TV shows it with the answer. They are real UK prices, but they were true on the day they were read and will drift. The two Office for National Statistics sources (Crown copyright, Open Government Licence) are the middle price of everything its shoppers found that month, so they are the usual price and not one shop's.
 
-To add one, copy a line: `name|description|emoji|price in pence|source`. Prizes for Higher, Lower must cost between £100 and £1,000. The rules test checks the lists.
+To add one, copy a line: `name|description|emoji|price in pence|source|photo`. Things under £10 can go in `SMALL_LIST`, where they are guessed to the penny. `THINGS_LIST` starts at £8. Prizes for Higher, Lower are picked from those between £100 and £1,000. The rules test checks the lists.
+
+## The photos
+
+`public/pics/<photo>.jpg` is a square of 480 pixels, about 35 KB. Phones and the TV load only the ones in the round being played, and show the emoji if one can't load. The photos come from Flickr by way of Google's Open Images, all Creative Commons Attribution 2.0. They show the kind of thing, not always the exact make. Who took each one is in `credits.json` and on the public page `/shoppers/credits.html`. A new photo needs a line in both, or the rules test fails.
 
 ## Picture and sound
 

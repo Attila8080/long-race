@@ -45,7 +45,7 @@ export class ShoppersPhone implements PhoneGame<View> {
   names(v: View, l: string[]) { const t = l.map(r => this.nm(v, r)).join(' and '); return t.slice(0, 1).toUpperCase() + t.slice(1); }
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
   item(x: PubItem, small = false) { return `<div class="witem${small ? ' sm' : ''}">${pic(x)}<div><b>${esc(x.n)}</b><small>${esc(x.d)}</small>${x.p ? `<span class="wtag">${money(x.p)}</span>` : ''}</div></div>`; }
-  /** the till. pennies: groceries are typed as on a real till, so 315 is £3.15 */
+  /** the till. pennies: little things are typed as on a real till, so 315 is £3.15 */
   pad(v: View, label: string, pennies: boolean) {
     const y = v.you!, shown = this.keys ? (pennies ? `£${(+this.keys / 100).toFixed(2)}` : money(+this.keys * 100)) : pennies ? '£0.00' : '£0', note = y.note ? `<p class="wnote">${esc(y.note)}</p>` : '';
     if (y.choices.length) return `${note}<div class="wchoices">${y.choices.map(p => btn('choose', pennies ? '£' + (p / 100).toFixed(2) : money(p), 'wchoice', `data-p="${p}"`)).join('')}</div>`;
