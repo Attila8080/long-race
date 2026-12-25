@@ -57,3 +57,8 @@ export function backdrop(k: keyof typeof ROOMS): HTMLCanvasElement {
   g.fillStyle = '#0a1a3a'; g.fillRect(0, 0, 1920, 1080);
   const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, 1920, 1080); dim(); }; im.src = sceneUrl({ ...SCENE, art, paint: h => paint(h, false) }); return c;
 }
+/** a Santa hat, for someone whose badge is a circle of radius r */
+export function hat(g: G2, x: number, y: number, r: number, wobble = 0) {
+  g.save(); g.translate(x, y - r * 0.72); g.rotate(-0.12 + wobble); g.fillStyle = '#e8321f'; g.beginPath(); g.moveTo(-r * 0.72, 0); g.quadraticCurveTo(-r * 0.4, -r * 0.95, r * 0.25, -r * 0.92); g.quadraticCurveTo(r * 0.85, -r * 0.85, r * 0.98, -r * 0.2); g.quadraticCurveTo(r * 0.72, -r * 0.5, r * 0.6, -r * 0.42); g.lineTo(r * 0.72, 0); g.fill();
+  g.fillStyle = '#fff8ec'; g.beginPath(); g.arc(r * 0.98, -r * 0.16, r * 0.17, 0, 7); g.fill(); g.beginPath(); const n = 9; for (let i = 0; i < n; i++) { const a = -r * 0.76 + (i * r * 1.52) / (n - 1); g.moveTo(a + r * 0.15, 0); g.arc(a, Math.sin(i * 1.9) * r * 0.02, r * 0.15, 0, 7); } g.fill(); g.restore();
+}

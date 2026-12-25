@@ -3,11 +3,11 @@
 // (the answer, the count, a slip) before the light arrives: see landed().
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { TvGame, TvInfo } from '../party/types';
-import { Fx, hat } from '../champions/fx';
+import { Fx } from '../champions/fx';
 import { FINAL, ICONS, LADDER, SAFE, STANDING, T, land, type PubPlayer, type View } from './engine';
 import { colour, SOLO } from './phone';
 import { sounds, tick, tune } from './sound';
-import { SCENE, BULBS, backdrop, ball, fir, star } from './scene';
+import { SCENE, BULBS, backdrop, ball, fir, hat, star } from './scene';
 
 const C = { ink: '#0a1a3a', panel: 'rgba(16,36,72,.94)', slot: '#1d3c6c', deep: '#081633', gold: '#ffd15c', snow: '#f7fbff', dim: '#b4c9e8', red: '#ff5a4d', green: '#1f6b4a' };
 const DISP = "'Chango', Impact, sans-serif", TEXT = 'Nunito, system-ui, sans-serif';
