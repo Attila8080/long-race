@@ -13,7 +13,7 @@ const box = () => document.getElementById('canswer') as HTMLInputElement | null;
 
 export class ChampionsPhone implements PhoneGame<View> {
   start = SCENE;
-  text = ''; buzzed = false; sent = ''; on = ''; ctx: PhoneCtx | null = null; view: View | null = null; wired = false; at = '';
+  text = ''; buzzed = false; sent = ''; on = ''; ctx: PhoneCtx | null = null; view: View | null = null; wired = false; at = ''; pts = 0;
   rules = `<p><b>Vote.</b> You only see the category. Each side secretly picks who goes up.</p><p><b>Bet.</b> Everyone else secretly bets on who wins the head to head. Yes, you can bet against your own side.</p>
     <p><b>Play.</b> The winner's side fills in the rest of the board. Three strikes and the others can steal the lot.</p><p><b>Shine.</b> Your answers, steals and bets earn you points of your own. One side wins, and so does one star.</p>
     <p>The boards are our own top answers, not a real poll, so do argue.</p>`;
@@ -54,8 +54,8 @@ export class ChampionsPhone implements PhoneGame<View> {
   screen(v: View, c: PhoneCtx) {
     const me = v.players.find(p => p.rid === c.rid), y = v.you;
     if (!me || (!y && v.phase.k !== 'intro')) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
-    const side = v.sides.find(s => s.id === me.side);
-    const bar = `<div class="cbar" style="--c:${colour(v, me)}"><i>${ICONS[me.icon]}</i><div><b>${esc(me.name)}</b><small>${side ? side.name + (me.loan ? ' (on loan)' : '') : 'Solo'}</small></div><span><b>${me.pts}</b><small>your points</small></span></div>`;
+    const side = v.sides.find(s => s.id === me.side); if (v.phase.k !== 'said' && v.phase.k !== 'steals') this.pts = me.pts; // no peeking before the TV tells
+    const bar = `<div class="cbar" style="--c:${colour(v, me)}"><i>${ICONS[me.icon]}</i><div><b>${esc(me.name)}</b><small>${side ? side.name + (me.loan ? ' (on loan)' : '') : 'Solo'}</small></div><span><b>${this.pts}</b><small>your points</small></span></div>`;
     const key = [v.v, this.sent, this.on, this.buzzed].join('|');
     return { key, body: bar + (y ? this.main(v, me) : this.intro(v, me)) };
   }
@@ -110,7 +110,7 @@ export class ChampionsPhone implements PhoneGame<View> {
         if (!y.stealer) return `${q}<div class="prompt huge">Three strikes</div><p class="sub lg">Cross your fingers. They get one go at stealing ${r.pot * r.mult} points.</p>`;
         if (y.locked && y.stealer !== 'help') return `${q}<div class="prompt huge">“${esc(y.idea)}”</div><p class="sub lg">Locked in.</p>`;
         return `${q}<div class="prompt">${y.stealer === 'help' ? 'Whisper an idea to your champion' : `One answer steals ${r.pot * r.mult} points`}</div><div id="cideas">${this.ideas(v)}</div>${y.idea ? `<p class="sub">${y.stealer === 'help' ? 'Sent' : 'Your idea so far'}: <b class="cgold">${esc(y.idea)}</b></p>${y.stealer !== 'help' && !this.sent ? btn('use', `Go with “${esc(y.idea)}”`, 'big', `data-t="${esc(y.idea)}"`) : ''}` : ''}${this.ask(v, y.stealer === 'help' ? 'Whisper it' : 'Steal!')}${this.clock(v)}`;
-      case 'steals': { const won = r.stole.length > 0; return `${q}<div class="prompt huge">${won ? (r.stole.includes(me.rid) ? 'You stole it!' : 'Stolen!') : 'No steal'}</div>`; }
+      case 'steals': return `${q}<div class="prompt huge">Is it up there?</div><p class="sub lg">Look at the TV</p>`;
       case 'reveal': case 'score': {
         const g = r.got[me.rid] || 0, w = v.sides.find(s => s.id === r.winner); return `${q}<div class="prompt huge">${v.solo ? (r.got[me.rid] ? 'Nicely done' : `${this.nm(v, r.winner)} takes it`) : w ? `${w.name} take ${r.pot * r.mult}` : ''}</div>${g ? `<div class="cpay up">+${g}<small>points of your own this round</small></div>` : '<p class="sub lg">Nothing for you this round. Your turn will come.</p>'}`;
       }

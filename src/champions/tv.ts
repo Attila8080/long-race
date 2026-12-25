@@ -14,10 +14,15 @@ const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3));
 const cap = (t: string) => t.slice(0, 1).toUpperCase() + t.slice(1);
 
 export class ChampionsTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = []; fx = new Fx(); ticked = '';
+  start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = []; fx = new Fx(); ticked = ''; held: { pts: Record<string, number>; pot: number } | null = null;
   draw(g: G2, v: View, i: TvInfo) { this.scene(g, v, i); this.fx.draw(g, i.now, i.dt); }
   scene(g: G2, v: View, i: TvInfo) {
-    if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.before = v; }
+    if (this.before !== v) { const was = this.before; if (was) sounds(v, was, '');
+      // points an answer has just earned stay out of sight until the answer lands
+      const same = was && 'at' in was.phase && 'at' in v.phase && was.phase.at === v.phase.at;
+      if (v.phase.k !== 'said' && v.phase.k !== 'steals') this.held = null; else if (!same) { this.held = was && was.round && v.round && was.round.n === v.round.n ? { pts: {}, pot: was.round.pot } : null; if (this.held) was!.players.forEach(p => { this.held!.pts[p.rid] = p.pts; }); }
+      this.before = v; }
+    if (this.held && 'at' in v.phase && i.now - v.phase.at > LAND) this.held = null;
     const ph = v.phase, now = i.now, show = ph.k === 'picked' || ph.k === 'bet' || ph.k === 'ready';
     g.drawImage(backdrop(show ? 'duel' : ['intro', 'round', 'vote', 'finalintro'].includes(ph.k) ? 'round' : ph.k === 'lobby' ? 'start' : 'board'), 0, 0, W, H);
     if (ph.k !== 'final' && (show || ['lobby', 'intro', 'round', 'vote', 'finalintro', 'over'].includes(ph.k))) this.fx.snow(g, now, i.dt);
@@ -79,7 +84,7 @@ export class ChampionsTv implements TvGame<View> {
     if (r && ['vote', 'bet', 'final'].includes(ph.k)) {
       const need = ph.k === 'final' || (ph.k === 'bet' && !r.champs.includes(p.rid)) || ph.k === 'vote', done = r.done.includes(p.rid);
       if (need && p.online) { g.fillStyle = done ? C.gold : C.dim; g.font = `800 ${done ? 36 : 30}px ${TEXT}`; g.fillText(done ? '✓' : '.'.repeat(1 + (Math.floor(now / 400) % 3)), x + 340, m + 11); }
-    } else { g.fillStyle = act ? C.ink : C.snow; g.font = `30px ${DISP}`; g.fillText(String(p.pts), x + 342, m + 11); }
+    } else { g.fillStyle = act ? C.ink : C.snow; g.font = `30px ${DISP}`; g.fillText(String(this.held ? this.held.pts[p.rid] : p.pts), x + 342, m + 11); }
     g.globalAlpha = 1;
   }
 
@@ -158,7 +163,7 @@ export class ChampionsTv implements TvGame<View> {
     const strikes = r.strikes + (ph.k === 'said' && !ph.duel && ph.hit < 0 && landed ? 1 : 0), playing = !!r.control && !r.final, y = 826;
     g.textAlign = 'center'; g.fillStyle = C.snow; const s = fit(g, head, playing ? MW - 330 : MW, 56, 32); g.fillText(head, MID, y + 40 + s * 0.2, playing ? MW - 330 : MW); g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText(sub, MID, y + 104, playing ? MW - 330 : MW);
     if (playing) {
-      g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `800 24px ${TEXT}`; g.fillText('In the pot', MX + 6, y + 14); g.fillStyle = C.gold; g.font = `60px ${DISP}`; g.fillText(String(r.pot), MX + 4, y + 78);
+      g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `800 24px ${TEXT}`; g.fillText('In the pot', MX + 6, y + 14); g.fillStyle = C.gold; g.font = `60px ${DISP}`; g.fillText(String(this.held ? this.held.pot : r.pot), MX + 4, y + 78);
       for (let i = 0; i < 3; i++) if (i < strikes) candyCross(g, MX + MW - 134 + i * 50, y + 46, 19); else cross(g, MX + MW - 134 + i * 50, y + 46, 16, C.slot);
     }
     if (['buzz', 'answer', 'board', 'steal'].includes(ph.k)) this.clock(g, v, now, 1002);

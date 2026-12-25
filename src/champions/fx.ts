@@ -53,7 +53,8 @@ export function hat(g: G2, x: number, y: number, r: number, wobble = 0) {
 }
 /** a snowball that has just hit the screen; t from 0 to 1 */
 export function splat(g: G2, x: number, y: number, r: number, t: number) {
-  const k = 0.7 + 0.3 * Math.min(1, t * 5); g.fillStyle = '#f4f8ff'; g.beginPath(); for (let i = 0; i <= 26; i++) { const a = (i / 26) * Math.PI * 2, q = r * k * (0.86 + 0.2 * Math.sin(i * 4.7) + 0.1 * Math.sin(i * 2.3)); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill();
+  const k = 0.7 + 0.3 * Math.min(1, t * 5), n = 22, at = (i: number) => { const a = (i / n) * Math.PI * 2, q = r * k * (i % 2 ? 0.86 : 1.02 + 0.16 * Math.sin((i % n) * 2.7)); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; };
+  g.fillStyle = '#f4f8ff'; g.beginPath(); for (let i = 0; i <= n; i++) { const [ax, ay] = at(i), [bx, by] = at(i + 1); if (!i) g.moveTo((ax + bx) / 2, (ay + by) / 2); else g.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2); } g.fill();
   for (let i = 0; i < 9; i++) { const a = i * 0.72 + 0.3, q = r * k * (1.2 + (i % 3) * 0.13); g.beginPath(); g.arc(x + Math.cos(a) * q, y + Math.sin(a) * q + t * t * 40, r * 0.07 * (1 + (i % 2)), 0, 7); g.fill(); }
 }
 /** a strike, made of two candy canes */
