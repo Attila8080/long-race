@@ -7,7 +7,8 @@ import { gameHref, menuHref } from '../tvlock';
 import type { GameRules, PartyState, PartyView, ToHost, ToPhone, TvGame } from './types';
 import { seats, sit, setOnline, addBot, removeBot, cycleLevel, choose } from './seats';
 import { Stage } from './stage';
-import { sound, saveSound, unlock, blocked, bed } from './audio';
+import { sound, saveSound, unlock, blocked, bed, soundReport } from './audio';
+import { quality, setQuality } from '../quality';
 import { showStart } from './start';
 
 export interface HostApi {
@@ -143,7 +144,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   };
 
   // ---------- the TV's buttons ----------
-  let ui: HTMLElement | null = null, key = '', panel: '' | 'resume' | 'end' | 'switch' | 'people' = '', kickAsk = '', saved: ReturnType<typeof load> = null;
+  let ui: HTMLElement | null = null, key = '', panel: '' | 'resume' | 'end' | 'switch' | 'people' | 'tv' = '', kickAsk = '', saved: ReturnType<typeof load> = null;
   function controls(force = false) {
     if (!ui) return;
     const ph = s.phase.k, all = seats(s), bots = all.filter(p => p.bot), people = all.filter(p => !p.bot), why = G.canStart(s);
@@ -153,11 +154,12 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     if (k === key && !force) return; key = k;
     const b = (a: string, text: string, cls = '', v = '') => `<button class="tvbtn ${cls}" data-a="${a}" data-v="${esc(v)}">${text}</button>`;
     const box = (h: string, p: string, row: string) => `<div id="resume"><h2>${h}</h2><p>${p}</p><div class="row">${row}</div></div>`;
-    const corner = `<div class="corner">${b('sound', !sound.on ? 'Sound off' : blocked() ? 'Press for sound' : 'Sound on')}${sound.on && tv && tv.phoneFx ? b('fx', sound.phones ? 'Effects: phones' : 'Effects: TV') : ''}${b('music', sound.music ? 'Music on' : 'Music off')}${b('full', 'Full screen')}
+    const corner = `<div class="corner">${b('sound', !sound.on ? 'Sound off' : blocked() ? 'Press for sound' : 'Sound on')}${sound.on && tv && tv.phoneFx ? b('fx', sound.phones ? 'Effects: phones' : 'Effects: TV') : ''}${b('music', sound.music ? 'Music on' : 'Music off')}${b('tv', 'Picture: ' + (quality.high ? 'high' : 'low'))}${b('full', 'Full screen')}
       ${ph === 'lobby' ? b('watch', "Show a phone's game") + b('menu', 'Main menu') : ph === 'over' ? '' : b('endask', 'End game')}${b('switchask', 'Switch game')}</div>`;
     let h = '';
     if (panel === 'resume' && saved) h = box('A game is still going', seats(saved.s).length + ' players. Carry on?', b('resume', 'Resume', 'go') + b('fresh', 'New game'));
     else if (panel === 'switch') h = switchPanelTv(G.dir) + corner;
+    else if (panel === 'tv') h = box('Picture on this TV', 'High is smoother, with more detail in close-ups. If the sound or the picture stutters, choose low. Words are sharp in both.', b('pic', (quality.high ? '' : '✓ ') + 'Low', '', 'low') + b('pic', (quality.high ? '✓ ' : '') + 'High', '', 'high') + b('panelno', 'Done', 'go')).replace('</div></div>', '</div><p id="tvstat"></p></div>') + corner;
     else if (panel === 'end') h = box('End this game?', "Everyone goes back to the lobby, and this game can't be picked up again.", b('panelno', 'Keep playing') + b('end', 'Yes, end it', 'go')) + corner;
     else if (panel === 'people') h = `<div id="resume"><h2>Players</h2>
       ${bots.length ? `<p>Press a computer player to change how clever it is</p><div class="row wrap">${bots.map(p => b('level', `${esc(p.name)}: ${G.levels[p.level]}`, '', p.rid)).join('')}</div>` : ''}
@@ -176,6 +178,8 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
       case 'sound': if (b.textContent === 'Press for sound') break; sound.on = !sound.on; saveSound(); after(true); break;
       case 'fx': sound.phones = !sound.phones; saveSound(); if (away()) bed({}); after(true); break;
       case 'music': sound.music = !sound.music; saveSound(); break;
+      case 'tv': panel = 'tv'; break;
+      case 'pic': setQuality(v === 'high'); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'menu': location.href = menuHref(); return;
       case 'watch': location.href = gameHref(G.dir, false).split('?')[0] + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return;
@@ -204,7 +208,8 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     ui.addEventListener('click', e => { unlock(); const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (b && !b.disabled) press(b); });
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
     let view: PartyView = G.viewFor(s, null), at = '';
-    new Stage(cv, tv, () => { const k = s.v + s.phase.k; if (k !== at) { at = k; view = G.viewFor(s, null); } return { v: view, info: { code, joinUrl: code ? joinLink(code) : '', now: clock(), fx: away() }, netError }; }).start();
+    const stage = new Stage(cv, tv, () => { const k = s.v + s.phase.k; if (k !== at) { at = k; view = G.viewFor(s, null); } return { v: view, info: { code, joinUrl: code ? joinLink(code) : '', now: clock(), fx: away() }, netError }; }); stage.start();
+    setInterval(() => { const el = document.getElementById('tvstat'); if (el) el.textContent = `Now: picture ${stage.report()}. Sound ${soundReport()}.`; }, 500);
     // the button says so when the browser is still holding the sound back. Only its words change, so nobody's press is lost
     setInterval(() => { const b = ui!.querySelector('.corner [data-a=sound]'), w = !sound.on ? 'Sound off' : blocked() ? 'Press for sound' : 'Sound on'; if (b && b.textContent !== w) b.textContent = w; }, 1000);
   }

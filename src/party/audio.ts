@@ -1,6 +1,7 @@
 // Sound for party-layer games: effects made in Web Audio (no files needed) and quiet looping music from audio/ if it is there.
 // Pages live one folder down, so files are at ../audio/.
 import { light } from './light';
+import { AHEAD } from '../quality';
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const KEY = 'party.sound';
@@ -18,7 +19,7 @@ let hushed = false;
 export function quietly(f: () => void) { const on = sound.on; hushed = true; sound.on = false; try { f(); } finally { hushed = false; sound.on = on; } }
 
 /** a TV works its sound out well ahead, so that a busy moment on screen can't make it stutter. Older browsers don't take the hint */
-function make(C: any): AudioContext { if (light.on) try { return new C({ latencyHint: 'playback' }); } catch { /* */ } return new C(); }
+function make(C: any): AudioContext { if (light.on) try { return new C({ latencyHint: AHEAD }); } catch { /* */ } return new C(); }
 /** notes sounding or waiting to. On a TV there is a limit, and what goes over it is left out: with that much going on it isn't missed */
 let notes = 0; const MOST = 60;
 const room = () => !light.on || notes < MOST;
@@ -50,6 +51,18 @@ function check() {
   try { ac.close().catch(() => {}); } catch { /* */ }
   ac = null; master = music = dim = fx = send = null; song = null; pipes = null; playing = ''; clips.clear(); beds.clear(); jobs.length = 0; if (was) want = [was]; unlock();
 }
+/** how the sound is doing: seconds it has fallen behind real time, which is what stuttering is, since the last time it started */
+let ticks: { t: number; c: number } | null = null, behind = 0;
+setInterval(() => {
+  if (!ac || ac.state !== 'running' || document.hidden) { ticks = null; return; }
+  const now = { t: performance.now() / 1000, c: ac.currentTime }; if (!ticks || now.c < ticks.c) { ticks = now; return; }
+  const lag = now.t - ticks.t - (now.c - ticks.c); if (now.t - ticks.t < 10) return; // the clock moves in steps of up to a fifth of a second, so only a long look tells
+  if (lag > 0.35) behind += lag; ticks = now;
+}, 1000);
+export function soundReport() {
+  if (!ac) return 'no sound yet'; const s = (ac as any).playbackStats, lost = s && typeof s.underrunDuration === 'number' ? s.underrunDuration : behind;
+  return `${ac.state === 'running' ? (lost > 0.05 ? `stuttered, ${lost.toFixed(1)} s lost` : 'steady') : ac.state}, ${Math.round((ac.baseLatency || 0) * 1000)} ms ahead${again ? `, restarted ${again}` : ''}`;
+}
 /** waiting for a press before the browser lets any sound out */
 export const blocked = () => sound.on && (!ac || ac.state !== 'running');
 
@@ -69,7 +82,7 @@ function load(f: string, first = false): Promise<AudioBuffer> {
     if (first) jobs.unshift(go); else jobs.push(go); pump();
   });
 }
-function pump() { while (busy < 2 && jobs.length) { busy++; const done = () => { busy--; pump(); }; jobs.shift()!().then(done, done); } }
+function pump() { while (busy < (light.on ? 1 : 2) && jobs.length) { busy++; const done = () => { busy--; pump(); }; jobs.shift()!().then(done, done); } }
 /** what brings each tune to the same loudness, about -16 LUFS for the big tunes and -17.5 for the ones people think to. Not listed: near enough already */
 const LEVEL: Record<string, number> = { N1_stocking_theme: 0.51, N2_stocking_play: 0.52, N3_stocking_final: 0.61, F1_robin_theme: 1.15, F2_robin_play: 1.19, F3_robin_final: 1.41, P2_paper_play: 1.15, T2_tree_climb: 1.12, U2_ice_cross: 1.16, V2_manor_play: 1.2, V7_mince_play: 0.85, K2_snap_play: 0.84, W2_getaway_run: 0.86, V4_champions_duel: 0.85, K3_snap_final: 0.88, T1_tree_theme: 0.88 };
 /** where each tune had got to, so that one that comes back carries on instead of starting again */
