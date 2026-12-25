@@ -3,18 +3,20 @@
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { ABOUT, COLS, HILO, ICONS, POTS, RUNGS, wheelSum, type GameId, type PubItem, type PubPlayer, type View } from './engine';
-import { money, pounds } from './items';
+import { money, photoUrl, pounds } from './items';
 import { colour } from './tv';
 import { sounds, landAt } from './sound';
 import { SCENE } from './scene';
 
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`;
+/** a photo of the thing, or its emoji if the photo won't load. Decoded at once, so that typing a price doesn't make it blink */
+const pic = (x: PubItem) => `<i><img src="${photoUrl(x.f)}" alt="" decoding="sync" onerror="this.parentNode.textContent='${x.e}'"></i>`;
 const pence = (n: number) => (n === 100 ? '£1' : n + 'p');
 
 export class ShoppersPhone implements PhoneGame<View> {
   start = SCENE; keys = ''; edit = false; list: number[] = []; ctx: PhoneCtx | null = null; at = 0;
   rules = `<p><b>Bid.</b> Something real appears in the window. Type what you think it costs. Closest without going over wins.</p><p><b>Play.</b> The winner picks a game and scores double. Everyone plays it at once.</p>
-    <p><b>Spin.</b> The big wheel: as near £1 as you dare.</p><p><b>Finish.</b> Two grand windows full of prizes. Bid on the first, or pass and take the second.</p><p>All the prices are real UK ones, and the game says where each came from.</p>`;
+    <p><b>Spin.</b> The big wheel: as near £1 as you dare.</p><p><b>Finish.</b> Two grand windows full of prizes. Bid on the first, or pass and take the second.</p><p>All the prices are real UK ones, and the game says where each came from. The photos show the kind of thing, not always the exact one. <a href="credits.html" target="_blank" rel="noopener">Who took them</a></p>`;
 
   lobby(v: View, c: PhoneCtx) {
     const me = v.players.find(p => p.rid === c.rid); if (!me) return '';
@@ -41,7 +43,7 @@ export class ShoppersPhone implements PhoneGame<View> {
   nm(v: View, r: string) { const p = v.players.find(q => q.rid === r); return !p ? 'nobody' : this.ctx && r === this.ctx.rid ? 'you' : esc(p.name); }
   names(v: View, l: string[]) { const t = l.map(r => this.nm(v, r)).join(' and '); return t.slice(0, 1).toUpperCase() + t.slice(1); }
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
-  item(x: PubItem, small = false) { return `<div class="witem${small ? ' sm' : ''}"><i>${x.e}</i><div><b>${esc(x.n)}</b><small>${esc(x.d)}</small>${x.p ? `<span class="wtag">${money(x.p)}</span>` : ''}</div></div>`; }
+  item(x: PubItem, small = false) { return `<div class="witem${small ? ' sm' : ''}">${pic(x)}<div><b>${esc(x.n)}</b><small>${esc(x.d)}</small>${x.p ? `<span class="wtag">${money(x.p)}</span>` : ''}</div></div>`; }
   /** the till. pennies: groceries are typed as on a real till, so 315 is £3.15 */
   pad(v: View, label: string, pennies: boolean) {
     const y = v.you!, shown = this.keys ? (pennies ? `£${(+this.keys / 100).toFixed(2)}` : money(+this.keys * 100)) : pennies ? '£0.00' : '£0', note = y.note ? `<p class="wnote">${esc(y.note)}</p>` : '';
@@ -97,9 +99,9 @@ export class ShoppersPhone implements PhoneGame<View> {
         const l = me.help ? [0.2, 0.4, 0.6, 0.8].map(q => Math.round((a + (b - a) * q) / 100) * 100).filter((p, i, m) => m.indexOf(p) === i) : [];
         return `${this.item(x)}<div class="whint ${last ? last.r : ''}">${!last ? 'Between £100 and £1,000' : `${money(last.p)}? ${last.r === 'up' ? '▲ Higher!' : '▼ Lower!'}`}<small>${last ? `More than ${money(a)}, less than ${money(b)}` : 'Keep guessing until you hit it'}</small></div>${l.length ? `<div class="wchoices">${l.map(p => btn('choose', money(p), 'wchoice', `data-p="${p}"`)).join('')}</div>` : this.pad(v, 'Guess', false)}${this.clock(v)}`;
       }
-      case 'line': return `<div class="prompt">${done ? 'Locked in' : 'Tap them, cheapest first'}</div>${r.items.map((z, i) => { const at = this.list.indexOf(i); return `<button class="wpick${at >= 0 ? ' on' : ''}" data-a="g-tap" data-i="${i}" ${done ? 'disabled' : ''}><i>${z.e}</i><div><b>${esc(z.n)}</b><small>${esc(z.d)}</small></div><em>${at >= 0 ? at + 1 : ''}</em></button>`; }).join('')}${done ? '' : btn('lock', 'Lock it in', 'big', this.list.length === 4 ? '' : 'disabled')}${this.clock(v)}`;
-      case 'snow': return `<div class="prompt">These tags are wrong. Is the real price higher or lower?</div>${r.items.map((z, i) => `<div class="wcall"><i>${z.e}</i><div><b>${esc(z.n)}</b><small>${esc(z.d)}</small></div><span class="wtag no">${money(r.tags[i])}</span><div class="row2">${btn('call', '▲ Higher', 'wud' + (y.calls[i] === 'up' ? ' on' : ''), `data-i="${i}" data-w="up"`)}${btn('call', '▼ Lower', 'wud' + (y.calls[i] === 'down' ? ' on' : ''), `data-i="${i}" data-w="down"`)}</div></div>`).join('')}${this.clock(v)}`;
-      case 'stock': return `<div class="prompt">${done ? 'Stocking hung' : `Fill it as near ${money(r.limit)} as you dare`}</div><p class="sub">Over the limit scores nothing.</p><div class="wshelf">${r.items.map((z, i) => `<button class="${this.list.includes(i) ? 'on' : ''}" data-a="g-tap" data-i="${i}" ${done ? 'disabled' : ''}><i>${z.e}</i><b>${esc(z.n)}</b><small>${esc(z.d)}</small></button>`).join('')}</div>${done ? '' : btn('lock', this.list.length ? `Hang it up with ${this.list.length} in it` : 'Tap things to put them in', 'big', this.list.length ? '' : 'disabled')}${this.clock(v)}`;
+      case 'line': return `<div class="prompt">${done ? 'Locked in' : 'Tap them, cheapest first'}</div>${r.items.map((z, i) => { const at = this.list.indexOf(i); return `<button class="wpick${at >= 0 ? ' on' : ''}" data-a="g-tap" data-i="${i}" ${done ? 'disabled' : ''}>${pic(z)}<div><b>${esc(z.n)}</b><small>${esc(z.d)}</small></div><em>${at >= 0 ? at + 1 : ''}</em></button>`; }).join('')}${done ? '' : btn('lock', 'Lock it in', 'big', this.list.length === 4 ? '' : 'disabled')}${this.clock(v)}`;
+      case 'snow': return `<div class="prompt">These tags are wrong. Is the real price higher or lower?</div>${r.items.map((z, i) => `<div class="wcall">${pic(z)}<div><b>${esc(z.n)}</b><small>${esc(z.d)}</small></div><span class="wtag no">${money(r.tags[i])}</span><div class="row2">${btn('call', '▲ Higher', 'wud' + (y.calls[i] === 'up' ? ' on' : ''), `data-i="${i}" data-w="up"`)}${btn('call', '▼ Lower', 'wud' + (y.calls[i] === 'down' ? ' on' : ''), `data-i="${i}" data-w="down"`)}</div></div>`).join('')}${this.clock(v)}`;
+      case 'stock': return `<div class="prompt">${done ? 'Stocking hung' : `Fill it as near ${money(r.limit)} as you dare`}</div><p class="sub">Over the limit scores nothing.</p><div class="wshelf">${r.items.map((z, i) => `<button class="${this.list.includes(i) ? 'on' : ''}" data-a="g-tap" data-i="${i}" ${done ? 'disabled' : ''}>${pic(z)}<b>${esc(z.n)}</b><small>${esc(z.d)}</small></button>`).join('')}</div>${done ? '' : btn('lock', this.list.length ? `Hang it up with ${this.list.length} in it` : 'Tap things to put them in', 'big', this.list.length ? '' : 'disabled')}${this.clock(v)}`;
     }
     return '';
   }

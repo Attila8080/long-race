@@ -3,7 +3,7 @@
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { ABOUT, ICONS, POTS, COLS, ROWS, RUNGS, WHEEL, wheelSum, type PubItem, type PubPlayer, type View } from './engine';
-import { money, pounds } from './items';
+import { money, photoUrl, pounds } from './items';
 import { sounds, tune, tock, pop, rung, fall, flip, till, good, landAt } from './sound';
 import { SCENE, C, backdrop, tag, present } from './scene';
 
@@ -71,7 +71,7 @@ export class ShoppersTv implements TvGame<View> {
     g.fillStyle = low ? C.red : C.ink; g.textAlign = 'center'; g.font = `900 56px ${TEXT}`; g.fillText(String(s), x, y + 20);
   }
   /** something for sale, standing in the snow under its own spotlight */
-  prop(g: G2, x: PubItem, cx: number, base: number, size: number, dy = 0) { const q = g.createRadialGradient(cx, base - size * 0.5, 0, cx, base - size * 0.5, size * 0.95); q.addColorStop(0, 'rgba(255,236,190,.6)'); q.addColorStop(1, 'rgba(255,236,190,0)'); g.fillStyle = q; g.fillRect(cx - size, base - size * 1.5, size * 2, size * 2); g.fillStyle = 'rgba(40,30,80,.24)'; g.beginPath(); g.ellipse(cx, base, size * 0.46, size * 0.07, 0, 0, 7); g.fill(); emoji(g, x.e, cx, base - size * 0.5 + dy, size); }
+  prop(g: G2, x: PubItem, cx: number, base: number, size: number, dy = 0) { const q = g.createRadialGradient(cx, base - size * 0.5, 0, cx, base - size * 0.5, size * 0.95); q.addColorStop(0, 'rgba(255,236,190,.6)'); q.addColorStop(1, 'rgba(255,236,190,0)'); g.fillStyle = q; g.fillRect(cx - size, base - size * 1.5, size * 2, size * 2); g.fillStyle = 'rgba(40,30,80,.24)'; g.beginPath(); g.ellipse(cx, base, size * 0.46, size * 0.07, 0, 0, 7); g.fill(); photo(g, x, cx, base - size * 0.55 + dy, size * 1.1); }
   label(g: G2, x: PubItem, cx: number, y: number, w: number, big = 34, colourful = C.ink, sub = '#4a3f6b') { g.textAlign = 'center'; g.fillStyle = colourful; fit(g, x.n, w, big, 21, TEXT, '900 '); g.fillText(x.n, cx, y, w); g.fillStyle = sub; g.font = `700 ${Math.round(big * 0.68)}px ${TEXT}`; wrap(g, x.d, cx, y + big * 0.88, w, big * 0.8, 2); }
   /** a price tag that turns over: k runs from 0 (blank) to 1 (the price) */
   price(g: G2, p: number | undefined, x: number, y: number, w: number, h: number, k: number, c = C.gold, tilt = 0, blank = '£ ?') {
@@ -84,7 +84,7 @@ export class ShoppersTv implements TvGame<View> {
   bidding(g: G2, v: View, now: number, t: number) {
     const r = v.round!, L = landAt(v), told = v.phase.k === 'bids', again = r.over && !('p' in r.item), k = told && !again ? this.turn(t, L, 'bid') : 0;
     this.head(g, `Round ${r.n + 1} of ${r.of}. ${r.cap ? 'Bid again' : 'Secret bids'}`); if (!told) this.clock(g, v, now);
-    const a = told || r.cap ? 1 : ease(t / 700); this.prop(g, r.item, 500, 712, 380 * (0.7 + 0.3 * a), (1 - a) * -260);
+    const a = told || r.cap ? 1 : ease(t / 700); this.prop(g, r.item, 490, 722, 420 * (0.7 + 0.3 * a), (1 - a) * -260);
     g.textAlign = 'center'; g.fillStyle = C.cream; const s = fit(g, r.item.n, 980, 92, 48); g.fillText(r.item.n, 1240, 330); g.font = `700 38px ${TEXT}`; g.fillStyle = '#ffe3b8'; wrap(g, r.item.d, 1240, 330 + s * 0.4 + 34, 960, 46, 2);
     this.price(g, r.item.p, 1240, 560, 470, 170, k, C.gold, -0.03); g.textAlign = 'center'; g.font = `800 36px ${TEXT}`; g.fillStyle = C.ink;
     if (!told) this.banner(g, r.cap ? `Everybody was too high. Go lower than ${money(r.cap)}` : 'Closest without going over', 1240, 700);
@@ -118,7 +118,7 @@ export class ShoppersTv implements TvGame<View> {
   }
   // ---------- Higher, Lower ----------
   hilo(g: G2, v: View, now: number, t: number) {
-    const r = v.round!, show = v.phase.k === 'show', item = r.items[0], k = show ? this.turn(t, 1200, 'h') : 0; this.head(g, 'Higher, Lower. Between £100 and £1,000'); this.prop(g, item, 500, 712, 360); g.textAlign = 'center'; g.fillStyle = C.cream; const s = fit(g, item.n, 960, 84, 46); g.fillText(item.n, 1240, 310); g.fillStyle = '#ffe3b8'; g.font = `700 36px ${TEXT}`; g.fillText(item.d, 1240, 310 + s * 0.4 + 32, 940);
+    const r = v.round!, show = v.phase.k === 'show', item = r.items[0], k = show ? this.turn(t, 1200, 'h') : 0; this.head(g, 'Higher, Lower. Between £100 and £1,000'); this.prop(g, item, 490, 722, 420); g.textAlign = 'center'; g.fillStyle = C.cream; const s = fit(g, item.n, 960, 84, 46); g.fillText(item.n, 1240, 310); g.fillStyle = '#ffe3b8'; g.font = `700 36px ${TEXT}`; g.fillText(item.d, 1240, 310 + s * 0.4 + 32, 940);
     if (show) { this.price(g, item.p, 1240, 550, 470, 170, k, C.gold, -0.03); if (k > 0.5) { this.source(g, item); const l = v.players.filter(p => r.tries![p.rid].hit).sort((a, b) => r.tries![b.rid].left - r.tries![a.rid].left); this.banner(g, l.length ? `${l[0].name} was quickest` : 'Nobody hit it. Close ones still score', 1240, 700, l.length ? C.good : C.cream, l.length ? '#fff' : C.ink); if (l.length) this.once('q', () => { good(); this.sides(1240, 600, 330, 50); }); } return; }
     const all = v.until - ('at' in v.phase ? v.phase.at : 0), left = Math.max(0, v.until - now), f = clamp(left / all); g.lineWidth = 24; g.strokeStyle = 'rgba(20,8,30,.5)'; g.beginPath(); g.arc(1240, 560, 116, 0, 7); g.stroke(); g.strokeStyle = left < 6000 ? '#ff7a6a' : C.gold; g.beginPath(); g.arc(1240, 560, 116, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); g.stroke(); g.fillStyle = C.cream; g.textAlign = 'center'; g.font = `900 100px ${TEXT}`; g.fillText(String(Math.ceil(left / 1000)), 1240, 594); g.font = `800 34px ${TEXT}`; g.fillStyle = C.ink; g.fillText('Keep guessing on your phone!', 1240, 746);
   }
@@ -157,7 +157,7 @@ export class ShoppersTv implements TvGame<View> {
   stock(g: G2, v: View, now: number, t: number) {
     const r = v.round!, show = v.phase.k === 'show'; g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `800 36px ${TEXT}`; g.fillText('Fill the Stocking', 330, 186); if (!show) this.clock(g, v, now, 1640, 176); g.fillStyle = C.cream; g.textAlign = 'center'; g.font = `800 40px ${TEXT}`; g.fillText('As near as you dare to', 960, 186); this.price(g, r.limit, 1330, 174, 230, 88, 1);
     r.items.forEach((x, i) => {
-      const cx = 380 + (i % 4) * 386, y = 256 + Math.floor(i / 4) * 272, k = show ? this.turn(t, 600 + i * 800, 'k' + i) : 0; g.fillStyle = C.cream; rr(g, cx - 182, y, 364, 256, 20); g.fill(); g.fillStyle = '#e6c78f'; rr(g, cx - 182, y + 236, 364, 20, 10); g.fill(); emoji(g, x.e, cx - 84, y + 78, 118); this.price(g, x.p, cx + 84, y + 78, 168, 72, k); this.label(g, x, cx, y + 178, 336, 32);
+      const cx = 380 + (i % 4) * 386, y = 256 + Math.floor(i / 4) * 272, k = show ? this.turn(t, 600 + i * 800, 'k' + i) : 0; g.fillStyle = C.cream; rr(g, cx - 182, y, 364, 256, 20); g.fill(); g.fillStyle = '#e6c78f'; rr(g, cx - 182, y + 236, 364, 20, 10); g.fill(); photo(g, x, cx - 90, y + 76, 136); this.price(g, x.p, cx + 84, y + 78, 168, 72, k); this.label(g, x, cx, y + 178, 336, 32);
     });
     if (show && t > landAt(v)) { const l = v.players.map(p => ({ p, n: this.spent(v, p.rid, 8) })).filter(q => q.n <= r.limit && q.n > 0).sort((a, b) => b.n - a.n); this.once('s', () => { if (l.length) { good(); this.sides(MID, 516, 480, 50); } }); if (l.length) this.banner(g, `${l[0].p.name} got nearest: ${money(l[0].n)}`, MID, 516, C.good, '#fff'); else this.banner(g, 'Everybody overfilled it!', MID, 516, C.red, '#fff'); }
   }
@@ -193,7 +193,7 @@ export class ShoppersTv implements TvGame<View> {
     const f = v.fin!, k = v.phase.k, two = f.windows.length > 1;
     if (k === 'fbid' && two) { // both in view while people bid
       this.head(g, 'One price for all three. Closest without going over', ''); this.clock(g, v, now, 1700, 180);
-      f.windows.forEach((w, n) => { const cx = n ? 1380 : 540; g.fillStyle = 'rgba(255,244,220,.95)'; rr(g, cx - 380, 236, 760, 520, 24); g.fill(); g.fillStyle = C.redDk; g.textAlign = 'center'; fit(g, w.name, 700, 56, 36); g.fillText(w.name, cx, 304); w.items.forEach((x, i) => { const y = 326 + i * 116; emoji(g, x.e, cx - 300, y + 54, 88); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `900 35px ${TEXT}`; g.fillText(x.n, cx - 230, y + 48, 580); g.fillStyle = '#4a3f6b'; g.font = `700 24px ${TEXT}`; wrap(g, x.d, cx - 230, y + 78, 590, 27, 2); }); const who = v.players.filter(p => f.on![p.rid] === n); who.forEach((p, i) => badge(g, p, colour(v, p), cx + (i - (who.length - 1) / 2) * 66, 714, 28)); }); return;
+      f.windows.forEach((w, n) => { const cx = n ? 1380 : 540; g.fillStyle = 'rgba(255,244,220,.95)'; rr(g, cx - 380, 236, 760, 520, 24); g.fill(); g.fillStyle = C.redDk; g.textAlign = 'center'; fit(g, w.name, 700, 56, 36); g.fillText(w.name, cx, 304); w.items.forEach((x, i) => { const y = 326 + i * 116; photo(g, x, cx - 300, y + 54, 104); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `900 35px ${TEXT}`; g.fillText(x.n, cx - 230, y + 48, 580); g.fillStyle = '#4a3f6b'; g.font = `700 24px ${TEXT}`; wrap(g, x.d, cx - 230, y + 78, 590, 27, 2); }); const who = v.players.filter(p => f.on![p.rid] === n); who.forEach((p, i) => badge(g, p, colour(v, p), cx + (i - (who.length - 1) / 2) * 66, 714, 28)); }); return;
     }
     // one window at a time: on the night the first is priced, then the second
     const n = k === 'win2' ? 1 : k === 'fshow' && two && t > 6600 ? 1 : 0, w = f.windows[n], show = k === 'fshow', t0 = n ? 6600 : 0, tt = t - t0;
@@ -262,5 +262,13 @@ const pics = new Map<string, HTMLCanvasElement>();
 function emoji(g: G2, e: string, x: number, y: number, s: number) {
   const big = s > 60 ? 320 : 96, key = e + big; let c = pics.get(key); if (!c) { c = document.createElement('canvas'); c.width = c.height = big; const q = c.getContext('2d')!; q.font = `${big * 0.76}px sans-serif`; q.textAlign = 'center'; q.fillStyle = C.ink; q.fillText(e, big / 2, big * 0.77); pics.set(key, c); }
   const z = s * 1.28; g.drawImage(c, x - z / 2, y - z / 2, z, z);
+}
+// the photos of what is for sale, as prints with a white edge. An emoji stands in for one that won't load
+const shots = new Map<string, HTMLImageElement>();
+function photo(g: G2, x: PubItem, cx: number, cy: number, s: number) {
+  let im = shots.get(x.f); if (!im) { if (shots.size >= 40) shots.delete(shots.keys().next().value!); im = new Image(); im.src = photoUrl(x.f); shots.set(x.f, im); }
+  if (im.complete && !im.naturalWidth) { emoji(g, x.e, cx, cy, s * 0.9); return; }
+  const m = s * 0.035; g.save(); g.translate(cx, cy); g.rotate(((x.f.length % 5) - 2) * 0.012); g.fillStyle = 'rgba(20,8,30,.35)'; g.fillRect(-s / 2 + 4, -s / 2 + 6, s, s); g.fillStyle = '#fffaf0'; g.fillRect(-s / 2, -s / 2, s, s);
+  if (im.complete) g.drawImage(im, -s / 2 + m, -s / 2 + m, s - m * 2, s - m * 2); g.restore();
 }
 function badge(g: G2, p: PubPlayer, c: string, x: number, y: number, r: number) { g.fillStyle = C.cream; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r - 3, 0, 7); g.fill(); emoji(g, ICONS[p.icon], x, y, r * 1.25); }

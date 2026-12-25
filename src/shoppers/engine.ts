@@ -32,7 +32,7 @@ export type Phase = { k: 'lobby' } | { k: 'intro' | 'bid' | 'bids' | 'doors' | '
 export interface State extends PartyState {
   game: 'shoppers'; players: Record<string, Player>; phase: Phase; order: string[]; used: string[]; games: GameId[]; rd: Round | null; wheel: Wheel | null; fin: Final | null;
 }
-export interface PubItem { n: string; d: string; e: string; p?: number; src?: string }
+export interface PubItem { n: string; d: string; e: string; f: string; p?: number; src?: string }
 export interface PubPlayer { rid: string; name: string; bot: boolean; level: number; online: boolean; icon: number; side: string; help: boolean; pts: number }
 export interface View {
   game: 'shoppers'; v: number; settings: Record<string, SettingValue>; phase: Phase; until: number; solo: boolean;
@@ -319,7 +319,7 @@ const nice = (n: number, small: boolean) => { if (small) return Math.max(5, Math
 function choices(p: Player, price: number, small: boolean, cap = 0): number[] { const at = Math.floor(dice(p.rid, price, 'at') * 4), l = [0, 1, 2, 3].map(i => nice(price * 0.95 * Math.pow(1.5, i - at), small)).filter((x, i, m) => m.indexOf(x) === i && (!cap || x < cap)); return l.length ? l : [100]; }
 export function viewFor(s: State, rid: string | null): View {
   const ph = s.phase, k = ph.k, lob = k === 'lobby', now = lob ? sidesNow(s) : null, alone = solo(s), rd = s.rd, f = s.fin, w = s.wheel, names = TEAMS[String(s.settings.teams)];
-  const pub = (x: Item, open: boolean): PubItem => (open ? { n: x.n, d: x.d, e: x.e, p: x.p, src: `${SOURCES[x.s].name}, ${SOURCES[x.s].when}` } : { n: x.n, d: x.d, e: x.e });
+  const pub = (x: Item, open: boolean): PubItem => (open ? { n: x.n, d: x.d, e: x.e, f: x.f, p: x.p, src: `${SOURCES[x.s].name}, ${SOURCES[x.s].when}` } : { n: x.n, d: x.d, e: x.e, f: x.f });
   const wheely = ['wheelintro', 'spin', 'stick', 'respin', 'wheelshow'].includes(k), last = ['finalintro', 'win1', 'win2', 'fbid', 'fshow', 'over'].includes(k);
   const avg = (id: string) => { const l = table(s).filter(p => p.side === id); return l.length && !lob ? Math.round(l.reduce((n, p) => n + p.pts, 0) / l.length) : 0; };
   const out: View = {
