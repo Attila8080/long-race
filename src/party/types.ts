@@ -69,6 +69,8 @@ export interface PhoneGame<V extends PartyView = any> {
   screen(v: V, c: PhoneCtx): { key: string; body: string };
   /** a button with data-a="g-..." was pressed. True to redraw at once */
   press(a: string, b: HTMLElement, v: V, c: PhoneCtx): boolean;
+  /** the screen has just been redrawn: scroll things back to where they were */
+  drawn?(el: HTMLElement): void;
   /** a new view arrived: sounds, buzzes */
   changed(v: V, before: V | null, c: PhoneCtx): void;
   /** the how-to-play text on the join screen */
