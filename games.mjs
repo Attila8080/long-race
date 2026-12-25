@@ -9,11 +9,11 @@
 //   }
 // The folder's main.ts becomes the page /<folder>/, with src/party/start.css and the folder's style.css.
 // src/<folder>/tile.jpg (16:9, 640x360, under 80 KB) is its picture on the menu; without one the menu shows the icon.
-// Its big picture behind the TV menu is found by name: art/S<digit>_<folder>.jpg, the one its start screen uses. If yours is called something
-// else, say so with "art": "S1_manor". Without one, tile.jpg is stretched to fill.
 // Anything in src/<folder>/public/ is copied to the page's own address as it is.
 // "dir" and "id" are only for games whose address or state.game differs from the folder's name, and "party": false is for
 // games older than src/party/. test/<folder>.ts runs with npm test, and test/<folder>-e2e.mjs with npm run gamee2e -- <folder>.
+// Its big picture behind the TV menu is found by name: art/S<digit>_<folder>.jpg, the one its start screen uses. If yours is called something
+// else, say so with "art": "S1_manor". Without one, tile.jpg is stretched to fill.
 import { readFileSync, readdirSync, existsSync, statSync } from 'fs';
 
 export function readGames(root = 'src') {
