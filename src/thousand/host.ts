@@ -86,7 +86,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (resume) c.code = resume;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': code = e.code; netError = ''; heardAt = Date.now(); guard.heard(); sendState(); save(); controls(true); api.onChange(); break; // back: everyone gets the show as it is now
+        case 'welcome': code = e.code; netError = ''; watchers.forEach(id => { if (!e.peers.some(p => p.id === id)) watchers.delete(id); }); heardAt = Date.now(); guard.heard(); sendState(); save(); controls(true); api.onChange(); break; // back: everyone gets the show as it is now
         case 'peer': heardAt = Date.now(); break;
         case 'gone': { if (watchers.delete(e.id)) sendState(); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
         case 'down': netError = 'Reconnecting…'; api.onChange(); break;

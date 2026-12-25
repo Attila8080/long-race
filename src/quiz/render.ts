@@ -32,11 +32,14 @@ export class QuizRenderer {
   shown = new Map<string, number>(); // where each sleigh is drawn, eased towards its score
   confetti: { x: number; y: number; vx: number; vy: number; c: string; r: number }[] = [];
 
+  /** on a phone with no TV (src/party/older.ts) */
+  place: DOMMatrix | null = null; quiet = false;
   constructor(public cv: HTMLCanvasElement, public view: () => View) {
     this.ctx = cv.getContext('2d')!;
     addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() {
+    if (this.place) return;
     const dpr = Math.min(2, devicePixelRatio || 1);
     this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr);
     this.scale = Math.min(this.cv.width / W, this.cv.height / H);
@@ -93,7 +96,7 @@ export class QuizRenderer {
     this.react(s, wall);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = C.bg; g.fillRect(0, 0, this.cv.width, this.cv.height);
-    g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
+    if (this.place) { g.setTransform(this.place); this.scale = Math.hypot(this.place.a, this.place.b); } else g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
     g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     this.buildLayer(); g.drawImage(this.layer!, 0, 0);
     this.aurora(g, now);
@@ -118,6 +121,7 @@ export class QuizRenderer {
   react(s: State, wall: number) {
     const ph = s.phase, r = s.cur;
     const key = ph.k + (r ? r.n : '');
+    if (this.quiet) { if (key !== this.seen) { this.seen = key; if (ph.k === 'over') this.burst(); } return; }
     if (key !== this.seen) {
       this.seen = key;
       switch (ph.k) {

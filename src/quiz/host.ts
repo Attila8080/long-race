@@ -45,6 +45,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   const hand = takeHandoff('');
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>(); // relay connection id -> player rid
+  const watchers = new Set<number>(); // TVs showing a phone-hosted game; without one, the phones show the picture themselves
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
   function kickPlayer(prid: string) {
     const p = s.players[prid]; if (!p || p.bot) return;
@@ -75,8 +76,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     if (resumeCode) c.code = resumeCode;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': code = e.code; netError = ''; save(); renderLobby(); api.onChange(); break;
-        case 'gone': { const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
+        case 'welcome': code = e.code; netError = ''; watchers.forEach(id => { if (!e.peers.some(p => p.id === id)) watchers.delete(id); }); save(); renderLobby(); api.onChange(); break;
+        case 'gone': { if (watchers.delete(e.id)) sendState(); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
         case 'down': netError = 'Reconnecting…'; api.onChange(); break;
         case 'error':
           if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); }
@@ -91,7 +92,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   function onMsg(from: number, m: ToHost) {
     const now = Date.now();
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'watch') { sendState(from); return; } // a TV that only shows the race
+    if (m.t === 'watch') { const first = !watchers.size; watchers.add(from); if (first) sendState(); else sendState(from); return; } // a TV that only shows the race
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
       if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
@@ -114,7 +115,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   let lastSent = 0, sendTimer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s, now: Date.now() };
+    const msg: ToPhone = { t: 'state', s, now: Date.now(), tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {
