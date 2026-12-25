@@ -18,7 +18,7 @@ export class MinceTv implements TvGame<View> {
   /** on a phone with no TV: the word, without the sides */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k, all: Rect = [0, 0, W, H];
-    if (k === 'puzzle' && me.busy) return [MX, 430, MW, 150]; // the letters so far, over the buzzer
+    if (k === 'ready' || (k === 'puzzle' && me.busy)) return [MX, 430, MW, 150]; // the letters so far, over the buzzer, which must not move at "go"
     if (me.busy) return null; if (['race', 'raced', 'final', 'finalshow', 'over'].includes(k)) return all;
     return ['turn', 'shown', 'pass', 'done'].includes(k) ? [MX, 30, MW, 975] : ['puzzle', 'buzzed', 'wrong', 'solved'].includes(k) ? [MX, 420, MW, 560] : [MX, 280, MW, 520];
   }
@@ -41,7 +41,7 @@ export class MinceTv implements TvGame<View> {
         this.title(g, `${cap(LENGTHS[v.len])}-letter words`, `Round ${v.round + 1} of ${v.rounds}`, v.solo ? 'Same word for everyone, five goes each. Fewer guesses, more pies.' : who || 'Five goes, then the other side can steal.', t); break;
       }
       case 'turn': case 'shown': case 'pass': case 'done': this.word(g, v, now); break;
-      case 'puzzle': case 'buzzed': case 'wrong': case 'solved': this.puzzle(g, v, now); break;
+      case 'ready': case 'puzzle': case 'buzzed': case 'wrong': case 'solved': this.puzzle(g, v, now); break;
       case 'score': this.score(g, v, t); break;
     }
   }
@@ -104,11 +104,15 @@ export class MinceTv implements TvGame<View> {
     const two = g.measureText(z.clue).width > MW - 100; wrap(g, z.clue, MID, two ? 250 : 284, MW - 100, 64, 2);
     z.letters.forEach((c, i) => { const y = 450; if (c) tile(g, c, solved && z.won ? '2' : '', x0 + i * (S + 8), y, S, solved ? Math.max(0.05, ease((t - i * 70) / 260)) : 1); else tile(g, '', ' ', x0 + i * (S + 8), y, S); });
     let a = 'Know it? Buzz!', b = 'Fewer letters, more pies';
+    if (ph.k === 'ready') {
+      const left = Math.max(1, Math.ceil((v.until - now) / 1000)); a = ph.again ? 'Buzzers open again in' : 'Read the clue'; b = ph.again ? 'Fingers ready' : 'Buzzers open in';
+      g.textAlign = 'center'; g.fillStyle = left <= 3 ? C.gold : C.snow; g.font = `190px ${DISP}`; g.fillText(String(left), MID, 950);
+    }
     if (ph.k === 'buzzed') { a = `${this.name(v, ph.by)}?`; b = 'Spell it on your phone'; this.clock(g, v, now, MID, 960, 84); }
     if (ph.k === 'wrong') { a = ph.text ? `Not ${ph.text.toUpperCase()}` : 'Too slow!'; b = v.solo ? `${this.name(v, ph.by)} is out of this one` : `${this.side(v, v.players.find(p => p.rid === ph.by)!.side)} are out of this one`; }
     if (solved) { a = z.won ? `${this.name(v, z.won)} has it!` : 'Nobody got it'; b = z.won ? `${z.value} pies${v.solo ? '' : ` to ${this.side(v, v.players.find(p => p.rid === z.won)!.side)}`}` : 'The pies go back in the tin'; }
     g.textAlign = 'center'; g.fillStyle = C.snow; fit(g, a, MW - 40, 76, 40); g.fillText(a, MID, 690, MW - 40); g.fillStyle = C.gold; g.font = `800 36px ${TEXT}`; g.fillText(b, MID, 750, MW - 40);
-    if (ph.k === 'puzzle') { g.fillStyle = C.snow; g.font = `120px ${DISP}`; g.fillText(String(z.value), MID - 50, 912); pie(g, MID + g.measureText(String(z.value)).width / 2 + 20, 872, 50); }
+    if (ph.k === 'puzzle') { g.fillStyle = C.snow; g.font = `120px ${DISP}`; g.fillText(String(z.value), MID - 50, 912); pie(g, MID + g.measureText(String(z.value)).width / 2 + 20, 872, 50); this.clock(g, { ...v, until: z.closes }, now, MX + MW - 120, 912, 84); g.fillStyle = C.dim; g.font = `800 28px ${TEXT}`; g.fillText('Time to buzz', MX + MW - 120, 826); }
   }
   score(g: G2, v: View, t: number) {
     const [a, b] = v.sides, l = v.players.slice().sort((x, y) => y.pies - x.pies), gap = a ? Math.abs(a.score - b.score) : l[0].pies - l[1].pies, lead = a ? (a.score > b.score ? a.name : b.name) : l[0].name;

@@ -28,13 +28,16 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
 
   const board = new Board(tv, () => ({ rid, code, joinUrl: code ? joinLink(code) : '', now: ctx.now() }), !!host, P.busy ? () => !!v && P.busy!(v, ctx) : null); document.body.insertBefore(board.el, app);
 
+  // the host's clock, from the quickest of its recent messages: a slow one would leave this phone's countdowns behind the others'
+  const heard: number[] = [];
+  function clock(at: number) { const d = at - Date.now(); if (heard.length && Math.abs(d - offset) > 5000) heard.length = 0; heard.push(d); if (heard.length > 20) heard.shift(); offset = Math.max(...heard); }
   function leave(why: string) { error = why; joined = waiting = false; v = null; board.show(null, false); client?.close(); client = null; render(true); }
   function join() {
     if (!url) { error = 'This game has no server address yet.'; render(true); return; }
     client?.close(); const c = new RelayClient(url); client = c;
     c.onEvent = e => {
       switch (e.k) {
-        case 'welcome': case 'host': joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); break;
+        case 'welcome': case 'host': heard.length = 0; joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); break;
         case 'gone': if (e.id === c.host) say(board.on ? "Waiting for the host's phone…" : 'Waiting for the TV…'); break;
         case 'down': say('Reconnecting…'); break;
         case 'error': if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) leave(e.msg); else { error = e.msg; render(true); } break;
@@ -45,7 +48,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
           else if (m.t === 'wait') { waiting = true; render(true); }
           else if (m.t === 'state' && m.s) {
             if (m.s.game !== G.id) { leave('That code is for a different game.'); break; }
-            const before = v; v = m.s; offset = m.now - Date.now(); waiting = false; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
+            const before = v; v = m.s; clock(m.now); waiting = false; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
             if (board.on && (!before || before.phase.k !== v.phase.k)) scrollTo(0, 0); // the new screen starts under the picture
             if (v.phase.k !== 'lobby') P.changed(v, before, ctx);
             render();
