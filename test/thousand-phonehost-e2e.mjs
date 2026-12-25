@@ -34,6 +34,12 @@ try {
   await host.click('[data-a=h-quick][data-v=true]');
   await host.click('[data-a=h-bot]');
   await host.fill('#hgroup', 'Hills'); await host.click('[data-a=h-group]');
+  // a redraw in the middle of a tap must not swallow it
+  const lives = await host.locator('[data-a=h-lives][data-v="2"]').first(); await lives.scrollIntoViewIfNeeded(); const box = await lives.boundingBox();
+  await host.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await host.mouse.down();
+  await host.evaluate(() => { window.__k.s.settings.last = 30; window.__k.push(); }); await host.waitForTimeout(250); await host.mouse.up();
+  check(await host.waitForFunction(() => window.__k.s.settings.lives === 2, null, { timeout: 3000 }).then(() => true, () => false), 'a tap counts even if the screen changes under it');
+  await host.click('[data-a=h-lives][data-v="3"]'); await host.click('[data-a=h-last][data-v="60"]');
   const phones = [host];
   for (const n of ['Ann', 'Bob']) {
     const p = await (await phoneCtx()).newPage(); p.on('pageerror', e => errors.push(n + ': ' + e.message));

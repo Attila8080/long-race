@@ -44,7 +44,7 @@ for (const [teams, people, bots, size] of [['pick', 0, 4, 'normal'], ['random', 
   const s = make(teams, people, bots, size); if (people) s.players.p0.help = true; ok(!G.canStart(s), teams + ' can start: ' + G.canStart(s)); G.start(s, now); let was = '';
   const t0 = now; let words = 0;
   const end = until(s, () => { const k = s.phase.k; if (s.v + k !== was) { was = s.v + k; seen.add(k); if (k === 'done' || k === 'raced') words++; safe(s); } return k === 'over'; });
-  ok(end, teams + ' reaches the end'); ok(s.order.every(r => s.players[r].pies >= 0) && s.order.some(r => s.players[r].pies > 0), 'somebody scored');
+  ok(end, teams + ' reaches the end'); if (teams !== 'solo') ok(['A', 'B'].every(x => s.order.reduce((t, r) => t + (s.players[r].side === x ? s.players[r].pies : 0), 0) === s.scores[x]), 'the people on a side add up to its score'); ok(s.order.every(r => s.players[r].pies >= 0) && s.order.some(r => s.players[r].pies > 0), 'somebody scored');
   if (process.env.SHOW) console.log(teams, people, bots, size, Math.round((now - t0) / 60000) + ' min', JSON.stringify(s.scores), s.order.map(r => s.players[r].pies).join());
 }
 for (const k of ['intro', 'round', 'turn', 'shown', 'done', 'race', 'raced', 'ready', 'puzzle', 'solved', 'score', 'finalintro', 'final', 'finalshow', 'over']) ok(seen.has(k), 'games go through ' + k);
@@ -60,7 +60,7 @@ for (const k of ['intro', 'round', 'turn', 'shown', 'done', 'race', 'raced', 're
   G.act(s, by, { k: 'guess', w: ' SLOW ' }, now); ok(w.rows.length === 1 && w.rows[0].m === '2022' && s.players[by].pies === 0, 'the score waits for the letters to turn over'); until(s, () => s.phase.k === 'turn'); ok(s.players[by].pies === 20, 'two letters placed, twenty pies'); ok(ph().by === mate, 'then a teammate has a go');
   G.act(s, mate, { k: 'guess', w: 'slow' }, now); ok(w.rows.length === 1, 'not the same word twice'); until(s, () => s.phase.k === 'shown'); ok(w.rows.length === 2 && w.rows[1].w === '', 'running out of time uses up a go');
   for (const g of ['stow', 'show', 'scow']) { until(s, () => s.phase.k === 'turn'); G.act(s, ph().by, { k: 'guess', w: g }, now); } until(s, () => s.phase.k === 'pass'); ok(w.steal && w.side !== side, 'five goes, then the other side can steal');
-  until(s, () => s.phase.k === 'turn'); ok(s.players[ph().by].side === w.side, 'a thief steps up'); G.act(s, ph().by, { k: 'guess', w: 'snow' }, now); until(s, () => s.phase.k === 'done'); ok(s.scores[w.side] === 40 && !s.scores[side], 'stolen for 40'); ok(viewFor(s, null).word!.answer === 'snow', 'then the word is shown');
+  until(s, () => s.phase.k === 'turn'); ok(s.players[ph().by].side === w.side, 'a thief steps up'); G.act(s, ph().by, { k: 'guess', w: 'snow' }, now); until(s, () => s.phase.k === 'done'); ok(s.scores[w.side] === s.players[w.rows[w.rows.length - 1].by].pies && s.scores[w.side] >= 40, 'stolen for 40, and the letters placed'); ok(viewFor(s, null).word!.answer === 'snow', 'then the word is shown');
   until(s, () => s.phase.k === 'turn' && s.word !== w); ok(s.word!.side !== side, 'the other side starts the next word');
   const p = (s.phase as any).by, m2 = s.order.find(r => r !== p && s.players[r].side === s.players[p].side)!; setOnline(s, p, false, now); until(s, () => s.phase.k !== 'turn' || (s.phase as any).by !== p); ok((s.phase as any).by === m2 && !s.word!.rows.length, 'a player who has gone is passed over');
 }

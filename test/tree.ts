@@ -41,7 +41,7 @@ for (const teams of ['pick', 'random', 'solo']) for (let n = 2; n <= 8; n++) for
     if (s.phase.k === 'picked') lists.push(s.cl!.q); if (s.phase.k === 'ended') { seen[s.cl!.end] = 1; const c = s.cl!; ok(c.end !== 'fall' || !c.spare, 'a fall takes two slips'); ok((c.got[c.by] || 0) === (c.end === 'fall' ? 0 : LADDER[c.height]), 'the ladder pays'); ok(c.end !== 'stop' || c.height >= 5, 'nobody stops before five'); }
   }
   ok(s.phase.k === 'over', `${teams} for ${n} ends (${s.phase.k})`); checkSecrets(s); games++; ok(s.settings.pack === 'xmas' || new Set(lists.concat(s.fin!.q)).size === lists.length + 1, 'no list twice in a game');
-  if (solo(s)) { const u = s.order.map(r => s.players[r].ups); ok(Math.max(...u) === Math.min(...u), 'solo: everyone climbs as often'); } else ok(Object.values(s.scores).every(x => x >= 0), 'scores add up');
+  if (solo(s)) { const u = s.order.map(r => s.players[r].ups); ok(Math.max(...u) === Math.min(...u), 'solo: everyone climbs as often'); } else ok(['A', 'B'].every(x => s.order.reduce((t, r) => t + (s.players[r].side === x ? s.players[r].pts : 0), 0) === s.scores[x]), 'the people on a side add up to its score');
   const k = (teams === 'solo' ? 'solo ' + n : 'teams') + ' ' + ['quick', 'normal', 'long'][g % 3]; (mins[k] = mins[k] || []).push((now - t0) / 60000);
 }
 for (const k of ['vote', 'choose', 'guess', 'climb', 'judge', 'ended', 'poach', 'poached', 'reveal', 'score', 'turn', 'tried', 'finalshow', 'over', 'stop', 'fall']) ok(seen[k], 'the games reached: ' + k);

@@ -9,7 +9,7 @@ A wheel-and-letters game in the spirit of Wheel of Fortune, with our own name, l
 
 How it scores: a slice's berries for each letter, plus 10 a round. Vowels cost 25. Solving banks the round's berries, 100 at least. A quick phrase is worth 100,
 an egg 5 for each letter still hidden when it was laid. A feather saves one lost go, but not from the cat. In the final, a right answer wins 150, plus 50 for
-each of the 4 letters not asked for; a side adds double its players' average. With four or more playing solo, a go is three good letters at most.
+each of the 4 letters not asked for, and more a head on the smaller side when sides are uneven. A side's score is exactly what its people earned. With four or more playing solo, a go is three good letters at most.
 
 Art: `F1_robin` (start screen), `F2_wreath` and `F3_robinbird` (cut out of the same picture). Music: `F1_robin_theme`, `F2_robin_play`, `F3_robin_final`.
 Tests: `npm run gametest -- robin`, `npm run gamee2e -- robin`.

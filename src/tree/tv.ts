@@ -133,7 +133,7 @@ export class TreeTv implements TvGame<View> {
       case 'poached': { const w = ph.list.filter(x => x.hit >= 0); head = t < 900 ? 'And the poachers say…' : w.length ? `Poached by ${w.map(x => nm(x.rid)).join(', ')}` : ph.list.length ? 'Nothing poached' : 'Nobody had a go'; sub = t < 900 ? '' : ph.list.filter(x => x.hit < 0).map(x => `“${cap(x.text)}”`).slice(0, 3).join(', ') + (ph.list.some(x => x.hit < 0) ? ' not there' : ''); break; }
       case 'reveal': head = 'The ones nobody got'; break;
       case 'score': { const s = Object.keys(r.guesses).filter(k => r.guesses[k] === r.right); head = s.length ? `${s.map(nm).join(', ')} predicted ${r.right}. Spot on!` : `Nobody predicted ${r.right}`; sub = r.n + 1 < r.of ? 'Next climb coming up' : 'The final is next'; break; }
-      case 'finalshow': head = r.kept.length ? `Still standing: ${r.kept.map(nm).join(', ')}` : 'Nobody left standing'; sub = r.kept.length ? `${STANDING} points each` : ''; break;
+      case 'finalshow': head = r.kept.length ? `Still standing: ${r.kept.map(nm).join(', ')}` : 'Nobody left standing'; sub = r.kept.length ? `${v.sides.find(s => s.id === v.players.find(p => p.rid === r.kept[0])!.side)?.pays.stand || STANDING} points each` : ''; break;
     }
     const w = PW - (timer ? 170 : 50), x = PX + 26; g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 42px ${TEXT}`; let two = g.measureText(head).width > w; if (two) g.font = `800 34px ${TEXT}`; const lines = wrap(g, head, x, y + (two ? 58 : 82), w, 40, 2);
     g.fillStyle = warm ? '#ff9d85' : C.gold; g.font = `800 29px ${TEXT}`; if (sub) wrap(g, sub, x, y + (two ? 58 : 82) + lines * 40 + 14, w, 34, 2);

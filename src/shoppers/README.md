@@ -9,7 +9,7 @@ A game of guessing prices for up to eight people, at `/shoppers/`. The TV is the
 3. **The big wheel**, after two, three or five rounds. One spin or two, as near £1 as you can. The best spin earns a secret tip: the price of one thing in the final.
 4. **The grand windows.** Three prizes, one price for the lot. Bid on the first window, or pass and take the second without seeing it.
 
-Prices count in whole pounds, so £89.99 counts as £90. Sides (girls v boys, adults v kids, picked or random) score the average of their players, so a big side has no head start. Team-mates can see each other's bids. In the lobby, anyone can choose "Give me choices" to tap one of four prices instead of typing.
+Prices count in whole pounds, so £89.99 counts as £90. Sides (girls v boys, adults v kids, picked or random) score everything their players earn. When sides are uneven, every prize pays more a head on the smaller side, so a big side has no head start. Team-mates can see each other's bids. In the lobby, anyone can choose "Give me choices" to tap one of four prices instead of typing.
 
 ## The prices
 

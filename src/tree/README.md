@@ -8,6 +8,7 @@ Top ten lists for up to 8, in two teams or solo. "Top of the Tree" is a working 
 - **Help, up to the fifth answer:** ask a teammate (three a side per game, 10 points to the helper if it is right), and one overrule per climb. Alone, one clue.
 - **Poaching:** the others each get one go at an answer that was missed, 10 points.
 - **The final:** one list, everyone in turn, 20 an answer. A miss puts you out; reaching five in a climb earns a spare life. 30 for those left standing.
+- **Scores add up:** a side's score is exactly what its people earned. When sides are uneven, predicting, poaching and staying in pay more a head on the smaller side.
 - Whether an answer is right is in the view as soon as the light sets off up the tree; screens must not show it before `land(hit)`.
 
 ## The lists

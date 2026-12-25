@@ -2,13 +2,14 @@
 // One player at a time sits in the big chair and picks a stocking blind. It holds a line with a blank. Everyone fills it in secretly:
 // answers that match the chair's score, and so does making people laugh. Daft rounds are only for laughs, and nobody's name is on them until
 // the votes are in. The final is the big board (what would most people say?), then doubling up: pick somebody and say what they say.
-// Points are satsumas. Playing in sides, a side's score is its players' average, so a bigger side has no head start.
+// Points are satsumas. Playing in sides, a side's score is what its people earned, with more a head on the smaller side.
 // Secrets: answers not yet turned over, votes, and who you picked never leave the host except through viewFor().
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
+import { perHead } from '../party/fair';
 import { BOARD, CHAIR, DAFT, PAIR, shown, type Line } from './lines';
 import { place, plain, rude, same } from './same';
 
-/** pts: satsumas from the game. laughs: chuckles, worth LAUGH each to the player but not to their side */
+/** pts: satsumas from the game. laughs: chuckles, worth LAUGH each playing solo, and nothing but glory in sides */
 export interface Player extends Seat { icon: number; picks: Record<string, string>; help: boolean; side: string; pts: number; laughs: number; chairs: number; note: string; noteN: number }
 export type Kind = 'chair' | 'daft' | 'board' | 'pair';
 export interface Round { kind: Kind; opts: number[]; line: number; by: string; text: Record<string, string>; pick: Record<string, string>; order: string[]; shown: number; votes: Record<string, string>; groups: { t: string; who: string[] }[]; tips: string[]; got: Record<string, number>; laughs: Record<string, number> }
@@ -28,7 +29,7 @@ export interface View {
   sides: { id: string; name: string; score: number }[]; players: PubPlayer[]; nth: number; of: number;
   round: null | { kind: Kind; line: string; by: string; answers: PubAnswer[]; tips: string[]; board: { t: string; n: number }[];
     /** the daft round: answers with no names on them, until the votes are in */
-    groups: { t: string; who: string[]; votes: number }[]; voted: string[] };
+    groups: { t: string; who: string[]; votes: number; pays: Record<string, number> }[]; voted: string[] };
   /** only on that player's own phone */
   you?: { rid: string; text: string; pick: string; vote: string; mine: number; choices: string[]; /** what the big board paid */ board: number; note: string; noteN: number };
 }
@@ -51,8 +52,10 @@ const table = (s: State) => (s.phase.k === 'lobby' ? everyone(s) : s.order.map(r
 export const solo = (s: { settings: Record<string, SettingValue> }) => s.settings.teams === 'solo';
 const here = (p: Player) => p.bot || p.online;
 const lineOf = (r: Round): Line => BANK[r.kind][r.line];
-const total = (p: Player) => p.pts + p.laughs * LAUGH;
-export function sideScore(s: State, side: string) { const l = table(s).filter(p => p.side === side); return l.length ? Math.round(l.reduce((n, p) => n + p.pts, 0) / l.length) : 0; }
+const total = (s: State, p: Player) => p.pts + (solo(s) ? p.laughs * LAUGH : 0);
+/** everything pays more a head on the smaller side, so a bigger side has no head start */
+function each(s: State, rid: string, n: number) { if (solo(s)) return n; const mine = table(s).filter(p => p.side === s.players[rid].side).length; return perHead(n, mine, s.order.length - mine); }
+export function sideScore(s: State, side: string) { return table(s).reduce((n, p) => n + (p.side === side ? p.pts : 0), 0); }
 function to(s: State, k: Exclude<Phase['k'], 'lobby'>, now: number) { s.phase = { k, at: now }; s.v++; }
 function tell(s: State, p: Player, t: string) { p.note = t; p.noteN++; s.v++; }
 
@@ -127,7 +130,7 @@ function closed(s: State, now: number) {
   }
   r.order = shuffle(ph); r.shown = 0; to(s, r.kind === 'board' ? 'boardshow' : 'pairshow', now);
 }
-function give(s: State, rid: string, n: number) { s.players[rid].pts += n; const g = s.round!.got; g[rid] = (g[rid] || 0) + n; }
+function give(s: State, rid: string, amount: number) { const n = each(s, rid, amount); s.players[rid].pts += n; const g = s.round!.got; g[rid] = (g[rid] || 0) + n; }
 /** the points for an answer that matches the chair's. A teammate's match pays them both; the other side pinches it. Alone on a side, everyone's match pays */
 function pay(s: State, rid: string) {
   const r = s.round!, a = s.players[r.by], b = s.players[rid], mates = table(s).filter(p => p.side === a.side).length; give(s, rid, MATCH); if (solo(s) || a.side === b.side || mates < 2) give(s, r.by, MATCH);
@@ -252,7 +255,7 @@ export function viewFor(s: State, rid: string | null): View {
   const ph = s.phase, lob = ph.k === 'lobby', now = lob ? sidesNow(s) : null, alone = solo(s), names = TEAMS[String(s.settings.teams)], r = lob ? null : s.round, chairs = s.plan.filter(x => x.kind === 'chair').length;
   const out: View = {
     game: 'stocking', v: s.v, settings: s.settings, phase: ph, until: deadline(s), solo: alone, sides: alone ? [] : ['A', 'B'].map((id, i) => ({ id, name: names[i], score: sideScore(s, id) })),
-    players: table(s).map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, pts: p.pts, laughs: p.laughs, total: total(p), help: p.help })),
+    players: table(s).map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, pts: p.pts, laughs: p.laughs, total: total(s, p), help: p.help })),
     nth: s.plan.slice(0, s.at + 1).filter(x => x.kind === 'chair').length, of: chairs, round: null,
   };
   if (r) {
@@ -261,14 +264,14 @@ export function viewFor(s: State, rid: string | null): View {
     out.round = {
       kind: r.kind, line, by: r.by, tips: k === 'write' ? r.tips : [], board: k === 'boardshow' && l ? l.likely.slice(0, 3).map((a, i) => ({ t: r.shown >= 3 - i ? shown(a) : '', n: SLOTS[i] })) : [],
       answers: r.kind === 'daft' && k !== 'write' ? [] : order.map(x => { const o = open(x); return { rid: x, done: !!r.text[x], open: o, t: o ? r.text[x] || '' : '', hit: o && (r.kind === 'chair' ? hits(r, x) : r.kind === 'board' ? slot(r, x) >= 0 && r.shown >= 3 - slot(r, x) : paired(r, x)), got: r.got[x] || 0, laughs: k === 'tally' ? r.laughs[x] || 0 : 0, pick: k === 'pairshow' && o ? r.pick[x] || '' : '' }; }),
-      groups: k === 'vote' ? r.groups.map(g => ({ t: g.t, who: [], votes: 0 })) : k === 'votes' ? r.groups.map((g, i) => ({ t: g.t, who: g.who, votes: Object.keys(r.votes).filter(v => r.votes[v] === String(i)).length })) : [],
+      groups: k === 'vote' ? r.groups.map(g => ({ t: g.t, who: [], votes: 0, pays: {} })) : k === 'votes' ? r.groups.map((g, i) => ({ t: g.t, who: g.who, votes: Object.keys(r.votes).filter(v => r.votes[v] === String(i)).length, pays: Object.fromEntries(g.who.map(w => [w, r.got[w] || 0])) })) : [],
       voted: k === 'laugh' || k === 'vote' ? Object.keys(r.votes) : [],
     };
     // the pair on show are two people's answers, so the other half is shown with it
     if (k === 'pairshow') out.round.answers.forEach(a => { if (a.pick) { const b = out.round!.answers.find(x => x.rid === a.pick)!; if (!b.open) b.t = r.text[a.pick] || ''; } });
   }
   const me = rid !== null && own(s.players, rid) ? s.players[rid] : null;
-  if (me && !lob && s.order.includes(me.rid)) out.you = { rid: me.rid, text: r ? r.text[me.rid] || '' : '', pick: r ? r.pick[me.rid] || '' : '', vote: r && own(r.votes, me.rid) ? r.votes[me.rid] || '-' : '', mine: r ? r.groups.findIndex(g => g.who.includes(me.rid)) : -1, choices: r && ph.k === 'write' && me.help && !r.tips.length ? choices(me, r) : [], board: s.board[me.rid] || 0, note: me.note, noteN: me.noteN };
+  if (me && !lob && s.order.includes(me.rid)) out.you = { rid: me.rid, text: r ? r.text[me.rid] || '' : '', pick: r ? r.pick[me.rid] || '' : '', vote: r && own(r.votes, me.rid) ? r.votes[me.rid] || '-' : '', mine: r ? r.groups.findIndex(g => g.who.includes(me.rid)) : -1, choices: r && ph.k === 'write' && me.help && !r.tips.length ? choices(me, r) : [], board: each(s, me.rid, s.board[me.rid] || 0), note: me.note, noteN: me.noteN };
   return out;
 }
 

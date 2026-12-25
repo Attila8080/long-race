@@ -5,10 +5,11 @@
 //   board   a side or player picks a theme of six          100 each, 200 more for the lot; whatever they miss, anyone else who had it takes
 //   frost   a picture under ice that slowly thaws          100 down to 20: the sooner, the more
 //   final   twelve pictures and two clues each             100 each, and 200, 400 or 1000 more for 8, 10 or all 12
-// Naming a full set pulls a cracker. In teams a side scores a picture if anyone on it had it, and in the final each picture goes to
-// the first side to name it. Everyone also has points of their own, so there is a winning side and a star.
+// Naming a full set pulls a cracker. In teams everyone who names a picture scores for their side, a side's bonus is shared out between its
+// people, and in the final each picture goes to the first side to name it. So a side's score is what its people earned.
 // Secrets: answers, and who is stuck on what, leave the host only through viewFor().
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
+import { perHead } from '../party/fair';
 import { find, norm } from '../champions/match';
 import { PICS } from './pics';
 
@@ -182,16 +183,21 @@ function settle(s: State, now: number) {
   for (const p of all) {
     const at = s.found[p.rid] || {}, l = Object.keys(at).map(Number);
     if (st.kind === 'board' && p.side !== st.control) { const loot = l.filter(i => !(i in mine)); s.got[p.rid] = loot.length * EACH.board; loot.forEach(i => { (s.stole[i] = s.stole[i] || []).push(p.rid); }); continue; }
+    if (!alone) { // everyone who names a picture is paid for it, with more a head on the smaller side, so a bigger side has no head start
+      const keep = st.kind === 'final' ? l.filter(i => s.first[i] === p.side) : l, mine_ = all.filter(q => q.side === p.side).length;
+      s.got[p.rid] = perHead(keep.reduce((x, i) => x + (st.kind === 'frost' ? worth(at[i], long) : EACH[st.kind]), 0), mine_, all.length - mine_, 5); continue;
+    }
     s.got[p.rid] = count(at) + (st.kind === 'final' ? prize(l.length) : 0);
-    if (st.kind === 'streak') { p.run = l.length ? p.run + 1 : 0; if (l.length && p.run % RUN === 0) { s.got[p.rid] += 100; if (alone) s.full.push(p.rid); } }
-    else if (alone && st.kind !== 'frost' && l.length === n) s.full.push(p.rid);
+    if (st.kind === 'streak') { p.run = l.length ? p.run + 1 : 0; if (l.length && p.run % RUN === 0) { s.got[p.rid] += 100; s.full.push(p.rid); } }
+    else if (st.kind !== 'frost' && l.length === n) s.full.push(p.rid);
   }
   if (!alone) for (const x of ['A', 'B']) {
-    const at = team(x), l = Object.keys(at).length; let sum = 0;
-    if (st.kind === 'board') { sum = x === st.control ? count(at) : Object.keys(at).filter(i => !(i in mine)).length * EACH.board; if (x === st.control && l === n) s.full.push(x); }
-    else if (st.kind === 'final') { const f = Object.keys(s.first).filter(i => s.first[+i] === x).length, g = Object.keys(s.first).length - f; sum = f * EACH.final + (f > g ? 500 : 0); if (f > g) s.full.push(x); }
-    else { sum = count(at); if (st.kind === 'streak') { s.runs[x] = l ? s.runs[x] + 1 : 0; if (l && s.runs[x] % RUN === 0) { sum += 100; s.full.push(x); } } else if (st.kind === 'warm' && l === n) s.full.push(x); }
-    s.gotSide[x] = sum; s.scores[x] += sum;
+    const l = Object.keys(team(x)).length, us = all.filter(p => p.side === x); let bonus = 0;
+    if (st.kind === 'board') { if (x === st.control && l === n) bonus = FULL.board; }
+    else if (st.kind === 'final') { const f = Object.keys(s.first).filter(i => s.first[+i] === x).length, g = Object.keys(s.first).length - f; if (f > g) bonus = 500; }
+    else if (st.kind === 'streak') { s.runs[x] = l ? s.runs[x] + 1 : 0; if (l && s.runs[x] % RUN === 0) bonus = 100; } else if (st.kind === 'warm' && l === n) bonus = FULL.warm;
+    if (bonus) { s.full.push(x); us.forEach(p => { s.got[p.rid] += Math.round(bonus / us.length / 5) * 5; }); }
+    s.gotSide[x] = us.reduce((t, p) => t + s.got[p.rid], 0); s.scores[x] += s.gotSide[x];
   }
   all.forEach(p => { p.pts += s.got[p.rid]; }); to(s, { k: 'show', at: now });
 }

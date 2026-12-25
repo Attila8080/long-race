@@ -21,7 +21,7 @@ export class SnapPhone implements PhoneGame<View> {
   start = SCENE;
   text = ''; open = 0; sure = 0; zoom = -1; ctx: PhoneCtx | null = null; wired = false; told = false; thaw = { id: '', css: '' }; shown = { at: 0, late: 0 }; had: Record<string, string> = {};
   rules = `<p><b>Name what you see.</b> Pictures come up on the board, or on your phone if the host switches that on. Type every one you know, in any order. Wrong guesses cost nothing.</p><p><b>Get the full set</b> and a cracker goes off, with bonus points.</p>
-    <p><b>Pick a cracker.</b> Choose a theme and get six pictures of your own. Any you miss, the others can take.</p><p><b>Teams.</b> If one of you knows it, your side scores. You have points of your own too.</p>
+    <p><b>Pick a cracker.</b> Choose a theme and get six pictures of your own. Any you miss, the others can take.</p><p><b>Teams.</b> Everyone who names a picture scores for their side. A bonus is shared out between you.</p>
     <p><a href="credits.html">Who took the pictures</a></p>`;
 
   lobby(v: View, c: PhoneCtx) {

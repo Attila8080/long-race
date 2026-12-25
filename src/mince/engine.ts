@@ -4,6 +4,7 @@
 // The final is private: three words against the clock, then stop, or risk it all on a fourth. Points are mince pies.
 // Secrets: the hidden word, whispers, other people's letters and who is gambling never leave the host except through viewFor().
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
+import { perHead } from '../party/fair';
 import { WORDS, PUZZLES } from './words';
 import { could, easy, isWord, known, mark, type Row } from './mark';
 
@@ -39,12 +40,12 @@ export interface View {
   final: null | Record<string, { step: number; busy: boolean; state?: Fin['state']; pies?: number }>;
   finWords: string[];
   /** only on that player's own phone */
-  you?: { rid: string; side: string; pad: Pad | null; idea: string; ideas: { name: string; t: string }[]; choices: string[]; fin: { step: number; state: Fin['state']; swaps: number; pies: number } | null; out: boolean; note: string; noteN: number };
+  you?: { rid: string; side: string; pad: Pad | null; idea: string; ideas: { name: string; t: string }[]; choices: string[]; fin: { step: number; state: Fin['state']; swaps: number; pies: number; pays: number[] } | null; out: boolean; note: string; noteN: number };
 }
 
 export const T = { sec: 1000, intro: 6500, round: 5000, flip: 330, pass: 3400, done: 5000, raced: 6500, ready: 5000, again: 3000, letter: 3000, lastletter: 8000, buzzed: 25000, wrong: 3000, solved: 5500, score: 6000, finalintro: 8000, finalshow: 13000, away: 5000, bot: 1400 };
 export const LEVELS = ['Sleepy', 'Sharp', 'Brilliant'];
-export const GOES = 5, FIN_PIES = [30, 40, 50], SWAPS = 2, PLACED = 10, SOLVED = 20;
+export const GOES = 5, FIN_PIES = [30, 40, 50], SWAPS = 2, PLACED = 10;
 export const ICONS = ['🦊', '🐻', '🐧', '🦉', '🐸', '🦁', '🐼', '🦄', '🐙', '🐯', '🐨', '🦖'];
 export const TEAMS: Record<string, [string, string]> = { gb: ['Girls', 'Boys'], ak: ['Grown-ups', 'Kids'], pick: ['Holly', 'Ivy'], random: ['Holly', 'Ivy'] };
 /** where the words already used are remembered between visits; main.ts plugs in the device's storage */
@@ -144,7 +145,10 @@ function turn(s: State, now: number) {
   for (let k = 0; k < all.length && !here(all[i]); k++) i = (i + 1) % all.length;
   s.turn[w.side] = i + 1; w.ideas = {}; to(s, { k: 'turn', at: now, by: all[i].rid });
 }
-function earn(s: State, rid: string, n: number) { s.players[rid].pies += n; }
+/** every pie a side has was earned by somebody on it, so its people always add up to its score */
+function earn(s: State, rid: string, n: number) { const p = s.players[rid]; p.pies += n; if (!solo(s)) s.scores[p.side] += n; }
+/** the final's words pay more a head on the smaller side, so a bigger side has no head start */
+function finPies(s: State, side: string) { const mine = members(s, side).length; return FIN_PIES.map(n => (solo(s) ? n : perHead(n, mine, s.order.length - mine, 10))); }
 
 /** why a word can't be played, or '' */
 function refuse(w: string, len: number, given: string[], rows: Row[]): string {
@@ -156,11 +160,11 @@ function refuse(w: string, len: number, given: string[], rows: Row[]): string {
 function guess(s: State, p: Player, text: string, now: number) {
   const w = s.word!, no = refuse(text, w.w.length, givens(w), w.rows); if (no) { tell(s, p, no); return; }
   const before = known(givens(w), w.rows).filter(Boolean).length, m = mark(text, w.w); w.rows.push({ by: p.rid, w: text, m });
-  w.gain = (known(givens(w), w.rows).filter(Boolean).length - before) * PLACED + (text === w.w ? SOLVED : 0); p.note = ''; if (text === w.w) w.won = w.side;
+  w.gain = (known(givens(w), w.rows).filter(Boolean).length - before) * PLACED + (text === w.w ? worth(w.w.length) : 0); p.note = ''; if (text === w.w) w.won = w.side;
   to(s, { k: 'shown', at: now });
 }
 function afterGo(s: State, now: number) {
-  const w = s.word!, by = w.rows[w.rows.length - 1].by; earn(s, by, w.gain); w.gain = 0; if (w.won) s.scores[w.won] += worth(w.w.length); // paid once the letters have turned over, so the score doesn't give it away
+  const w = s.word!, by = w.rows[w.rows.length - 1].by; earn(s, by, w.gain); w.gain = 0; // paid once the letters have turned over, so the score doesn't give it away
   if (w.won || w.steal) { to(s, { k: 'done', at: now }); return; }
   if (w.rows.length < GOES) { turn(s, now); return; }
   // out of goes: the other side gets one more letter and one go
@@ -175,12 +179,10 @@ function finGuess(s: State, p: Player, text: string) {
   const f = s.fins[p.rid], w = finWord(s, f), no = refuse(text, w.length, [w[0]], f.rows); if (no) { tell(s, p, no); return; }
   f.rows.push({ by: p.rid, w: text, m: mark(text, w) }); p.note = ''; s.v++; if (text !== w) return;
   if (f.step === 3) { f.state = 'won'; f.pies *= 2; return; }
-  f.pies += FIN_PIES[f.step]; if (f.step === 2) { f.state = 'choose'; return; } f.step++; f.swaps = 0; f.rows = [];
+  f.pies += finPies(s, p.side)[f.step]; if (f.step === 2) { f.state = 'choose'; return; } f.step++; f.swaps = 0; f.rows = [];
 }
 function endFinal(s: State, now: number) {
   table(s).forEach(p => { const f = s.fins[p.rid]; if (f.state === 'choose') f.state = 'stopped'; if (f.state === 'go') { if (f.step === 3) { f.state = 'lost'; f.pies = 0; } else f.state = 'time'; } earn(s, p.rid, f.pies); });
-  // a side gets twice its players' average, so a bigger side has no head start
-  if (!solo(s)) for (const x of ['A', 'B']) { const all = members(s, x); s.scores[x] += Math.round((2 * all.reduce((n, p) => n + s.fins[p.rid].pies, 0)) / all.length); }
   to(s, { k: 'finalshow', at: now });
 }
 
@@ -206,7 +208,7 @@ function act(s: State, rid: string, a: any, now: number) {
     case 'buzz': if (ph.k === 'ready' && now >= deadline(s)) { to(s, { k: 'puzzle', at: now }); act(s, rid, a, now); return; } // on the stroke of go
       if (ph.k === 'puzzle' && z && !z.out.includes(p.side)) to(s, { k: 'buzzed', at: now, by: rid }); return;
     case 'answer': if (ph.k === 'buzzed' && z && ph.by === rid && text) {
-      if (text === puzzle(s).w) { z.won = rid; const n = puzWorth(z.shown); earn(s, rid, n); if (!solo(s)) s.scores[p.side] += n; to(s, { k: 'solved', at: now }); }
+      if (text === puzzle(s).w) { z.won = rid; const n = puzWorth(z.shown); earn(s, rid, n); to(s, { k: 'solved', at: now }); }
       else { z.out.push(p.side); to(s, { k: 'wrong', at: now, by: rid, text }); }
     } return;
     case 'swap': if (ph.k === 'final' && f && f.state === 'go' && f.step < 3 && f.swaps < SWAPS) { f.swaps++; f.rows = []; p.note = ''; s.v++; } return;
@@ -332,7 +334,7 @@ export function viewFor(s: State, rid: string | null): View {
     out.you = {
       rid: me.rid, side: me.side, pad, choices: ch, idea: mine && !go ? w!.ideas[me.rid] || '' : '',
       ideas: go ? members(s, w!.side).filter(p => p !== me && w!.ideas[p.rid]).map(p => ({ name: p.name, t: w!.ideas[p.rid] })) : [],
-      fin: f && (ph.k === 'final' || fin) ? { step: f.step, state: f.state, swaps: SWAPS - f.swaps, pies: f.pies } : null, out: !!z && z.out.includes(me.side), note: me.note, noteN: me.noteN,
+      fin: f && (ph.k === 'final' || fin) ? { step: f.step, state: f.state, swaps: SWAPS - f.swaps, pies: f.pies, pays: finPies(s, me.side) } : null, out: !!z && z.out.includes(me.side), note: me.note, noteN: me.noteN,
     };
   }
   return out;

@@ -167,7 +167,7 @@ export class ShoppersTv implements TvGame<View> {
   // ---------- between games ----------
   scores(g: G2, v: View, t: number) {
     const r = v.round!; g.textAlign = 'center'; g.fillStyle = C.cream; g.font = `76px ${DISP}`; g.fillText(r.n + 1 < r.of ? `After round ${r.n + 1}` : 'With the wheel to come', MID, 220); let y = 262;
-    if (v.sides.length) { v.sides.forEach((s, i) => { const x = MID + (i ? 300 : -300); g.fillStyle = COLOURS[i]; rr(g, x - 270, y, 540, 92, 20); g.fill(); g.fillStyle = C.ink; g.font = `900 46px ${TEXT}`; g.textAlign = 'left'; g.fillText(s.name, x - 244, y + 62, 330); g.textAlign = 'right'; g.fillText(String(s.score), x + 244, y + 62); }); y += 108; g.textAlign = 'center'; g.fillStyle = '#ffe3b8'; g.font = `700 25px ${TEXT}`; g.fillText("A side scores its players' average, so big sides have no head start", MID, y + 14); y += 34; }
+    if (v.sides.length) { v.sides.forEach((s, i) => { const x = MID + (i ? 300 : -300); g.fillStyle = COLOURS[i]; rr(g, x - 270, y, 540, 92, 20); g.fill(); g.fillStyle = C.ink; g.font = `900 46px ${TEXT}`; g.textAlign = 'left'; g.fillText(s.name, x - 244, y + 62, 330); g.textAlign = 'right'; g.fillText(String(s.score), x + 244, y + 62); }); y += 108; g.textAlign = 'center'; g.fillStyle = '#ffe3b8'; g.font = `700 25px ${TEXT}`; g.fillText(`A side's score is everything its players have earned${v.players.filter(p => p.side === 'A').length * 2 === v.players.length ? '' : '. The smaller side earns more a head'}`, MID, y + 14); y += 34; }
     this.bars(g, v, y, 756, ease(t / 900));
   }
   bars(g: G2, v: View, y0: number, y1: number, f: number) {

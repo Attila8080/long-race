@@ -111,6 +111,10 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     quietFor: () => (peers.size && humansHere() && s.phase.k !== 'lobby' && s.phase.k !== 'over' ? Date.now() - heardAt : 0),
     quietMs: 25000,
   });
+  // Phones say 'alive' every 3 seconds. None heard for 5: the clock waits, so nobody's answer runs out of time on its way to a dead
+  // link, and the link has to answer a ping at once or be replaced (much sooner than the guard above would notice)
+  const QUIET = 5000; let testedAt = 0;
+  const quiet = () => !!client?.connected && peers.size > 0 && humansHere() && Date.now() - heardAt > QUIET;
   const wake = () => client?.wake();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
   addEventListener('online', wake); addEventListener('pageshow', wake); addEventListener('focus', wake);
@@ -299,7 +303,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   setInterval(() => {
     const now = Date.now(), dt = now - tickAt; tickAt = now;
     // the host can't hear the phones: stop the clock so nobody runs out of time or lives meanwhile
-    if (guard.downFor > 0 && humansHere()) hold(s, Math.min(dt, 1000));
+    const q = quiet(); if ((q || guard.downFor > 0) && humansHere()) hold(s, Math.min(dt, 1000));
+    if (q && now - testedAt > QUIET) { testedAt = now; wake(); }
     if (advance(s, now)) after();
     if (now - beatAt > 5000 && client?.connected) { beatAt = now; sendState(); } // phones that missed something catch up
     if (s.phase.k === 'over' && recorded !== s.v) {

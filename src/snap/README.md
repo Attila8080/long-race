@@ -11,7 +11,8 @@ phone, all at once. The game's own name, rounds and look; it uses nobody's liken
 | On ice | a picture that slowly thaws | 100 down to 20 |
 | The Twelve Pics of Christmas | twelve pictures, two clues | 100 each; 200, 400 or 1000 more for 8, 10 or 12 |
 
-In teams a side scores a picture if anyone on it named it, and in the final each picture goes to the first side to name it.
+In teams everyone who names a picture scores for their side, and in the final each picture goes to the first side to name it. A side's bonus is shared
+out between its people, so its score is exactly what they earned. When sides are uneven, pictures pay more a head on the smaller side.
 
 - **Phones.** The host can put the pictures on phones as well. That is switched on by itself when a phone hosts. "Give me choices" is for little ones.
 - **Rules** are in `engine.ts`. Answers leave the host only through `viewFor()`.
