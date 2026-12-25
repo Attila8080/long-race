@@ -1,28 +1,34 @@
-// 1000 to 1: the theatre's sound, all synthesised (no files needed), and the TV reading puzzles aloud.
+// 1000 to 1: the theatre's sound, synthesised apart from the music, and the TV reading puzzles aloud.
 // Everything runs through a hall reverb so it sounds like a big room. Two kinds of sound:
 //  - sfx(): one-off moments (fanfare, drum roll, cymbal, crowd "ooh", applause, lock-in blips ...)
 //  - bed(): a quiet loop under a phase (house murmur in the lobby, thinking pulse, heartbeat at decisions)
-// Music: drop Suno tracks into audio/ and they replace the quiet synth loops (they're looped, quietly):
-//   T6_house  in the lobby (the theatre filling up)     T7_think  under the questions
-//   T8_final  under the last ten rungs (10 down to 1)   (.mp3 or .m4a)
+// Music: three tunes in audio/, composed by compose.mjs. If one is missing, a quiet synth loop plays instead:
+//   T6_house  in the lobby (the theatre filling up) and at the end     T7_think  under the questions
+//   T8_final  under the last ten rungs (10 down to 1)
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id) || '';
 
-let ac: AudioContext | null = null, out: GainNode | null = null, verb: ConvolverNode | null = null;
-export const sound = { on: true, voice: true };
+let ac: AudioContext | null = null, out: GainNode | null = null, tunes: GainNode | null = null, dim: GainNode | null = null, verb: ConvolverNode | null = null;
+export const sound = { on: true, voice: true, music: true };
 try { const v = JSON.parse(localStorage.getItem('thousand.sound') || 'null'); if (v) Object.assign(sound, v); } catch { /* */ }
-export function saveSound() { try { localStorage.setItem('thousand.sound', JSON.stringify(sound)); } catch { /* */ } if (!sound.on) bed(null); }
+export function saveSound() { try { localStorage.setItem('thousand.sound', JSON.stringify(sound)); } catch { /* */ }
+  if (tunes) tunes.gain.value = sound.music ? 1 : 0;
+  if (!sound.on) { const w = wanted; bed(null); music(''); wanted = w; } else bed(...wanted); // back on: pick up whatever this moment should have
+}
 
 export function unlock() {
   try {
     if (!ac) {
       ac = new AudioContext();
+      try { const as = (navigator as any).audioSession; if (as) as.type = 'playback'; } catch { /* older Safari */ } // iPhone: play on silent too
       out = ac.createGain(); out.gain.value = 0.9; out.connect(ac.destination);
+      dim = ac.createGain(); dim.connect(out); tunes = ac.createGain(); tunes.gain.value = sound.music ? 1 : 0; tunes.connect(dim);
       // a hall: 2.6 s of decaying stereo noise as the impulse
       verb = ac.createConvolver(); const len = Math.floor(ac.sampleRate * 2.6), ir = ac.createBuffer(2, len, ac.sampleRate);
       for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
       verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.32; verb.connect(wet).connect(out);
+      const id = musicId; if (id) { musicId = ''; music(id, musicVol); } // asked for before the first tap
     }
     if (ac.state === 'suspended') ac.resume();
   } catch { /* no audio */ }
@@ -84,7 +90,9 @@ function applause(at: number, len: number, vol = 0.2) {
 
 // ---------- music files (optional) ----------
 const buffers = new Map<string, AudioBuffer | null>();
-let musicId = '', musicSrc: AudioBufferSourceNode | null = null, musicGain: GainNode | null = null;
+let musicId = '', musicVol = 0, musicSrc: AudioBufferSourceNode | null = null, musicGain: GainNode | null = null, musicAt = 0, playingId = '';
+/** where each tune had got to, so that one that comes back carries on instead of starting again */
+const spot = new Map<string, number>();
 function loadMusic(id: string, then: () => void) {
   const f = fileFor(id); if (!f || !ac) return;
   if (buffers.get(id)) { then(); return; }
@@ -92,17 +100,18 @@ function loadMusic(id: string, then: () => void) {
   fetch('../audio/' + f).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => ac!.decodeAudioData(b)).then(buf => { buffers.set(id, buf); then(); }).catch(() => {});
 }
 /** play a music file on a loop (fading from whatever was playing); '' fades out. Returns false if there is no such file */
-export function music(id: string, vol = 0.32): boolean {
+export function music(id: string, vol = 0.25): boolean {
   if (id && !fileFor(id)) return false;
   if (id === musicId) return true;
-  musicId = id;
-  if (musicGain && ac) { const g = musicGain, s = musicSrc; g.gain.setTargetAtTime(0, ac.currentTime, 0.5); setTimeout(() => { try { s?.stop(); } catch { /* */ } }, 2500); musicGain = null; musicSrc = null; }
+  musicId = id; musicVol = vol;
+  if (musicGain && ac) { const g = musicGain, s = musicSrc; spot.set(playingId, (ac.currentTime - musicAt) % (s?.buffer?.duration || 1)); g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(0, ac.currentTime, 0.5); setTimeout(() => { try { s?.stop(); } catch { /* */ } }, 2500); musicGain = null; musicSrc = null; }
   if (!id || !live()) return true;
   loadMusic(id, () => {
     if (musicId !== id || !live() || musicSrc) return;
     const src = ac!.createBufferSource(), g = ac!.createGain(); src.buffer = buffers.get(id)!; src.loop = true;
     g.gain.setValueAtTime(0, ac!.currentTime); g.gain.linearRampToValueAtTime(vol, ac!.currentTime + 2);
-    src.connect(g).connect(out!); src.start(); musicSrc = src; musicGain = g;
+    const from = (spot.get(id) || 0) % src.buffer!.duration;
+    src.connect(g).connect(tunes!); src.start(0, from); musicSrc = src; musicGain = g; musicAt = ac!.currentTime - from; playingId = id;
   });
   return true;
 }
@@ -157,18 +166,19 @@ export function sfx(k: Sfx, n = 1) {
 }
 
 // ---------- beds: quiet loops under a phase ----------
-type Bed = 'murmur' | 'think' | 'heart' | null;
-let bedNow: Bed = null, bedTimer: any = null, bedLevel = 0;
+type Bed = 'house' | 'murmur' | 'think' | 'heart' | null;
+let bedNow: Bed = null, bedTimer: any = null, bedLevel = 0, wanted: [Bed, number, boolean] = [null, 0, false];
 /** level: how tense (0 the Hundreds, 1 the Tens, 2 the Ones) */
 export function bed(b: Bed, level = 0, keepMusic = false) {
+  wanted = [b, level, keepMusic]; if (!sound.on && b) return;
   if (b === bedNow && level === bedLevel) return;
   bedNow = b; bedLevel = level; clearInterval(bedTimer); bedTimer = null;
   // a music file, where there is one, replaces the synth loop
-  const file = b === 'murmur' ? 'T6_house' : b === 'think' ? (level >= 2 && fileFor('T8_final') ? 'T8_final' : 'T7_think') : '';
-  if (file && music(file, b === 'murmur' ? 0.35 : 0.28)) return;
+  const file = b === 'murmur' || b === 'house' ? 'T6_house' : b === 'think' ? (level >= 2 && fileFor('T8_final') ? 'T8_final' : 'T7_think') : '';
+  if (file && music(file)) return;
   if (!keepMusic) music('');
   else if (musicId) { if (b) { /* the heartbeat plays over the music */ } }
-  if (!b) return;
+  if (!b || b === 'house') return;
   let beat = 0;
   const step = () => {
     if (!live() || document.hidden) return;
@@ -191,5 +201,7 @@ function pick() { const v = speechSynthesis.getVoices().filter(x => /^en/i.test(
 try { pick(); speechSynthesis.onvoiceschanged = pick; } catch { /* no speech */ }
 export function say(text: string) {
   if (!sound.voice || !sound.on) return;
-  try { const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* */ }
+  try { const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
+    // the music dims for about as long as that takes to say; not every browser tells us when it has finished
+    if (ac && dim) { const g = dim.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.3, t, 0.25); g.setTargetAtTime(1, t + 0.5 + text.length / (14 * u.rate), 1.2); } } catch { /* */ }
 }

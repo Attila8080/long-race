@@ -61,6 +61,7 @@ export function startWatch(codeFromUrl: string) {
 
   function corner() {
     return `<div class="corner"><button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
+      <button class="tvbtn" data-a="music">${sound.music ? 'Music on' : 'Music off'}</button>
       <button class="tvbtn" data-a="voice">${sound.voice ? 'Read aloud on' : 'Read aloud off'}</button>
       <button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="other">Watch another show</button></div>`;
   }
@@ -78,6 +79,7 @@ export function startWatch(codeFromUrl: string) {
       case 'watch': code = cleanCode((document.getElementById('wcode') as HTMLInputElement).value); if (code.length !== CODE_LEN) return; netError = ''; ui.innerHTML = corner(); watch(); break;
       case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'sound': sound.on = !sound.on; saveSound(); ui.innerHTML = corner(); break;
+      case 'music': sound.music = !sound.music; saveSound(); ui.innerHTML = corner(); break;
       case 'voice': sound.voice = !sound.voice; saveSound(); ui.innerHTML = corner(); break;
       case 'other': client?.close(); client = null; got = false; s = newGame(); form(); break;
     }
