@@ -2,7 +2,7 @@
 import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { STAKES, FINAL_N, DUEL, type PubPlayer, type View } from './engine';
+import { STAKES, FINAL_N, DUEL, purseFor, type PubPlayer, type View } from './engine';
 import { sounds, REVEAL } from './sound';
 import { SCENE } from './scene';
 import { CAST, faceUrl, figureUrl, type Mood } from '../party/cast';
@@ -71,8 +71,8 @@ export class ChampionsPhone implements PhoneGame<View> {
   nm(v: View, r: string) { const p = v.players.find(q => q.rid === r); return p ? (this.ctx && r === this.ctx.rid ? 'you' : esc(p.name)) : 'nobody'; }
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
   intro(v: View, me: PubPlayer) {
-    const s = v.sides.find(x => x.id === me.side);
-    return `${body(v, me, 'happy', false, 'cbig')}<div class="prompt huge">${s ? `You're playing for ${s.name}` : 'Everyone for themselves'}</div>${s ? `<div class="cwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div>` : ''}<p class="sub lg">You start with a secret purse of ${v.you!.purse} to bet with. It counts at the end${s ? ', for your side too' : ''}.</p>`;
+    const s = v.sides.find(x => x.id === me.side), us = v.players.filter(p => p.side === me.side).length;
+    return `${body(v, me, 'happy', false, 'cbig')}<div class="prompt huge">${s ? `You're playing for ${s.name}` : 'Everyone for themselves'}</div>${s ? `<div class="cwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div>` : ''}<p class="sub lg">You start with a secret purse of ${purseFor(us, v.solo ? 0 : v.players.length - us)} to bet with. It counts at the end${s ? ', for your side too' : ''}.</p>`;
   }
   chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${face(v, p)}${esc(p.name)}</span>`; }
   versus(v: View) { const [a, b] = v.round!.champs; return a ? `<div class="cvs">${this.chip(v, a)}<em>v</em>${this.chip(v, b)}</div>` : ''; }

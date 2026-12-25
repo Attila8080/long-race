@@ -45,6 +45,8 @@ export interface View {
 
 export const T = { sec: 1000, intro: 6000, round: 5500, vote: 25000, picked: 6500, bet: 25000, ready: 3600, buzz: 18000, said: 2700, won: 5000, steals: 4200, reveal: 900, after: 2600, score: 6500, finalintro: 7000, final: 60000, finalshow: 11000, away: 5000, bot: 1400 };
 export const LEVELS = ['Sleepy', 'Sharp', 'Brilliant'];
+/** the purse everyone starts with: fuller on the smaller side */
+export const purseFor = (mine: number, theirs: number) => perHead(PURSE, mine, theirs, 5);
 export const STAKES = [10, 25, 50];
 export const PURSE = 50, DUEL = 20, FINAL_N = 5;
 export const ICONS = ['🦊', '🐻', '🐧', '🦉', '🐸', '🦁', '🐼', '🦄', '🐙', '🐯', '🐨', '🦖'];
@@ -102,7 +104,7 @@ function start(s: State, now: number) {
   if (s.settings.teams === 'random') all.forEach((p, i) => { side[p.rid] = i % 2 ? 'B' : 'A'; });
   all.forEach(p => Object.assign(p, fresh(), { side: side[p.rid], home: side[p.rid] }));
   s.order = all.map(p => p.rid); s.last = []; s.finals = {}; s.done = {}; s.rd = null;
-  all.forEach(p => { p.purse = Math.round(each(s, p.side, PURSE) / 5) * 5; });
+  all.forEach(p => { const mine = members(s, p.side).length; p.purse = purseFor(mine, solo(s) ? 0 : s.order.length - mine); });
   s.scores = {}; if (!solo(s)) { s.scores.A = 0; s.scores.B = 0; }
   const need = Number(s.settings.rounds) + 1, fits = BOARDS.map((_, i) => i).filter(i => s.settings.pack === 'mix' || BOARDS[i].pack === s.settings.pack);
   let left = fits.filter(i => !s.used.includes(i)); if (left.length < need) { s.used = s.used.filter(i => !fits.includes(i)); left = fits; }
