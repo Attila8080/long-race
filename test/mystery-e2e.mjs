@@ -88,6 +88,8 @@ try {
   };
   let st = await run(s => s.theories >= 7 && s.k === 'turn');
   check(st.theories >= 7, `the table heard ${st.theories} theories in ${st.turns} turns`);
+  await phones[0].waitForSelector('.mboard'); check(await phones[0].$$eval('.mtok', a => a.length) === 8 && await phones[0].$$eval('.mwpn', a => a.length) === 8, 'the phone has the board, with all the pieces on it'); await shot(phones[0], 'phone-board');
+  await phones[0].click('[data-a=g-big]'); check(await phones[0].evaluate(() => { const w = document.querySelector('.mwin.wide'); return w.scrollWidth > w.clientWidth * 2; }), 'the board can be made bigger'); await phones[0].waitForTimeout(100); await shot(phones[0], 'phone-big'); await phones[0].click('[data-a=g-big]');
   for (const [t, n] of [['cards', 'cards'], ['log', 'log'], ['notes', 'notes']]) { await phones[0].click(`[data-t=${t}]`); await phones[0].waitForTimeout(150); await shot(phones[0], 'phone-' + n); }
   const free = await phones[0].$('[data-a=g-mark]'); const c = await free.getAttribute('data-c'); await free.click();
   check((await phones[0].textContent(`[data-a=g-mark][data-c="${c}"]`)).trim() === '✗', 'a mark goes in the notebook');
