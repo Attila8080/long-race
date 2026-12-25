@@ -10,9 +10,9 @@ let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 21474836
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 const NAMES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /** 'F#4' to a midi number */
-const midi = s => { const m = /^([A-G])([#b]?)(\d)$/.exec(s); return NAMES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (+m[3] + 1) * 12; };
+export const midi = s => { const m = /^([A-G])([#b]?)(\d)$/.exec(s); return NAMES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (+m[3] + 1) * 12; };
 
-class Tune {
+export class Tune {
   constructor(bpm, beats, swing = 0) { this.spb = 60 / bpm; this.n = Math.round(beats * this.spb * SR); this.swing = swing; this.dry = [new Float32Array(this.n), new Float32Array(this.n)]; this.wet = [new Float32Array(this.n), new Float32Array(this.n)]; }
   /** swung quavers: the second half of each beat comes late */
   when(b) { const w = Math.floor(b), f = b - w; return (w + (f < 0.5 ? f * (1 + this.swing) : 0.5 * (1 + this.swing) + (f - 0.5) * (1 - this.swing))) * this.spb; }
@@ -42,7 +42,7 @@ class Tune {
   }
 }
 /** play a line written as 'beat:note:length' */
-const line = (at, text, f) => text.trim().split(/\s+/).forEach(x => { const [b, n, l] = x.split(':'); f(at + +b, midi(n), +(l || 1)); });
+export const line = (at, text, f) => text.trim().split(/\s+/).forEach(x => { const [b, n, l] = x.split(':'); f(at + +b, midi(n), +(l || 1)); });
 
 // ---------- W1: the shop theme. A swinging stroll in F, with bells in the window. 32 bars of A A B A ----------
 function theme() {
@@ -87,4 +87,4 @@ function final() {
   const m = '0:D5:1.5 1.5:E5:0.5 2:F5:2 4:F5:1 5:E5:1 6:D5:2 8:D5:1.5 9.5:F5:0.5 10:Bb5:2 12:A5:1 13:G5:1 14:E5:2 16:F5:1.5 17.5:G5:0.5 18:A5:2 20:G5:1 21:E5:1 22:C5:2 24:D5:1 25:F5:1 26:Bb5:1 27:D6:1 28:C#6:3';
   line(32, m, (b, n, l) => t.vibes(b, n, l, 0.85)); line(64, m, (b, n, l) => { t.vibes(b, n, l, 0.8); t.bell(b, n + 12, 0.45); t.strings(b, n, l * 0.95, 0.8, 0.1); }); line(96, m, (b, n) => t.bell(b, n + 12, 0.55)); t.save('W3_shop_final');
 }
-theme(); play(); final();
+if (process.argv[1] === fileURLToPath(import.meta.url)) { theme(); play(); final(); } // other games' tunes borrow the instruments (src/champions/compose.mjs)

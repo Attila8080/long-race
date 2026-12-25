@@ -1,7 +1,8 @@
-// Quiz Race sound: Christmas through and through, all made right here in Web Audio, so it works with no files.
+// Quiz Race sound: Christmas through and through. The effects are all made right here in Web Audio, and the music has a stand-in made
+// here too, so it works with no files.
 // Music is a celesta/music-box playing public-domain carols (Jingle Bells, Silent Night, Deck the Halls,
 // We Wish You a Merry Christmas) over a soft bass and sleigh bells. Effects are bells, chimes and jingles.
-// Real music can replace any carol: drop Q1_lobby, Q2_think, Q3_results or Q4_victory (.m4a/.mp3) into audio/.
+// The real music is Q1_lobby, Q2_think, Q3_results and Q4_victory in audio/, arranged by compose.mjs. A missing one gets its music box back.
 // Phones play their own quiet jingle (J1-J4 files, else a different carol per phone) and Dad's voice clips (H*).
 // Volume, mute and read-aloud settings are shared with the board game (AudioSettings).
 
@@ -13,7 +14,7 @@ const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id);
 
 let ac: AudioContext | null = null;
-let master: GainNode, musicBus: GainNode, sfxBus: GainNode, voiceBus: GainNode, verb: ConvolverNode;
+let master: GainNode, dim: GainNode, musicBus: GainNode, tuneBus: GainNode, sfxBus: GainNode, voiceBus: GainNode, verb: ConvolverNode;
 let duckUntil = 0;
 const buffers = new Map<string, AudioBuffer | null>();
 
@@ -27,7 +28,9 @@ export function xUnlock() {
     master = ac.createGain(); master.connect(ac.destination);
     // a little hall reverb makes bells sparkle
     verb = ac.createConvolver(); verb.buffer = impulse(ac, 2.2); const wet = ac.createGain(); wet.gain.value = 0.28; verb.connect(wet); wet.connect(master);
-    musicBus = ac.createGain(); musicBus.connect(master); musicBus.connect(verb);
+    dim = ac.createGain(); dim.connect(master); // quieter while the TV reads aloud
+    musicBus = ac.createGain(); musicBus.connect(dim); musicBus.connect(verb);
+    tuneBus = ac.createGain(); tuneBus.connect(dim); // the TV's tunes have their own echo already
     sfxBus = ac.createGain(); sfxBus.connect(master); sfxBus.connect(verb);
     voiceBus = ac.createGain(); voiceBus.connect(master);
     xVolumes();
@@ -39,7 +42,7 @@ export function xUnlock() {
 export function xVolumes() {
   if (!ac) return;
   master.gain.value = AudioSettings.muted ? 0 : 1;
-  musicBus.gain.value = (AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9 * (ac.currentTime < duckUntil ? 0.3 : 1);
+  musicBus.gain.value = tuneBus.gain.value = (AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9 * (ac.currentTime < duckUntil ? 0.3 : 1);
   voiceBus.gain.value = 1;
   sfxBus.gain.value = AudioSettings.sfx;
 }
@@ -101,22 +104,27 @@ const SONGS: Record<Exclude<XMode, 'off'>, Song> = {
   victory: { bpm: 112, notes: WISH, key: 67, bells: true, vol: 0.14, loop: false },
 };
 let mode: XMode = 'off', pending: XMode | null = null;
-let timer: any = null, step = 0, beatAt = 0, next = 0, fileSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+let timer: any = null, step = 0, beatAt = 0, next = 0, fileSrc: { id: string; src: AudioBufferSourceNode; gain: GainNode; at: number; len: number } | null = null;
+/** where each tune had got to: the one for thinking comes back every question, and carries on instead of starting again */
+const spot = new Map<string, number>();
+/** the TV's tunes, brought to the same level as the other games' music */
+const TUNE = 0.45;
 
 export function xMusic(m: XMode) {
   if (m === mode) return;
   if (!ac) { pending = m; return; }
   mode = m;
-  if (fileSrc) { const v = fileSrc; v.gain.gain.setTargetAtTime(0, ac.currentTime, 0.4); setTimeout(() => { try { v.src.stop(); } catch { /* */ } }, 2000); fileSrc = null; }
+  if (fileSrc) { const v = fileSrc; spot.set(v.id, (ac.currentTime - v.at) % v.len); v.gain.gain.setTargetAtTime(0, ac.currentTime, 0.4); setTimeout(() => { try { v.src.stop(); } catch { /* */ } }, 2000); fileSrc = null; }
   stopSong();
   if (m === 'off') return;
   const id = fileId(m); if (id) load(id);
   const buf = buffers.get(id);
   if (buf) {
-    const src = ac.createBufferSource(); src.buffer = buf; src.loop = m !== 'victory';
-    const gain = ac.createGain(); gain.gain.value = 0; gain.connect(musicBus); src.connect(gain); src.start();
-    gain.gain.setTargetAtTime(m === 'think' ? 0.6 : m[0] === 'j' ? 0.4 : 1, ac.currentTime, 0.5);
-    fileSrc = { src, gain }; return;
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const jingle = m[0] === 'j', from = m === 'think' || m === 'results' ? (spot.get(id) || 0) % buf.duration : 0;
+    const gain = ac.createGain(); gain.gain.value = 0; gain.connect(jingle ? musicBus : tuneBus); src.connect(gain); src.start(0, from);
+    gain.gain.setTargetAtTime(jingle ? 0.4 : TUNE, ac.currentTime, 0.5);
+    fileSrc = { id, src, gain, at: ac.currentTime - from, len: buf.duration }; return;
   }
   const song = SONGS[m];
   step = 0; beatAt = 0; next = ac.currentTime + 0.15;
@@ -256,8 +264,10 @@ export function xVoice(id: string, delay = 0): number {
   const src = ac.createBufferSource(); src.buffer = buf; src.connect(voiceBus);
   const t = ac.currentTime + delay; src.start(t); voiceSrc = src;
   duckUntil = t + buf.duration + 0.3;
-  musicBus.gain.setTargetAtTime((AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9 * 0.3, t - 0.1, 0.1);
-  musicBus.gain.setTargetAtTime((AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9, duckUntil, 0.4);
+  for (const bus of [musicBus, tuneBus]) {
+    bus.gain.setTargetAtTime((AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9 * 0.3, t - 0.1, 0.1);
+    bus.gain.setTargetAtTime((AudioSettings.musicOff ? 0 : AudioSettings.music) * 0.9, duckUntil, 0.4);
+  }
   return buf.duration;
 }
 
@@ -279,5 +289,7 @@ export function xSay(text: string) {
     u.rate = 0.92; u.pitch = 1; u.volume = 1;
     if (voices[0]) u.voice = voices[0];
     speechSynthesis.cancel(); speechSynthesis.speak(u);
+    // about how long that takes to say; not every browser tells us when it has finished
+    if (ac) { const g = dim.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.3, t, 0.25); g.setTargetAtTime(1, t + 0.5 + text.length / (14 * u.rate), 1.2); }
   } catch { /* no speech here */ }
 }

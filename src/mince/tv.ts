@@ -1,9 +1,10 @@
 // Mince Words on the TV: a side down each edge and the word in the middle, in iced letters. Draws only from the view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
+import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
-import { FIN_PIES, GOES, ICONS, T, type PubPlayer, type View } from './engine';
+import { FIN_PIES, GOES, T, type PubPlayer, type View } from './engine';
 import { colour, LENGTHS, SOLO } from './phone';
-import { sounds, tune } from './sound';
+import { sounds, tune, air } from './sound';
 import { SCENE, backdrop, pie, tile, TILE } from './scene';
 
 const C = { panel: '#5a1629', deep: '#2b0812', gold: '#ffc95c', snow: '#fff6e6', dim: '#e0b3ab', ink: '#2b0a12' };
@@ -13,7 +14,7 @@ const cap = (t: string) => t.slice(0, 1).toUpperCase() + t.slice(1);
 const poss = (n: string) => n + (/s$/.test(n) ? "'" : "'s");
 
 export class MinceTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; r: number; s: number }[] = [];
+  start = SCENE; music = tune; air = air; before: View | null = null; bits: { x: number; y: number; v: number; r: number; s: number }[] = [];
   /** on a phone with no TV: the word, without the sides */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k, all: Rect = [0, 0, W, H];
@@ -57,7 +58,7 @@ export class MinceTv implements TvGame<View> {
       const rh = Math.min(112, (984 - y) / Math.max(1, list.length));
       list.forEach((p, k) => {
         const yy = y + k * rh, h = rh - 8, m = yy + h / 2, R = Math.min(38, h / 2 - 4), on = act === p.rid, out = !!v.puzzle && v.puzzle.out.includes(p.side) && !v.puzzle.answer;
-        if (on) { g.fillStyle = C.snow; rr(g, x + 14, yy, 356, h, 18); g.fill(); } g.globalAlpha = p.online && !out ? 1 : 0.45; badge(g, p, colour(v, p), x + 26 + R, m, R);
+        if (on) { g.fillStyle = C.snow; rr(g, x + 14, yy, 356, h, 18); g.fill(); } g.globalAlpha = p.online && !out ? 1 : 0.45; badge(g, p.icon, colour(v, p), x + 26 + R, m, R);
         g.textAlign = 'left'; g.fillStyle = on ? C.ink : C.snow; g.font = `800 30px ${TEXT}`; const tag = !p.online ? 'Away' : out && v.solo ? 'Out' : ''; g.fillText(p.name, x + 40 + R * 2, m + (tag && h > 70 ? 2 : 11), 228 - R * 2 + 38); if (tag && h > 70) { g.font = `800 21px ${TEXT}`; g.fillText(tag, x + 40 + R * 2, m + 28); }
         g.textAlign = 'right'; g.font = `34px ${DISP}`; g.fillText(String(p.pies), x + 356, m + 12); g.globalAlpha = 1;
       });
@@ -122,7 +123,7 @@ export class MinceTv implements TvGame<View> {
     const cw = Math.min(450, 1840 / cols), ch = rows === 1 ? 700 : 405, left = MID - (cw * cols) / 2;
     v.players.forEach((p, k) => {
       const r = v.runs![p.rid], row = Math.floor(k / cols), inRow = row ? n - cols : cols, x = left + (k % cols) * cw + (row ? ((cols - inRow) * cw) / 2 : 0) + 8, y = (rows === 1 ? 230 : 176) + row * (ch + 12), pw = cw - 16; panel(g, x, y, pw, ch);
-      if (r.pies) { g.strokeStyle = '#59d68a'; g.lineWidth = 7; rr(g, x + 3, y + 3, pw - 6, ch - 6, 24); g.stroke(); } g.globalAlpha = p.online ? 1 : 0.5; badge(g, p, colour(v, p), x + 52, y + 52, 34); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 32px ${TEXT}`; g.fillText(p.name, x + 98, y + 63, pw - 200);
+      if (r.pies) { g.strokeStyle = '#59d68a'; g.lineWidth = 7; rr(g, x + 3, y + 3, pw - 6, ch - 6, 24); g.stroke(); } g.globalAlpha = p.online ? 1 : 0.5; badge(g, p.icon, colour(v, p), x + 52, y + 52, 34); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 32px ${TEXT}`; g.fillText(p.name, x + 98, y + 63, pw - 200);
       g.textAlign = 'right'; g.fillStyle = C.gold; g.font = `38px ${DISP}`; g.fillText(String(p.pies), x + pw - 22, y + 65); const top = y + 100, s = Math.min((ch - 170) / GOES - 6, (pw - 50) / w.len - 6, 92), gx = x + pw / 2 - (w.len * (s + 6) - 6) / 2;
       for (let q = 0; q < GOES; q++) for (let i = 0; i < w.len; i++) tile(g, '', r.marks[q] ? r.marks[q][i] : ' ', gx + i * (s + 6), top + q * (s + 6), s);
       g.textAlign = 'center'; g.font = `800 28px ${TEXT}`; g.fillStyle = r.pies ? '#8fe0ab' : C.dim; g.fillText(r.pies ? `Got it! +${r.pies}` : r.done ? 'Not this time' : r.marks.length ? `${GOES - r.marks.length} ${r.marks.length === GOES - 1 ? 'go' : 'goes'} left` : 'Thinking…', x + pw / 2, y + ch - 24); g.globalAlpha = 1;
@@ -135,7 +136,7 @@ export class MinceTv implements TvGame<View> {
     g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `84px ${DISP}`; g.fillText('The final', X, 120); g.font = `800 32px ${TEXT}`; g.fillStyle = C.dim; g.fillText(show ? (told ? `The seven-letter word was ${v.finWords[3].toUpperCase()}` : 'And who took the risk?') : 'Three words each, then a secret choice', X + 4, 168);
     if (!show) this.clock(g, v, now, 1760, 140, 130); else if (!v.solo) { g.textAlign = 'right'; g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText("Each side adds double its players' average", X + WW, 150); }
     v.players.forEach((p, k) => {
-      const f = v.final![p.rid], y = y0 + k * rh, h = rh - 10, m = y + h / 2; panel(g, X, y, WW, h); badge(g, p, colour(v, p), X + 60, m, Math.min(42, h / 2 - 5)); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 38px ${TEXT}`; g.fillText(p.name, X + 124, m + 13, 330);
+      const f = v.final![p.rid], y = y0 + k * rh, h = rh - 10, m = y + h / 2; panel(g, X, y, WW, h); badge(g, p.icon, colour(v, p), X + 60, m, Math.min(42, h / 2 - 5)); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 38px ${TEXT}`; g.fillText(p.name, X + 124, m + 13, 330);
       FIN_PIES.forEach((q, i) => { const x = X + 520 + i * 190, got = f.step > i, r = Math.min(38, h / 2 - 5); if (got) pie(g, x, m, r); else { g.strokeStyle = f.busy && f.step === i ? C.gold : 'rgba(255,246,230,.3)'; g.lineWidth = 5; g.setLineDash([10, 9]); g.beginPath(); g.arc(x, m, r - 3, 0, 7); g.stroke(); g.setLineDash([]); g.fillStyle = f.busy && f.step === i ? C.gold : C.dim; g.textAlign = 'center'; g.font = `36px ${DISP}`; g.fillText(String(i + 4), x, m + 13); } g.textAlign = 'left'; g.font = `800 28px ${TEXT}`; g.fillStyle = got ? C.gold : C.dim; g.fillText(`+${q}`, x + 48, m + 10); });
       g.textAlign = 'right'; g.fillStyle = C.snow; g.font = `800 36px ${TEXT}`;
       if (!show) g.fillText(f.busy ? `On word ${f.step + 1}` : 'Safe, or risking it?', X + WW - 30, m + 13, 480);
@@ -158,7 +159,7 @@ export class MinceTv implements TvGame<View> {
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number) {
     panel(g, x, 300, w, 660); g.fillStyle = c; rr(g, x + 12, 312, w - 24, 88, 18); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `50px ${DISP}`; g.fillText(head, x + w / 2, 374, w - 50); if (!l.length) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 500); }
     const rows = Math.ceil(8 / cols), rh = Math.min(100, 530 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 420 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 420 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
   }
   over(g: G2, v: View, now: number, dt: number) {
     const l = v.players.slice().sort((a, b) => b.pies - a.pies), stars = l.filter(p => p.pies === l[0].pies).map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top), t = now - ('at' in v.phase ? v.phase.at : 0);
@@ -167,11 +168,10 @@ export class MinceTv implements TvGame<View> {
     g.textAlign = 'center'; const head = v.solo ? `${stars} ${l.filter(p => p.pies === l[0].pies).length > 1 ? 'win' : 'wins'}!` : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`; g.fillStyle = v.solo || win.length > 1 ? C.gold : colour(v, { side: win[0].id } as PubPlayer); fit(g, head, 1500, 140, 60); g.fillText(head, MID, 170, 1700);
     g.fillStyle = C.snow; g.font = `800 40px ${TEXT}`; g.fillText(v.solo ? 'What a tray of pies' : `${v.sides[0].name} ${v.sides[0].score}, ${v.sides[1].name} ${v.sides[1].score}. Star baker: ${stars}!`, MID, 238, 1700);
     const w = 1240, x = MID - w / 2, rh = Math.min(92, 600 / l.length), most = Math.max(1, l[0].pies), f = ease(t / 1800); panel(g, x - 30, 270, w + 60, rh * l.length + 24);
-    l.forEach((p, k) => { const m = 282 + rh * (k + 0.5); badge(g, p, colour(v, p), x + 40, m, Math.min(36, rh / 2 - 4)); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 36px ${TEXT}`; g.fillText(p.name, x + 92, m + 12, 330); g.fillStyle = C.deep; rr(g, x + 440, m - 22, 620, 44, 14); g.fill(); const bw = (p.pies / most) * 620 * f; if (bw > 28) { g.fillStyle = colour(v, p); rr(g, x + 440, m - 22, bw, 44, 14); g.fill(); } g.fillStyle = C.snow; g.font = `44px ${DISP}`; g.fillText(String(Math.round(p.pies * f)), x + 1084, m + 15); pie(g, x + w - 30, m, 24); });
+    l.forEach((p, k) => { const m = 282 + rh * (k + 0.5); badge(g, p.icon, colour(v, p), x + 40, m, Math.min(36, rh / 2 - 4)); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 36px ${TEXT}`; g.fillText(p.name, x + 92, m + 12, 330); g.fillStyle = C.deep; rr(g, x + 440, m - 22, 620, 44, 14); g.fill(); const bw = (p.pies / most) * 620 * f; if (bw > 28) { g.fillStyle = colour(v, p); rr(g, x + 440, m - 22, bw, 44, 14); g.fill(); } g.fillStyle = C.snow; g.font = `44px ${DISP}`; g.fillText(String(Math.round(p.pies * f)), x + 1084, m + 15); pie(g, x + w - 30, m, 24); });
   }
 }
 function tally(m: string) { const n = m.split('2').length - 1, k = m.split('1').length - 1, N = ['', 'one', 'two', 'three', 'four', 'five', 'six']; return [n ? `${N[n]} in place` : '', k ? `${N[k]} to move` : ''].filter(Boolean).join(', '); }
 function panel(g: G2, x: number, y: number, w: number, h: number) { g.fillStyle = C.panel; rr(g, x, y, w, h, Math.min(26, h / 2)); g.fill(); }
 /** set the font to the largest size at which the text fits the width */
 function fit(g: G2, t: string, w: number, max: number, min: number) { let s = max; g.font = `${s}px ${DISP}`; const m = g.measureText(t).width; if (m > w) s = Math.max(min, Math.floor((s * w) / m)); g.font = `${s}px ${DISP}`; return s; }
-function badge(g: G2, p: PubPlayer, c: string, x: number, y: number, r: number) { g.fillStyle = C.snow; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r - 3, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = `${r * 1.15}px sans-serif`; g.textAlign = 'center'; g.fillText(ICONS[p.icon], x, y + r * 0.41); }

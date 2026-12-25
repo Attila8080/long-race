@@ -1,4 +1,5 @@
 // Snap Crackers' drawings: a Christmas cracker that can be pulled apart, an instant photo, and the two painted backgrounds.
+import { ART, sceneUrl } from '../party/start';
 import { rr, W, H, type G2 } from '../party/stage';
 export const C = { bg: '#0a3a3d', dark: '#052527', panel: '#0f4a4c', slot: '#17605f', cream: '#fff6e3', gold: '#ffcf5a', red: '#e2383f', mint: '#8fe3c0', dim: '#a9d0c8', ink: '#0b2f31', A: '#ff7f6e', B: '#7cc7ff' };
 export const DISP = "'Titan One', Impact, sans-serif", TEXT = 'Nunito, system-ui, sans-serif';
@@ -43,12 +44,14 @@ function hill(g: G2, y: number, a: number, k: number, c: string) { g.fillStyle =
 function fir(g: G2, x: number, y: number, s: number, c: string, snow: string) { for (let i = 0; i < 4; i++) { const w = s * (0.22 + i * 0.13), t = y - s + i * s * 0.22; g.fillStyle = c; g.beginPath(); g.moveTo(x, t - s * 0.06); g.lineTo(x + w, t + s * 0.3); g.lineTo(x - w, t + s * 0.3); g.fill(); g.fillStyle = snow; g.beginPath(); g.moveTo(x, t - s * 0.06); g.lineTo(x + w * 0.42, t + s * 0.09); g.lineTo(x + w * 0.1, t + s * 0.06); g.lineTo(x - w * 0.36, t + s * 0.1); g.fill(); } }
 
 /** the wall behind the pictures during the game */
+/** Attila's dark parlour, once it has loaded, dimmed so that the photos stand out */
+function parlour(g: G2) { if (!ART.some(a => a.split('.')[0] === 'S4_snap_room')) return; const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, W, H); g.fillStyle = 'rgba(4,26,30,.14)'; g.fillRect(0, 0, W, H); }; im.src = sceneUrl({ art: 'S4_snap_room', paint: paintScene, how: [] }); }
 let wallpaper: HTMLCanvasElement | null = null;
 export function wall(): HTMLCanvasElement {
   if (wallpaper) return wallpaper; const c = (wallpaper = document.createElement('canvas')); c.width = W; c.height = H; const g = c.getContext('2d')!;
   sky(g, '#0c4a4d', '#062c30'); for (let i = 0; i < 34; i++) glow(g, ran(i) * W, ran(i + 50) * H * 0.95, 22 + ran(i + 90) * 60, ['#ffcf5a', '#ff7f6e', '#8fe3c0', '#7cc7ff'][i % 4], 0.05 + ran(i + 130) * 0.05);
   const q = g.createRadialGradient(W / 2, H * 0.5, 200, W / 2, H * 0.5, 1150); q.addColorStop(0, 'rgba(255,240,200,.1)'); q.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
-  return c;
+  parlour(g); return c;
 }
 /** the start screen's picture until there is a painted one: a giant cracker going off over snowy hills, throwing out photos */
 export function paintScene(g: G2) {

@@ -100,7 +100,7 @@ export class Renderer {
       for (const id of this.pending) clearTimeout(id); this.pending = [];
       const later = (ms: number, f: () => void) => { this.pending.push(setTimeout(f, ms)); };
       const level = (rung: number) => (rung <= 10 ? 2 : stageOf(rung)), rungNow = s.step >= 0 ? s.ladder[Math.min(s.step, s.ladder.length - 1)] : 900;
-      bed(ph.k === 'lobby' ? 'murmur' : ph.k === 'decide' ? 'heart' : ph.k === 'ask' && r ? 'think' : null, level(rungNow), ph.k === 'decide' || ph.k === 'reveal');
+      bed(ph.k === 'lobby' ? 'murmur' : ph.k === 'over' ? 'house' : ph.k === 'decide' ? 'heart' : ph.k === 'ask' && r ? 'think' : null, level(rungNow), ph.k === 'decide' || ph.k === 'reveal');
       // last one standing: the moment only one player is left, once the show is into the last ten rungs
       const still = inPlay(s).length;
       if (still === 1 && this.inPlayBefore > 1 && list(s).length > 1 && ph.k !== 'over' && rungNow <= SUDDEN_FROM) { // only counts in the last ten
@@ -217,9 +217,8 @@ export class Renderer {
   // ---------- views ----------
   lobby(v: View, t: number) {
     const g = this.g, s = v.s;
-    const key = art('T3_keyart');
-    if (key) { drawCover(g, key, W, H); g.fillStyle = 'rgba(10,2,4,.45)'; g.fillRect(0, 0, W, H); } else g.drawImage(this.houseLayer(), 0, 0);
-    this.seats(s, null, t);
+    const key = art('T3_keyart') || art('S0_thousand');
+    if (key) { drawCover(g, key, W, H); g.fillStyle = 'rgba(10,2,4,.3)'; g.fillRect(0, 0, W, H); } else { g.drawImage(this.houseLayer(), 0, 0); this.seats(s, null, t); }
     // title
     const logo = art('T5_logo');
     if (logo) { const h = 230, w = h * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, 960 - w / 2, 20, w, h); }

@@ -1,10 +1,11 @@
 // Window Shoppers on the TV: a shop window with the prizes in it, and the players on the snowy pavement underneath.
 // Draws only from the view everyone may see. Results are in the view as soon as a reveal starts, so nothing is shown before its beat.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
+import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
-import { ABOUT, ICONS, POTS, COLS, ROWS, RUNGS, WHEEL, wheelSum, type PubItem, type PubPlayer, type View } from './engine';
+import { ABOUT, POTS, COLS, ROWS, RUNGS, WHEEL, wheelSum, type PubItem, type PubPlayer, type View } from './engine';
 import { money, pounds } from './items';
-import { sounds, tune, tock, pop, rung, fall, flip, till, good, landAt } from './sound';
+import { sounds, tune, tock, pop, rung, fall, flip, till, good, landAt, air } from './sound';
 import { SCENE, C, backdrop, tag, present } from './scene';
 
 export const COLOURS = ['#ff8a7a', '#7cb8ff', '#ffd166', '#ff9ecb', '#a5e075', '#c9adff', '#ffb067', '#83e2d6'];
@@ -17,7 +18,7 @@ const pence = (n: number) => (n === 100 ? '£1' : n + 'p');
 interface Bit { x: number; y: number; vx: number; vy: number; r: number; s: number; c: string; life: number }
 
 export class ShoppersTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; fired = new Set<string>(); bits: Bit[] = []; at = 0;
+  start = SCENE; music = tune; air = air; before: View | null = null; fired = new Set<string>(); bits: Bit[] = []; at = 0;
   flakes = Array.from({ length: 60 }, (_, i) => ({ x: Math.random() * W, y: Math.random() * H, r: 1.6 + (i % 5) * 0.8, w: Math.random() * 7 }));
   /** run something once for this moment of the game */
   once(key: string, f: () => void) { key = this.at + '/' + key; if (this.fired.has(key)) return; if (this.fired.size > 900) this.fired.clear(); this.fired.add(key); f(); }
@@ -112,7 +113,7 @@ export class ShoppersTv implements TvGame<View> {
       g.strokeStyle = gone ? 'rgba(255,255,255,.22)' : '#e9c48a'; g.lineWidth = 7; g.beginPath(); g.moveTo(x - 23, foot + 10); g.lineTo(x - 23, top - 8); g.moveTo(x + 23, foot + 10); g.lineTo(x + 23, top - 8); g.stroke(); g.lineWidth = 4; g.beginPath(); for (let q = 0; q <= RUNGS; q++) { const y = foot - q * rh; g.moveTo(x - 23, y); g.lineTo(x + 23, y); } g.stroke(); g.fillStyle = C.red; g.fillRect(x - 32, top - 12, 64, 7);
       let y = foot - Math.min(RUNGS, pos) * rh, turn = 0; if (show && !l.out && Math.floor(pos) > Math.floor(was) && f < 1 && i === Math.floor(t / 90) % n) this.once('r' + i + Math.floor(pos), () => rung(Math.floor(pos)));
       if (gone) { if (l.out) { y = foot + 14; turn = 1.6; } else { const hit = 1300 + (1900 * (RUNGS - was)) / Math.max(1, l.pos - was), q = clamp((t - hit) / 900); this.once('fall' + i, () => fall()); y = top - 20 + q * q * (foot - top + 34); turn = q * 7.9; if (q >= 1) this.once('thud' + i, () => this.burst(x, foot, 16, 0.7)); } }
-      g.save(); g.translate(x, y - 12); g.rotate(turn); g.globalAlpha = gone && l.out ? 0.55 : 1; badge(g, p, c, 0, 0, Math.min(30, sp * 0.4)); g.restore();
+      g.save(); g.translate(x, y - 12); g.rotate(turn); g.globalAlpha = gone && l.out ? 0.55 : 1; badge(g, p.icon, c, 0, 0, Math.min(30, sp * 0.4)); g.restore();
       g.textAlign = 'center'; g.fillStyle = C.ink; g.font = `900 27px ${TEXT}`; g.fillText(gone ? 'Down!' : String(Math.floor(pos)), x, foot + 52, sp - 6);
     });
   }
@@ -150,7 +151,7 @@ export class ShoppersTv implements TvGame<View> {
       const s = (t - 200 - b * 950 - i * 105) / 300, end = ROWS, q = Math.min(end, s), cell = Math.floor(q); if (s < 0) return; const f = q - cell, a = path[cell], z = path[Math.min(end, cell + 1)], hop = cell < end ? Math.sin(f * Math.PI) * 12 : 0; let x = X(a + (z - a) * f), y = top - 14 + q * rh - hop;
       if (cell >= end) { const n = (rest[path[end]] = (rest[path[end]] || 0) + 1); this.once('pot' + i + '/' + b, () => { const v1 = POTS[path[end] / 2]; if (v1 === 100) { till(); this.burst(x, base, 24); } else pop(0, 300 + v1 * 5); }); x += ((n * 37) % 76) - 38; y = base + 12 - (n % 3) * 9; }
       else if (cell > 0) this.once(`p${i}/${b}/${cell}`, () => { if ((i + cell) % 3 === 0) pop(0, 900 + cell * 40); });
-      g.fillStyle = colour(v, p); g.beginPath(); g.arc(x, y, 17, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 12.5, 0, 7); g.fill(); emoji(g, ICONS[p.icon], x, y, 17);
+      badge(g, p.icon, colour(v, p), x, y, 19);
     }));
   }
   // ---------- Fill the Stocking ----------
@@ -170,7 +171,7 @@ export class ShoppersTv implements TvGame<View> {
     this.bars(g, v, y, 756, ease(t / 900));
   }
   bars(g: G2, v: View, y0: number, y1: number, f: number) {
-    g.fillStyle = 'rgba(16,28,62,.8)'; rr(g, 250, y0 - 8, 1420, y1 - y0 + 16, 24); g.fill(); const l = v.players.slice().sort((a, b) => b.pts - a.pts), most = Math.max(1, l[0].pts), rh = Math.min(84, (y1 - y0) / l.length); l.forEach((p, i) => { const y = y0 + i * rh, h = rh - 8, m = y + h / 2, w = 40 + ((880 * p.pts) / most) * f; badge(g, p, colour(v, p), 330, m, h / 2); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 ${Math.min(36, h * 0.6)}px ${TEXT}`; g.fillText(p.name, 378, m + h * 0.2, 250); g.fillStyle = colour(v, p); rr(g, 650, y + 4, w, h - 8, Math.min(12, h / 3)); g.fill(); g.fillStyle = C.cream; g.font = `900 ${Math.min(40, h * 0.7)}px ${TEXT}`; g.fillText(String(Math.round(p.pts * f)), 664 + w, m + h * 0.24); });
+    g.fillStyle = 'rgba(16,28,62,.8)'; rr(g, 250, y0 - 8, 1420, y1 - y0 + 16, 24); g.fill(); const l = v.players.slice().sort((a, b) => b.pts - a.pts), most = Math.max(1, l[0].pts), rh = Math.min(84, (y1 - y0) / l.length); l.forEach((p, i) => { const y = y0 + i * rh, h = rh - 8, m = y + h / 2, w = 40 + ((880 * p.pts) / most) * f; badge(g, p.icon, colour(v, p), 330, m, h / 2); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 ${Math.min(36, h * 0.6)}px ${TEXT}`; g.fillText(p.name, 378, m + h * 0.2, 250); g.fillStyle = colour(v, p); rr(g, 650, y + 4, w, h - 8, Math.min(12, h / 3)); g.fill(); g.fillStyle = C.cream; g.font = `900 ${Math.min(40, h * 0.7)}px ${TEXT}`; g.fillText(String(Math.round(p.pts * f)), 664 + w, m + h * 0.24); });
   }
 
   // ---------- the wheel: a drum each, turning together ----------
@@ -193,7 +194,7 @@ export class ShoppersTv implements TvGame<View> {
     const f = v.fin!, k = v.phase.k, two = f.windows.length > 1;
     if (k === 'fbid' && two) { // both in view while people bid
       this.head(g, 'One price for all three. Closest without going over', ''); this.clock(g, v, now, 1700, 180);
-      f.windows.forEach((w, n) => { const cx = n ? 1380 : 540; g.fillStyle = 'rgba(255,244,220,.95)'; rr(g, cx - 380, 236, 760, 520, 24); g.fill(); g.fillStyle = C.redDk; g.textAlign = 'center'; fit(g, w.name, 700, 56, 36); g.fillText(w.name, cx, 304); w.items.forEach((x, i) => { const y = 326 + i * 116; emoji(g, x.e, cx - 300, y + 54, 88); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `900 35px ${TEXT}`; g.fillText(x.n, cx - 230, y + 48, 580); g.fillStyle = '#4a3f6b'; g.font = `700 24px ${TEXT}`; wrap(g, x.d, cx - 230, y + 78, 590, 27, 2); }); const who = v.players.filter(p => f.on![p.rid] === n); who.forEach((p, i) => badge(g, p, colour(v, p), cx + (i - (who.length - 1) / 2) * 66, 714, 28)); }); return;
+      f.windows.forEach((w, n) => { const cx = n ? 1380 : 540; g.fillStyle = 'rgba(255,244,220,.95)'; rr(g, cx - 380, 236, 760, 520, 24); g.fill(); g.fillStyle = C.redDk; g.textAlign = 'center'; fit(g, w.name, 700, 56, 36); g.fillText(w.name, cx, 304); w.items.forEach((x, i) => { const y = 326 + i * 116; emoji(g, x.e, cx - 300, y + 54, 88); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `900 35px ${TEXT}`; g.fillText(x.n, cx - 230, y + 48, 580); g.fillStyle = '#4a3f6b'; g.font = `700 24px ${TEXT}`; wrap(g, x.d, cx - 230, y + 78, 590, 27, 2); }); const who = v.players.filter(p => f.on![p.rid] === n); who.forEach((p, i) => badge(g, p.icon, colour(v, p), cx + (i - (who.length - 1) / 2) * 66, 714, 28)); }); return;
     }
     // one window at a time: on the night the first is priced, then the second
     const n = k === 'win2' ? 1 : k === 'fshow' && two && t > 6600 ? 1 : 0, w = f.windows[n], show = k === 'fshow', t0 = n ? 6600 : 0, tt = t - t0;
@@ -208,7 +209,7 @@ export class ShoppersTv implements TvGame<View> {
     const list = v.solo ? v.players : v.players.slice().sort((a, b) => (a.side < b.side ? -1 : a.side > b.side ? 1 : 0)), n = list.length, gap = 14, w = Math.min(330, (1860 - gap * (n - 1)) / n), x0 = MID - (w * n + gap * (n - 1)) / 2;
     list.forEach((p, i) => {
       const x = x0 + i * (w + gap), y = 846, h = 176, c = colour(v, p), st = this.status(v, p, t), won = st.c === 'win', bad = st.c === 'bad'; g.globalAlpha = p.online ? 1 : 0.5; g.fillStyle = won ? C.gold : C.panel; rr(g, x, y, w, h, 20); g.fill(); g.fillStyle = c; rr(g, x, y, w, 62, 20); g.fill(); g.fillRect(x, y + 34, w, 28);
-      badge(g, p, c, x + 36, y + 34, 29); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `900 30px ${TEXT}`; g.fillText(p.name, x + 74, y + 42, w - 86);
+      badge(g, p.icon, c, x + 36, y + 34, 29); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `900 30px ${TEXT}`; g.fillText(p.name, x + 74, y + 42, w - 86);
       const waiting = ['bid', 'play', 'aim', 'stick', 'win1', 'fbid'].includes(v.phase.k), done = v.done.includes(p.rid); g.textAlign = 'center'; g.fillStyle = won ? C.ink : bad ? '#ff9d92' : C.cream;
       const text = st.s || (!p.online ? 'Away' : waiting ? (done ? '✓' : '.'.repeat(1 + (Math.floor(now / 400 + i) % 3))) : ''); fit(g, text || ' ', w - 24, 52, 24, TEXT, '900 '); if (!st.s && done) g.fillStyle = C.gold; g.fillText(text, x + w / 2, y + (text ? 116 : 0), w - 20);
       g.fillStyle = won ? '#5b3f10' : C.dim; g.font = `800 25px ${TEXT}`; g.fillText(st.sub || `${p.pts} points`, x + w / 2, y + (text ? 156 : 126), w - 16); g.globalAlpha = 1;
@@ -245,7 +246,7 @@ export class ShoppersTv implements TvGame<View> {
   }
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number) {
     g.fillStyle = 'rgba(16,28,62,.94)'; rr(g, x, 326, w, 452, 24); g.fill(); g.fillStyle = c; rr(g, x, 326, w, 74, 24); g.fill(); g.fillRect(x, 372, w, 28); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `900 38px ${TEXT}`; g.fillText(head, x + w / 2, 377, w - 40); if (!l.length) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 500); }
-    const rows = Math.ceil(8 / cols), rh = Math.min(88, 360 / (cols === 1 ? Math.max(4, l.length) : rows)); l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 410 + (k % rows) * rh, R = Math.min(36, rh / 2 - 3); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 ${Math.min(33, rh * 0.62)}px ${TEXT}`; g.fillText(p.name, px + R * 2 + 16, y + rh / 2 + 11, w / cols - 240); if (p.bot) { g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 44, y + rh / 2 + 8); } });
+    const rows = Math.ceil(8 / cols), rh = Math.min(88, 360 / (cols === 1 ? Math.max(4, l.length) : rows)); l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 410 + (k % rows) * rh, R = Math.min(36, rh / 2 - 3); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 ${Math.min(33, rh * 0.62)}px ${TEXT}`; g.fillText(p.name, px + R * 2 + 16, y + rh / 2 + 11, w / cols - 240); if (p.bot) { g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 44, y + rh / 2 + 8); } });
   }
   over(g: G2, v: View, t: number) {
     const l = v.players.slice().sort((a, b) => b.pts - a.pts), stars = l.filter(p => p.pts === l[0].pts).map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top); g.textAlign = 'center';
@@ -263,4 +264,3 @@ function emoji(g: G2, e: string, x: number, y: number, s: number) {
   const big = s > 60 ? 320 : 96, key = e + big; let c = pics.get(key); if (!c) { c = document.createElement('canvas'); c.width = c.height = big; const q = c.getContext('2d')!; q.font = `${big * 0.76}px sans-serif`; q.textAlign = 'center'; q.fillStyle = C.ink; q.fillText(e, big / 2, big * 0.77); pics.set(key, c); }
   const z = s * 1.28; g.drawImage(c, x - z / 2, y - z / 2, z, z);
 }
-function badge(g: G2, p: PubPlayer, c: string, x: number, y: number, r: number) { g.fillStyle = C.cream; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r - 3, 0, 7); g.fill(); emoji(g, ICONS[p.icon], x, y, r * 1.25); }

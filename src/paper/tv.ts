@@ -4,7 +4,7 @@ import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FULL, LADDER, SHOTS, clockLeft, finalScore, type PubPlayer, type View } from './engine';
 import { colour } from './phone';
-import { sounds, speak, ticking, tune } from './sound';
+import { sounds, speak, ticking, tune, air } from './sound';
 import { C, DISP, DH, DW, LOOPS, SCENE, SIDE, TEXT, backdrop, doll, goose, head, loop, scissors, type Mood } from './scene';
 
 const MID = 960, ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3)), pop = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2));
@@ -17,7 +17,7 @@ function card(g: G2, x: number, y: number, w: number, h: number, c: string = C.p
 function tag(g: G2, t: string, x: number, y: number, w: number, c: string, ink = '#fff', s = 30) { fit(g, t, w - 24, s, 16, TEXT); const tw = Math.min(w, g.measureText(t).width + 30); g.fillStyle = 'rgba(70,15,30,.25)'; rr(g, x - tw / 2 + 2, y - s * 0.7 + 4, tw, s * 1.42, 10); g.fill(); g.fillStyle = c; rr(g, x - tw / 2, y - s * 0.7, tw, s * 1.42, 10); g.fill(); g.fillStyle = ink; g.textAlign = 'center'; g.fillText(t, x, y + s * 0.35, w - 12); }
 
 export class PaperTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; sec = -1; grown = 0; bits: { x: number; y: number; v: number; r: number; c: string }[] = [];
+  start = SCENE; music = tune; air = air; before: View | null = null; sec = -1; grown = 0; bits: { x: number; y: number; v: number; r: number; c: string }[] = [];
   /** on a phone with no TV: the paper dolls, the chain and Madam Snip */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k; if (me.busy) return null;

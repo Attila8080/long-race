@@ -16,7 +16,7 @@ body.party-phone{background:#143c2d;font-size:18px}
 .party-phone .hostfoot{padding-top:12px}.party-phone .hostfoot button{font-size:15px;padding:8px}
 .rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--gold)}.center{text-align:center}
 .sme{display:flex;align-items:center}.sme b{display:block;font-size:26px;font-weight:800;line-height:1.1}.sme small{color:var(--dim)}
-.sbadge{width:84px;height:84px;border-radius:50%;background:var(--c);font-size:46px;line-height:1;margin-right:16px;border:4px solid var(--snow);flex:none;padding:0}
+.sbadge{width:96px;height:96px;border-radius:50%;background:none;line-height:1;margin-right:14px;flex:none;padding:0}
 .ssides{display:flex}.sside{flex:1;border-radius:18px;padding:24px 6px;font:700 25px var(--disp);color:#fff;border:5px solid transparent;opacity:.75}
 .sside.s0{background:#e2483d;margin-right:10px}.sside.s1{background:#2f8fd8}.sside.on{border-color:var(--snow);opacity:1}
 .swho{display:flex;flex-wrap:wrap;margin-bottom:6px}.swho.mid{justify-content:center}.swho em{color:var(--dim);font-style:normal}

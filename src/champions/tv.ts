@@ -3,9 +3,9 @@ import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FINAL_N, T, DUEL, type PubPlayer, type View } from './engine';
 import { colour, SOLO } from './phone';
-import { sounds, tune, tick, LAND, REVEAL } from './sound';
+import { sounds, tune, tick, LAND, REVEAL, air } from './sound';
 import { Fx, lights, snowballHit, candyCross } from './fx';
-import { act, face, type Mood } from './cast';
+import { act, face, type Mood } from '../party/cast';
 import { trophy } from './props';
 import { line, path, shade, glow, once } from '../party/brush';
 import { SCENE, backdrop } from './scene';
@@ -20,7 +20,7 @@ const cap = (t: string) => t.slice(0, 1).toUpperCase() + t.slice(1);
 const STAR = 5200, FLY = 420;
 
 export class ChampionsTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = []; fx = new Fx(); ticked = ''; held: { pts: Record<string, number>; pot: number } | null = null;
+  start = SCENE; music = tune; air = air; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = []; fx = new Fx(); ticked = ''; held: { pts: Record<string, number>; pot: number } | null = null;
   /** on a phone with no TV: the board without the question, which the phone has in bigger letters */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k; if (k === 'picked' || k === 'over') return [0, 0, W, H];
