@@ -3,7 +3,9 @@
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const KEY = 'party.sound';
-let ac: AudioContext | null = null, master: GainNode | null = null, music: GainNode | null = null;
+let ac: AudioContext | null = null, master: GainNode | null = null, music: GainNode | null = null, dim: GainNode | null = null;
+// every effect goes through fx, which also feeds the echo; the music does not
+let fx: GainNode | null = null, send: GainNode | null = null, wet = 0;
 export const sound = { on: true, music: true };
 try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v) { sound.on = v.on !== false; sound.music = v.music !== false; } } catch { /* */ }
 export function saveSound() { try { localStorage.setItem(KEY, JSON.stringify(sound)); } catch { /* */ } volumes(); }
@@ -15,8 +17,11 @@ export function unlock() {
     if (!ac) {
       const C = (window as any).AudioContext || (window as any).webkitAudioContext; if (!C) return;
       ac = new C() as AudioContext;
-      master = ac.createGain(); master.connect(ac.destination);
-      music = ac.createGain(); music.connect(master); volumes();
+      // the squeeze keeps loud moments, when a lot plays at once, from crackling
+      const squeeze = ac.createDynamicsCompressor(), after = ac.createGain(); squeeze.threshold.value = -14; squeeze.knee.value = 10; squeeze.ratio.value = 5;
+      after.gain.value = 0.5; squeeze.connect(after); after.connect(ac.destination); // it adds about 6 dB of its own, taken off again here
+      master = ac.createGain(); master.connect(squeeze); fx = ac.createGain(); fx.connect(master);
+      dim = ac.createGain(); dim.connect(master); music = ac.createGain(); music.connect(dim); volumes(); if (wet) echo(wet);
       const w = want; want = []; if (w.length) playMusic(w);
     }
     if (ac.state === 'suspended') ac.resume().catch(() => {});
@@ -39,7 +44,7 @@ export function tone(f: number, at: number, len: number, type: OscillatorType = 
   const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
   o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.05);
+  o.connect(g); g.connect(fx!); o.start(t); o.stop(t + len + 0.05);
 }
 export function noise(at: number, len: number, vol: number, freq: number, q = 0.7) {
   if (!ac || !master) return;
@@ -47,7 +52,7 @@ export function noise(at: number, len: number, vol: number, freq: number, q = 0.
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
-  src.connect(f); f.connect(g); g.connect(master); src.start(ac.currentTime + at);
+  src.connect(f); f.connect(g); g.connect(fx!); src.start(ac.currentTime + at);
 }
 
 // ---------- recorded sounds: play('X1_thunder') ----------
@@ -59,13 +64,44 @@ function clip(id: string): Promise<AudioBuffer | null> {
 }
 /** fetch sounds ahead of time so they start on cue */
 export function preload(ids: string[]) { if (ac) ids.forEach(clip); }
-/** at: seconds from now. len: cut it off (gently) after this long. rate: lower is slower and deeper */
-export function play(id: string, vol = 1, at = 0, len = 0, rate = 1) {
+/** at: seconds from now. len: cut it off (gently) after this long. rate: lower is slower and deeper. pan: -1 left to 1 right */
+export function play(id: string, vol = 1, at = 0, len = 0, rate = 1, pan = 0) {
   if (!ac || !master) return; const due = ac.currentTime + at;
   clip(id).then(b => {
     if (!b || !ac || !master || ac.currentTime > due + 1.5) return; // too late to make sense
     const s = ac.createBufferSource(), g = ac.createGain(), t = Math.max(due, ac.currentTime); s.buffer = b; s.playbackRate.value = rate; g.gain.setValueAtTime(vol, t);
     if (len) { g.gain.setValueAtTime(vol, t + Math.max(0, len - 0.3)); g.gain.linearRampToValueAtTime(0, t + len); }
-    s.connect(g); g.connect(master); s.start(t); if (len) s.stop(t + len + 0.05);
+    s.connect(g); side(g, pan).connect(fx!); s.start(t); if (len) s.stop(t + len + 0.05);
   });
+}
+function side(n: AudioNode, pan: number): AudioNode { if (!pan || !ac || !ac.createStereoPanner) return n; const p = ac.createStereoPanner(); p.pan.value = pan; n.connect(p); return p; }
+
+// ---------- a big room, quieter music, sounds that carry on, and an organ ----------
+/** how much every effect echoes, 0 to 1: a stone hall is about 0.3 */
+export function echo(amount: number) {
+  wet = amount; if (!ac || !fx || !master) return;
+  if (!send) {
+    if (!amount) return; const n = Math.floor(ac.sampleRate * 2.4), b = ac.createBuffer(2, n, ac.sampleRate), c = ac.createConvolver();
+    for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let soft = 0; for (let i = 0; i < n; i++) { soft += ((Math.random() * 2 - 1) - soft) * (0.75 - 0.55 * i / n); d[i] = soft * Math.pow(1 - i / n, 3.2); } }
+    c.buffer = b; send = ac.createGain(); fx.connect(send); send.connect(c); c.connect(master);
+  }
+  send.gain.value = amount;
+}
+/** bring the music down to this share of its level for so many seconds, then back */
+export function duck(to: number, secs: number) { if (!ac || !dim) return; const g = dim.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.25); g.setTargetAtTime(1, t + secs, 1.2); }
+/** recordings that loop quietly behind everything. Say what should be heard now and how loud; the rest fade away. Call it as often as you like */
+const beds = new Map<string, { vol: number; g: GainNode }>();
+export function bed(want: Record<string, number>) {
+  if (!ac || !fx) return;
+  for (const id in want) if (!beds.has(id)) { const g = ac.createGain(); g.gain.value = 0; g.connect(fx); beds.set(id, { vol: 0, g }); clip(id).then(b => { if (!b || !ac) return; const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.05; s.loopEnd = b.duration - 0.05; s.connect(g); s.start(); }); }
+  beds.forEach((b, id) => { const v = want[id] || 0; if (v !== b.vol) { b.vol = v; b.g.gain.cancelScheduledValues(ac!.currentTime); b.g.gain.setTargetAtTime(v, ac!.currentTime, 0.7); } });
+}
+let pipes: PeriodicWave | null = null;
+/** pipe organ. notes: MIDI numbers. grow: how loud and bright it starts, as a share of where it ends. bend: slide to this multiple of the pitch, as if the air ran out */
+export function organ(notes: number[], at: number, len: number, vol = 0.06, grow = 1, bend = 1) {
+  if (!ac || !fx || len <= 0) return;
+  if (!pipes) { const h = [0, 1, 0.75, 0.38, 0.5, 0.06, 0.26, 0, 0.32, 0, 0.05, 0, 0.12]; pipes = ac.createPeriodicWave(new Float32Array(h.length), new Float32Array(h)); }
+  const t = ac.currentTime + at, g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(700 + 3300 * grow, t); f.frequency.linearRampToValueAtTime(4000, t + len);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * grow, t + Math.min(0.07, len / 3)); g.gain.linearRampToValueAtTime(vol, t + len); g.gain.linearRampToValueAtTime(0, t + len + 0.09); f.connect(g); g.connect(fx);
+  notes.forEach(n => [-4, 5].forEach(d => { const o = ac!.createOscillator(), hz = 440 * Math.pow(2, (n - 69) / 12); o.setPeriodicWave(pipes!); o.frequency.setValueAtTime(hz, t); if (bend !== 1) o.frequency.exponentialRampToValueAtTime(hz * bend, t + len); o.detune.value = d; o.connect(f); o.start(t); o.stop(t + len + 0.12); }));
 }

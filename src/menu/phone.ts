@@ -6,7 +6,7 @@ import { esc, face } from './face';
 export function phoneMenu(join: () => void, asTv: () => void) {
   const r = new URLSearchParams(location.search).get('relay'), rq = r ? '&relay=' + encodeURIComponent(r) : '';
   document.body.className = 'phone';
-  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="title"><h1>Christmas Games</h1><p>${GAME_LIST.length} games for the TV and your phones</p></div>
+  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="hubhero" style="background-image:url('${siteRoot()}art/S0_quiz.jpg')"></div><div class="title"><h1>Christmas Games</h1><p>${GAME_LIST.length} games for the TV and your phones</p></div>
     <button class="big" id="c-join">Join a game<small>Type the 4-letter code on the TV or the host's phone</small></button>
     <button class="big alt toggle" id="c-tv">Use this screen as the TV</button>
     <p class="hubhead">No TV? Host a game on this phone</p>

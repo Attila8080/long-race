@@ -12,6 +12,22 @@ export const SUSPECTS: Suspect[] = [
   { name: 'Professor Tinsel', short: 'Tinsel', color: '#28c4bd', ink: '#04302e', icon: '🎓' },
   { name: 'Nanny Snow', short: 'Snow', color: '#f1ece2', ink: '#2a2030', icon: '🧶' },
 ];
+/** why they did it, told at the end. In the order of SUSPECTS */
+export const MOTIVES = [
+  'Lord Mistletoe had wrapped up last year\'s present and given it straight back.',
+  'Lord Mistletoe had called the ship a dinghy. In front of the crew.',
+  'The patient would not stop whistling Jingle Bells.',
+  'Somebody had been watering down the brandy butter.',
+  'The crystal ball said it would happen, and it seemed rude to argue.',
+  'Lord Mistletoe had asked for a little less singing. In December.',
+  'Forty years of research, and Lord Mistletoe had used it to light the fire.',
+  'Elbows on the table. Every single Christmas.',
+];
+/** what a detective who is out can do to the living, from their phone. [button, what the TV says after the name] */
+export const HAUNTS: [string, string][] = [
+  ['Knock on the walls', 'is knocking on the walls'], ['Blow out the candles', 'has blown out the candles'], ['Whisper in the dark', 'is whispering in the dark'],
+  ['Walk the halls', 'is walking the halls'], ['Slam a door', 'has slammed a door'], ['Play the organ', 'is playing the organ'],
+];
 export const WEAPONS = [
   { name: 'Frozen Turkey', icon: '🦃' }, { name: 'Fairy Lights', icon: '💡' }, { name: 'Carving Knife', icon: '🔪' }, { name: 'Giant Icicle', icon: '🧊' },
   { name: 'Poisoned Punch', icon: '🍷' }, { name: 'Candy Cane', icon: '🍭' }, { name: 'Snow Globe', icon: '🔮' }, { name: 'Silver Bell', icon: '🔔' },
@@ -66,4 +82,20 @@ export function route(from: number, room: number): number[] {
     for (const n of next(p)) if (!back.has(n)) { back.set(n, p); q.push(n); }
   }
   routes.set(k, path); return path;
+}
+
+export interface Pt { x: number; y: number }
+/** a walk as a line to draw, in squares: out through the door, along the corridors and just inside the room it ends in */
+export function trail(from: number, path: number[]): Pt[] {
+  const mid = (p: number): Pt => { const c = xy(p); return { x: c.x + 0.5, y: c.y + 0.5 }; };
+  // the doorway of room r that opens on corridor square p, a little way into the room
+  const door = (r: number, p: number): Pt => { const o = ROOMS[r], c = xy(p), m = mid(p); return c.x < o.x ? { x: m.x + 1.2, y: m.y } : c.x >= o.x + o.w ? { x: m.x - 1.2, y: m.y } : c.y < o.y ? { x: m.x, y: m.y + 1.6 } : { x: m.x, y: m.y - 1.2 }; };
+  const out: Pt[] = [], all = [from, ...path];
+  all.forEach((p, i) => { if (p >= 100) out.push(mid(p)); else if (i === 0 && all[1] >= 100) out.push(door(p, all[1])); else if (i > 0 && all[i - 1] >= 100) out.push(door(p, all[i - 1])); });
+  return out;
+}
+export interface Way { r: number; d: number; ok: boolean; note: string; line: Pt[] }
+/** every room from here with these steps: how far, whether it is in reach, and the walk as far as it gets. Nearest first */
+export function ways(from: number, steps: number): Way[] {
+  return ROOMS.map((_, r) => r).filter(r => r !== from).map(r => { const p = route(from, r), ok = p.length <= steps; return { r, d: p.length, ok, note: ok ? 'Go in' : `${p.length - steps} short`, line: trail(from, p.slice(0, steps)) }; }).sort((a, b) => a.d - b.d);
 }
