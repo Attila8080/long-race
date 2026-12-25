@@ -3,6 +3,8 @@
 import { GAME_LIST } from './list';
 import { tvLocked, setTvLock, gameHref, siteRoot } from '../tvlock';
 import { esc, face } from './face';
+import { RelayClient, relayUrl } from '../net/relay';
+import { homeRoom } from '../handoff';
 import { menuMusic, musicOn, setMusicOn } from './music';
 
 function rq(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
@@ -33,7 +35,7 @@ export function tvMenu() {
     const lock = tvLocked();
     document.body.innerHTML = `<div class="hubback"></div><div class="hubpic"></div><div class="hubwrap">
       <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a game. Everyone plays on their phones. <span class="hubcount"></span></p>
-        <div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">Show a phone's game here</a><button id="c-lock">${lock ? '🔒 Locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><button id="c-music">${musicOn() ? 'Music on 🎵' : 'Music off'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
+        <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">Show a phone's game here</a><button id="c-lock">${lock ? '🔒 Locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><button id="c-music">${musicOn() ? 'Music on 🎵' : 'Music off'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
       <div class="tiles">${GAME_LIST.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}</a>`).join('')}</div></div>`;
     // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from either column
     $('.tiles').addEventListener('keydown', e => {
@@ -52,4 +54,24 @@ export function tvMenu() {
     $(focus).focus();
   };
   draw('.tile');
+  hold(() => { const el = document.querySelector('.hubhere') as HTMLElement | null; if (el) el.textContent = here; });
+}
+
+/** who is still in this TV's room, in words */
+let here = '';
+/** keep the room open while the next game is picked, so that the phones wait for it instead of being let go */
+function hold(changed: () => void) {
+  const h = homeRoom(), url = relayUrl(location.search); if (!h || !url) return;
+  const who = new Map<number, string>(), c = new RelayClient(url); c.code = h.code;
+  c.onEvent = e => {
+    if (e.k === 'welcome') { who.clear(); for (const p of e.peers) if (p.id !== e.you) who.set(p.id, p.name); c.send({ t: 'menu' }); }
+    else if (e.k === 'peer') { who.set(e.id, e.name); c.sendTo(e.id, { t: 'menu' }); }
+    else if (e.k === 'gone') who.delete(e.id);
+    else if (e.k === 'error') { who.clear(); c.close(); }
+    else return;
+    const n = Array.from(who.values()).filter((x, i, a) => x !== 'TV' && a.indexOf(x) === i), some = n.slice(0, 3);
+    here = !n.length ? '' : (n.length > 3 ? some.join(', ') + ` and ${n.length - 3} more` : n.length > 1 ? some.slice(0, -1).join(', ') + ' and ' + some[some.length - 1] : some[0]) + (n.length > 1 ? ' are' : ' is') + ' still here, and will come along to the next game.';
+    changed();
+  };
+  c.open({ create: true, name: 'TV', rid: h.rid });
 }
