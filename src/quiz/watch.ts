@@ -33,7 +33,7 @@ export function startQuizWatch(codeFromUrl: string) {
         case 'msg': { const m = e.d as ToPhone;
           if (follow(m, 'watch')) return; // the host moved everyone to another game
           // a code from another game: show it with that game's own TV screen
-          const g = m && m.t === 'state' && m.s ? (m.s as any).game : '', dir = g === '1000to1' ? '1000/' : g === 'snakes' ? 'snakes/' : g === 'race' ? 'race/' : '';
+          const g = m && m.t === 'state' && m.s ? (m.s as any).game : '', dir = g === '1000to1' ? '1000/' : g === 'snakes' ? 'snakes/' : g === 'race' ? 'race/' : g === 'mystery' ? 'mystery/' : '';
           if (dir) { c.close(); const rq = new URLSearchParams(location.search).get('relay'); location.replace(siteRoot() + dir + '?watch=' + code + (rq ? '&relay=' + encodeURIComponent(rq) : '')); return; }
           if (m && m.t === 'state' && m.s && (m.s as any).quiz) { s = m.s; offset = m.now - Date.now(); netError = ''; if (!got) { got = true; ui.innerHTML = corner(); } } break; }
       }
@@ -44,7 +44,7 @@ export function startQuizWatch(codeFromUrl: string) {
   }
   function corner() { return `<div class="corner"><button class="tvbtn ${AudioSettings.muted ? '' : 'on'}" data-a="sound">${AudioSettings.muted ? 'Sound off 🔇' : 'Sound on 🔊'}</button><button class="tvbtn ${AudioSettings.musicOff ? '' : 'on'}" data-a="music">${AudioSettings.musicOff ? 'Music off' : 'Music on 🎵'}</button><button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="other">Watch another game</button></div>`; }
   function form() {
-    ui.innerHTML = `<div id="resume" class="fam"><h2>Show a phone's game here</h2><p>Type the room code from the host's phone. Any of the three games works.</p>
+    ui.innerHTML = `<div id="resume" class="fam"><h2>Show a phone's game here</h2><p>Type the room code from the host's phone. Any of the games works.</p>
       <input id="wcode" class="faminp" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${code}" placeholder="ABCD">
       ${netError ? `<p class="fammsg">${netError}</p>` : ''}
       <div class="row"><button class="tvbtn go" data-a="watch">Show the game</button></div></div>`;

@@ -6,9 +6,9 @@ export function setTvLock(on: boolean) { try { if (on) localStorage.setItem(KEY,
 /** the site's top folder, from any of the three game pages */
 export function siteRoot() { return rootOf(location.pathname); }
 /** '/long-race/snakes/' -> '/long-race/'. Only a whole folder name counts, so the site's own '/long-race/' stays put. */
-export function rootOf(path: string) { return path.replace(/index\.html$/, '').replace(/\/(1000|snakes|race)\/$/, '/'); }
+export function rootOf(path: string) { return path.replace(/index\.html$/, '').replace(/\/(1000|snakes|race|mystery)\/$/, '/'); }
 function relayQ(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
-/** the main menu with all four games */
+/** the main menu with all the games */
 export function menuHref() { return siteRoot() + '?menu' + relayQ('&'); }
-/** a game's page: '' = Xmas Quiz, '1000/', 'snakes/', 'race/'. As the TV when this screen is locked */
+/** a game's page: '' = Xmas Quiz, '1000/', 'snakes/', 'race/', 'mystery/'. As the TV when this screen is locked */
 export function gameHref(dir: string, asTv = tvLocked()) { return siteRoot() + dir + (asTv ? '?tv' + relayQ('&') : relayQ('?')); }
