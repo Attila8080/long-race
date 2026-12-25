@@ -10,6 +10,8 @@ export function tune(v: View): string[] {
   return ['picked', 'bet', 'ready', 'buzz', 'answer', 'won'].includes(k) || (v.phase.k === 'said' && v.phase.duel) ? TUNES.duel : TUNES.play;
 }
 const CLIPS = { bells: 'Z1_sleighbells', ho: 'Z2_hohoho', cheer: 'Z3_cheer', big: 'Z4_bigcheer', snow: 'Z5_snowball', aww: 'Z6_aww', horn: 'Z7_partyhorn' };
+/** the head to head reveal, in ms: the first champion, the second, the v, and the curtain. It lasts T.picked */
+export const REVEAL = { a: 1000, b: 1650, v: 2300, out: 5000 };
 export const LAND = 900; // how long an answer hangs in the air before the board says yes or no
 
 // ---------- instruments ----------
@@ -48,7 +50,11 @@ export function sounds(v: View, was: View, me: string) {
     case 'intro': sleigh(0, 22, 0.13); carol(LINES[2].concat(LINES[4]), 0.2, 0.24); ho(3); crowd(3.2, 2.6, 0.4, true); play(CLIPS.bells, 0.5); break;
     case 'round': [67, 71, 74, 79, 83, 86, 91].forEach((n, i) => bell(n, i * 0.06, 0.1, 1.1)); sleigh(0.4, 4); if (r && r.swap.length) { whoosh(1.2); ho(1.5); } break;
     case 'vote': bell(79, 0); bell(76, 0.22); sleigh(0.1, 3); break;
-    case 'picked': whoosh(0); sleigh(0, 9, 0.08); [67, 72, 76, 79].forEach((n, i) => { bell(n, 0.45 + i * 0.09, 0.14); tone(hz(n - 12), 0.45 + i * 0.09, 0.6, 'sawtooth', 0.035); }); crowd(0.6, 2.4, 0.35); break;
+    case 'picked': { // a drum roll in the dark, one bang for each champion, a bigger one for the v, then the curtain goes up
+      const k = REVEAL; for (let i = 0; i < 14; i++) noise(i * 0.065, 0.06, 0.08 + i * 0.014, 190, 1.5);
+      [k.a, k.b].forEach((t, n) => { tone(110, t / 1000, 0.5, 'sine', 0.3, 45); noise(t / 1000, 0.25, 0.35, 900, 0.6); [55, 62, 67].forEach(m => tone(hz(m + n * 5), t / 1000, 0.55, 'sawtooth', 0.045)); });
+      tone(90, k.v / 1000, 0.9, 'sine', 0.34, 38); noise(k.v / 1000, 0.7, 0.35, 5200, 0.5); [67, 72, 76, 79, 84].forEach((n, i) => { bell(n, k.v / 1000 + i * 0.07, 0.14, 1.3); tone(hz(n - 12), k.v / 1000 + i * 0.07, 0.9, 'sawtooth', 0.035); }); crowd(k.v / 1000 + 0.1, 3.4, 0.5, true); whoosh(k.out / 1000); sleigh(k.out / 1000, 9, 0.08); break;
+    }
     case 'bet': [0, 0.09, 0.2].forEach((t, i) => bell(96 + i * 3, t, 0.08, 0.4)); noise(0.05, 0.12, 0.2, 6500, 3); break; // coins
     case 'ready': [0, 1, 2].forEach(i => { bell(72, (i * a_ready(v)) / 3, 0.18, 0.7); shake((i * a_ready(v)) / 3); }); break;
     case 'buzz': bell(84, 0, 0.2); bell(88, 0, 0.14); noise(0, 0.3, 0.2, 5000); break;
