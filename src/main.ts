@@ -39,14 +39,14 @@ function games() { return [
 ]; }
 function rq(sep: string) { const r = q.get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
 
-// The TV's top menu: a big tile for each game, three to a row. Picking one makes this screen that game's TV, showing a big QR code to join.
+// The TV's top menu: a big tile for each game, three to a row, or four smaller ones once there are more than six. Picking one makes this screen that game's TV, showing a big QR code to join.
 function tvHub() {
   history.replaceState(null, '', '?menu' + rq('&'));
   document.body.className = 'hub';
   const draw = () => {
     const lock = tvLocked();
     document.body.innerHTML = `<div class="hubwrap"><h1>Christmas Games</h1><p class="hubsub">Pick a game. Everyone plays on their phones.</p>
-      <div class="tiles">${games().map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}"><span class="ticon">${g.icon}</span><b>${g.name}</b><small>${g.sub}</small></a>`).join('')}</div>
+      <div class="tiles${games().length > 6 ? ' many' : ''}">${games().map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}"><span class="ticon">${g.icon}</span><b>${g.name}</b><small>${g.sub}</small></a>`).join('')}</div>
       <div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">📺 Show a phone's game here</a></div>
       <div class="hubfoot"><button id="c-lock">${lock ? '🔒 This screen is locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>`;
     document.getElementById('c-lock')!.onclick = () => { setTvLock(!lock); draw(); };

@@ -56,6 +56,7 @@ try {
   await tv.screenshot({ path: SHOTS + '/menu-locked.png' });
   const links = await tv.$$eval('.tile', as => as.map(a => a.getAttribute('href')));
   check(links.length === 7 && links.every(h => h.includes('?tv')), 'TV menu: seven big game tiles, each opens as the TV ' + links.join(' '));
+  check(await tv.evaluate(() => [...document.querySelectorAll('.hubwrap h1,.tile,.hubfoot')].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })), 'the whole menu fits on the screen');
   check(await tv.evaluate(() => document.activeElement && document.activeElement.classList.contains('tile')), 'first tile is highlighted for the remote');
   await tv.keyboard.press('ArrowRight');
   check(await tv.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-i') === '1'), 'arrow keys move between tiles');
