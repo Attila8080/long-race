@@ -11,6 +11,7 @@ export const GAME_LIST = [
   { dir: 'race/', name: 'The Long Race', icon: '🛷' },
   { dir: 'mystery/', name: 'Mistletoe Manor', icon: '🔍' },
   { dir: 'champions/', name: 'Champions', icon: '🏆' },
+  { dir: 'mince/', name: 'Mince Words', icon: '🥧' },
 ];
 const KEY = 'xmas.handoff', NAME_KEY = 'xmas.handname', FRESH_MS = 2 * 60 * 1000;
 type Hand = { dir: string; code: string; rid: string; at: number; name?: string };

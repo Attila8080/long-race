@@ -18,6 +18,13 @@ strikes let the others steal. Players also score for themselves, so one side and
 the boards in `content.ts` (our own top answers, not a real poll), and how typed answers are matched in `match.ts`. Its music goes in
 `audio/` as `V3_champions_theme`, `V4_champions_duel` and `V5_champions_win`. Tests: `npm run championstest`, `npm run championse2e`.
 
+**Mince Words (a word-guessing game, its own page `/mince/`):** teams or solo, first letter given, five goes. Teammates take turns and
+whisper ideas by phone, and five misses let the other side steal. Solo, everyone works on the same word at once and the TV shows only colours.
+Each round ends with a clue and a long word to buzz in on; the final is private, with a secret double or nothing. Rules in
+`src/mince/engine.ts`, the words and clues in `words.ts` (add your own there), marking in `mark.ts`, and the dictionary of allowed guesses in
+`dict.ts` (open word lists, credited in the file). Art `S3_mince`; music `V6_mince_theme`, `V7_mince_play`, `V8_mince_final`.
+Tests: `npm run mincetest`, `npm run mincee2e`.
+
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
 (see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
