@@ -15,3 +15,5 @@ Dad's Snakes & Ladders (`/snakes/`, optional): `L1_backdrop` (behind the board o
 Mince Words (`/mince/`, optional): `S3_mince` (start screen, phone header and, blurred, behind the game; 16:9, 1920x1080 or bigger, the bakery on the right and the left third dark and clear for the words). It is one of Attila's Leonardo pictures, with the wall and table carried on to the left.
 
 Round Robin (`/robin/`): `F1_robin` (start screen, phone header and, blurred, behind the game) is one of Attila's Leonardo pictures, mirrored so that the wreath is on the right. `F2_wreath` (the foliage round the wheel) and `F3_robinbird` (the robin on top) are cut out of it.
+
+`S0_quiz`, `S0_thousand`, `S0_snakes`, `S0_race`: the older games' pictures on the Christmas Games menu, composed from the games' own drawings. A Leonardo picture (16:9) saved under the same name replaces one; its `src/<game>/tile.jpg` is the small copy.
