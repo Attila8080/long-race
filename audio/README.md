@@ -25,3 +25,7 @@ Champions' effects, `Z1_sleighbells` to `Z7_partyhorn`, are also Creative Common
 Mince Words (`/mince/`): `V6_mince_theme` (start screen, lobby and ending) and `V7_mince_play` (while people think) are Attila's Suno tracks "Cookie Crisp Carol" and "Soft Marimba Christmas", converted to AAC. `V8_mince_final` (the final, against the clock) was composed in code by Claude: 32 bars at 135 bpm in D minor that build every eight bars and loop without a join.
 
 Round Robin (`/robin/`): `F1_robin_theme` (start screen, lobby and ending; a tune that is itself a round), `F2_robin_play` and `F3_robin_final` were composed in code by Claude. `F4_meow`, `F5_hiss` and `F6_robin` are Creative Commons 0 recordings from freesound.org, levelled from the previews: meow 110011, hiss 146963, robin 683399.
+
+Background sounds for the party games, `B1_theatre` to `B5_garden`: 26-second loops played very quietly by `bed()` (each game's `air()` in its `sound.ts` says which, when and how loud). Creative Commons 0 recordings from freesound.org, made from the site's previews by evening out the level and melting the end into the start: theatre 850562 Mariayolanda511, party 480724 craigsmith, market 457618 Pfannkuchn, lake 851577 myLoop, garden 263861 darthbaul.
+
+Champions' rounds play `V9_champions_play`, composed in code by Claude: `node src/champions/compose.mjs` writes it again. `J2_lofi` is the fallback. How loud each tune plays is set by `LEVEL` in `src/party/audio.ts`, so that all the games match.

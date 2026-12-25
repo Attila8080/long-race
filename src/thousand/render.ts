@@ -214,9 +214,8 @@ export class Renderer {
   // ---------- views ----------
   lobby(v: View, t: number) {
     const g = this.g, s = v.s;
-    const key = art('T3_keyart');
-    if (key) { drawCover(g, key, W, H); g.fillStyle = 'rgba(10,2,4,.45)'; g.fillRect(0, 0, W, H); } else g.drawImage(this.houseLayer(), 0, 0);
-    this.seats(s, null, t);
+    const key = art('T3_keyart') || art('S0_thousand');
+    if (key) { drawCover(g, key, W, H); g.fillStyle = 'rgba(10,2,4,.3)'; g.fillRect(0, 0, W, H); } else { g.drawImage(this.houseLayer(), 0, 0); this.seats(s, null, t); }
     // title
     const logo = art('T5_logo');
     if (logo) { const h = 230, w = h * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, 960 - w / 2, 20, w, h); }

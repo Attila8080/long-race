@@ -45,7 +45,7 @@ function fir(g: G2, x: number, y: number, s: number, c: string, snow: string) { 
 
 /** the wall behind the pictures during the game */
 /** Attila's dark parlour, once it has loaded, dimmed so that the photos stand out */
-function parlour(g: G2) { if (!ART.some(a => a.split('.')[0] === 'S4_snap_room')) return; const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, W, H); g.fillStyle = 'rgba(4,26,30,.38)'; g.fillRect(0, 0, W, H); }; im.src = sceneUrl({ art: 'S4_snap_room', paint: paintScene, how: [] }); }
+function parlour(g: G2) { if (!ART.some(a => a.split('.')[0] === 'S4_snap_room')) return; const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, W, H); g.fillStyle = 'rgba(4,26,30,.14)'; g.fillRect(0, 0, W, H); }; im.src = sceneUrl({ art: 'S4_snap_room', paint: paintScene, how: [] }); }
 let wallpaper: HTMLCanvasElement | null = null;
 export function wall(): HTMLCanvasElement {
   if (wallpaper) return wallpaper; const c = (wallpaper = document.createElement('canvas')); c.width = W; c.height = H; const g = c.getContext('2d')!;

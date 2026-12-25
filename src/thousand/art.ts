@@ -1,6 +1,6 @@
 // Pictures for 1000 to 1 made in Leonardo. Put them in art/ with these names and the build ships them:
 //   T1_house.png   the auditorium seen from the stage (16:9)       T2_stage.png  the stage and curtain (16:9)
-//   T3_keyart.png  the title screen (16:9)                         T4_phone.png  phone background (9:16)
+//   T3_keyart.png  the title screen (16:9), else S0_thousand       T4_phone.png  phone background (9:16)
 //   T5_logo.png    "1000 to 1" lettering on a transparent background
 // Anything missing is drawn by the code instead, so the game always works.
 // This page lives one folder down (/1000/), so the files are at ../art/.
