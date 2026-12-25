@@ -72,7 +72,7 @@ try {
     const t0 = Date.now(); let st, was = '';
     while (Date.now() - t0 < limit) {
       st = await kst(host); if (until(st)) return st;
-      if (st.k !== was) { was = st.k; if (host === tv && !shots.has('tv-' + st.k)) { await tv.waitForTimeout(st.k === 'said' ? 480 : st.k === 'reveal' ? 900 : 350); if ((await kst(tv)).k === st.k) await shot(tv, 'tv-' + st.k); } }
+      if (st.k !== was) { was = st.k; if (host === tv && !shots.has('tv-' + st.k)) { await tv.waitForTimeout(st.k === 'said' ? 560 : st.k === 'steal' ? 900 : st.k === 'reveal' ? 900 : 350); if ((await kst(tv)).k === st.k) await shot(tv, 'tv-' + st.k); } }
       if (host === tv && st.k === 'board' && st.strikes === 1) await shot(tv, 'tv-strike1');
       await Promise.all(ps.map(p => play(p, st))); await host.waitForTimeout(60);
     }

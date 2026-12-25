@@ -55,3 +55,6 @@ body.party-phone{background:#0e0c2b;font-size:18px}
 #start .sbody>button,#start .sbody>a{width:22vw;margin-bottom:1.4vh}
 #start h2{margin-top:2vh}#start ol{background:rgba(14,12,43,.88);border-radius:1.6vw;padding:3vh 3vw 1vh;width:52vw;text-align:left}#start li{max-width:none}
 .phero{background-size:cover;background-position:50% 40%}
+/* small celebrations on the phone */
+.cpay.up{animation:cpop .5s cubic-bezier(.2,1.6,.4,1) both}.cpay.up::before{content:'🎄 🎁 🎄';display:block;font-size:26px;letter-spacing:.2em}.cpay.down::before{content:'⛄';display:block;font-size:34px}
+@keyframes cpop{from{transform:scale(.4)}to{transform:none}}@media (prefers-reduced-motion:reduce){.cpay.up{animation:none}}

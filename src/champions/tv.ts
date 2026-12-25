@@ -3,7 +3,8 @@ import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { TvGame, TvInfo } from '../party/types';
 import { FINAL_N, ICONS, T, DUEL, type PubPlayer, type View } from './engine';
 import { colour, SOLO } from './phone';
-import { sounds, tune, LAND } from './sound';
+import { sounds, tune, tick, LAND } from './sound';
+import { Fx, lights, hat, splat, candyCross } from './fx';
 import { SCENE, backdrop } from './scene';
 
 const C = { bg: '#0e0c2b', dark: '#07061a', panel: '#1a1742', slot: '#2a2560', gold: '#ffc95c', snow: '#fff8ec', dim: '#b9b4dc', ink: '#0e0c2b', red: '#e8321f', A: SOLO[0], B: SOLO[1] };
@@ -13,14 +14,16 @@ const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3));
 const cap = (t: string) => t.slice(0, 1).toUpperCase() + t.slice(1);
 
 export class ChampionsTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = [];
-  draw(g: G2, v: View, i: TvInfo) {
+  start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; c: string; r: number }[] = []; fx = new Fx(); ticked = '';
+  draw(g: G2, v: View, i: TvInfo) { this.scene(g, v, i); this.fx.draw(g, i.now, i.dt); }
+  scene(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); this.before = v; }
     const ph = v.phase, now = i.now, show = ph.k === 'picked' || ph.k === 'bet' || ph.k === 'ready';
     g.drawImage(backdrop(show ? 'duel' : ['intro', 'round', 'vote', 'finalintro'].includes(ph.k) ? 'round' : ph.k === 'lobby' ? 'start' : 'board'), 0, 0, W, H);
+    if (ph.k !== 'final' && (show || ['lobby', 'intro', 'round', 'vote', 'finalintro', 'over'].includes(ph.k))) this.fx.snow(g, now, i.dt);
     if (ph.k === 'lobby') { this.lobby(g, v, i); return; }
     if (ph.k === 'over') { this.over(g, v, now, i.dt); return; }
-    this.bits = []; if (!show) this.wings(g, v, now);
+    this.trims(v, now); this.bits = []; if (!show) this.wings(g, v, now);
     const t = now - ph.at;
     switch (ph.k) {
       case 'intro': this.title(g, v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, 'Champions', 'One side wins. So does one star. Watch your teammates.', t); break;
@@ -31,10 +34,26 @@ export class ChampionsTv implements TvGame<View> {
       case 'vote': this.title(g, v.round!.cat, 'Secret vote', v.solo ? 'Vote on your phone for who goes up. The top two play.' : 'Vote on your phone for who goes up from your side.', 9e9); this.clock(g, v, now); break;
       case 'picked': case 'bet': case 'ready': this.versus(g, v, now); break;
       case 'finalintro': this.title(g, v.round!.cat, 'The final', `Everyone for themselves. One question, ${FINAL_N} answers each, one minute.${v.solo ? ' Double points!' : ''}`, t); break;
-      case 'final': this.question(g, v); this.final(g, v, now); break;
-      default: this.question(g, v); this.board(g, v, now); this.story(g, v, now);
+      case 'final': this.question(g, v, now); this.final(g, v, now); break;
+      default: this.question(g, v, now); this.board(g, v, now); this.story(g, v, now);
     }
   }
+
+  /** the moments that call for presents, a snowball or a sleigh, and the last seconds of a clock */
+  trims(v: View, now: number) {
+    const ph = v.phase, r = v.round, f = this.fx; if (!('at' in ph)) return; const t = now - ph.at, key = ph.k + ph.at, at = (i: number) => this.slot(r!.slots.length, i);
+    const pop = (i: number, n: number, p = 1) => { const b = at(i); f.burst(b.x + SW / 2, b.y + b.h / 2, n, p); };
+    if (ph.k === 'said' && ph.hit >= 0 && t > LAND) f.once(key, () => { pop(ph.hit, ph.hit ? 26 : 60, ph.hit ? 1 : 1.5); if (!ph.hit) f.flash = 1; });
+    if (ph.k === 'steal') f.once(key, () => f.fly(now + 700, false));
+    if (ph.k === 'steals' && r!.stole.length && t > LAND) f.once(key, () => { ph.list.forEach(x => { if (x.hit >= 0) pop(x.hit, 40, 1.3); }); f.flash = 1; f.fly(now, true); });
+    if (ph.k === 'picked' && t > 500) f.once(key, () => [389, 1505].forEach(x => f.burst(x, 330, 24, 1.1)));
+    if (ph.k === 'won') f.once(key, () => f.burst(MID, 860, 34, 1.2));
+    if (ph.k === 'round' && r!.swap.length) f.once(key, () => f.fly(now + 600, false));
+    if (ph.k === 'finalshow') r!.slots.forEach((x, i) => { if (x && x.who && x.who.length && t > i * 700 + 200) f.once(key + '/' + i, () => pop(i, 14)); });
+    const left = Math.ceil((v.until - now) / 1000), n = ph.k === 'final' ? 10 : ['answer', 'board', 'steal', 'vote', 'bet'].includes(ph.k) ? 5 : 0;
+    if (left > 0 && left <= n && this.ticked !== key + left) { this.ticked = key + left; tick(left); }
+  }
+  slot(n: number, i: number) { const rows = Math.ceil(n / 2), h = n > 8 ? 104 : SH; return { x: MX + (i >= rows ? SW + SG : 0), y: BY + (i % rows) * (h + SG), h }; }
 
   // ---------- the sides ----------
   wings(g: G2, v: View, now: number) {
@@ -43,7 +62,7 @@ export class ChampionsTv implements TvGame<View> {
       const x = n ? 1512 : 24, s = v.sides[n], list = s ? v.players.filter(p => p.side === s.id) : v.players.slice(n ? half : 0, n ? undefined : half), c = s ? SOLO[n] : C.gold;
       g.fillStyle = C.panel; rr(g, x, 24, 384, 976, 26); g.fill(); g.textAlign = 'center'; let y = 60;
       if (s) {
-        g.fillStyle = c; rr(g, x, 24, 384, 186, 26); g.fill(); g.fillStyle = C.ink; g.font = `36px ${DISP}`; g.fillText(s.name, x + 192, 84, 350); g.font = `84px ${DISP}`; g.fillText(String(s.score), x + 192, 184); y = 234;
+        g.fillStyle = c; rr(g, x, 24, 384, 186, 26); g.fill(); g.fillStyle = C.ink; g.font = `36px ${DISP}`; g.fillText(s.name, x + 192, 84, 350); g.font = `84px ${DISP}`; g.fillText(String(s.score), x + 192, 184); lights(g, x + 14, 208, 356, now, !!v.round && v.round.winner === s.id && (v.phase.k === 'reveal' || v.phase.k === 'score')); y = 246;
       }
       const rh = Math.min(118, 740 / Math.max(1, list.length));
       list.forEach((p, k) => this.person(g, v, p, x + 14, y + k * rh, rh - 8, now));
@@ -52,7 +71,7 @@ export class ChampionsTv implements TvGame<View> {
   person(g: G2, v: View, p: PubPlayer, x: number, y: number, h: number, now: number) {
     const ph = v.phase, r = v.round, act = (ph.k === 'answer' || ph.k === 'board' || ph.k === 'said') && ph.by === p.rid, m = y + h / 2, R = Math.min(38, h / 2 - 4), c = colour(v, p);
     if (act) { g.fillStyle = C.snow; rr(g, x, y, 356, h, 18); g.fill(); }
-    g.globalAlpha = p.online ? 1 : 0.45; badge(g, p, c, x + 12 + R, m, R);
+    g.globalAlpha = p.online ? 1 : 0.45; badge(g, p, c, x + 12 + R, m, R); if (r && r.champs.includes(p.rid) && !r.final) hat(g, x + 12 + R, m, R);
     const tx = x + 24 + R * 2, tw = 356 - (tx - x) - 100; g.textAlign = 'left'; g.fillStyle = act ? C.ink : C.snow; g.font = `800 29px ${TEXT}`;
     const tag = !p.online ? 'Away' : r && r.champs.includes(p.rid) && ph.k !== 'finalintro' && ph.k !== 'final' && ph.k !== 'finalshow' ? 'Champion' : p.loan ? 'On loan' : '';
     g.fillText(p.name, tx, m + (tag && h > 70 ? 2 : 10), tw); if (tag && h > 70) { g.fillStyle = act ? '#5b4bb0' : C.gold; g.font = `800 21px ${TEXT}`; g.fillText(tag, tx, m + 28); }
@@ -80,8 +99,8 @@ export class ChampionsTv implements TvGame<View> {
     const ph = v.phase, r = v.round!, at = 'at' in ph ? ph.at : 0, a = ph.k === 'picked' ? ease((now - at) / 600) : 1, X = [389, 1505];
     g.textAlign = 'center'; g.fillStyle = C.gold; const cs = fit(g, r.cat, 1000, 76, 44); g.fillText(r.cat, MID, 96 + cs * 0.3, 1000);
     r.champs.forEach((id, n) => {
-      const p = v.players.find(q => q.rid === id)!, x = X[n] + (n ? 1 : -1) * (1 - a) * 700, c = colour(v, p), s = v.sides.find(z => z.id === p.side), y = 330;
-      badge(g, p, c, x, y, 156);
+      const p = v.players.find(q => q.rid === id)!, x = X[n] + (n ? 1 : -1) * (1 - a) * 700, c = colour(v, p), s = v.sides.find(z => z.id === p.side), y = 352;
+      const bob = a < 1 ? 0 : Math.sin(now / 260 + n * 2) * 0.05; badge(g, p, c, x, y, 150); hat(g, x, y, 150, bob);
       g.fillStyle = c; rr(g, x - 270, 770, 540, s ? 128 : 96, 26); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; const z = fit(g, p.name, 500, 58, 34); g.fillText(p.name, x, 818 + z * 0.35, 500); if (s) { g.font = `800 28px ${TEXT}`; g.fillText(s.name, x, 880); }
     });
     g.fillStyle = C.snow; g.textAlign = 'center'; g.font = `150px ${DISP}`; g.globalAlpha = a; g.fillText('v', MID, 440); g.globalAlpha = 1;
@@ -93,15 +112,16 @@ export class ChampionsTv implements TvGame<View> {
       const l = v.players.filter(p => !r.champs.includes(p.rid)); l.forEach((p, k) => { const x = MID + (k - (l.length - 1) / 2) * 104, done = r.done.includes(p.rid); g.globalAlpha = done ? 1 : 0.4; badge(g, p, colour(v, p), x, 972, 42); g.globalAlpha = 1; if (done) { g.fillStyle = C.gold; g.beginPath(); g.arc(x + 32, 942, 17, 0, 7); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `800 25px ${TEXT}`; g.fillText('✓', x + 32, 951); } });
     }
   }
-  question(g: G2, v: View) {
+  question(g: G2, v: View, now: number) {
     const r = v.round!; g.fillStyle = C.snow; rr(g, MX, 24, MW, 174, 26); g.fill(); g.textAlign = 'center'; g.fillStyle = '#5b4bb0'; g.font = `800 25px ${TEXT}`;
     g.fillText(r.final ? 'The final' : `Round ${r.n + 1} of ${r.of}${r.mult > 1 ? ', double points' : ''}`, MID, 62); g.fillStyle = C.ink; g.font = `800 45px ${TEXT}`;
     const two = g.measureText(r.q).width > MW - 80; if (two) g.font = `800 41px ${TEXT}`; wrap(g, r.q, MID, two ? 112 : 136, MW - 80, 50, 2);
+    const ph = v.phase; lights(g, MX + 20, 194, MW - 40, now, (ph.k === 'said' && ph.hit >= 0 && now - ph.at > LAND) || (ph.k === 'steals' && r.stole.length > 0));
   }
   board(g: G2, v: View, now: number) {
-    const r = v.round!, ph = v.phase, n = r.slots.length, rows = Math.ceil(n / 2), h = n > 8 ? 104 : SH;
+    const r = v.round!, ph = v.phase, n = r.slots.length;
     r.slots.forEach((s, i) => {
-      const x = MX + (i >= rows ? SW + SG : 0), y = BY + (i % rows) * (h + SG); let turn = s ? 1 : 0;
+      const { x, y, h } = this.slot(n, i); let turn = s ? 1 : 0;
       // an answer hangs in the air before it lands; at the end the rest turn over one at a time
       if (s && (ph.k === 'said') && ph.hit === i) turn = ease((now - ph.at - LAND) / 350);
       if (s && ph.k === 'steals' && ph.list.some(z => z.hit === i)) turn = ease((now - ph.at - LAND) / 350);
@@ -139,10 +159,10 @@ export class ChampionsTv implements TvGame<View> {
     g.textAlign = 'center'; g.fillStyle = C.snow; const s = fit(g, head, playing ? MW - 330 : MW, 56, 32); g.fillText(head, MID, y + 40 + s * 0.2, playing ? MW - 330 : MW); g.fillStyle = C.gold; g.font = `800 32px ${TEXT}`; g.fillText(sub, MID, y + 104, playing ? MW - 330 : MW);
     if (playing) {
       g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `800 24px ${TEXT}`; g.fillText('In the pot', MX + 6, y + 14); g.fillStyle = C.gold; g.font = `60px ${DISP}`; g.fillText(String(r.pot), MX + 4, y + 78);
-      for (let i = 0; i < 3; i++) cross(g, MX + MW - 134 + i * 50, y + 46, 18, i < strikes ? C.red : C.slot);
+      for (let i = 0; i < 3; i++) if (i < strikes) candyCross(g, MX + MW - 134 + i * 50, y + 46, 19); else cross(g, MX + MW - 134 + i * 50, y + 46, 16, C.slot);
     }
     if (['buzz', 'answer', 'board', 'steal'].includes(ph.k)) this.clock(g, v, now, 1002);
-    if (ph.k === 'said' && ph.hit < 0 && landed && t < T.said) { const z = 1.25 - 0.25 * ease((t - LAND) / 200), n = ph.duel ? 1 : Math.min(3, strikes); g.globalAlpha = 0.94; for (let i = 0; i < n; i++) cross(g, MID + (i - (n - 1) / 2) * 290, 500, 110 * z, C.red); g.globalAlpha = 1; }
+    if (ph.k === 'said' && ph.hit < 0 && landed && t < T.said) { const z = 1.25 - 0.25 * ease((t - LAND) / 200), n = ph.duel ? 1 : Math.min(3, strikes); g.globalAlpha = 0.94; for (let i = 0; i < n; i++) { const cx = MID + (i - (n - 1) / 2) * 330; splat(g, cx, 500, 172, (t - LAND) / 1800); candyCross(g, cx, 500, 88 * z); } g.globalAlpha = 1; }
   }
   final(g: G2, v: View, now: number) {
     g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `66px ${DISP}`; wrap(g, `${FINAL_N} answers each. Go!`, MID, 400, MW, 80, 2); g.font = `700 36px ${TEXT}`; g.fillStyle = C.gold; g.fillText('All on your phone, and no conferring', MID, 470, MW);
@@ -173,6 +193,7 @@ export class ChampionsTv implements TvGame<View> {
   }
   over(g: G2, v: View, now: number, dt: number) {
     const at = 'at' in v.phase ? v.phase.at : 0, t = now - at, sum = (p: PubPlayer) => p.total || 0, l = v.players.slice().sort((a, b) => sum(b) - sum(a)), stars = l.filter(p => sum(p) === sum(l[0])).map(p => p.name).join(' and ');
+    if (t > 5200) for (let k = 0; k < 14; k++) if (t > 5200 + k * 650) this.fx.once('fw' + at + '/' + k, () => this.fx.firework(180 + Math.random() * (W - 360), 120 + Math.random() * 330));
     const top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top); g.textAlign = 'center';
     const head = v.solo ? (t > 5200 ? `${stars}!` : 'And the champion is…') : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`;
     g.fillStyle = v.solo || win.length > 1 ? C.gold : colour(v, { side: win[0].id } as PubPlayer); fit(g, head, 1500, 120, 60); g.fillText(head, MID, 160, 1700);
@@ -181,7 +202,7 @@ export class ChampionsTv implements TvGame<View> {
     // the purses open after a moment, and the order settles
     const f = ease((t - 2600) / 2200), a = v.players.slice().sort((p, q) => q.pts - p.pts);
     l.forEach((p, k) => {
-      const y = 270 + rh * (a.indexOf(p) + (k - a.indexOf(p)) * f), c = colour(v, p), bw = 560, m = y + rh / 2; badge(g, p, c, x + 40, m, Math.min(36, rh / 2 - 4)); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, x + 92, m + 12, 330);
+      const y = 270 + rh * (a.indexOf(p) + (k - a.indexOf(p)) * f), c = colour(v, p), bw = 560, m = y + rh / 2; const R = Math.min(36, rh / 2 - 4); badge(g, p, c, x + 40, m, R); if (sum(p) === sum(l[0]) && t > 5200) hat(g, x + 40, m, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, x + 92, m + 12, 330);
       g.fillStyle = C.slot; rr(g, x + 440, m - 24, bw, 48, 12); g.fill(); const one = (p.pts / most) * bw, two = (((p.purse || 0) * f) / most) * bw; g.fillStyle = c; if (one + two > 1) { g.fillRect(x + 440, m - 24, one, 48); g.fillStyle = C.gold; g.fillRect(x + 440 + one, m - 24, two, 48); }
       g.fillStyle = C.snow; g.font = `42px ${DISP}`; g.fillText(String(Math.round(p.pts + (p.purse || 0) * f)), x + 440 + bw + 24, m + 15); if (k === 0 && t > 5200) emoji(g, '🏆', x + w - 10, m, 54);
     });
