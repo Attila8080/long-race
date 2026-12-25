@@ -26,6 +26,10 @@ Each round ends with a clue and a long word to buzz in on; the final is private,
 `dict.ts` (open word lists, credited in the file). Art `S3_mince`; music `V6_mince_theme`, `V7_mince_play`, `V8_mince_final`.
 Tests: `npm run mincetest`, `npm run mincee2e`.
 
+**Round Robin (a wheel-and-letters game, its own page `/robin/`):** teams or solo. Spin a giant wreath, call letters, buy vowels, solve the phrase and
+dodge the cat. Each round opens with a quick phrase to buzz in on. Whoever is waiting can lay an egg, one secret answer that pays more the earlier
+it is laid. Slow rounds get dark and finish themselves. More about it, and how to add phrases, in `src/robin/README.md`.
+
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
 (see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
