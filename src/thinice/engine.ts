@@ -32,7 +32,7 @@ export interface View {
   game: 'thinice'; v: number; settings: Record<string, SettingValue>; phase: Phase; until: number; solo: boolean;
   sides: { id: string; name: string; score: number; sleigh: boolean }[]; players: PubPlayer[];
   trip: null | {
-    n: number; of: number; side: string; cat: string; up: string[]; who: string; cols: number; floes: PubFloe[]; at: number; pot: number; lives: number; left: number; asked: boolean; pick: number;
+    n: number; of: number; side: string; cat: string; up: string[]; who: string; cols: number; floes: PubFloe[]; at: number; pot: number; lives: number; left: number; asked: boolean; asking: boolean; pick: number;
     /** where the crosser can go. Its place in this list is its letter. 'shore' = they can walk off the far end */
     opts: number[]; shore: boolean; done: string[]; calls: Record<string, boolean>; got: Record<string, number>; why: Why | ''; banked: number;
   };
@@ -273,7 +273,7 @@ export function viewFor(s: State, rid: string | null): View {
   if (c && !lob) {
     const open = ph.k === 'ashore', told = ph.k === 'advice' || ph.k === 'step', ice = !['subject', 'vote', 'picked'].includes(ph.k);
     out.trip = {
-      n: c.n, of: s.turns.length, side: c.side, cat: SUBJECTS[c.sub].cat, up: c.up, who: c.who, cols: c.cols, at: c.at, pot: c.pot, lives: c.lives, left: c.left, asked: c.asked, pick: c.pick,
+      n: c.n, of: s.turns.length, side: c.side, cat: SUBJECTS[c.sub].cat, up: c.up, who: c.who, cols: c.cols, at: c.at, pot: c.pot, lives: c.lives, left: c.left, asked: c.asked, asking: c.asking, pick: c.pick,
       floes: c.floes.map(x => ({ t: open || x.st ? x.t : '', st: x.st, ...(open ? { lie: x.lie } : {}) })), opts: ice && !open ? options(c) : [], shore: ice && !open && atEnd(c),
       done: ph.k === 'vote' ? Object.keys(c.votes) : ph.k === 'call' ? Object.keys(c.calls) : [], calls: told ? c.calls : {}, got: open ? c.got : {}, why: c.why, banked: c.banked,
     };

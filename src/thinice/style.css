@@ -1,0 +1,53 @@
+/* Thin Ice: black water, northern lights, one warm window. */
+:root{--disp:'Titan One',Impact,sans-serif;--bg:#06182c;--panel:#123a55;--gold:#ffcf6e;--snow:#f1faff;--dim:#a9cbdc;--line:rgba(125,255,207,.3);--a:#ff8a78;--b:#b9a2ff;--ink:#06182c;--mint:#7dffcf;--bad:#ff8a78}
+body.party-phone{background:#06182c;font-size:18px}
+.ptitle{font:400 48px/1.05 'Titan One',Impact,sans-serif!important;color:var(--snow)!important}
+.party-phone .card{background:#0d2c44;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a87a24;font:800 23px Nunito,sans-serif;border-radius:14px;padding:18px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #030d1a}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--mint);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#030d1a}
+.party-phone .seg button{background:var(--panel);font:800 17px Nunito,sans-serif;border-color:var(--line)}
+.party-phone .seg button.on{background:var(--gold);color:var(--ink)}
+.party-phone .prompt{font:400 26px/1.15 'Titan One',Impact,sans-serif;overflow-wrap:break-word}
+.party-phone .prompt.huge{font-size:36px;margin-top:6px}
+.party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--snow)}.party-phone .timer{font:800 20px Nunito,sans-serif;margin:0;text-align:center}.party-phone .timer.low{color:var(--bad)}
+.party-phone .hostfoot{padding-top:12px}.party-phone .hostfoot button{font-size:15px;padding:8px}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
+.ime{display:flex;align-items:center}.ime b{display:block;font-size:26px;font-weight:800;line-height:1.1}.ime small{color:var(--dim)}
+.ibadge{width:84px;height:84px;border-radius:50%;background:var(--c);font-size:46px;line-height:1;margin-right:16px;border:4px solid var(--snow);flex:none;padding:0}
+.isides{display:flex}.iside{flex:1;border-radius:16px;padding:24px 6px;font:400 24px 'Titan One',Impact,sans-serif;color:var(--ink);border:5px solid transparent;opacity:.75}
+.iside.s0{background:var(--a);margin-right:10px}.iside.s1{background:var(--b)}.iside.on{border-color:var(--snow);opacity:1}
+.iwho{display:flex;flex-wrap:wrap;margin-bottom:6px}.iwho.mid{justify-content:center}.iwho em{color:var(--dim);font-style:normal}
+.iwho span{background:var(--c);color:var(--ink);border-radius:999px;padding:5px 14px 5px 9px;font-weight:800;margin:0 8px 8px 0}
+.ibar{display:flex;align-items:center;background:var(--c);color:var(--ink);border-radius:14px;padding:6px 14px 6px 10px}
+.ibar i{font-style:normal;font-size:28px;line-height:1;margin-right:10px}.ibar div{flex:1;min-width:0}.ibar b{display:block;font-weight:800;font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibar small{display:block;font-weight:800;font-size:14px;line-height:1.2}.ibar span{text-align:right;flex:none;margin-left:10px}.ibar span b{font-size:22px}
+.icat{text-align:center;font:400 23px/1.15 'Titan One',Impact,sans-serif;color:var(--gold)}
+.istat{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:19px}.istat .lives{letter-spacing:2px}.istat .lives i{font-style:normal;color:#3d6076}.istat .lives i.on{color:var(--mint)}.party-phone .istat .timer{font-size:22px;color:var(--gold)}
+.imap{display:block;width:100%;max-width:330px;margin:0 auto}
+.igrp{color:var(--dim);font-size:15px;font-weight:800;margin:0 0 5px}
+/* a floe to tap: its letter is the one on the TV */
+.ifloe{display:flex;align-items:center;width:100%;min-height:62px;text-align:left;background:linear-gradient(#f6fcff,#b9deee);color:var(--ink);border-radius:18px 12px 20px 14px;padding:10px 14px 10px 10px;margin-bottom:9px;font:800 21px/1.15 Nunito,sans-serif;border:4px solid transparent;box-shadow:0 5px 0 #2f7896}
+.ifloe i{flex:none;width:38px;height:38px;border-radius:50%;background:var(--ink);color:var(--gold);font:400 21px/38px 'Titan One',Impact,sans-serif;text-align:center;margin-right:12px}.ifloe span{flex:1;overflow-wrap:anywhere}
+.ifloe.held{background:#1d6d62;color:var(--snow);min-height:46px;font-size:17px;box-shadow:0 5px 0 #0b3c37}.ifloe.on{border-color:var(--gold)}.ifloe:active{transform:translateY(3px)}
+div.ifloe{box-shadow:none}.ifloe.good{background:var(--mint)}.ifloe.bad{background:#14324a;color:#8fb0c4;text-decoration:line-through}
+.ibig{background:linear-gradient(#f6fcff,#b9deee);color:var(--ink);border-radius:26px 18px 30px 20px;padding:26px 18px;text-align:center;font:800 29px/1.15 Nunito,sans-serif;overflow-wrap:anywhere}
+.icall{display:flex}.icall button{flex:1;height:128px;border-radius:20px;font:400 30px 'Titan One',Impact,sans-serif;color:var(--ink);border:6px solid transparent}.icall .yes{background:var(--mint);margin-right:12px}.icall .no{background:var(--bad)}.icall small{display:block;font:800 16px Nunito,sans-serif}
+.icall.set button{opacity:.4}.icall.set button.on{opacity:1;border-color:var(--snow)}
+.ipay{text-align:center;font:400 66px/1.05 'Titan One',Impact,sans-serif;color:var(--gold)}.ipay small{display:block;font:700 18px Nunito,sans-serif;color:var(--snow)}
+.isay{display:flex;justify-content:center;flex-wrap:wrap}.isay span{border-radius:999px;padding:6px 14px;margin:0 6px 8px 0;font-weight:800;color:var(--ink);background:var(--bad)}.isay span.y{background:var(--mint)}
+.ivote{display:flex;align-items:center;width:100%;background:var(--panel);border:4px solid transparent;border-radius:16px;padding:12px 14px;margin-bottom:9px;font:800 23px Nunito,sans-serif;color:var(--snow)}.ivote i{font-style:normal;width:50px;height:50px;border-radius:50%;background:var(--c);font-size:29px;line-height:50px;margin-right:14px}.ivote.on{border-color:var(--gold)}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:5.5vh;width:auto}
+#hostui .lobbyctl.party .seg{display:flex;flex-wrap:wrap;justify-content:center;gap:.3vw}
+#hostui .lobbyctl.party .seg span{flex-basis:100%;text-align:center;color:var(--dim);font:700 clamp(11px,.95vw,20px) Nunito,sans-serif}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#hostui .lobbyctl.party .seg .tvbtn{background:var(--panel);flex:0 0 auto;min-height:0;font-size:clamp(11px,.92vw,20px);padding:.4em .8em}
+#hostui .lobbyctl.party .tvbtn.on{background:var(--gold);color:var(--ink)}
+#resume .row.wrap{flex-wrap:wrap;max-width:60vw}#resume .row.wrap .tvbtn{margin-bottom:.8vh}
+#start h1{color:var(--snow);font-size:8.4vw;text-shadow:0 .4vw 0 #1b6f86,0 0 3vw rgba(125,255,207,.55)}
+#start .sshade{background:linear-gradient(90deg,rgba(3,12,28,.7) 0%,rgba(3,12,28,.4) 28%,rgba(3,12,28,0) 50%)}
+.hostcard .seg{flex-wrap:wrap}.hostcard .seg button{flex:1 0 27%}

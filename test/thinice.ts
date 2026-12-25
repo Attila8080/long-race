@@ -23,7 +23,7 @@ for (const cols of [5, 7]) {
 function secrets(s: State) {
   for (const id of [null, ...s.order]) {
     const v = viewFor(s, id), c = s.trip, f = s.last, k = v.phase.k, flat = JSON.stringify({ ...v, you: 0 }); ok(!!v.you === !!id, 'only phones have a private part'); ok(!v.you || v.you.rid === id, 'own private part');
-    ok(!/"votes"|"asking"|"sets"/.test(flat), 'no votes in public');
+    ok(!/"votes"|"sets"/.test(flat), 'no votes in public');
     if (c && v.trip) {
       v.trip.floes.forEach((x, i) => { ok(k === 'ashore' || !('lie' in x), 'nobody is told where the ice is thin'); ok(k === 'ashore' || !!x.t === c.floes[i].st > 0, 'words under the snow stay there'); });
       ok(k === 'advice' || k === 'step' || !Object.keys(v.trip.calls).length, 'calls are secret until they are all in');
