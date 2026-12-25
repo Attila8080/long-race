@@ -51,6 +51,15 @@ try {
   const back = await look(tv); check(ok && back.code === code, 'then it is back in the same room and the clock runs on');
   const [t, a, c] = await Promise.all([tv.evaluate(() => window.__k.now() - Date.now()), ...[ann, bob].map(p => p.evaluate(() => window.__now() - Date.now()))]);
   check(Math.abs(t - a) < 400 && Math.abs(t - c) < 400, `the phones' countdowns match the TV's again (${t}, ${a}, ${c})`);
+
+  // 3) the TV's picture stays sharp however busy it gets, and high or low is kept
+  const wide = () => tv.evaluate(() => document.getElementById('cv').width / innerWidth);
+  await tv.evaluate(() => { const end = performance.now() + 5000; const spin = () => { const t = performance.now(); while (performance.now() - t < 150); if (t < end) setTimeout(spin, 0); }; spin(); }); await tv.waitForTimeout(6500);
+  check(await wide() === 1, 'a TV that was too busy for a while still draws every dot of its screen');
+  await tv.click('[data-s=play]').catch(() => {}); // the start screen, still up because the game was started behind it
+  await tv.click('.corner [data-a=tv]'); await tv.waitForFunction(() => /a second, .* Sound /.test(document.getElementById('tvstat').textContent)); check(/ms ahead/.test(await tv.textContent('#tvstat')) && +(await tv.textContent('#tvstat')).match(/(\d+) ms ahead/)[1] > 100, 'the TV says how it is coping: ' + await tv.textContent('#tvstat'));
+  await tv.click('[data-a=pic][data-v=high]'); await tv.click('[data-a=panelno]'); check(/high/.test(await tv.textContent('.corner [data-a=tv]')) && await wide() === 1, 'the picture can be set to high');
+  await tv.goto(`http://localhost:8872/?menu&${R}`); check(/high/.test(await tv.textContent('#c-pic')), 'the main menu shows the same choice'); await tv.click('#c-pic'); check(/low/.test(await tv.textContent('#c-pic')), 'and can change it');
   check(!errors.length, 'no page errors ' + errors.join(' | '));
 } catch (e) { fails++; console.log('FAIL', e.message); }
 await browser.close(); web.close(); relay.close?.();

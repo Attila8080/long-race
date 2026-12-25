@@ -5,6 +5,7 @@
 //   Picture: 30 frames a second, at most 1920 wide, glows and fixed scenery painted once, and a softer picture if the TV still can't keep up.
 // ?light=0 on a TV's address gives the full version there, to compare.
 
+import { AHEAD, quality } from './quality';
 let on = false;
 export const light = () => on;
 /** this screen is a TV */
@@ -16,7 +17,7 @@ let soft = 0;
 /** canvas pixels for each page pixel */
 export function pixels(): number {
   const dpr = Math.min(2, devicePixelRatio || 1);
-  return on ? Math.min(dpr, WIDEST / innerWidth) * SOFTER[soft] : dpr;
+  return on ? Math.min(dpr, WIDEST / innerWidth) * (quality.high ? 1 : SOFTER[soft]) : dpr;
 }
 /** call frame for every picture. In the light version, resize is called when the picture has to get softer (or sharper again) */
 export function animate(frame: () => void, resize: () => void) {
@@ -30,7 +31,7 @@ export function animate(frame: () => void, resize: () => void) {
     // how many a second is it managing? A gap of a second or more is the page being hidden, not a slow TV
     if (!from || t - last > 1000) { from = t; n = 0; slow = 0; } else n++;
     last = t;
-    if (settled || t - from < 3000) return;
+    if (quality.high || settled || t - from < 3000) return;
     const rate = n * 1000 / (t - from); from = t; n = 0;
     if (before) { // the picture was just softened: if that didn't help, the size wasn't the trouble
       if (rate < before * 1.1) { soft--; settled = true; resize(); }
@@ -59,7 +60,7 @@ export function still(key: string, w: number, h: number, paint: (g: CanvasRender
 export function newAudio(): AudioContext | null {
   const C = (window as any).AudioContext || (window as any).webkitAudioContext;
   if (!C) return null;
-  if (on) try { return new C({ latencyHint: 'playback' }); } catch { /* an old one that takes no options */ }
+  if (on) try { return new C({ latencyHint: AHEAD }); } catch { /* an old one that takes no options */ }
   return new C();
 }
 
