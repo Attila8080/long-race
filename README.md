@@ -10,7 +10,7 @@ Add computer players from the TV lobby, or open the TV with `?bots=3`.
 **Mistletoe Manor (a whodunnit, its own page `/mystery/`):** the classic who, what with and where deduction game for up
 to 8, with our own house, cast and weapons. The TV is the board; each phone holds that player's secret cards, notebook and
 moves. Computer detectives play from the same view a phone gets. Rules in `src/mystery/engine.ts`, how the computers think in
-`brain.ts`. Tests: `npm run mysterytest`, `npm run mysterye2e`. Not on the games menu yet.
+`brain.ts`. Tests: `npm run mysterytest`, `npm run mysterye2e`.
 
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`

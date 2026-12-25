@@ -53,7 +53,7 @@ const page4 = html.replace(/<title>[^<]*<\/title>/, '<title>The Long Race</title
   .replace('</head>', () => '<style>' + css_race + '</style>\n</head>');
 mkdirSync('dist/race', { recursive: true });
 writeFileSync('dist/race/index.html', page4.replace('/*BUNDLE*/', () => js4));
-// Mistletoe Manor: a whodunnit on its own page, /mystery/, on the shared TV-and-phones layer in src/party/. Not on any menu until Attila approves it.
+// Mistletoe Manor: a whodunnit on its own page, /mystery/, on the shared TV-and-phones layer in src/party/.
 const r5 = await build({ entryPoints: ['src/mystery/main.ts'], bundle: true, format: 'iife', target: TARGET, minify: process.argv.includes('--min'), write: false,
   define: { __RELAY_URL__: JSON.stringify(relay), __ART__: JSON.stringify(art), __AUDIO__: JSON.stringify(audio) } });
 const js5 = r5.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), css_mystery = await oldCss(readFileSync('src/mystery/style.css', 'utf8'));

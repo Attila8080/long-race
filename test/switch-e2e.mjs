@@ -36,8 +36,8 @@ try {
   }
   check(!!(await until(tv, async () => (await hook(tv))?.names.length === 2)), 'two phones in the quiz lobby');
 
-  // the TV moves everyone along: quiz -> snakes -> race -> 1000 to 1 -> quiz, same code all the way
-  for (const [dir, game] of [['snakes/', 'snakes'], ['race/', 'race'], ['1000/', '1000to1'], ['', 'quiz']]) {
+  // the TV moves everyone along: quiz -> snakes -> race -> Mistletoe Manor -> 1000 to 1 -> quiz, same code all the way
+  for (const [dir, game] of [['snakes/', 'snakes'], ['race/', 'race'], ['mystery/', 'mystery'], ['1000/', '1000to1'], ['', 'quiz']]) {
     await tv.click('[data-a=switchask]'); await tv.waitForSelector(`[data-a=switch][data-v="${dir}"]`);
     await tv.click(`[data-a=switch][data-v="${dir}"]`);
     await tv.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 10000 }).catch(() => {});

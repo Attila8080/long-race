@@ -9,6 +9,7 @@ export const GAME_LIST = [
   { dir: '1000/', name: '1000 to 1', icon: '🎭' },
   { dir: 'snakes/', name: "Dad's Snakes & Ladders", icon: '🐍' },
   { dir: 'race/', name: 'The Long Race', icon: '🛷' },
+  { dir: 'mystery/', name: 'Mistletoe Manor', icon: '🔍' },
 ];
 const KEY = 'xmas.handoff', NAME_KEY = 'xmas.handname', FRESH_MS = 2 * 60 * 1000;
 type Hand = { dir: string; code: string; rid: string; at: number; name?: string };

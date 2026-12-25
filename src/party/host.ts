@@ -88,11 +88,15 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   }
 
   // ---------- saving: a reloaded host picks the game up again ----------
-  let savedAt = 0;
+  let savedAt = 0, saveLater: any = null;
   function save(now = false) {
-    const t = Date.now(); if (!now && t - savedAt < 1000 && s.phase.k !== 'over') return; savedAt = t;
+    const t = Date.now(), wait = savedAt + 1000 - t;
+    // at most once a second, but the latest change is always written, and at once if the page is closing
+    if (!now && wait > 0 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => save(true), wait); return; }
+    clearTimeout(saveLater); saveLater = null; savedAt = t;
     try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: t })); } catch { /* */ }
   }
+  addEventListener('pagehide', () => { if (saveLater) save(true); });
   function load(): { s: PartyState; code: string } | null {
     try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d && d.s && d.s.game === G.id && Date.now() - d.at < 4 * 3600e3 && d.s.phase.k !== 'lobby' && d.s.phase.k !== 'over') return d; } catch { /* */ }
     return null;
@@ -116,7 +120,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
           const p = s.players[v]; if (!p || p.bot) break; bouncer.remove(v);
           if (s.phase.k === 'lobby') { delete s.players[v]; s.v++; } else setOnline(s, v, false, Date.now()); break;
         }
-        case 'switch': try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m), v, code, rid, headless, () => client?.close()); return;
+        case 'switch': clearTimeout(saveLater); saveLater = null; try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m), v, code, rid, headless, () => client?.close()); return;
       }
       after(true);
     },
