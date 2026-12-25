@@ -1,97 +1,180 @@
-// What makes the manor frightening, on the TV: gloom, fog, lightning, a ghost and eyes in the dark, each with its sound.
-// The 'Scares' setting: true is everything; false keeps the gloom and the gentle sounds, with no flashes, scream or ghost.
+// What makes the manor frightening, on the TV: the light and the dark, lightning, fog, a ghost, and the sound of it all.
+// The 'Scares' setting: true is everything; false keeps the lamplight and the gentle sounds, with no flashes, scream or ghost.
 // Lightning is one soft double flash, never a strobe.
-import { play, preload, tone, noise } from '../party/audio';
+import { play, preload, tone, noise, organ, echo, duck, bed } from '../party/audio';
 import type { G2 } from '../party/stage';
 import type { View } from './engine';
 import { T } from './engine';
+import { ROOMS, W0, xy } from './board';
+import { LAMPS, TREE, BX, BY, BW, BH } from './art';
 
-const ALL = ['X1_thunder', 'X2_scream', 'X3_howl', 'X4_owl', 'X5_creak', 'X6_steps', 'X7_heart', 'X8_laugh', 'X9_witch', 'Y1_whisper', 'Y2_stab', 'Y3_organ', 'Y4_wind'];
+const ALL = ['X1_thunder', 'X2_scream', 'X3_howl', 'X4_owl', 'X5_creak', 'X6_steps', 'X7_heart', 'X8_laugh', 'X9_witch', 'Y1_whisper', 'Y2_stab', 'Y3_organ', 'Y4_wind', 'Z5_pages', 'Z6_gasp', 'Z7_glass', 'Z9_door'];
+/** what each weapon sounds like, in the order of WEAPONS */
+const ARMS = ['W1_turkey', 'W2_lights', 'W3_knife', 'W4_ice', 'W5_punch', 'W6_cane', 'W7_globe', 'W8_bell'];
+/** what you hear while somebody is in a room */
+const ROOM_BED: Record<number, Record<string, number>> = { 0: { Y4_wind: 0.5 }, 2: { Z4_pot: 0.6 }, 5: { Z2_clock: 0.7 }, 6: { Z3_drips: 0.8 }, 7: { Z2_clock: 0.5 }, 8: { Z1_fire: 0.8 } };
 /** the TV or browser is set to reduce motion: thunder without the flash */
-const CALM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
-type Box = { x: number; y: number; w: number; h: number };
+export const CALM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** a clock striking somewhere in the house */
 function strike(at = 0, vol = 0.09) { [[196, 1], [392, 0.5], [466, 0.35], [588, 0.25], [784, 0.15]].forEach(([f, a]) => tone(f, at, 2.6 * (0.4 + a * 0.6), 'sine', vol * a)); }
 export function knock(times: number, vol = 0.5) { for (let i = 0; i < times; i++) { noise(i * 0.24, 0.09, vol, 190, 1.2); tone(110, i * 0.24, 0.12, 'sine', vol * 0.3, 60); } }
+/** one beat of the heart, with a thump under it that a small speaker still carries */
+function beat(at: number, vol: number, rate = 1) { play('X7_heart', vol, at, 0.72 / rate, rate); tone(74, at, 0.16, 'sine', vol * 0.32, 42); tone(62, at + 0.24 / rate, 0.14, 'sine', vol * 0.2, 38); }
+
+// ---------- the accusation ----------
+/** everything stops here, and the last breath before the answer is silent */
+const HUSH = 0.88;
+/** when the heart beats during an accusation, in seconds: slow, then faster and faster */
+export function beats(total: number) { const out: number[] = [], end = total * HUSH - 0.1; for (let t = total * 0.03; t < end; t += Math.max(0.33, 1.02 - 0.74 * Math.pow(t / end, 1.3))) out.push(t); return out; }
+/** one more pipe of the same uneasy chord each time, up to the moment it all stops */
+const PIPES: [number, number[]][] = [[0, [26, 38]], [0.1, [45]], [0.2, [50, 53]], [0.31, [56]], [0.42, [59]], [0.52, [62]], [0.6, [65]], [0.67, [68]], [0.73, [71]], [0.78, [74, 77]], [0.82, [80, 83]]];
+function build(total: number) {
+  const stop = total * HUSH, bs = beats(total); duck(0, total + 1);
+  play('Y2_stab', 0.4, 0, 4); bs.forEach((t, i) => { const k = i / bs.length; beat(t, 0.22 + 1.5 * k * k, 1 + k * 0.35); });
+  PIPES.forEach(([a, n]) => organ(n, a * total, stop - a * total, 0.024 + a * 0.026, 0.15)); // each voice swells to the end
+  // a run up the same chord, quicker every time round
+  const run = [62, 65, 68, 71, 74, 71, 68, 65]; let t = total * 0.45, i = 0; while (t < stop - 0.1) { const k = (t / total - 0.45) / (HUSH - 0.45), d = 0.26 - 0.17 * k; organ([run[i % 8] + (k > 0.55 ? 12 : 0) + (k > 0.8 ? 3 : 0)], t, d * 0.85, 0.02 + k * 0.035); t += d; i++; }
+  [0.12, 0.28, 0.44].forEach((a, n) => strike(a * total, 0.08 + n * 0.04)); // one stroke for each card
+  noise(total * 0.55, stop - total * 0.55, 0.02, 300, 0.4);
+}
+/** right: one wolf in the silence, then the organ at last finds its major chord, and midnight strikes */
+function triumph() {
+  const h = T.howl / 1000; duck(0, h + 7); play('X3_howl', 1.3);
+  organ([33, 45, 57, 61, 64, 67], h, 0.5, 0.05); organ([26, 38, 50, 57, 62, 66, 69], h + 0.55, 0.95, 0.05); organ([31, 43, 55, 59, 62, 67, 71], h + 1.55, 0.45, 0.05); organ([33, 45, 57, 61, 64, 69, 73], h + 2.05, 0.45, 0.05);
+  organ([26, 38, 50, 54, 57, 62, 66, 69, 74, 78], h + 2.55, 3.8, 0.075); [74, 78, 81, 86, 90, 93, 98].forEach((n, i) => tone(440 * Math.pow(2, (n - 69) / 12), h + 2.6 + i * 0.09, 1.6, 'triangle', 0.05));
+  for (let i = 0; i < 7; i++) { strike(h + 2.55 + i * 0.7, 0.15); if (i < 5) play('W8_bell', 0.5, h + 2.7 + i * 0.7, 0, 0.8 + (i % 3) * 0.2, i % 2 ? 0.5 : -0.5); }
+}
+/** wrong: the witch, and the organ running out of air */
+function undone(on: boolean) { play('X9_witch', 1.5); organ([26, 38, 44, 50, 53, 56, 59], 0, 2.8, 0.045, 1, 0.55); play('Y3_organ', 0.8, 2.2); if (on) play('X1_thunder', 0.6, 0.4); play('Z9_door', 1, 4.4); duck(0.1, 5); }
+
+type Box = { x: number; y: number; w: number; h: number };
+const GLOW = new Map<string, HTMLCanvasElement>();
+function glow(c: string) { let v = GLOW.get(c); if (!v) { v = document.createElement('canvas'); v.width = v.height = 128; const g = v.getContext('2d')!, q = g.createRadialGradient(64, 64, 0, 64, 64, 64); [[0, 1], [0.18, 0.78], [0.42, 0.36], [0.7, 0.1], [1, 0]].forEach(([a, b]) => q.addColorStop(a, `rgba(${c},${b})`)); g.fillStyle = q; g.fillRect(0, 0, 128, 128); GLOW.set(c, v); } return v; }
+const Q = 4; // the light is worked out at a quarter of the size, where nobody can tell
 
 export class Scares {
-  flashAt = -1e9; darkAt = -1e9; ghostAt = -1e9; ghostRow = 0; eyesAt = -1e9; eyes: number[][] = []; next = 0; last = ''; fog: HTMLCanvasElement | null = null; ready = false; seed = 0;
+  flashAt = -1e9; darkAt = -1e9; ghostAt = -1e9; ghostRow = 0; eyesAt = -1e9; eyes: number[][] = []; next = 0; last = ''; fog: HTMLCanvasElement | null = null; ready = false;
+  /** a device that can't keep up gets no fog, and light worked out every third frame */
+  slow = 0; tick = 0; level = 1; map: HTMLCanvasElement | null = null;
   /** the TV's sounds, and the effects that go with them, when the story moves on */
   event(v: View, was: View) {
     const a = v.phase, b = was.phase, t = performance.now(), on = v.settings.scare !== false;
-    if (!this.ready) { preload(ALL); this.ready = true; }
+    if (!this.ready) { echo(0.3); preload(ALL); preload(ARMS); this.ready = true; }
     if (a.k === 'lobby') { if (v.players.length > was.players.length) knock(3); return; }
     if (a.k === b.k && 'at' in a && 'at' in b && a.at === b.at) return;
+    const where = v.places[v.players[v.turn].suspect], pan = panOf(where), told = v.theories.length;
     switch (a.k) {
-      case 'intro': if (on) { this.lightning(t, 0.9); play('X2_scream', 0.7, 1.1); } play('Y4_wind', 0.8, 0.4, 7); for (let i = 0; i < 3; i++) strike(2.6 + i * 1.3); break;
+      case 'intro': if (on) { this.lightning(t, 0.9); play('X2_scream', 0.7, 1.1); } play('Y4_wind', 0.8, 0.4, 7); organ([26, 38], 0.2, 5.4, 0.05, 0.3); organ([50, 53, 56], 2.6, 3, 0.03, 0.5); for (let i = 0; i < 3; i++) strike(2.6 + i * 1.3); break;
       case 'turn': strike(); break;
       case 'rolled': if (a.dice.length) for (let i = 0; i < 9; i++) { noise(i * 0.07, 0.05, 0.5, 1500 + (i * 577) % 1400, 3); tone(700 + (i * 311) % 500, i * 0.07, 0.04, 'triangle', 0.05); } break; // bones
       case 'move': {
         const s = a.path.length * T.hop / 1000;
-        if (a.tunnel) { play('X5_creak', 1, 0, 0, 0.7); play('Y1_whisper', 0.8, 0.3); play('Y4_wind', 0.8, 0, 3); this.darkAt = t; } else play('X6_steps', 1.3, 0, Math.max(0.6, s)); break;
+        if (a.tunnel) { play('X5_creak', 1, 0, 0, 0.7); play('Y1_whisper', 0.8, 0.3); play('Y4_wind', 0.8, 0, 3); this.darkAt = t; } else play('X6_steps', 1.3, 0, Math.max(0.6, s), 1, pan * 0.7); break;
       }
-      case 'theory': play('X5_creak', 1); break;
-      case 'ask': if (a.i === 1) { play('X1_thunder', 0.35, 0, 4, 0.75); tone(98, 0, 1.6, 'triangle', 0.14); tone(104, 0, 1.6, 'triangle', 0.1); } else knock(1, 0.4); break;
+      case 'theory': play('X5_creak', 0.9, 0, 0, 1, pan); play('Z9_door', 0.6, 0.7, 0, 1, pan); this.enter(where, pan); break;
+      case 'ask': if (a.i === 1) {
+        // the weapon itself, and the organ's chord, which has one more note in it with every theory
+        play(ARMS[v.theories[told - 1].cards[1] - W0], 1.1, 0.1, 4, 1, pan * 0.5); organ([26, 38, 50, 53, 56, 59, 62, 65, 68].slice(0, 2 + Math.min(7, told)), 0, 2.2, 0.03, 0.5); duck(0.4, 4); if (told % 3 === 0) play('X1_thunder', 0.35, 0.3, 4, 0.75);
+      } else beat(0, 0.5 + a.i * 0.1); break;
       case 'show': play('Y1_whisper', 0.8); break;
-      case 'end': if (b.k === 'show') { tone(622, 0, 0.5, 'sine', 0.08); tone(587, 0.16, 0.8, 'sine', 0.08); } else { play('X9_witch', 0.9); this.darkAt = t; } break;
-      case 'accuse': play('Y2_stab', 0.9, 0, 5); for (let s = 0; s < T.drum / 1000; s += 3.64) play('X7_heart', 1, s, Math.min(3.64, T.drum / 1000 - s)); if (on) this.lightning(t, 0, 0.4); break;
-      case 'wrong': play('X8_laugh', 1); play('Y3_organ', 0.8, 0.6); this.darkAt = t; if (on) this.lightning(t, 0.6, 0.7); break;
-      case 'over': if (a.why === 'escaped') { play('X8_laugh', 1); play('X3_howl', 0.8, 1.8); if (on) this.lightning(t, 0.9); } else { if (on) this.lightning(t, 0.6); strike(0, 0.12); [262, 330, 392, 523, 659, 784].forEach((f, i) => tone(f, 0.9 + i * 0.12, 1.5, 'triangle', 0.08)); } break;
+      case 'end': if (b.k === 'show') { tone(622, 0, 0.5, 'sine', 0.08); tone(587, 0.16, 0.8, 'sine', 0.08); } else { play('Z6_gasp', 1); organ([38, 44, 50, 53, 59, 62], 0.35, 1.7, 0.04, 1); this.darkAt = t + 300; } break;
+      case 'accuse': build(T.drum / 1000); if (on) this.lightning(t, 0, 0.4); break;
+      case 'wrong': undone(on); if (on) this.lightning(t, 0, 0.15); break;
+      case 'over': if (a.why === 'solved') triumph(); else if (a.why === 'escaped') { duck(0.1, 6); play('X8_laugh', 1.2); organ([26, 38, 44, 50, 56], 0, 4, 0.05, 1, 0.7); if (on) this.lightning(t, 0.9); } else { strike(0, 0.12); organ([38, 50, 57, 62, 66, 69], 0.6, 3, 0.05, 0.8); } break;
     }
   }
+  /** a room greets whoever walks in */
+  enter(r: number, pan: number) {
+    if (r === 1) [62, 65, 69, 68, 65, 62, 61].forEach((n, i) => tone(440 * Math.pow(2, (n - 57) / 12), 1 + i * 0.34, 1.7, 'triangle', 0.07)); // the piano, on its own
+    else if (r === 3) play('Z5_pages', 1, 1, 0, 0.9, pan); else if (r === 4) play('Z7_glass', 0.6, 1.1, 0, 1, pan);
+  }
   lightning(t: number, thunder: number, at = 0) { if (!CALM) this.flashAt = t + at * 1000; if (thunder) play('X1_thunder', thunder, at + 0.25); }
+  /** how bright the lightning is just now, 0 to 1 */
+  flash() { const f = (performance.now() - this.flashAt) / 1000; return f < 0 || f > 1.1 ? 0 : f < 0.14 ? 0.7 * (f < 0.05 ? f / 0.05 : 1 - (f - 0.05) / 0.12) : f > 0.42 ? Math.pow(1 - (f - 0.42) / 0.68, 2) * Math.min(1, (f - 0.42) / 0.05) : 0; }
+  /** the quiet sounds of the house, and of the room the detective is in */
+  air(v: View) { const k = v.phase.k; if (k === 'lobby' || k === 'accuse' || k === 'wrong' || k === 'over') { bed({}); return; } bed({ Z8_drone: 0.45, ...(k === 'move' ? {} : ROOM_BED[v.places[v.players[v.turn].suspect]] || {}) }); }
 
-  /** now and then, while people think, something stirs */
+  /** now and then, while people think, something stirs. The wolf is kept for a right answer */
   stir(v: View, t: number) {
     const quiet = v.phase.k === 'turn' || v.phase.k === 'rolled' || v.phase.k === 'theory' || v.phase.k === 'end', on = v.settings.scare !== false;
     if (!this.next) this.next = t + 9000; if (!quiet || t < this.next) return;
     this.next = t + 14000 + Math.random() * 20000;
-    const kinds = on ? ['storm', 'ghost', 'eyes', 'howl', 'wind', 'creak'] : ['eyes', 'howl', 'wind', 'creak'], all = kinds.filter(k => k !== this.last), k = this.last = all[Math.floor(Math.random() * all.length)];
+    const kinds = on ? ['storm', 'ghost', 'eyes', 'organ', 'wind', 'creak'] : ['eyes', 'organ', 'wind', 'creak'], all = kinds.filter(k => k !== this.last), k = this.last = all[Math.floor(Math.random() * all.length)];
     switch (k) {
       case 'storm': this.lightning(t, 0.7); break;
       case 'ghost': this.ghostAt = t; this.ghostRow = Math.random() < 0.5 ? 0.29 : 0.73; play('Y1_whisper', 0.9); play('Y4_wind', 0.6, 0, 6); break;
-      case 'eyes': this.eyesAt = t; this.eyes = Array.from({ length: 4 }, () => [Math.random(), Math.random(), Math.random() * 900]); play('X4_owl', 0.8); break;
-      case 'howl': play('X3_howl', 0.7); break;
+      case 'eyes': this.eyesAt = t; this.eyes = Array.from({ length: 4 }, () => [Math.random(), Math.random(), Math.random() * 900]); play('X4_owl', 0.8, 0, 0, 1, -0.6); break;
+      case 'organ': [[62, 0.5], [61, 0.25], [62, 1.2], [60, 0.25], [58, 0.25], [57, 0.25], [55, 0.25], [54, 0.6], [55, 1.8]].reduce((at, [n, d]) => { organ([n, n - 12], at, d * 0.92, 0.016, 0.8); return at + d; }, 0); break; // somebody practising, far away
       case 'wind': play('Y4_wind', 0.9, 0, 11); this.darkAt = t; break;
-      case 'creak': play('X5_creak', 0.9, 0, 0, 0.8); play('X6_steps', 0.9, 1.6, 4, 0.85); break;
+      case 'creak': play('X5_creak', 0.9, 0, 0, 0.8, 0.6); play('X6_steps', 0.9, 1.6, 4, 0.85, 0.4); break;
     }
   }
 
-  /** over the floor plan, under everything written. at = whoever's turn it is, holding the only candle */
-  gloom(g: G2, v: View, b: Box, at: { x: number; y: number } | null) {
-    const t = performance.now(); if (v.phase.k !== 'over') this.stir(v, t);
-    g.save(); g.beginPath(); g.rect(b.x, b.y, b.w, b.h); g.clip();
-    // the lights gutter, twice, and come back
-    const d = (t - this.darkAt) / 1000, gutter = d >= 0 && d < 1.8 ? 0.42 * Math.max(0, Math.sin(d * 6.2)) * (1 - d / 1.8) + 0.1 * (1 - d / 1.8) : 0;
-    const x = at ? at.x : b.x + b.w / 2, y = at ? at.y : b.y + b.h / 2, r = 330 + Math.sin(t / 130) * 5 + Math.sin(t / 47) * 3;
-    const q = g.createRadialGradient(x, y, 40, x, y, r * 2.4); q.addColorStop(0, `rgba(255,176,84,${0.12 * (1 - gutter)})`); q.addColorStop(0.24, `rgba(30,12,30,${0.1 + gutter})`); q.addColorStop(0.62, `rgba(8,3,20,${0.4 + gutter})`); q.addColorStop(1, `rgba(5,2,16,${Math.min(0.92, 0.56 + gutter)})`);
-    g.fillStyle = q; g.fillRect(b.x, b.y, b.w, b.h);
-    this.watching(g, b, t); this.ghost(g, b, t); this.mist(g, b, t);
+  // ---------- light ----------
+  /** how brightly the house should be lit at this point in the story */
+  want(v: View, now: number) {
+    const p = v.phase; if (p.k === 'lobby') return 1.15; if (!('at' in p)) return 1; const s = now - p.at;
+    if (p.k === 'accuse') return s < T.drum * HUSH ? 0.5 - 0.3 * s / T.drum : 0; if (p.k === 'wrong') return s < 3200 ? 0.1 : 0.7;
+    if (p.k === 'over') return p.why === 'solved' ? (s < T.howl ? 0 : 1.9) : 0.7; return p.k === 'ask' || p.k === 'show' ? 0.75 : 1;
+  }
+  /** darkens the floor plan and lets every lamp, fire and candle light its own corner. at = whoever's turn it is, carrying a candle */
+  light(g: G2, v: View, now: number, dt: number, at: { x: number; y: number } | null) {
+    const t = performance.now(); if (v.phase.k !== 'lobby' && v.phase.k !== 'over') this.stir(v, t); this.air(v);
+    const w = this.want(v, now); this.level += (w - this.level) * Math.min(1, dt * (w > 1.5 ? 6 : 2.6));
+    const d = (t - this.darkAt) / 1000, gut = d >= 0 && d < 1.8 ? 1 - (0.75 * Math.max(0, Math.sin(d * 6.2)) + 0.15) * (1 - d / 1.8) : 1, l = this.level * gut, fl = this.flash();
+    this.slow += ((dt > 0.042 ? 1 : 0) - this.slow) * 0.02; const skip = this.slow > 0.6 && !!this.map && ++this.tick % 3 !== 0;
+    if (!this.map) { this.map = document.createElement('canvas'); this.map.width = BW / Q; this.map.height = BH / Q; }
+    if (!skip) this.lamps(this.map.getContext('2d')!, t, l, gut, fl, at);
+    g.save(); g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.drawImage(this.map, BX, BY, BW, BH); g.restore();
+    this.flames(g, t, l);
+  }
+  lamps(m: G2, t: number, l: number, gut: number, fl: number, at: { x: number; y: number } | null) {
+    const base = 0.35 + 0.65 * Math.min(1, l) + Math.max(0, l - 1) * 1.6; m.globalCompositeOperation = 'source-over'; m.globalAlpha = 1;
+    m.fillStyle = `rgb(${Math.min(255, 74 * base + 190 * fl) | 0},${Math.min(255, 62 * base + 200 * fl) | 0},${Math.min(255, 104 * base + 215 * fl) | 0})`; m.fillRect(0, 0, BW / Q, BH / Q); m.globalCompositeOperation = 'lighter';
+    const put = (x: number, y: number, r: number, c: string, a: number) => { if (a <= 0.01) return; m.globalAlpha = Math.min(1, a); m.drawImage(glow(c), (x - BX - r) / Q, (y - BY - r) / Q, r * 2 / Q, r * 2 / Q); };
+    LAMPS.forEach((o, i) => { const q = o.kind === 'fire' ? 0.8 + 0.12 * Math.sin(t / 90 + i) + 0.1 * Math.sin(t / 37 + i * 3) : o.kind === 'candle' ? 0.82 + 0.07 * Math.sin(t / 130 + i * 2) + 0.05 * Math.sin(t / 53 + i) : o.kind === 'moon' ? 0.7 + fl : 0.85; put(o.x, o.y, o.r, o.c, q * (o.kind === 'moon' ? Math.max(0.5, l) : l)); });
+    if (at) put(at.x, at.y, 190 + Math.sin(t / 120) * 5, '255,206,140', 0.75 * gut);
+  }
+  /** the flames themselves, the tree's lights, and sparks from the fire */
+  flames(g: G2, t: number, l: number) {
+    g.save(); g.globalCompositeOperation = 'lighter'; const a = Math.min(1, l);
+    const one = (x: number, y: number, s: number, n: number) => { const h = s * (13 + 3 * Math.sin(t / 70 + n * 2) + 2 * Math.sin(t / 31 + n)), w = s * 4.4, b = Math.sin(t / 160 + n) * s * 1.8; g.globalAlpha = a * 0.5; g.drawImage(glow('255,150,60'), x - s * 20, y - s * 24, s * 40, s * 40); g.globalAlpha = a; [['#ff7a1e', 1], ['#ffd873', 0.6]].forEach(([c, k]) => { const z = k as number; g.fillStyle = c as string; g.beginPath(); g.moveTo(x - w * z, y); g.quadraticCurveTo(x - w * z, y - h * 0.5 * z, x + b * z, y - h * z); g.quadraticCurveTo(x + w * z, y - h * 0.5 * z, x + w * z, y); g.quadraticCurveTo(x, y + w * z, x - w * z, y); g.fill(); }); };
+    LAMPS.forEach((o, i) => { if (!o.flame) return; if (o.kind === 'fire') [-28, -10, 9, 27].forEach((q, n) => one(o.x + 12 + (n % 2) * 6, o.y + q + 8, 1.9, i + n * 1.7)); else one(o.x, o.y - 2, o.flame, i); });
+    TREE.forEach(o => { const q = 0.35 + 0.65 * Math.max(0, Math.sin(t / 620 + o.n * 1.9)); g.globalAlpha = q * a; g.drawImage(glow(o.c), o.x - 15, o.y - 15, 30, 30); });
+    const f = LAMPS.find(o => o.flame === 3)!; for (let n = 0; n < 7; n++) { const s = ((t / 1700 + n * 0.37) % 1); g.globalAlpha = a * (1 - s) * 0.9; g.fillStyle = '#ffb050'; g.fillRect(f.x + 8 - s * 46 + Math.sin(t / 260 + n) * 6, f.y - 34 + n * 11 - s * 26, 2.4, 2.4); }
     g.restore();
   }
+  /** what moves in the dark, over the plan */
+  haunt(g: G2) { const t = performance.now(), b = { x: BX, y: BY, w: BW, h: BH }; g.save(); g.beginPath(); g.rect(b.x, b.y, b.w, b.h); g.clip(); this.watching(g, b, t); this.ghost(g, b, t); if (this.slow < 0.6) this.mist(g, b, t); g.restore(); }
   mist(g: G2, b: Box, t: number) {
-    if (!this.fog) { const c = this.fog = document.createElement('canvas'); c.width = 700; c.height = 260; const f = c.getContext('2d')!; for (let i = 0; i < 16; i++) { const x = 110 + (i * 197) % 480, y = 100 + (i * 53) % 60, r = 60 + (i * 31) % 38, q = f.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(190,200,225,.13)'); q.addColorStop(1, 'rgba(190,200,225,0)'); f.fillStyle = q; f.fillRect(x - r, y - r, r * 2, r * 2); } }
-    for (let i = 0; i < 5; i++) { const w = 760 + i * 60, x = b.x - w + ((t * (0.012 + i * 0.004) + i * 470) % (b.w + w)); g.globalAlpha = 0.9; g.drawImage(this.fog, x, b.y + b.h * (0.1 + i * 0.19) + Math.sin(t / 2600 + i) * 14, w, 260); } g.globalAlpha = 1;
+    if (!this.fog) { const c = this.fog = document.createElement('canvas'); c.width = 700; c.height = 260; const f = c.getContext('2d')!; for (let i = 0; i < 16; i++) { const x = 110 + (i * 197) % 480, y = 100 + (i * 53) % 60, r = 60 + (i * 31) % 38, q = f.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(170,180,215,.085)'); q.addColorStop(1, 'rgba(170,180,215,0)'); f.fillStyle = q; f.fillRect(x - r, y - r, r * 2, r * 2); } }
+    for (let i = 0; i < 5; i++) { const w = 760 + i * 60, x = b.x - w + ((t * (0.012 + i * 0.004) + i * 470) % (b.w + w)); g.drawImage(this.fog, x, b.y + b.h * (0.1 + i * 0.19) + Math.sin(t / 2600 + i) * 14, w, 260); }
   }
   ghost(g: G2, b: Box, t: number) {
     const s = (t - this.ghostAt) / 7000; if (s < 0 || s > 1) return;
-    const x = b.x - 80 + s * (b.w + 160), y = b.y + b.h * this.ghostRow + Math.sin(t / 420) * 12; g.save(); g.translate(x, y); g.globalAlpha = 0.62 * Math.sin(s * Math.PI);
-    const q = g.createRadialGradient(0, 0, 10, 0, 0, 120); q.addColorStop(0, 'rgba(190,225,255,.6)'); q.addColorStop(1, 'rgba(190,225,255,0)'); g.fillStyle = q; g.fillRect(-120, -120, 240, 240);
-    g.fillStyle = '#e8f3ff'; g.beginPath(); g.moveTo(-34, 58); g.bezierCurveTo(-40, -10, -34, -56, 4, -56); g.bezierCurveTo(40, -56, 40, -10, 32, 40); for (let i = 0; i < 4; i++) g.quadraticCurveTo(24 - i * 17, 74 + Math.sin(t / 180 + i) * 8, 16 - i * 17, 48); g.lineTo(-62, 66); g.closePath(); g.fill();
-    g.fillStyle = '#1a1030'; [[-6, -24, 5, 8], [16, -24, 5, 8], [5, -2, 6, 11]].forEach(([a, c, w, h]) => { g.beginPath(); g.ellipse(a, c, w, h, 0, 0, 7); g.fill(); }); g.restore();
+    const x = b.x - 80 + s * (b.w + 160), y = b.y + b.h * this.ghostRow + Math.sin(t / 420) * 12, a = Math.sin(s * Math.PI); g.save(); g.translate(x, y); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * a; g.drawImage(glow('150,200,255'), -150, -150, 300, 300); g.globalCompositeOperation = 'source-over';
+    // a lady in a long veil, trailing off into nothing
+    g.globalAlpha = 0.7 * a; const q = g.createLinearGradient(34, -60, -90, 80); q.addColorStop(0, '#f4faff'); q.addColorStop(0.5, 'rgba(190,220,255,.75)'); q.addColorStop(1, 'rgba(150,190,255,0)'); g.fillStyle = q; const u = (n: number) => Math.sin(t / 240 + n) * 7;
+    g.beginPath(); g.moveTo(4, -62); g.bezierCurveTo(34, -62, 38, -30, 30, -12); g.bezierCurveTo(44, 10, 36, 46, 26 + u(0), 70); g.quadraticCurveTo(12, 56, 2 + u(1), 78); g.quadraticCurveTo(-14, 60, -34 + u(2), 82); g.quadraticCurveTo(-40, 62, -72 + u(3), 76); g.bezierCurveTo(-46, 40, -36, 10, -24, -14); g.bezierCurveTo(-34, -40, -20, -62, 4, -62); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; [0, 1, 2].forEach(n => { g.beginPath(); g.moveTo(-6 + n * 11, -8); g.quadraticCurveTo(-10 + n * 12, 30, -30 + n * 22 + u(n), 66); g.stroke(); }); g.strokeStyle = 'rgba(235,246,255,.9)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(22, -2); g.quadraticCurveTo(44, -2 + u(4) * 0.5, 62, -14 + u(4)); g.stroke();
+    g.fillStyle = 'rgba(18,16,48,.92)'; [[1, -36, 4.6, 7], [18, -36, 4.6, 7], [11, -19, 4, 8]].forEach(([c, d, w, h]) => { g.beginPath(); g.ellipse(c, d, w, h, 0, 0, 7); g.fill(); }); g.restore();
   }
   watching(g: G2, b: Box, t: number) {
     const s = (t - this.eyesAt) / 6000; if (s < 0 || s > 1) return;
     this.eyes.forEach(([a, c, d], i) => { const x = b.x + (i % 2 ? 0.05 + a * 0.18 : 0.77 + a * 0.18) * b.w, y = b.y + (0.06 + ((i >> 1) + c * 0.8) * 0.44) * b.h, blink = (t + d * 3) % 1900 < 130 ? 0.1 : 1; g.globalAlpha = Math.min(1, Math.sin(s * Math.PI) * 1.6);
-      g.shadowColor = '#ffb020'; g.shadowBlur = 16; g.fillStyle = '#ffd24a'; [-11, 11].forEach(o => { g.beginPath(); g.ellipse(x + o, y, 7, 6 * blink, 0, 0, 7); g.fill(); }); g.shadowBlur = 0; g.fillStyle = '#1a0a10'; [-11, 11].forEach(o => { g.beginPath(); g.ellipse(x + o, y, 2, 5 * blink, 0, 0, 7); g.fill(); }); }); g.globalAlpha = 1;
+      g.drawImage(glow('255,150,30'), x - 40, y - 30, 80, 60); g.fillStyle = '#ffd24a'; [-11, 11].forEach(o => { g.beginPath(); g.ellipse(x + o, y, 7, 6 * blink, 0, 0, 7); g.fill(); }); g.fillStyle = '#1a0a10'; [-11, 11].forEach(o => { g.beginPath(); g.ellipse(x + o, y, 2, 5 * blink, 0, 0, 7); g.fill(); }); }); g.globalAlpha = 1;
   }
+  /** 0 to 1: how hard the heart is beating this instant */
+  pulse(v: View, now: number) { const p = v.phase; if (p.k !== 'accuse') return 0; const s = (now - p.at) / 1000; let last = -9; for (const t of beats(T.drum / 1000)) if (t <= s) last = t; return Math.max(0, 1 - (s - last) / 0.45) * (0.35 + 0.65 * Math.min(1, s / (T.drum / 1000 * HUSH))); }
   /** over everything: lightning, and the red pulse of an accusation in time with the heartbeat */
   over(g: G2, v: View, w: number, h: number, now: number) {
-    const ph = v.phase, t = performance.now(), f = (t - this.flashAt) / 1000;
+    const ph = v.phase, f = this.flash();
     if (ph.k === 'accuse' || ph.k === 'wrong') {
-      const s = Math.max(0, (now - ph.at) / 1000), beat = ph.k === 'accuse' ? 0.22 + 0.3 * Math.pow(Math.max(0, Math.sin((s / 0.91) * Math.PI * 2 - 0.4)), 3) : 0.5 * Math.max(0.25, 1 - s / 4), q = g.createRadialGradient(w / 2, h / 2, h * 0.42, w / 2, h / 2, w * 0.62);
-      q.addColorStop(0, 'rgba(150,0,20,0)'); q.addColorStop(1, `rgba(150,0,20,${beat})`); g.fillStyle = q; g.fillRect(0, 0, w, h);
+      const s = Math.max(0, (now - ph.at) / 1000), hush = ph.k === 'accuse' && s > T.drum / 1000 * HUSH, a = ph.k === 'accuse' ? (hush ? 0 : 0.12 + 0.62 * this.pulse(v, now)) : 0.6 * Math.max(0.2, 1 - s / 5), q = g.createRadialGradient(w / 2, h / 2, h * 0.42, w / 2, h / 2, w * 0.62);
+      q.addColorStop(0, 'rgba(150,0,20,0)'); q.addColorStop(1, `rgba(150,0,20,${a})`); g.fillStyle = q; g.fillRect(0, 0, w, h); if (hush) { g.fillStyle = 'rgba(3,0,8,.6)'; g.fillRect(0, 0, w, h); }
     }
-    if (f >= 0 && f < 1.1) { const a = f < 0.14 ? 0.5 * (f / 0.05 > 1 ? 1 - (f - 0.05) / 0.12 : f / 0.05) : f > 0.42 ? 0.62 * Math.pow(1 - (f - 0.42) / 0.68, 2) * Math.min(1, (f - 0.42) / 0.05) : 0; if (a > 0) { g.fillStyle = `rgba(214,226,255,${a})`; g.fillRect(0, 0, w, h); } }
+    if (f > 0) { g.fillStyle = `rgba(214,226,255,${0.3 * f})`; g.fillRect(0, 0, w, h); }
   }
 }
+/** where on the TV a place is, left to right, for the speakers */
+function panOf(p: number) { const x = p < 100 ? ROOMS[p].x + ROOMS[p].w / 2 : xy(p).x; return Math.max(-0.8, Math.min(0.8, (x / 14 - 1) * 0.8)); }

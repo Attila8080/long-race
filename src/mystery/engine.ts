@@ -42,7 +42,7 @@ export interface View {
   you?: { i: number; hand: number[]; seen: { c: number; by: number; n: number }[]; gave: { c: number; to: number; n: number }[]; must: number[] };
 }
 
-export const T = { intro: 6500, bot: 1700, away: 7000, awayShow: 3500, hop: 190, land: 700, ask: 1350, show: 45000, drum: 5200, wrong: 5500 };
+export const T = { intro: 6500, bot: 1700, away: 7000, awayShow: 3500, hop: 190, land: 700, ask: 1350, show: 45000, drum: 11500, wrong: 7500, howl: 2600 };
 export const LEVELS = ['Sleepy', 'Sharp', 'Brilliant'];
 const MANY = 999;
 const pick = <X>(a: X[]) => a[Math.floor(Math.random() * a.length)];

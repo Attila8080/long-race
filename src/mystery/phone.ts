@@ -2,10 +2,11 @@
 // Your cards are never on the Play screen unless you have to show one, so a phone left on the table gives little away.
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { SUSPECTS, ROOMS, KINDS, KIND_NAMES, cardIcon, cardName, kindOf, route } from './board';
-import type { View } from './engine';
+import { SUSPECTS, ROOMS, KINDS, KIND_NAMES, R0, cardIcon, cardName, kindOf, route } from './board';
+import { T, type View } from './engine';
 import { SCENE } from './scene';
 import { sounds } from './sound';
+import { phonePictures } from './art';
 
 type Tab = 'play' | 'cards' | 'notes' | 'log';
 const MARKS = ['', '✗', '?', '★'];
@@ -13,15 +14,15 @@ const btn = (a: string, text: string, cls = 'big', data = '') => `<button class=
 
 export class ManorPhone implements PhoneGame<View> {
   start = SCENE;
-  tab: Tab = 'play'; grid = false; pickS = -1; pickW = -1; accusing = false; pickR = -1; sure = false; sent = ''; turnKey = '';
+  tab: Tab = 'play'; grid = false; pickS = -1; pickW = -1; accusing = false; pickR = -1; sure = false; sent = ''; turnKey = ''; wait = false;
   rules = `<p><b>Who</b> killed Lord Mistletoe, <b>with what</b>, and <b>where</b>? One card of each is sealed in the envelope. The rest are dealt out.</p>
     <p><b>On your turn</b> walk to a room and put a theory to the table. The next player who holds one of those cards secretly shows it to you, so you can cross it off.</p>
     <p><b>When you're sure,</b> accuse. Right, and you win. Wrong, and you're out.</p>`;
 
   lobby(v: View, c: PhoneCtx) {
-    const me = v.players.find(p => p.rid === c.rid); if (!me) return '';
+    phonePictures(); const me = v.players.find(p => p.rid === c.rid); if (!me) return '';
     const u = SUSPECTS[me.suspect];
-    return `<div class="title"><p>${esc(me.name)}, you are</p><h1 class="ptitle">${u.name}</h1></div><div class="mbadge" style="--c:${u.color}">${u.icon}</div>${btn('suspect', 'Be someone else', 'big alt')}
+    return `<div class="title"><p>${esc(me.name)}, you are</p><h1 class="ptitle">${u.name}</h1></div><div class="mbadge pic p${me.suspect}" style="--c:${u.color}"></div>${btn('suspect', 'Be someone else', 'big alt')}
       <div class="card"><label class="fld">At the table</label><div class="mwho">${v.players.map(p => `<span style="--c:${SUSPECTS[p.suspect].color};--i:${SUSPECTS[p.suspect].ink}">${esc(p.name)}</span>`).join('')}</div></div>`;
   }
 
@@ -30,23 +31,28 @@ export class ManorPhone implements PhoneGame<View> {
     if (was) sounds(v, was, me.i);
     if (!was || was.gid !== v.gid) { this.tab = 'play'; clean(v.gid); }
     const k = v.turns + ':' + v.phase.k; if (k !== this.turnKey) { this.turnKey = k; this.pickS = this.pickW = this.pickR = -1; this.accusing = this.sure = false; this.sent = ''; }
+    // the TV tells the ending first
+    if (v.phase.k === 'over' && v.phase.why === 'solved' && !this.told(v, c.now())) setTimeout(() => c.render(), Math.max(60, v.phase.at + T.howl - c.now() + 60));
     const need = (x: View | null) => !!x && !!x.you && (x.you.must.length > 0 || (x.turn === x.you.i && x.phase.k === 'turn' && !x.players[x.you.i].out));
     if (need(v) && !(need(was) && was!.turns === v.turns)) { this.tab = 'play'; try { navigator.vibrate?.(200); } catch { /* */ } }
     void c;
   }
 
+  told(v: View, now: number) { const p = v.phase; return p.k !== 'over' || p.why !== 'solved' || now >= p.at + T.howl; }
+
   screen(v: View, c: PhoneCtx) {
-    this.load(v);
+    this.wait = !this.told(v, c.now());
+    this.load(v); phonePictures();
     const me = v.you; if (!me) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
     const p = v.players[me.i], u = SUSPECTS[p.suspect], ph = v.phase;
     const mine = v.turn === me.i && ph.k !== 'over', act = me.must.length > 0 || (mine && ['turn', 'rolled', 'theory', 'end'].includes(ph.k));
     const tabs = ([['play', 'Play'], ['cards', 'Cards'], ['notes', 'Notebook'], ['log', 'Theories']] as [Tab, string][]).map(([t, n]) => `<button class="${this.tab === t ? 'on' : ''}" data-a="g-tab" data-t="${t}">${n}${t === 'play' && act && this.tab !== 'play' ? '<i></i>' : ''}</button>`).join('');
     const nag = act && this.tab !== 'play' ? btn('tab', me.must.length ? 'You have to show a card' : "It's your move", 'mnag', 'data-t="play"') : '';
-    const bar = `<div class="mbar" style="--c:${u.color}"><i>${u.icon}</i><b>${esc(p.name)}</b><span>${p.out ? 'Out of the hunt' : u.name}</span></div><nav class="mtabs">${tabs}</nav>${nag}`;
+    const bar = `<div class="mbar" style="--c:${u.color}"><i class="pic p${p.suspect}"></i><b>${esc(p.name)}</b><span>${p.out ? 'Out of the hunt' : u.name}</span></div><nav class="mtabs">${tabs}</nav>${nag}`;
     const body = this.tab === 'cards' ? this.cards(v) : this.tab === 'notes' ? this.notes(v) : this.tab === 'log' ? this.log(v) : this.play(v);
     // the other tabs only redraw when what they show changes, so reading and note-taking are not disturbed
     const at = 'at' in ph ? ph.at : 0, base = [this.tab, act, p.out].join();
-    const key = this.tab === 'play' ? [base, v.v, ph.k, at, this.pickS, this.pickW, this.pickR, this.accusing, this.sure, this.sent].join('|') : [base, v.theories.length, me.seen.length, me.gave.length, v.theories.map(t => t.passed.length + t.by).join(), this.grid].join('|');
+    const key = this.tab === 'play' ? [base, v.v, ph.k, at, this.pickS, this.pickW, this.pickR, this.accusing, this.sure, this.sent, this.wait].join('|') : [base, v.theories.length, me.seen.length, me.gave.length, v.theories.map(t => t.passed.length + t.by).join(), this.grid].join('|');
     void c; return { key, body: bar + body };
   }
 
@@ -56,6 +62,7 @@ export class ManorPhone implements PhoneGame<View> {
     const clock = v.until ? `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>` : '';
     const t = v.theories[v.theories.length - 1];
     if (me.must.length) return this.sent ? wait('Showing it…') : `<div class="prompt">${who} asked about these. Show one:</div><div class="mhand">${me.must.map(c => card(c, `data-a="g-show" data-c="${c}"`)).join('')}</div><p class="sub">Only ${who} will see it.</p>${clock}`;
+    if (this.wait) return wait('…');
     if (ph.k === 'over') return `<div class="prompt huge">${ph.winner === p.rid ? 'You cracked it!' : ph.winner ? esc(v.players.find(q => q.rid === ph.winner)!.name) + ' wins' : 'The murderer got away'}</div><p class="sub lg">What was in the envelope:</p><div class="mhand">${(v.envelope || []).map(c => card(c)).join('')}</div>`;
     if (ph.k === 'intro') return `<div class="prompt huge">Lord Mistletoe is dead</div><p class="sub lg">These are your cards. None of them did it. Keep them to yourself.</p><div class="mhand small">${me.hand.map(c => card(c)).join('')}</div>`;
     if (mine && this.sent) return wait('One moment…');
@@ -71,7 +78,7 @@ export class ManorPhone implements PhoneGame<View> {
       }
       case 'rolled': {
         const rooms = ROOMS.map((r, i) => ({ r, i, d: route(at, i).length })).filter(x => x.i !== at).sort((a, b) => a.d - b.d), near = rooms.filter(x => x.d <= ph.steps), far = rooms.filter(x => x.d > ph.steps);
-        const row = (x: typeof rooms[0], ok: boolean) => btn('go', `<i>${x.r.icon}</i><b>${x.r.name}</b><span>${ok ? 'Go in' : `${x.d - ph.steps} short`}</span>`, 'mroom' + (ok ? ' ok' : ''), `data-r="${x.i}"`);
+        const row = (x: typeof rooms[0], ok: boolean) => btn('go', `<i class="pic p${R0 + x.i}"></i><b>${x.r.name}</b><span>${ok ? 'Go in' : `${x.d - ph.steps} short`}</span>`, 'mroom' + (ok ? ' ok' : ''), `data-r="${x.i}"`);
         return `<div class="prompt huge">${ph.dice.length ? `You rolled ${ph.steps}` : 'Where to?'}</div>${near.length ? near.map(x => row(x, true)).join('') : '<p class="sub lg">No room in reach this time.</p>'}${far.length ? `<p class="sub">Or walk towards:</p>${far.map(x => row(x, false)).join('')}` : ''}${clock}`;
       }
       case 'theory': return `<div class="prompt">It happened in the ${ROOMS[at].name}…</div>${this.chooser(0, this.pickS, 's')}${this.chooser(1, this.pickW, 'w')}
@@ -91,7 +98,7 @@ export class ManorPhone implements PhoneGame<View> {
   }
   chooser(kind: number, picked: number, k: string) {
     const [a, b] = KINDS[kind]; let h = '';
-    for (let c = a; c < b; c++) h += `<button class="mpick ${picked === c ? 'on' : ''}" data-a="g-pick" data-k="${k}" data-c="${c}"><i>${cardIcon(c)}</i>${cardName(c)}${this.known(c) ? '<em>✗</em>' : ''}</button>`;
+    for (let c = a; c < b; c++) h += `<button class="mpick ${picked === c ? 'on' : ''}" data-a="g-pick" data-k="${k}" data-c="${c}"><i class="pic p${c}"></i>${cardName(c)}${this.known(c) ? '<em>✗</em>' : ''}</button>`;
     return `<label class="fld">${KIND_NAMES[kind]}</label><div class="mpicks">${h}</div>`;
   }
   accuse() {
@@ -171,8 +178,8 @@ export class ManorPhone implements PhoneGame<View> {
 const wait = (t: string) => `<div class="prompt huge">${t}</div>`;
 const uniq = (a: number[]) => a.filter((x, i) => a.indexOf(x) === i);
 function card(c: number, data = '', note = '') {
-  const k = kindOf(c), col = k === 0 ? SUSPECTS[c].color : k === 1 ? '#4a3552' : '#35506b', tag = data ? 'button' : 'div';
-  return `<${tag} class="mcard" ${data}><i style="background:${col}">${cardIcon(c)}</i><small>${note || KIND_NAMES[k]}</small><b>${cardName(c)}</b></${tag}>`;
+  const k = kindOf(c), tag = data ? 'button' : 'div';
+  return `<${tag} class="mcard" ${data}><i class="pic p${c}"></i><small>${note || KIND_NAMES[k]}</small><b>${cardName(c)}</b></${tag}>`;
 }
 /** old games' notes are not worth keeping */
 function clean(gid: string) { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i) || ''; if (/^mystery\.notes\./.test(k) && k !== 'mystery.notes.' + gid) localStorage.removeItem(k); } } catch { /* */ } }
