@@ -79,7 +79,7 @@ export class SnapPhone implements PhoneGame<View> {
   /** the pieces of the screen while pictures are up */
   parts(v: View, me: PubPlayer): Record<string, string> {
     const st = v.step!, y = v.you!, n = st.pics.length, one = n === 1, both = v.settings.pics === 'both', play = v.phase.k === 'play', left = n - y.have.filter(Boolean).length, typing = !me.help && (one || !y.done);
-    let head = ROUND[st.kind].go; if (one) head = `Picture ${st.part + 1} of ${st.parts}`; if (st.kind === 'board') head = `${theme(st.theme)}: ${st.control === me.side ? (v.solo ? 'your six!' : "your side's six!") : 'grab what they miss'}`;
+    let head = ROUND[st.kind].go; if (one) head = `Picture ${st.part + 1} of ${st.parts}`; if (st.kind === 'board') head = `${theme(st.theme)}: ${st.control === me.side ? 'your six!' : 'grab what they miss'}`;
     const snap = st.kind === 'streak' ? `<div class="ssnap">${'SNAP'.split('').map((l, i) => `<i class="${i < lit(v.solo ? me.run : v.sides.find(s => s.id === me.side)!.run) ? 'on' : ''}">${l}</i>`).join('')}</div>` : '';
     const p: Record<string, string> = { bar: this.bar(v, me), head: `<div class="shead"><b>${head}</b>${snap}${play ? `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>` : ''}</div>` };
     if (one) p.pic = both ? this.img(v, 0) : `<p class="sub center">${play ? (st.kind === 'frost' ? 'Look at the TV. The sooner the better!' : 'Look at the TV. What is it?') : ''}</p>`;
@@ -100,7 +100,7 @@ export class SnapPhone implements PhoneGame<View> {
     return `<div class="stiles n${n > 6 ? 12 : 6}${thumbs ? ' thumbs' : ''}">${st.pics.map((q, i) => {
       const got = y.have[i], bad = y.wrong.includes(i), side = q.side ? v.sides.findIndex(s => s.id === q.side) : -1, clue = y.clue[i];
       const can = st.kind === 'final' && !me.help && !got && !clue && y.clues > 0 && !y.done;
-      return `<div class="stile${got ? ' got' : bad ? ' bad' : ''}${me.help && this.open === i && !y.done ? ' cur' : ''}${this.zoom === i ? ' zoom' : ''}${side >= 0 ? ' s' + side : ''}"><button data-a="g-tile" data-i="${i}">${thumbs ? this.img(v, i) : ''}<i>${i + 1}</i><b>${got ? esc(got) : bad ? '✕' : clue ? esc(clue) : side >= 0 ? v.sides[side].name : ''}</b></button>${can ? btn('clue', 'clue', 'sclue', `data-i="${i}"`) : ''}</div>`;
+      return `<div class="stile${got ? ' got' : bad ? ' bad' : ''}${me.help && this.open === i && !y.done ? ' cur' : ''}${this.zoom === i ? ' zoom' : ''}${side >= 0 ? ' s' + side : ''}"><button data-a="g-tile" data-i="${i}">${thumbs ? this.img(v, i) : ''}<i>${i + 1}</i><b>${got ? esc(got) : bad ? '✕' : clue ? esc(clue) : side >= 0 && !can ? v.sides[side].name : ''}</b></button>${can ? btn('clue', 'clue', 'sclue', `data-i="${i}"`) : ''}</div>`;
     }).join('')}</div>`;
   }
   still(v: View, me: PubPlayer): string {

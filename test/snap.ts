@@ -6,10 +6,10 @@ import { existsSync, readdirSync, readFileSync } from 'fs';
 let fails = 0; const ok = (c: unknown, m: string) => { if (!c) { fails++; console.log('FAIL', m); } };
 
 // ---- the pictures ----
-const ids = Object.keys(ALL), credit = JSON.parse(readFileSync('pics/credits.json', 'utf8')) as { file: string; by: string; from: string; licence: string }[];
-ok(ids.length === readdirSync('pics').filter(f => f.endsWith('.jpg')).length, 'every picture is in the list, once');
-for (const i of ids) ok(existsSync(`pics/${i}.jpg`), i + ' has a file');
-for (const c of credit) ok(ALL[c.file.replace('.jpg', '')] && c.by && /^CC BY [234]\.0$/.test(c.licence), c.file + ' has a proper credit');
+const ids = Object.keys(ALL), credit = JSON.parse(readFileSync('src/snap/credits.json', 'utf8')) as { file: string; by: string; from: string; licence: string }[];
+ok(ids.length === readdirSync('src/snap/public/pics').filter(f => f.endsWith('.jpg')).length, 'every picture is in the list, once');
+for (const i of ids) ok(existsSync(`src/snap/public/pics/${i}.jpg`), i + ' has a file');
+for (const c of credit) ok(ALL[c.file.replace('.jpg', '')] && c.by && /^CC BY [234]\.0$/.test(c.licence), c.file + ' has a proper credit'); ok(readFileSync('src/snap/public/credits.html', 'utf8').split('<li>').length === credit.length + 4, 'every photo is on the credits page');
 const DRAWN = ['film', 'carol', 'say', 'flag', 'shape']; for (const i of ids) if (!DRAWN.includes(ALL[i].theme)) ok(credit.some(c => c.file === i + '.jpg'), `${ALL[i].says[0]} is a photo with a credit`);
 for (const t in THEMES) ok(ids.filter(i => ALL[i].theme === t).length >= BOARD_N + 2, t + ' has enough pictures for a board');
 for (const i of ids) for (const say of ALL[i].says) {

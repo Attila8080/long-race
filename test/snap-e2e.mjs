@@ -1,7 +1,7 @@
 // Snap Crackers end to end: the real /snap/ page in headless Chromium. A TV, four phones and two computer players go through a whole team
 // game on the local relay by typing and pressing the real buttons; every message a phone or watching TV gets is checked for answers.
 // Then a phone hosts a solo game with the pictures on phones, a TV watches, and a code typed on the main page finds it.
-// Run: npm run snape2e   (screenshots: test/shots/s-*.png)
+// Run: npm run gamee2e -- snap   (screenshots: test/shots/s-*.png)
 import { chromium } from 'playwright-core';
 import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';

@@ -9,10 +9,10 @@ import { sounds, tune, tick } from './sound';
 import { ROUND, how, nameOf, poss, theme, icon, getPic, fetchPics, landAt, bangAt, lit } from './words';
 import { colour } from './phone';
 
-const MID = W / 2, MW = 1290, TOP = 160;
+const MID = W / 2, MW = 1290, TOP = 158, LOW = 1044;
 const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3));
 /** columns, and how wide each picture is, by how many there are */
-const GRID: Record<number, [number, number]> = { 1: [1, 1040], 4: [2, 482], 5: [3, 406], 6: [3, 406], 12: [4, 298] };
+const GRID: Record<number, [number, number]> = { 1: [1, 1000], 4: [2, 460], 5: [3, 406], 6: [3, 406], 12: [4, 298] };
 
 export class SnapTv implements TvGame<View> {
   start = SCENE; music = tune; before: View | null = null; fx = new Fx(); ticked = '';
@@ -21,8 +21,8 @@ export class SnapTv implements TvGame<View> {
     this.scene(g, v, i); this.fx.draw(g, i.now, i.dt);
   }
   scene(g: G2, v: View, i: TvInfo) {
-    const ph = v.phase, now = i.now, wide = ph.k === 'lobby' || ph.k === 'over' || ph.k === 'intro';
-    g.drawImage(wide || ph.k === 'round' ? backdrop() : wall(), 0, 0, W, H); if (ph.k !== 'play' && ph.k !== 'show') this.fx.snow(g, now, i.dt);
+    const ph = v.phase, now = i.now, wide = ph.k === 'lobby' || ph.k === 'over';
+    g.drawImage(wide ? backdrop() : wall(), 0, 0, W, H); if (wide) this.glitter(g, now, i.dt); else if (ph.k !== 'play' && ph.k !== 'show') this.fx.snow(g, now, i.dt);
     if (ph.k === 'lobby') { this.lobby(g, v, i); return; }
     const t = now - ph.at; if (ph.k === 'over') { this.over(g, v, t); return; }
     if (ph.k === 'intro') { this.intro(g, v, t); return; }
@@ -33,6 +33,9 @@ export class SnapTv implements TvGame<View> {
     const st = v.step!, left = Math.ceil((v.until - now) / 1000), n = ph.k === 'pick' ? 3 : ph.k === 'play' ? (st.kind === 'final' ? 10 : 5) : 0;
     if (left > 0 && left <= n && this.ticked !== ph.at + '/' + left) { this.ticked = ph.at + '/' + left; tick(left); }
   }
+
+  /** gold paper still coming down after the cracker in the picture */
+  glitter(g: G2, now: number, dt: number) { for (const f of this.fx.flakes) { f.y += (34 + f.r * 22) * dt; f.x += Math.sin(now / 900 + f.w) * 24 * dt; if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; } g.fillStyle = f.w > 3.5 ? C.gold : '#e8a13a'; g.fillRect(f.x, f.y, f.r * 3.4, f.r * 3.4 * Math.abs(Math.sin(now / 260 + f.w * 3)) + 1); } }
 
   // ---------- the sides ----------
   wings(g: G2, v: View, now: number) {
@@ -89,8 +92,8 @@ export class SnapTv implements TvGame<View> {
   }
   /** where the nth of these photos goes: the middle of the card, and its slight tilt */
   spot(n: number, i: number) {
-    const [cols, w] = GRID[n] || GRID[6], k = card(w), rows = Math.ceil(n / cols), row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols), gx = (MW - cols * k.w) / (cols + 1), gy = Math.min(26, (H - TOP - rows * k.h) / (rows + 1)), high = rows * k.h + (rows - 1) * gy;
-    return { w, k, x: MID + (i - row * cols - (inRow - 1) / 2) * (k.w + Math.min(gx, 34)), y: TOP + (H - TOP - high) / 2 + k.h / 2 + row * (k.h + gy), tilt: n === 1 ? -0.008 : (((i * 7) % 5) - 2) * 0.006 };
+    const [cols, w] = GRID[n] || GRID[6], k = card(w), rows = Math.ceil(n / cols), row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols), gx = (MW - cols * k.w) / (cols + 1), gy = Math.min(26, (LOW - TOP - rows * k.h) / (rows + 1)), high = rows * k.h + (rows - 1) * gy;
+    return { w, k, x: MID + (i - row * cols - (inRow - 1) / 2) * (k.w + Math.min(gx, 34)), y: TOP + (LOW - TOP - high) / 2 + k.h / 2 + row * (k.h + gy), tilt: n === 1 ? -0.008 : (((i * 7) % 5) - 2) * 0.006 };
   }
   pictures(g: G2, v: View, now: number, t: number) {
     const st = v.step!, n = st.pics.length, show = v.phase.k === 'show', long = span(v, st);
@@ -131,8 +134,8 @@ export class SnapTv implements TvGame<View> {
     g.fillStyle = `rgba(4,30,33,${0.6 * come})`; g.fillRect(0, 0, W, H);
     if (q > 0) { const b = g.createRadialGradient(MID, y, 10, MID, y, 620); b.addColorStop(0, 'rgba(255,248,214,.95)'); b.addColorStop(0.3, 'rgba(255,207,90,.55)'); b.addColorStop(1, 'rgba(255,207,90,0)'); g.globalAlpha = Math.max(0, 1 - q / 2200); g.fillStyle = b; g.fillRect(MID - 620, y - 620, 1240, 1240); g.globalAlpha = 1; }
     cracker(g, MID, y, 1180, 270, PAPERS[st.part % PAPERS.length], pull, -0.05);
-    const who = st.full.map(x => nameOf(v, x)).join(' and '), plus = st.kind === 'board' ? 200 : st.kind === 'final' ? (v.solo ? 1000 : 500) : 100;
-    g.textAlign = 'center'; g.fillStyle = C.cream; const s = fit(g, who, 1500, 110, 50); g.fillText(who, MID, 330 - (1 - come) * 300 + s * 0.2); if (q > 150) { const z = ease((q - 150) / 300); g.fillStyle = C.gold; g.font = `${150 * z + 1}px ${DISP}`; g.fillText('+' + plus, MID, y + 50); }
+    const names = st.full.map(x => nameOf(v, x)).join(' and '), who = st.kind === 'streak' ? `SNAP! ${names}` : st.kind === 'final' && !v.solo ? `${names} got the most!` : `Full set! ${names}`, plus = st.kind === 'board' ? 200 : st.kind === 'final' ? (v.solo ? 1000 : 500) : 100;
+    g.textAlign = 'center'; g.fillStyle = C.cream; g.strokeStyle = C.dark; g.lineJoin = 'round'; g.lineWidth = 18; const s = fit(g, who, 1500, 110, 50); g.strokeText(who, MID, 330 - (1 - come) * 300 + s * 0.2); g.fillText(who, MID, 330 - (1 - come) * 300 + s * 0.2); if (q > 150) { const z = ease((q - 150) / 300); g.fillStyle = C.red; g.strokeStyle = C.cream; g.lineWidth = 22; g.font = `${170 * z + 1}px ${DISP}`; g.strokeText('+' + plus, MID, y + 50); g.fillText('+' + plus, MID, y + 50); }
     if (q > 0) this.fx.once('bang' + ph.at, () => { this.fx.flash = 1; this.fx.burst(MID, y, 90, 1.9); });
   }
 

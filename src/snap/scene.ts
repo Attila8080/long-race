@@ -1,9 +1,9 @@
-// The start screen: Attila's picture, art/S4_snap, once there is one; until then the painted cracker.
+// The start screen: Attila's Leonardo picture, art/S4_snap, or the painted cracker without it.
 import { TUNES } from './sound';
 import { paintScene } from './art';
 import { sceneUrl, type StartScene } from '../party/start';
 export const SCENE: StartScene = {
-  art: 'S4_snap', paint: paintScene, music: TUNES.theme, snow: true,
+  art: 'S4_snap', paint: paintScene, music: TUNES.theme,
   how: [['Name what you see', 'Pictures on the TV, answers on your phone. Everyone at once, and as many goes as you like.'], ['Get the full set', 'Name them all and a cracker goes off, with bonus points inside.'], ['Pick a theme', 'Six pictures, all yours. Miss any and the others can take them.'], ['Think fast', 'Name the picture under the ice, then all twelve pics of Christmas.']],
 };
 let dim: HTMLCanvasElement | null = null;

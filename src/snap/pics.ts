@@ -1,6 +1,6 @@
-// The pictures: a file number in pics/, then what it shows, then other answers that count. The numbers are shuffled, so a file's
-// name gives nothing away. Who took each photo, and its licence, is in pics/credits.json. To add one: save an 800x600 JPEG as the
-// next number, add its line here and, for a photo, its credit there. A theme needs six or more to be offered as a board.
+// The pictures: a file number in public/pics/, then what it shows, then other answers that count. The numbers are shuffled, so a file's
+// name gives nothing away. Who took each photo, and its licence, is in credits.json and on public/credits.html. To add one: save an 800x600 JPEG as the
+// next number, add its line here and, for a photo, its credit in both. A theme needs six or more to be offered as a board.
 export const PICS: Record<string, string[]> = {
  food: [
   "466|Croissant",
