@@ -36,7 +36,10 @@ export function installRemote() {
     if (i < 0) { all[0].focus(); return; }
     const others = all.filter(el => el !== cur);
     const j = nearest(cur!.getBoundingClientRect(), dir[0], dir[1], others.map(el => ({ r: el.getBoundingClientRect() })));
-    if (j >= 0) { others[j].focus(); others[j].scrollIntoView && others[j].scrollIntoView({ block: 'nearest' }); }
+    if (j >= 0) {
+      if (others[j].className === 'tile') others[j].focus({ preventScroll: true }); // the TV menu scrolls its own tiles, smoothly
+      else { others[j].focus(); others[j].scrollIntoView && others[j].scrollIntoView({ block: 'nearest' }); }
+    }
   });
   addEventListener('pointerdown', () => document.body.classList.remove('kbnav'), { passive: true });
 }

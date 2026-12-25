@@ -9,7 +9,7 @@ import { PhoneFriends } from '../play/friends-ui';
 import type { HostApi } from './host';
 import { LENGTHS, courseLength, BOT_SKILL, LEVELS } from './engine';
 import { menuHref, siteRoot } from '../tvlock';
-import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
+import { follow, nameFromUrl, handName, rememberName, switchCardPhone, dirOf } from '../handoff';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { xUnlock, xVolumes, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
@@ -188,7 +188,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
             // the TV is running the board game: hand over to its phone screens
             if (!(m.s as any).quiz) {
               // a code from another game: go to that game's page and join there
-              const g = (m.s as any).game, dir = g === '1000to1' ? '1000/' : g === 'snakes' ? 'snakes/' : g === 'race' ? 'race/' : g === 'mystery' ? 'mystery/' : g === 'champions' ? 'champions/' : g === 'mince' ? 'mince/' : '';
+              const g = (m.s as any).game, dir = dirOf(g);
               const rq = new URLSearchParams(location.search).get('relay');
               if (dir) { location.replace(siteRoot() + dir + '?join=' + code + (rq ? '&relay=' + encodeURIComponent(rq) : '')); return; }
               const u = new URL(location.href); u.searchParams.set('game', 'board'); u.searchParams.set('join', code); location.replace(u.toString()); return;

@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'http';
 import { readFileSync, existsSync, statSync } from 'fs';
 import { extname, join } from 'path';
+import { readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
 
 const web = createServer((req, res) => {
@@ -37,7 +38,7 @@ try {
   check(!!(await until(tv, async () => (await hook(tv))?.names.length === 2)), 'two phones in the quiz lobby');
 
   // the TV moves everyone along: quiz -> snakes -> race -> Mistletoe Manor -> 1000 to 1 -> quiz, same code all the way
-  for (const [dir, game] of [['snakes/', 'snakes'], ['race/', 'race'], ['mystery/', 'mystery'], ['champions/', 'champions'], ['mince/', 'mince'], ['1000/', '1000to1'], ['', 'quiz']]) {
+  for (const { dir, id: game } of [...readGames().filter(g => g.dir), readGames().find(g => !g.dir)]) {
     await tv.click('[data-a=switchask]'); await tv.waitForSelector(`[data-a=switch][data-v="${dir}"]`);
     await tv.click(`[data-a=switch][data-v="${dir}"]`);
     await tv.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 10000 }).catch(() => {});
