@@ -9,3 +9,7 @@ Quiz Race music (plays on the TV or watch screen): `Q1_lobby`, `Q2_think`, `Q3_r
 Phones: jingles `J1_musicbox`, `J2_lofi`, `J3_jazz`, `J4_folk`, `J5_brass`, `J6_harp`, `J7_bells`, `J8_swing` (each phone plays one by colour) and Dad's voice lines `H1_hello_1` ... `H8_rest_3` (one file per line, numbered as in src/quiz/dad.ts).
 
 Mistletoe Manor (`/mystery/`, optional, instrumental, looping): `V1_manor_theme` (start screen, lobby and ending) and `V2_manor_play` (quieter, during play). Attila's Suno tracks "The Ticking Santa" and "Winter Night Curiosity". Use AAC, because Suno's own .m4a files hold Opus, which older TVs and iPhones may not play. If either is missing, `J3_jazz` plays.
+
+Mistletoe Manor's scares, `X1_thunder` to `Y4_wind`, are recordings from freesound.org, all marked Creative Commons 0 (free to use, no credit needed). Trimmed and levelled from the site's previews:
+thunder 399656 bajko, scream 169811 missozzy, wolf 398430 NaturesTemper, owl 465697 Breviceps, creak 219492 JarredGibb, footsteps 85687 tmkappelt, heartbeat 22416 Lunardrive, laugh 478934 kintana24, witch 237984 ZyryTSounds, whisper 234044 RaspberryTickle, strings 405612 DeVern, organ 175077 tomwilkinson, wind 22331 sleepCircle.
+The sound's page is `https://freesound.org/s/<number>/`.

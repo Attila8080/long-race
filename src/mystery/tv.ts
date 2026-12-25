@@ -5,7 +5,7 @@ import type { TvGame, TvInfo } from '../party/types';
 import { SUSPECTS, WEAPONS, ROOMS, COLS, ROWS, MIDDLE, cardName, cardIcon, kindOf, KIND_NAMES, xy, isCorridor, R0 } from './board';
 import { T, type View } from './engine';
 import { SCENE } from './scene';
-import { sounds } from './sound';
+import { Scares } from './scares';
 
 const S = 42, BX = 24, BY = 36, BW = COLS * S, BH = ROWS * S, PX = 1228, PW = 664;
 const C = { night: '#1a0f20', wall: '#0f0814', panel: '#26172e', line: 'rgba(224,178,92,.35)', brass: '#e0b25c', paper: '#f4ead2', ink: '#2a1a24', dim: '#b9a7b8', snow: '#fbf5ea', red: '#ff8080', green: '#7fd69a' };
@@ -17,18 +17,21 @@ export class ManorTv implements TvGame<View> {
   start = SCENE;
   // the start theme carries on through the lobby and comes back for the ending
   music(v: View) { return v.phase.k === 'lobby' || v.phase.k === 'over' ? SCENE.music! : ['V2_manor_play', 'J3_jazz']; }
+  scares = new Scares();
   plan: HTMLCanvasElement | null = null; lettered = false; before: View | null = null; confetti: { x: number; y: number; v: number; c: string; r: number }[] = [];
   draw(g: G2, v: View, i: TvInfo) {
-    if (this.before !== v) { if (this.before) sounds(v, this.before, -1); this.before = v; }
+    if (this.before !== v) { if (this.before) this.scares.event(v, this.before); this.before = v; }
     // drawn once, and once more when the lettering has arrived
     const font = !document.fonts || document.fonts.check("27px 'Abril Fatface'");
     if (!this.plan || (font && !this.lettered)) { this.plan = drawPlan(); this.lettered = font; }
     g.drawImage(this.plan, 0, 0, W, H);
     this.pieces(g, v, i.now);
+    if (v.phase.k !== 'lobby') { const u = v.places[v.players[v.turn].suspect]; this.scares.gloom(g, v, { x: BX - 4, y: BY - 4, w: BW + 8, h: BH + 8 }, v.phase.k === 'over' || v.phase.k === 'intro' ? null : point(u)); }
     g.fillStyle = C.panel; rr(g, PX, BY, PW, BH - 24, 22); g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke();
     if (v.phase.k === 'lobby') { this.lobby(g, v, i); return; }
     this.panel(g, v, i.now);
     this.story(g, v, i);
+    this.scares.over(g, v, W, H, i.now);
   }
 
   // ---------- pieces ----------
@@ -69,7 +72,7 @@ export class ManorTv implements TvGame<View> {
     } else { g.fillStyle = C.dim; g.font = `700 28px ${TEXT}`; g.fillText('Opening a room…', mid, BY + 260); }
     g.textAlign = 'left'; g.fillStyle = C.brass; g.font = `800 26px ${TEXT}`; g.fillText(v.players.length ? `Detectives, ${v.players.length} of 8` : 'Waiting for detectives', PX + 36, BY + 418);
     v.players.forEach((p, n) => {
-      const x = PX + 36 + (n % 2) * 306, y = BY + 440 + (n >> 1) * 54, u = SUSPECTS[p.suspect];
+      const x = PX + 36 + (n % 2) * 306, y = BY + 430 + (n >> 1) * 48, u = SUSPECTS[p.suspect];
       g.fillStyle = u.color; g.beginPath(); g.arc(x + 18, y + 20, 18, 0, 7); g.fill(); emoji(g, u.icon, x + 18, y + 20, 20); g.textAlign = 'left';
       g.fillStyle = C.snow; g.font = `800 23px ${TEXT}`; g.fillText(p.name, x + 46, y + 18, 240); g.fillStyle = C.dim; g.font = `600 18px ${TEXT}`; g.fillText(p.bot ? u.name + ', computer' : u.name, x + 46, y + 39, 240);
     });

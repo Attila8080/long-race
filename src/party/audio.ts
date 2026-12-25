@@ -49,3 +49,23 @@ export function noise(at: number, len: number, vol: number, freq: number, q = 0.
   src.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
   src.connect(f); f.connect(g); g.connect(master); src.start(ac.currentTime + at);
 }
+
+// ---------- recorded sounds: play('X1_thunder') ----------
+const clips = new Map<string, Promise<AudioBuffer | null>>();
+function clip(id: string): Promise<AudioBuffer | null> {
+  let c = clips.get(id); const f = FILES.find(x => x.split('.')[0] === id);
+  if (!c) { c = !f || !ac ? Promise.resolve(null) : fetch('../audio/' + f).then(r => r.arrayBuffer()).then(b => new Promise<AudioBuffer>((ok, no) => ac!.decodeAudioData(b, ok, no))).catch(() => null); if (ac) clips.set(id, c); }
+  return c;
+}
+/** fetch sounds ahead of time so they start on cue */
+export function preload(ids: string[]) { if (ac) ids.forEach(clip); }
+/** at: seconds from now. len: cut it off (gently) after this long. rate: lower is slower and deeper */
+export function play(id: string, vol = 1, at = 0, len = 0, rate = 1) {
+  if (!ac || !master) return; const due = ac.currentTime + at;
+  clip(id).then(b => {
+    if (!b || !ac || !master || ac.currentTime > due + 1.5) return; // too late to make sense
+    const s = ac.createBufferSource(), g = ac.createGain(), t = Math.max(due, ac.currentTime); s.buffer = b; s.playbackRate.value = rate; g.gain.setValueAtTime(vol, t);
+    if (len) { g.gain.setValueAtTime(vol, t + Math.max(0, len - 0.3)); g.gain.linearRampToValueAtTime(0, t + len); }
+    s.connect(g); g.connect(master); s.start(t); if (len) s.stop(t + len + 0.05);
+  });
+}

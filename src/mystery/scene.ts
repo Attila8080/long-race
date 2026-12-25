@@ -100,6 +100,6 @@ function paint(g: G2) {
   g.fillStyle = down(g, 1000, 1080, '#4a569a', '#1c2250'); g.beginPath(); g.moveTo(0, 1080); g.lineTo(0, 1030); g.quadraticCurveTo(420, 1000, 860, 1080); g.fill(); g.beginPath(); g.moveTo(1920, 1080); g.lineTo(1920, 1016); g.quadraticCurveTo(1640, 1006, 1380, 1080); g.fill();
 }
 export const SCENE: StartScene = {
-  art: 'S1_manor', paint, snow: true, music: ['V1_manor_theme', 'J3_jazz'],
+  art: 'S1_manor', paint, snow: true, storm: 'X1_thunder', music: ['V1_manor_theme', 'J3_jazz'],
   how: [['Who, with what, and where?', 'Three cards are sealed in the envelope. The rest are dealt to your phones.'], ['Walk to a room', 'Roll the dice, then put a theory to the table.'], ['Cross things off', 'The next player who can prove you wrong secretly shows you a card.'], ['Accuse', 'Right, and you win. Wrong, and you are out.']],
 };
