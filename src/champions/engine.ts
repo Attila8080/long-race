@@ -41,7 +41,7 @@ export interface View {
   you?: { rid: string; side: string; purse: number; vote: string[]; voted: string; betting: boolean; bet: { on: string; stake: number } | null; betWon: number; choices: string[]; idea: string; locked: boolean; stealer: 'lead' | 'help' | 'own' | ''; ideas: { name: string; t: string }[]; finals: string[]; done: boolean; note: string; noteN: number };
 }
 
-export const T = { sec: 1000, intro: 6000, round: 5500, vote: 25000, picked: 4000, bet: 25000, ready: 3600, buzz: 18000, said: 2700, won: 5000, steals: 4200, reveal: 900, after: 2600, score: 6500, finalintro: 7000, final: 60000, finalshow: 11000, away: 5000, bot: 1400 };
+export const T = { sec: 1000, intro: 6000, round: 5500, vote: 25000, picked: 6500, bet: 25000, ready: 3600, buzz: 18000, said: 2700, won: 5000, steals: 4200, reveal: 900, after: 2600, score: 6500, finalintro: 7000, final: 60000, finalshow: 11000, away: 5000, bot: 1400 };
 export const LEVELS = ['Sleepy', 'Sharp', 'Brilliant'];
 export const STAKES = [10, 25, 50];
 export const PURSE = 50, DUEL = 20, FINAL_N = 5;
