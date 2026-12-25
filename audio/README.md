@@ -14,6 +14,10 @@ Mistletoe Manor's scares, `X1_thunder` to `Y4_wind`, are recordings from freesou
 thunder 399656 bajko, scream 169811 missozzy, wolf 398430 NaturesTemper, owl 465697 Breviceps, creak 219492 JarredGibb, footsteps 85687 tmkappelt, heartbeat 22416 Lunardrive, laugh 478934 kintana24, witch 237984 ZyryTSounds, whisper 234044 RaspberryTickle, strings 405612 DeVern, organ 175077 tomwilkinson, wind 22331 sleepCircle.
 The sound's page is `https://freesound.org/s/<number>/`.
 
+Each weapon has a sound (`W1_turkey` to `W8_bell`, in the order of WEAPONS in `src/mystery/board.ts`) and so do some rooms (`Z1_fire` to `Z9_door`). Also Creative Commons 0 from freesound.org:
+turkey 346694 deleted_user_2104797, lights 881277 Qvantor, knife 320521 deleted_user_2906614, ice 719973 InMotionAudio, punch 817350 Frontmusic, cane 682877 drewsimko, globe 346181 VSokorelos, bell 332518 achinverma, fire 512685 WavJunction.com, clock 790019 Nox_Sound, drips 696438 Patrick_Corra, pot 456382 monsterthing, pages 431871 stumpbutt, gasp 763875 ShangusBurger, glass 848312 dwswords, drone 553236 NachtmahrTV, door 872998 SignatureSoundsOrg.
+The organ is not a recording: `organ()` in `src/party/audio.ts` plays it.
+
 Champions (`/champions/`): `V3_champions_theme` (start screen, lobby, opening), `V4_champions_duel` (head to head) and `V5_champions_win` (the end). Attila's Suno tracks "Saturday Night Blitz", "The Final Question" and "Confetti Victory", converted to AAC. If one is missing, `J2_lofi` plays.
 
 Champions' effects, `Z1_sleighbells` to `Z7_partyhorn`, are also Creative Commons 0 recordings from freesound.org, trimmed and levelled from the previews: bells 453202, ho ho ho 110641, cheer 400590, big cheer 360620, snowball 378059, aww 124996, party horn 170583.

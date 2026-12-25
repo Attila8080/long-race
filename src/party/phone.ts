@@ -102,7 +102,7 @@ export function startPhone(G: GameRules, P: PhoneGame, codeFromUrl: string, host
       else if (panel === 'switch') body = switchCardPhone(G.dir);
       else body += `<p class="foot hostfoot">${live ? '<button data-a="endask">End game</button> · ' : ''}<button data-a="switchask">Switch game</button></p>`;
     }
-    if (force || (key !== lastKey && !(document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)))) { lastKey = key; app.innerHTML = body; }
+    if (force || (key !== lastKey && !(document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)))) { lastKey = key; app.innerHTML = body; if (joined && P.drawn) P.drawn(app); }
     tick();
   }
   /** countdowns: any element with data-until, and {s} in data-fmt for the seconds */
