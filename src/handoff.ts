@@ -5,11 +5,41 @@
 import { siteRoot } from './tvlock';
 import { GAME_LIST } from './menu/list';
 import { face } from './menu/face';
+import { RelayClient } from './net/relay';
 
 export { GAME_LIST };
 const KEY = 'xmas.handoff', NAME_KEY = 'xmas.handname', FRESH_MS = 2 * 60 * 1000;
 type Hand = { dir: string; code: string; rid: string; at: number; name?: string };
 let taken: Hand | null = null;
+
+// This device's own room. Whatever game it hosts next, and however it gets there (Switch game, the main menu, a reload), it opens
+// the same room again, and tells any phone still on another game's page where to go. So a code is typed or scanned once an evening.
+const HOME = 'xmas.room', HOME_MS = 12 * 3600e3;
+type Home = { code: string; rid: string; at: number };
+export function homeRoom(): Home | null {
+  try { const h = JSON.parse(localStorage.getItem(HOME) || 'null') as Home | null; return h && /^[A-Z]{4}$/.test(h.code) && !!h.rid && Date.now() - h.at < HOME_MS ? h : null; } catch { return null; }
+}
+/** the game this page hosts; null on any other page */
+let hosting: string | null = null;
+RelayClient.home = {
+  code: rid => { const h = hosting === null ? null : homeRoom(); return h && h.rid === rid ? h.code : ''; },
+  forget: () => { try { localStorage.removeItem(HOME); } catch { /* */ } },
+  opened: (c, code, rid) => { if (hosting === null) return; try { localStorage.setItem(HOME, JSON.stringify({ code, rid, at: Date.now() } as Home)); } catch { /* */ } c.send({ t: 'goto', dir: hosting, code }); },
+  page: () => location.pathname.replace(/index\.html$/, '').slice(siteRoot().length),
+  lost: (c, from, d) => { if (hosting === null || !d || (d.t !== 'hello' && d.t !== 'watch') || !known(d.page) || d.page === hosting) return false; c.sendTo(from, { t: 'goto', dir: hosting, code: c.code }); return true; },
+};
+/** where each older game keeps its host key and its saved game, on a TV and on a hosting phone. Party games all do it the same way */
+const pair = (id: string) => [[id + '.host.rid', id + '.save.v1'], [id + '.phonehost.rid', id + '.phonehost.v1']];
+const KEYS: Record<string, string[][]> = { quiz: [['longrace.host.rid', 'longrace.quiz.save.v1'], ['longrace.phonehost.rid', 'longrace.quiz.phonehost.v1']], '1000to1': pair('thousand') };
+/** make this game's own host key, and a game it has saved, belong to the room everyone is already in */
+function settle(dir: string) {
+  const h = homeRoom(), id = (GAME_LIST.filter(g => g.dir === dir)[0] || { id: '' }).id; if (!h || !id) return;
+  try {
+    for (const k of KEYS[id] || pair(id)) {
+      localStorage.setItem(k[0], h.rid); const d = JSON.parse(localStorage.getItem(k[1]) || 'null'); if (d && d.code && d.code !== h.code) { d.code = h.code; localStorage.setItem(k[1], JSON.stringify(d)); }
+    }
+  } catch { /* */ }
+}
 
 function relayQ(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
 const known = (dir: unknown): dir is string => typeof dir === 'string' && GAME_LIST.some(g => g.dir === dir);
@@ -51,12 +81,13 @@ export function handOff(send: (m: GotoMsg) => void, dir: string, code: string, r
 
 /** the next game's host: the room it was handed, if the last page just handed one over to this game */
 export function takeHandoff(dir: string): Hand | null {
-  if (taken) return taken;
+  hosting = dir; if (taken) return taken;
   try {
     const h = JSON.parse(localStorage.getItem(KEY) || 'null') as Hand | null;
     localStorage.removeItem(KEY);
     if (h && h.dir === dir && h.code && h.rid && Date.now() - h.at < FRESH_MS) taken = h;
   } catch { /* */ }
+  if (!taken) settle(dir);
   return taken;
 }
 /** the hosting phone's name, when this page was handed a room */
@@ -64,7 +95,11 @@ export function handName() { return taken && taken.name ? taken.name : ''; }
 
 /** phones and watching TVs: follow the host to the next game. True if this page is leaving. */
 export function follow(m: any, role: 'phone' | 'watch', name = ''): boolean {
+  if (role === 'phone' && m && typeof m.t === 'string') choosing(m.t === 'menu');
+  // a phone that slept through the move hears the next game before it is told where to go
+  if (m && m.t === 'state' && m.s && typeof m.s.game === 'string' && GAME_LIST.some(g => g.id === m.s.game)) { const q = new URLSearchParams(location.search); m = { t: 'goto', dir: dirOf(m.s.game), code: (q.get(role === 'watch' ? 'watch' : 'join') || '').toUpperCase() }; }
   if (!m || m.t !== 'goto' || !known(m.dir) || typeof m.code !== 'string' || !/^[A-Z]{4}$/.test(m.code)) return false;
+  if (location.pathname.replace(/index\.html$/, '') === siteRoot() + m.dir) return false; // already on that game's page
   const who = role === 'phone' && name ? '&name=' + encodeURIComponent(name) : '';
   const to = siteRoot() + m.dir + (role === 'watch' ? '?watch=' : '?join=') + m.code + who + relayQ('&');
   // a moment's pause: the next game's page opens on the host first
@@ -73,3 +108,11 @@ export function follow(m: any, role: 'phone' | 'watch', name = ''): boolean {
 }
 /** a phone arriving from another game: its name, carried in the address */
 export function nameFromUrl() { return (new URLSearchParams(location.search).get('name') || '').slice(0, 16); }
+/** a note across a phone while the TV is at the main menu */
+let note: HTMLElement | null = null;
+function choosing(on: boolean) {
+  if (!on) { if (note) { note.remove(); note = null; } return; } if (note) return;
+  note = document.createElement('div'); note.setAttribute('role', 'status'); note.textContent = 'The TV is choosing the next game. Stay on this page and you\u2019ll come along.';
+  note.style.cssText = 'position:fixed;left:12px;right:12px;bottom:18px;z-index:99;padding:16px 18px;border-radius:16px;background:#16264a;color:#fff;border:2px solid #f2b441;font:700 18px/1.35 Nunito,sans-serif;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.6)';
+  document.body.appendChild(note);
+}

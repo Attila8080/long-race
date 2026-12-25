@@ -47,6 +47,31 @@ try {
     for (const p of phones) { await p.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 8000 }).catch(() => {}); check(new URL(p.url()).pathname === '/' + dir, `a phone followed to /${dir} (${p.url()})`); }
   }
 
+  // the TV goes by the main menu instead, and even straight to a game's address: nobody scans or types anything
+  const all = readGames(); let n = 0;
+  for (const { dir, id: game } of [...all.slice(1), all[0], all[1]]) {
+    await tv.goto(`${BASE}?menu&${R}`); if (n++ === 0) {
+      check(!!(await until(tv, () => tv.evaluate(() => /Ann and Bob are still here|Bob and Ann are still here/.test(document.querySelector('.hubhere')?.textContent || '')))), 'the menu says who is still here');
+      check(!!(await until(phones[0], () => phones[0].evaluate(() => /choosing the next game/.test(document.body.innerText)))), 'the phones say the TV is choosing');
+    }
+    await tv.click(`.tile[href*="/${dir}?tv"], .tile[href="/${dir}"], .tile[href^="/${dir}?"]`).catch(() => {}); await tv.waitForTimeout(300);
+    if (!/[?&]tv/.test(tv.url())) await tv.goto(`${BASE}${dir}?tv&${R}`);
+    const st = await until(tv, async () => { const h = await hook(tv); return h && h.game === game && h.names.join() === 'Ann,Bob' ? h : null; }, 20000);
+    check(!!st && st.code === code, `by the menu to ${game}: same code, Ann and Bob came along ${JSON.stringify(st || await hook(tv))}`);
+    for (const p of phones) { await p.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 8000 }).catch(() => {}); check(new URL(p.url()).pathname === '/' + dir && !(await p.evaluate(() => /choosing the next game/.test(document.body.innerText))), `a phone came to /${dir} (${p.url()})`); }
+  }
+
+  // a game left half way is still there to carry on with, and the phones come back to it too
+  const by = async dir => { await tv.goto(`${BASE}?menu&${R}`); await tv.waitForTimeout(500); await tv.goto(`${BASE}${dir}?tv&${R}`); };
+  const here = dir => until(tv, async () => phones.every(p => new URL(p.url()).pathname === '/' + dir));
+  await by('snakes/'); await here('snakes/'); await until(tv, async () => (await hook(tv))?.names.length === 2);
+  await tv.click('[data-a=start]'); await tv.waitForTimeout(1500);
+  const was = await tv.evaluate(() => (window.__lr || window.__k).s.phase.k);
+  await by('race/'); check(!!(await here('race/')), 'left a game of snakes half way for the race');
+  await by('snakes/'); await tv.click('[data-a=resume]', { timeout: 8000 }).catch(() => {});
+  const rs = await until(tv, async () => { const h = await hook(tv), k = await tv.evaluate(() => (window.__lr || window.__k).s.phase.k); return h && k !== 'lobby' && h.names.join() === 'Ann,Bob' ? { ...h, k } : null; });
+  check(!!rs && was !== 'lobby' && rs.code === code && !!(await here('snakes/')), 'and carried on with it, same code and players ' + JSON.stringify(rs));
+
   // a phone hosting (snakes): the hosting phone switches to the quiz; the other phone and a watching TV follow
   const hp = await (await phoneCtx()).newPage(); hp.on('pageerror', e => errors.push('host phone: ' + e.message));
   await hp.goto(`${BASE}snakes/?host&${R}`); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode', { timeout: 10000 });

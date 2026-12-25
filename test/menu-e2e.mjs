@@ -70,8 +70,8 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');
   await tv.keyboard.press('ArrowRight');
   check(await tv.evaluate(() => document.activeElement.className === 'tile'), 'and right goes back to the tiles');
-  await ph.waitForSelector('a.big[href*="menu"]', { timeout: 10000 });
-  check(true, 'the phone is told the TV went to the main menu');
+  await ph.waitForFunction(() => /choosing the next game/.test(document.body.innerText), null, { timeout: 10000 });
+  check(true, 'the phone is told the TV is choosing the next game');
   // pick Xmas Quiz: straight back to its TV setup
   await tv.click('.tile >> nth=0');
   await tv.waitForFunction(() => window.__lr && window.__lr.code && window.__lr.s.phase.k === 'lobby', null, { timeout: 15000 });

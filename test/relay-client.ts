@@ -8,13 +8,13 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 // fake sockets: the test decides which ones open, answer, or hang
 const made: Fake[] = [];
-let plan: ('hang' | 'open' | 'mute' | 'lost')[] = [];
+let plan: ('hang' | 'open' | 'mute' | 'lost' | 'mine')[] = [];
 class Fake {
   readyState = 0; sent: any[] = []; closed = false; url: string; mode: string;
   onopen: any = null; onmessage: any = null; onclose: any = null; onerror: any = null;
   constructor(url: string) {
     this.url = url; this.mode = plan.shift() || 'open'; made.push(this);
-    if (this.mode !== 'hang') setTimeout(() => { this.readyState = 1; this.onopen?.(); if (this.mode === 'lost') { this.reply({ k: 'error', msg: 'No room with that code' }); this.readyState = 3; this.onclose?.(); return; } this.reply({ k: 'welcome', code: 'ABCD', you: made.length, host: 0, peers: [] }); }, 5);
+    if (this.mode !== 'hang') setTimeout(() => { this.readyState = 1; this.onopen?.(); if (this.mode === 'lost') { this.reply({ k: 'error', msg: 'No room with that code' }); this.readyState = 3; this.onclose?.(); return; } this.reply({ k: 'welcome', code: 'ABCD', you: made.length, host: this.mode === 'mine' || /create=1|host=1/.test(this.url) && !RelayClient.home ? made.length : 0, peers: [] }); }, 5);
   }
   reply(m: any) { this.onmessage?.({ data: JSON.stringify(m) }); }
   send(s: string) { const m = JSON.parse(s); this.sent.push(m); if (m.k === 'ping' && this.mode === 'open') setTimeout(() => this.reply({ k: 'pong', t: m.t }), 1); }
@@ -70,6 +70,17 @@ Object.assign(LINK_TIMING, { connect: 150, ping: 60, silent: 250 });
   made.length = 0; plan = ['mute', 'open']; const c = new RelayClient('ws://x'); c.open({ code: 'ABCD', name: 'Eve', rid: 'r7' }); await sleep(60); c.wake(); await sleep(1100);
   check(made.length === 2 && made[0].closed && c.connected, 'waking finds a dead link and replaces it');
   c.wake(); await sleep(300); check(made.length === 2 && c.connected, 'and leaves a live one alone'); c.close();
+}
+// 6. this device's own room: the next game opens the one it had, unless somebody else has that code by now
+{
+  let home = 'ABCD'; const opened: string[] = [];
+  RelayClient.home = { code: () => home, forget: () => { home = ''; }, opened: (_c, code) => { opened.push(code); }, page: () => 'race/', lost: (_c, _f, d) => d.page === 'snakes/' };
+  made.length = 0; plan = ['mine', 'mine']; const c = new RelayClient('ws://x'); const ev: any[] = []; c.onEvent = e => ev.push(e); c.open({ create: true, name: 'TV', rid: 'r8' }); await sleep(40);
+  check(made.length === 1 && /code=ABCD/.test(made[0].url) && /host=1/.test(made[0].url) && opened.join() === 'ABCD', 'a TV opens the room it had');
+  made[0].reply({ k: 'm', f: 9, d: { t: 'hello', page: 'snakes/' } }); made[0].reply({ k: 'm', f: 9, d: { t: 'hello', page: 'race/' } });
+  check(ev.filter(e => e.k === 'msg').length === 1, 'a hello from another game\'s page is not taken for a new player'); c.close();
+  made.length = 0; plan = ['open', 'mine']; const d = new RelayClient('ws://x'); const ev2: string[] = []; d.onEvent = e => ev2.push(e.k); d.open({ create: true, name: 'TV', rid: 'r9' }); await sleep(60);
+  check(made.length === 2 && made[0].closed && /create=1/.test(made[1].url) && ev2.join() === 'welcome' && home === '', 'and a new one when that code is somebody else\'s ' + ev2.join()); d.close(); RelayClient.home = null;
 }
 console.log(fails ? fails + ' failures' : 'relay client ok');
 process.exit(fails ? 1 : 0);
