@@ -1,7 +1,7 @@
 // Every game with phones alone, in headless Chromium: one phone hosts and plays, another joins, computers fill the other seats, and
 // there is no TV. Each phone has to show the live board, only the hosting phone makes the sounds, the picture fills the screen on a tap,
 // and it all goes away while a TV is watching and comes back when that TV leaves. Then the game is played on, with the phones' own buttons.
-// Run: npm run phonese2e            all fifteen     (screenshots: test/shots/phones-*.png)
+// Run: npm run phonese2e            every game      (screenshots: test/shots/phones-*.png)
 //      npm run phonese2e -- robin   just that one
 import { chromium } from 'playwright-core';
 import { createServer } from 'http';
@@ -10,7 +10,7 @@ import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
-const ALL = ['mystery', 'champions', 'mince', 'snap', 'thinice', 'tree', 'shoppers', 'stocking', 'getaway', 'paper', 'robin', 'quiz', 'race', 'snakes', 'thousand'];
+const ALL = ['mystery', 'champions', 'mince', 'snap', 'thinice', 'tree', 'shoppers', 'stocking', 'getaway', 'paper', 'robin', 'tinsel', 'quiz', 'race', 'snakes', 'thousand'];
 /** the games from before the party layer: their addresses, and the buttons their phones answer with */
 const OLD = { quiz: '', race: 'race/', snakes: 'snakes/', thousand: '1000/' };
 const only = process.argv.slice(2), games = only.length ? only : ALL, WEB = 8920, RELAY = 8921;
