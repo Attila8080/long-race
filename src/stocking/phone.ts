@@ -2,7 +2,8 @@
 import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
-import { DAFTVOTE, ICONS, LAUGH, MATCH, MAX, SLOTS, type PubPlayer, type View } from './engine';
+import { faceImg } from '../party/cast';
+import { DAFTVOTE, LAUGH, MATCH, MAX, SLOTS, type PubPlayer, type View } from './engine';
 import { sounds } from './sound';
 import { COLOURS, SCENE } from './scene';
 
@@ -24,7 +25,7 @@ export class StockingPhone implements PhoneGame<View> {
     const m = v.settings.teams, who = (l: PubPlayer[]) => l.map(p => this.chip(v, p.rid)).join('') || '<em>Nobody yet</em>';
     const pick = m === 'solo' ? '<p class="sub lg">Everyone for themselves this time.</p>' : m === 'random' ? '<p class="sub lg">The sides are drawn at random when the game starts.</p>'
       : `<div class="prompt">${me.side ? "You're on" : 'Which side are you on?'}</div><div class="ssides">${v.sides.map((s, i) => btn('side', s.name, 'sside s' + i + (me.side === s.id ? ' on' : ''), `data-s="${s.id}"`)).join('')}</div>`;
-    return `<div class="sme"><button class="sbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${ICONS[me.icon]}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
+    return `<div class="sme"><button class="sbadge" style="--c:${colour(v, me)}" data-a="g-icon" aria-label="Change your badge">${faceImg(me.icon, colour(v, me), true)}</button><div><b>${esc(me.name)}</b><small>Tap the badge to change it</small></div></div>${pick}
       <div class="card">${v.sides.length && m !== 'random' ? v.sides.map(s => `<label class="fld">${s.name}</label><div class="swho">${who(v.players.filter(p => p.side === s.id))}</div>`).join('') + (v.players.some(p => !p.side) ? `<label class="fld">Still choosing</label><div class="swho">${who(v.players.filter(p => !p.side))}</div>` : '') : `<label class="fld">Playing</label><div class="swho">${who(v.players)}</div>`}</div>
       <div class="card"><label class="fld">How do you want to answer?</label><div class="seg"><button class="${me.help ? '' : 'on'}" data-a="g-help" data-h="0">Write it</button><button class="${me.help ? 'on' : ''}" data-a="g-help" data-h="1">Give me choices<small>Good for little ones</small></button></div></div>`;
   }
@@ -45,7 +46,7 @@ export class StockingPhone implements PhoneGame<View> {
   }
 
   // ---------- pieces ----------
-  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${ICONS[p.icon]} ${esc(p.name)}</span>`; }
+  chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${faceImg(p.icon, colour(v, p))} ${esc(p.name)}</span>`; }
   nm(v: View, r: string) { const p = v.players.find(q => q.rid === r); return p ? esc(p.name) : 'Nobody'; }
   clock(v: View) { return `<p class="timer" data-until="${v.until}" data-fmt="{s}s"></p>`; }
   line(v: View, fill = '') { return `<div class="sline${v.round!.line.length < 22 ? ' short' : ''}">${esc(v.round!.line).replace('_', fill ? `<b>${esc(fill)}</b>` : '<i></i>')}</div>`; }
@@ -61,7 +62,7 @@ export class StockingPhone implements PhoneGame<View> {
   // ---------- screens ----------
   screen(v: View, c: PhoneCtx) {
     this.view = v; this.ctx = c; const me = v.players.find(p => p.rid === c.rid); if (!me || !v.you) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
-    const s = v.sides.find(x => x.id === me.side), k = v.phase.k, bar = `<div class="sbar" style="--c:${colour(v, me)}"><i>${ICONS[me.icon]}</i><div><b>${esc(me.name)}</b><small>${s ? s.name : 'Solo'}</small></div><span><b>${me.total}</b><small>satsumas</small></span></div>`;
+    const s = v.sides.find(x => x.id === me.side), k = v.phase.k, bar = `<div class="sbar" style="--c:${colour(v, me)}"><i>${faceImg(me.icon, colour(v, me))}</i><div><b>${esc(me.name)}</b><small>${s ? s.name : 'Solo'}</small></div><span><b>${me.total}</b><small>satsumas</small></span></div>`;
     // while everyone is writing or voting, other people's news must not redraw this page
     const quiet = k === 'write' || k === 'laugh' || k === 'vote'; return { key: JSON.stringify([v.phase, v.you, this.pick, this.sending, quiet ? (this.todo(v) ? 0 : this.waiting(v)) : v.v]), body: bar + this.main(v, me) };
   }
@@ -82,7 +83,7 @@ export class StockingPhone implements PhoneGame<View> {
       case 'pairintro': return `<div class="prompt huge">Double up</div><p class="sub lg">The big board gave you ${sats(y.board)}. Pick one person, say the same thing, and you double it.</p>`;
       case 'write': {
         if (y.text) return `${this.line(v, y.text)}<div class="prompt">In it goes!</div>${y.pick ? `<p class="sub lg">You picked ${this.nm(v, y.pick)}. Say nothing.</p>` : ''}${this.others(v)}${btn('undo', 'Change my answer', 'big alt')}`;
-        if (r.kind === 'pair') { const who = v.players.filter(p => p.rid !== me.rid); if (!this.pick) return `${this.line(v)}<div class="prompt">Who thinks like you?</div><div class="schoices two">${who.map(p => btn('who', `${ICONS[p.icon]} ${esc(p.name)}`, 'schoice', `data-r="${p.rid}"`)).join('')}</div><p class="sub">Nobody sees who you pick.</p>${this.clock(v)}`; return `${this.line(v)}<div class="srow"><p>What will <b>${this.nm(v, this.pick)}</b> say?</p>${btn('who', 'Pick someone else', 'slink', 'data-r=""')}</div>${this.ask(v)}${this.clock(v)}`; }
+        if (r.kind === 'pair') { const who = v.players.filter(p => p.rid !== me.rid); if (!this.pick) return `${this.line(v)}<div class="prompt">Who thinks like you?</div><div class="schoices two">${who.map(p => btn('who', `${faceImg(p.icon, colour(v, p))} ${esc(p.name)}`, 'schoice', `data-r="${p.rid}"`)).join('')}</div><p class="sub">Nobody sees who you pick.</p>${this.clock(v)}`; return `${this.line(v)}<div class="srow"><p>What will <b>${this.nm(v, this.pick)}</b> say?</p>${btn('who', 'Pick someone else', 'slink', 'data-r=""')}</div>${this.ask(v)}${this.clock(v)}`; }
         const hint = r.kind === 'daft' ? 'The funnier the better' : r.kind === 'board' ? 'What would most people say?' : chair ? 'Say something they might guess' : `What will ${by} say? Or make us laugh`;
         return `${this.line(v)}<div class="srow"><p>${hint}</p>${this.clock(v)}</div>${this.ask(v)}`;
       }

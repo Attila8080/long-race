@@ -2,12 +2,13 @@
 // Draws only from the view everyone may see. A verdict is in the view as soon as the light sets off, so nothing here may show it
 // (the answer, the count, a slip) before the light arrives: see landed().
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
+import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { Fx } from '../champions/fx';
-import { FINAL, ICONS, LADDER, SAFE, STANDING, T, land, type PubPlayer, type View } from './engine';
+import { FINAL, LADDER, SAFE, STANDING, T, land, type PubPlayer, type View } from './engine';
 import { colour, SOLO } from './phone';
-import { sounds, tick, tune } from './sound';
-import { SCENE, BULBS, backdrop, ball, fir, hat, star } from './scene';
+import { sounds, tick, tune, air } from './sound';
+import { SCENE, BULBS, backdrop, ball, fir, star } from './scene';
 
 const C = { ink: '#0a1a3a', panel: 'rgba(16,36,72,.94)', slot: '#1d3c6c', deep: '#081633', gold: '#ffd15c', snow: '#f7fbff', dim: '#b4c9e8', red: '#ff5a4d', green: '#1f6b4a' };
 const DISP = "'Chango', Impact, sans-serif", TEXT = 'Nunito, system-ui, sans-serif';
@@ -18,7 +19,7 @@ const spot = (i: number): [number, number] => [CX + (i ? (i % 2 ? 1 : -1) * (6 +
 const WIDE = ['lobby', 'intro', 'round', 'vote', 'choose', 'picked', 'guess', 'finalintro', 'over'];
 
 export class TreeTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; fx = new Fx(); tree: HTMLCanvasElement | null = null; ticked = 0;
+  start = SCENE; music = tune; air = air; before: View | null = null; fx = new Fx(); tree: HTMLCanvasElement | null = null; ticked = 0;
   /** on a phone with no TV: the tree and its answers. The question and the climber are on the phone */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k; if (me.busy && ['vote', 'guess', 'choose', 'said'].includes(k)) return null;
@@ -60,7 +61,7 @@ export class TreeTv implements TvGame<View> {
     l.forEach((p, i) => { const x = 960 + (i - (l.length - 1) / 2) * Math.min(220, 1700 / l.length), t = tag(p); this.head(g, v, p, x, y, r, now); g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `800 25px ${TEXT}`; g.fillText(p.name, x, y + r + 32, 200); if (t === '✓') { g.fillStyle = C.gold; g.beginPath(); g.arc(x + r * 0.8, y - r * 0.6, 21, 0, 7); g.fill(); g.fillStyle = C.ink; g.font = `800 28px ${TEXT}`; g.fillText('✓', x + r * 0.8, y - r * 0.6 + 10); } else if (t.length > 1) { g.fillStyle = C.gold; g.font = `800 24px ${TEXT}`; g.fillText(t, x, y + r + 62, 200); } });
   }
   head(g: G2, v: View, p: PubPlayer, x: number, y: number, r: number, now: number, bob = true) {
-    const dy = bob ? Math.sin(now / 420 + x) * r * 0.04 : 0; g.globalAlpha *= p.online ? 1 : 0.45; g.fillStyle = C.snow; g.beginPath(); g.arc(x, y + dy, r, 0, 7); g.fill(); g.fillStyle = colour(v, p); g.beginPath(); g.arc(x, y + dy, r * 0.92, 0, 7); g.fill(); emoji(g, ICONS[p.icon], x, y + dy, r * 1.15); if (r > 45) hat(g, x, y + dy, r * 0.95); g.globalAlpha = 1;
+    const dy = bob ? Math.sin(now / 420 + x) * r * 0.04 : 0; g.globalAlpha *= p.online ? 1 : 0.45; badge(g, p.icon, colour(v, p), x, y + dy, r, r > 45); g.globalAlpha = 1;
   }
 
   // ---------- the tree and its ten answers ----------

@@ -16,7 +16,7 @@ body.party-phone{background:#06182c;font-size:18px}
 .party-phone .hostfoot{padding-top:12px}.party-phone .hostfoot button{font-size:15px;padding:8px}
 .rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
 .ime{display:flex;align-items:center}.ime b{display:block;font-size:26px;font-weight:800;line-height:1.1}.ime small{color:var(--dim)}
-.ibadge{width:84px;height:84px;border-radius:50%;background:var(--c);font-size:46px;line-height:1;margin-right:16px;border:4px solid var(--snow);flex:none;padding:0}
+.ibadge{width:96px;height:96px;border-radius:50%;background:none;line-height:1;margin-right:14px;flex:none;padding:0}
 .isides{display:flex}.iside{flex:1;border-radius:16px;padding:24px 6px;font:400 24px 'Titan One',Impact,sans-serif;color:var(--ink);border:5px solid transparent;opacity:.75}
 .iside.s0{background:var(--a);margin-right:10px}.iside.s1{background:var(--b)}.iside.on{border-color:var(--snow);opacity:1}
 .iwho{display:flex;flex-wrap:wrap;margin-bottom:6px}.iwho.mid{justify-content:center}.iwho em{color:var(--dim);font-style:normal}
@@ -38,7 +38,7 @@ div.ifloe{box-shadow:none}.ifloe.good{background:var(--mint)}.ifloe.bad{backgrou
 .icall.set button{opacity:.4}.icall.set button.on{opacity:1;border-color:var(--snow)}
 .ipay{text-align:center;font:400 66px/1.05 'Titan One',Impact,sans-serif;color:var(--gold)}.ipay small{display:block;font:700 18px Nunito,sans-serif;color:var(--snow)}
 .isay{display:flex;justify-content:center;flex-wrap:wrap}.isay span{border-radius:999px;padding:6px 14px;margin:0 6px 8px 0;font-weight:800;color:var(--ink);background:var(--bad)}.isay span.y{background:var(--mint)}
-.ivote{display:flex;align-items:center;width:100%;background:var(--panel);border:4px solid transparent;border-radius:16px;padding:12px 14px;margin-bottom:9px;font:800 23px Nunito,sans-serif;color:var(--snow)}.ivote i{font-style:normal;width:50px;height:50px;border-radius:50%;background:var(--c);font-size:29px;line-height:50px;margin-right:14px}.ivote.on{border-color:var(--gold)}
+.ivote{display:flex;align-items:center;width:100%;background:var(--panel);border:4px solid transparent;border-radius:16px;padding:12px 14px;margin-bottom:9px;font:800 23px Nunito,sans-serif;color:var(--snow)}.ivote i{font-style:normal;width:50px;height:50px;font-size:34px;line-height:1;margin-right:14px}.ivote.on{border-color:var(--gold)}
 /* the TV lobby's buttons sit in the right-hand panel */
 #hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
 #hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:5.5vh;width:auto}

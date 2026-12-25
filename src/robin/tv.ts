@@ -5,7 +5,7 @@ import { FIN_BASE, FIN_EXTRA, FIN_PICKS, T, type PubPlayer, type View } from './
 import { HINTS, VOWELS, isLetter, layout } from './puzzles';
 import { WEDGE, WEDGES, turned, under, worth } from './wheel';
 import { colour } from './phone';
-import { peg, sounds, tune } from './sound';
+import { peg, sounds, tune, air } from './sound';
 import { C, SCENE, backdrop, berry, birdPic, cat, feather, gift, wreath } from './scene';
 
 const DISP = "'Alfa Slab One', Rockwell, Georgia, serif", TEXT = 'Nunito, system-ui, sans-serif', MID = 960;
@@ -15,7 +15,7 @@ const clamp = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => 
 const poss = (n: string) => n + (/s$/.test(n) ? "'" : "'s"), many = (n: number, w: string) => `${n} ${n === 1 ? w : w.replace(/y$/, 'ie') + 's'}`;
 
 export class RobinTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; m = ''; cat = ''; pop: number[] = []; tick = 0; tickAt = 0; bits: { x: number; y: number; v: number; r: number; s: number }[] = [];
+  start = SCENE; music = tune; air = air; before: View | null = null; m = ''; cat = ''; pop: number[] = []; tick = 0; tickAt = 0; bits: { x: number; y: number; v: number; r: number; s: number }[] = [];
   /** on a phone with no TV: the phrase, the letters called and the news; the wreath when it matters. The phone keeps both at hand for its own player */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k; if (me.busy) return null;

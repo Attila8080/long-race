@@ -1,17 +1,18 @@
 // Stocking Fillers on the TV: the line on a big card above the mantelpiece, and everybody's stocking hanging under it. Draws only from the
 // view everyone may see.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
+import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
-import { DAFTVOTE, ICONS, LAUGH, SLOTS, type PubAnswer, type PubPlayer, type View } from './engine';
+import { DAFTVOTE, LAUGH, SLOTS, type PubAnswer, type PubPlayer, type View } from './engine';
 import { colour } from './phone';
-import { sounds, speak, tune } from './sound';
+import { sounds, speak, tune, air } from './sound';
 import { C, COLOURS, DISP, GOODIES, SCENE, SHELF, TEXT, backdrop, emoji, room, satsuma, stocking } from './scene';
 
 const MID = 960, ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3)), pop = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2));
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 export class StockingTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; bits: { x: number; y: number; v: number; s: number; e: string }[] = [];
+  start = SCENE; music = tune; air = air; before: View | null = null; bits: { x: number; y: number; v: number; s: number; e: string }[] = [];
   /** on a phone with no TV: the stockings, with the line above them */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k; if (me.busy) return null; if (['intro', 'daftintro', 'finalintro', 'pairintro'].includes(k)) return [200, 210, 1520, 620];
@@ -83,7 +84,7 @@ export class StockingTv implements TvGame<View> {
         g.fillStyle = 'rgba(0,0,0,.28)'; rr(g, -cw / 2 + 4, -ch / 2 + 7, cw, ch, 18); g.fill(); g.fillStyle = won ? C.win : a.t ? C.paper : '#c9c3ae'; rr(g, -cw / 2, -ch / 2, cw, ch, 18); g.fill();
         g.fillStyle = won ? '#fff' : C.ink; g.textAlign = 'center'; this.fitText(g, a.t || 'Empty!', cw - 22, ch - 24, 54); g.restore();
       }
-      const q = this.p(v, a.rid); g.globalAlpha = q.online ? 1 : 0.5; badge(g, q, c, cx - sw * 0.27, 978, 25); g.globalAlpha = 1;
+      const q = this.p(v, a.rid); g.globalAlpha = q.online ? 1 : 0.5; badge(g, q.icon, c, cx - sw * 0.27, 978, 25); g.globalAlpha = 1;
       const extra = a.laughs ? `😂 ${a.laughs}` : ''; g.textAlign = 'left'; g.fillStyle = C.paper; g.font = `800 32px ${TEXT}`;
       const got = v.phase.k === 'pairshow' && a.rid === fresh && t < 900 ? 0 : a.got; if (got || extra) { if (got) { satsuma(g, cx - 4, 978, 17); g.fillText(`+${got}`, cx + 20, 989); } if (extra) g.fillText(extra, cx + (got ? 76 : -20), 989, 90); } else if (!q.online) g.fillText('Away', cx - 20, 989, 90); else g.fillText(String(q.total), cx - 20, 989, 90);
     });
@@ -96,7 +97,7 @@ export class StockingTv implements TvGame<View> {
 
   // ---------- the rounds ----------
   choose(g: G2, v: View, now: number, t: number) {
-    const p = this.p(v, v.round!.by), a = ease(t / 400); this.head(g, v, `Line ${v.nth} of ${v.of}`); badge(g, p, colour(v, p), MID, 178, 66 * a); g.textAlign = 'center'; g.fillStyle = C.ink; const s = fit(g, `${p.name}, you're in the big chair`, 1700, 92, 50); g.fillText(`${p.name}, you're in the big chair`, MID, 300 + s * 0.4, 1700); g.font = `800 42px ${TEXT}`; g.fillText('Pick a stocking on your phone. No peeking.', MID, 418);
+    const p = this.p(v, v.round!.by), a = ease(t / 400); this.head(g, v, `Line ${v.nth} of ${v.of}`); badge(g, p.icon, colour(v, p), MID, 178, 66 * a); g.textAlign = 'center'; g.fillStyle = C.ink; const s = fit(g, `${p.name}, you're in the big chair`, 1700, 92, 50); g.fillText(`${p.name}, you're in the big chair`, MID, 300 + s * 0.4, 1700); g.fillStyle = C.paper; rr(g, MID - 440, 370, 880, 68, 34); g.fill(); g.fillStyle = C.ink; g.font = `800 40px ${TEXT}`; g.fillText('Pick a stocking on your phone. No peeking.', MID, 418);
     [['#d8392c', 'Red', 640], ['#2f9a57', 'Green', 1280]].forEach(([c, n, x], k) => { g.save(); g.translate(+x, SHELF + 40); g.rotate(calm ? 0 : Math.sin(now / 480 + k * 2.4) * 0.05); emoji(g, GOODIES[(v.nth + k * 3) % 8], -26, -6, 130); stocking(g, -140, 0, 1.55, c as string, 3); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `700 42px ${DISP}`; g.fillText(n as string, -54, 58); g.restore(); });
   }
   play(g: G2, v: View, now: number, t: number) {
@@ -107,7 +108,7 @@ export class StockingTv implements TvGame<View> {
     else {
       panel(g, 50, 112, 1820, 350, C.paper); const fill = star && star.open ? star.t || '…' : ''; this.line(g, r.line, fill, 110, r.tips.length ? 126 : 130, by || k === 'write' ? 1500 : 1700, r.tips.length ? 220 : 314, r.line.length < 22 ? 130 : 82, fresh === star && star ? pop(t / 450) : 1);
       if (r.tips.length) { g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `800 38px ${TEXT}`; g.fillText('Next door reckon:', 370, 412); g.fillStyle = '#c4500a'; g.font = `700 46px ${DISP}`; g.fillText(r.tips.join('    '), 1010, 414, 960); }
-      if (by) { g.fillStyle = colour(v, by); rr(g, 1640, 262, 206, 176, 24); g.fill(); badge(g, by, colour(v, by), 1743, 306, 36); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 32px ${TEXT}`; g.fillText(by.name, 1743, 380, 190); g.font = `800 24px ${TEXT}`; g.fillText(k === 'write' ? (star && star.done ? 'Ready!' : 'Thinking…') : k === 'tally' && star && star.got + star.laughs ? `+${star.got + star.laughs * LAUGH}` : 'Big chair', 1743, 416, 190); }
+      if (by) { g.fillStyle = colour(v, by); rr(g, 1640, 262, 206, 176, 24); g.fill(); badge(g, by.icon, colour(v, by), 1743, 306, 36); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 32px ${TEXT}`; g.fillText(by.name, 1743, 380, 190); g.font = `800 24px ${TEXT}`; g.fillText(k === 'write' ? (star && star.done ? 'Ready!' : 'Thinking…') : k === 'tally' && star && star.got + star.laughs ? `+${star.got + star.laughs * LAUGH}` : 'Big chair', 1743, 416, 190); }
       if (k === 'write') this.clock(g, v, now, 1743, by ? 226 : 310, by ? 96 : 130);
       if (k === 'laugh' || k === 'tally') { const best = Math.max(0, ...r.answers.map(a => a.laughs)), who = r.answers.filter(a => best && a.laughs === best).map(a => this.p(v, a.rid).name).join(' and '), n = r.answers.filter(a => a.hit).length, said = k === 'laugh' ? 'Who made you laugh? Give them a chuckle on your phone' : who ? `Biggest laugh: ${who}` : n ? `${n} ${n === 1 ? 'match' : 'matches'} for ${by!.name}` : 'Tough crowd'; g.fillStyle = C.orange; rr(g, 330, 408, 1260, 76, 38); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `800 42px ${TEXT}`; g.fillText(said, MID, 461, 1200); }
     }
@@ -141,7 +142,7 @@ export class StockingTv implements TvGame<View> {
     const l = v.players.slice().sort((a, b) => b.total - a.total), rh = Math.min(92, (end ? 610 : 700) / l.length), w = 1400, x = MID - w / 2, y0 = end ? 318 : 300, f = ease(t / 1500), most = Math.max(1, l[0].total);
     if (!end) { const [a, b] = v.sides, gap = a ? Math.abs(a.score - b.score) : l[0].total - (l[1] ? l[1].total : 0), lead = a ? (a.score > b.score ? a.name : b.name) : l[0].name, s = !gap ? 'Neck and neck' : `${lead} ${a ? 'lead' : 'leads'} by ${gap}`; g.textAlign = 'center'; g.fillStyle = C.ink; fit(g, s, 1500, 110, 60); g.fillText(s, MID, 180); g.font = `800 38px ${TEXT}`; g.fillText(a ? `${a.name} ${a.score}, ${b.name} ${b.score}. Each side's score is its players' average.` : 'Satsumas so far', MID, 244, 1700); }
     panel(g, x - 40, y0 - 14, w + 80, rh * l.length + 28, C.green);
-    l.forEach((p, k) => { const m = y0 + rh * (k + 0.5), c = colour(v, p); badge(g, p, c, x + 34, m, Math.min(36, rh / 2 - 4)); g.textAlign = 'left'; g.fillStyle = C.paper; g.font = `800 38px ${TEXT}`; g.fillText(p.name, x + 90, m + 13, 330); g.fillStyle = C.deep; rr(g, x + 440, m - 22, 580, 44, 22); g.fill(); const bw = (p.total / most) * 580 * f; if (bw > 44) { g.fillStyle = c; rr(g, x + 440, m - 22, bw, 44, 22); g.fill(); } g.fillStyle = C.paper; g.font = `700 46px ${DISP}`; g.textAlign = 'right'; g.fillText(String(Math.round(p.total * f)), x + 1140, m + 16); satsuma(g, x + 1180, m, 22); g.textAlign = 'left'; g.font = `800 32px ${TEXT}`; if (p.laughs) g.fillText(`😂 ${p.laughs}`, x + 1250, m + 12, 150); });
+    l.forEach((p, k) => { const m = y0 + rh * (k + 0.5), c = colour(v, p); badge(g, p.icon, c, x + 34, m, Math.min(36, rh / 2 - 4)); g.textAlign = 'left'; g.fillStyle = C.paper; g.font = `800 38px ${TEXT}`; g.fillText(p.name, x + 90, m + 13, 330); g.fillStyle = C.deep; rr(g, x + 440, m - 22, 580, 44, 22); g.fill(); const bw = (p.total / most) * 580 * f; if (bw > 44) { g.fillStyle = c; rr(g, x + 440, m - 22, bw, 44, 22); g.fill(); } g.fillStyle = C.paper; g.font = `700 46px ${DISP}`; g.textAlign = 'right'; g.fillText(String(Math.round(p.total * f)), x + 1140, m + 16); satsuma(g, x + 1180, m, 22); g.textAlign = 'left'; g.font = `800 32px ${TEXT}`; if (p.laughs) g.fillText(`😂 ${p.laughs}`, x + 1250, m + 12, 150); });
   }
   over(g: G2, v: View, t: number, dt: number) {
     if (!this.bits.length) for (let i = 0; i < 28; i++) this.bits.push({ x: Math.random() * W, y: -Math.random() * H, v: 130 + Math.random() * 200, s: 26 + Math.random() * 26, e: i % 3 ? '' : GOODIES[i % 8] });
@@ -165,10 +166,9 @@ export class StockingTv implements TvGame<View> {
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number) {
     panel(g, x, 306, w, 660, C.paper); g.fillStyle = c; rr(g, x + 14, 320, w - 28, 86, 22); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `700 48px ${DISP}`; g.fillText(head, x + w / 2, 380, w - 60); if (!l.length) { g.fillStyle = C.dim; g.font = `800 34px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 520); }
     const rows = Math.ceil(8 / cols), rh = Math.min(108, 540 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 30 + Math.floor(k / rows) * (w / cols), y = 420 + (k % rows) * rh, R = Math.min(40, rh / 2 - 5); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `800 36px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 12, w / cols - 250); if (p.bot) { g.fillStyle = C.dim; g.font = `800 24px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 52, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 30 + Math.floor(k / rows) * (w / cols), y = 420 + (k % rows) * rh, R = Math.min(40, rh / 2 - 5); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `800 36px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 12, w / cols - 250); if (p.bot) { g.fillStyle = C.dim; g.font = `800 24px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 52, y + rh / 2 + 9); } });
   }
 }
 function panel(g: G2, x: number, y: number, w: number, h: number, c: string) { g.fillStyle = 'rgba(70,40,10,.22)'; rr(g, x + 4, y + 9, w, h, 34); g.fill(); g.fillStyle = c; rr(g, x, y, w, h, 34); g.fill(); g.strokeStyle = c === C.paper ? '#d8bd86' : 'rgba(255,250,240,.35)'; g.lineWidth = 4; g.setLineDash([15, 11]); rr(g, x + 13, y + 13, w - 26, h - 26, 24); g.stroke(); g.setLineDash([]); }
 /** set the font to the largest size at which the text fits the width */
 function fit(g: G2, t: string, w: number, max: number, min: number) { let s = max; g.font = `700 ${s}px ${DISP}`; const m = g.measureText(t).width; if (m > w) s = Math.max(min, Math.floor((s * w) / m)); g.font = `700 ${s}px ${DISP}`; return s; }
-function badge(g: G2, p: PubPlayer, c: string, x: number, y: number, r: number) { if (r < 4) return; g.fillStyle = C.paper; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r - 3, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = `${r * 1.15}px sans-serif`; g.textAlign = 'center'; g.fillText(ICONS[p.icon], x, y + r * 0.41); }

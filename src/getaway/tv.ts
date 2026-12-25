@@ -3,7 +3,7 @@ import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FACES, HOME, T, type PubPlayer, type Runner, type View } from './engine';
 import { SCENE, COLOURS, backdrop, chaser, house, runner, head, mug, tin, cane } from './scene';
-import { sounds, tune, tick, BEAT } from './sound';
+import { sounds, tune, tick, BEAT, air } from './sound';
 
 const C = { ink: '#3a1a08', dough: '#8a4a1c', crust: '#5d2c0e', ice: '#fffaf0', cream: '#ffe9c7', night: '#1a2145', gold: '#ffd047', red: '#d42f45', good: '#1f8f4d' };
 const DISP = "Chango, Impact, sans-serif", TEXT = 'Nunito, system-ui, sans-serif', MID = 960;
@@ -13,7 +13,7 @@ const X = (n: number) => 330 + n * 168;
 const LETTER = ['A', 'B', 'C'];
 
 export class GetawayTv implements TvGame<View> {
-  start = SCENE; music = tune; before: View | null = null; held: View | null = null; crumbs: { x: number; y: number; vx: number; vy: number; r: number; c: string }[] = []; once = new Set<string>(); ticked = ''; pan = { x: 0, w: 110, c: 0 };
+  start = SCENE; music = tune; air = air; before: View | null = null; held: View | null = null; crumbs: { x: number; y: number; vx: number; vy: number; r: number; c: string }[] = []; once = new Set<string>(); ticked = ''; pan = { x: 0, w: 110, c: 0 };
   /** on a phone with no TV: the trail and the chaser. The question is on the phone */
   frame(v: View, me: Watcher): Rect | null {
     const k = v.phase.k; if (k === 'rush' && me.busy) return [0, 590, W, 480];
@@ -24,7 +24,7 @@ export class GetawayTv implements TvGame<View> {
     const now = i.now;
     // the view before the answers were settled is kept, so that everyone can be seen to move
     if (this.before !== v) { const was = this.before; if (was) { sounds(v, was, ''); if (v.phase.k === 'show' && was.phase.k !== 'show') this.held = was; if (v.phase.k !== 'show') this.held = null; } this.before = v; }
-    g.drawImage(backdrop(), 0, 0, W, H); const ph = v.phase, t = 'at' in ph ? now - ph.at : 0; this.clockTicks(v, now);
+    const ph = v.phase; g.drawImage(backdrop(['finalintro', 'swap', 'relay', 'hunt', 'push', 'pushed'].includes(ph.k)), 0, 0, W, H); const t = 'at' in ph ? now - ph.at : 0; this.clockTicks(v, now);
     switch (ph.k) {
       case 'lobby': this.lobby(g, v, i); break;
       case 'intro': this.meet(g, v, t, now); break;

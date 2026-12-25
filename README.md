@@ -17,7 +17,7 @@ secretly votes for a champion, everyone else secretly bets on the head to head, 
 strikes let the others steal. Players also score for themselves, so one side and one star win. Rules in `src/champions/engine.ts`,
 the boards in `content.ts` (our own top answers, not a real poll), and how typed answers are matched in `match.ts`. Its music goes in
 `audio/` as `V3_champions_theme`, `V4_champions_duel` and `V5_champions_win`. The
-players' characters (`cast.ts`), the sleigh, presents and snowballs (`props.ts`) are painted in code. Tests: `npm run championstest`, `npm run championse2e`.
+players' characters (`src/party/cast.ts`, shared with the other games), the sleigh, presents and snowballs (`props.ts`) are painted in code. Tests: `npm run championstest`, `npm run championse2e`.
 
 **Mince Words (a word-guessing game, its own page `/mince/`):** teams or solo, first letter given, five goes. Teammates take turns and
 whisper ideas by phone, and five misses let the other side steal. Solo, everyone works on the same word at once and the TV shows only colours.
