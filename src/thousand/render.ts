@@ -100,7 +100,7 @@ export class Renderer {
       for (const id of this.pending) clearTimeout(id); this.pending = [];
       const later = (ms: number, f: () => void) => { this.pending.push(setTimeout(f, ms)); };
       const level = (rung: number) => (rung <= 10 ? 2 : stageOf(rung)), rungNow = s.step >= 0 ? s.ladder[Math.min(s.step, s.ladder.length - 1)] : 900;
-      bed(ph.k === 'lobby' ? 'murmur' : ph.k === 'decide' ? 'heart' : ph.k === 'ask' && r ? 'think' : null, level(rungNow), ph.k === 'decide' || ph.k === 'reveal');
+      bed(ph.k === 'lobby' ? 'murmur' : ph.k === 'over' ? 'house' : ph.k === 'decide' ? 'heart' : ph.k === 'ask' && r ? 'think' : null, level(rungNow), ph.k === 'decide' || ph.k === 'reveal');
       // last one standing: the moment only one player is left, once the show is into the last ten rungs
       const still = inPlay(s).length;
       if (still === 1 && this.inPlayBefore > 1 && list(s).length > 1 && ph.k !== 'over' && rungNow <= SUDDEN_FROM) { // only counts in the last ten

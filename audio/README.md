@@ -4,7 +4,11 @@ Put music and voice here, named as in the asset plan (`M1_title.m4a`, `M2_calm.m
 .m4a (AAC) is best for size; .mp3, .ogg and .wav also work. Until a file is here, the TV plays a soft music-box
 placeholder and reads the AI lines with the browser's own voice.
 
-Quiz Race music (plays on the TV or watch screen): `Q1_lobby`, `Q2_think`, `Q3_results`, `Q4_victory` (.mp3 or .m4a). Each replaces one built-in carol.
+Xmas Quiz (plays on the TV or watch screen): `Q1_lobby` (Jingle Bells), `Q2_think` (Silent Night), `Q3_results` (Deck the Halls) and `Q4_victory` (We Wish You a Merry Christmas). Old carols nobody owns, arranged in code by Claude: `src/quiz/compose.mjs`. If one is missing, a music box plays the same carol.
+
+1000 to 1 (`/1000/`): `T6_house` (lobby and the end), `T7_think` (the questions) and `T8_final` (the last ten rungs). Composed in code by Claude: `src/thousand/compose.mjs`.
+
+The TV's games menu: `G1_menu`. Composed in code by Claude: `src/menu/compose.mjs`.
 
 Phones: jingles `J1_musicbox`, `J2_lofi`, `J3_jazz`, `J4_folk`, `J5_brass`, `J6_harp`, `J7_bells`, `J8_swing` (each phone plays one by colour) and Dad's voice lines `H1_hello_1` ... `H8_rest_3` (one file per line, numbered as in src/quiz/dad.ts).
 
