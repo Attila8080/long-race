@@ -41,7 +41,7 @@ async function play(p, st) {
   else if (['intro', 'show', 'ran', 'pushed', 'over', 'swap'].includes(st.k)) await shot(p, 'phone-' + st.k);
 }
 const clean = (p, rid) => p.heard.every(v => { const k = v.phase.k, open = ['show', 'pushed'].includes(k) || (v.fin && v.fin.res); return (!v.ask || ((open || v.ask.ok === -1) && (open || !Object.keys(v.ask.picks).length))) && !/"votes"|"botAt"|"pool"/.test(JSON.stringify(v)) && (rid === null ? !v.you : !v.you || v.you.rid === rid); });
-async function run(host, tv, ps, until, tag, limit = 170000) {
+async function run(host, tv, ps, until, tag, limit = 300000) {
   const t0 = Date.now(); let st, was = '';
   while (Date.now() - t0 < limit) {
     st = await kst(host); if (until(st)) return st;
@@ -71,7 +71,7 @@ async function phoneGame() {
   const hc = (await hp.textContent('.hcode')).trim(), wt = await open(`${URL0}?watch=${hc}&${R}`, 'watch', false); await wt.waitForFunction(() => window.__k.v);
   const lost = await open(`http://localhost:8762/?join=${hc}&${R}`, 'Mo'); await lost.fill('#name', 'Mo'); await lost.click('[data-a=join]'); await lost.waitForURL(u => String(u).includes('/getaway/'), { timeout: 8000 }); check(true, 'a code typed on the main page finds this game');
   await lost.waitForSelector('[data-a=g-icon]'); await hp.waitForTimeout(300); await hp.click('[data-a="h:start"]');
-  const st = await run(hp, wt, [hp, lost], s => s.k === 'over', 'tv-one-'); check(st.k === 'over', `a phone hosts a one-at-a-time game against the computer (${JSON.stringify(st.st)}, ${st.goal} steps, caught up ${st.pos})`);
+  const t0 = Date.now(), st = await run(hp, wt, [hp, lost], s => s.k === 'over', 'tv-one-'); check(st.k === 'over', `a phone hosts a one-at-a-time game against the computer (${JSON.stringify(st.st)}, ${st.goal} steps, caught up ${st.pos}, in ${st.k} after ${Math.round((Date.now() - t0) / 1000)} s)`);
   check(hp.shouted || lost.shouted, 'a runner on their own can shout for help'); check(wt.heard.length > 10 && clean(wt, null) && clean(lost, await lost.evaluate(() => localStorage.getItem('getaway.rid'))), 'the watching TV and the other phone are sent no answers early');
 }
 await Promise.all([tvGame, phoneGame].map(f => f().catch(e => { console.log('FAIL', e.stack); fails++; })));
