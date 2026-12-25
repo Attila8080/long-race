@@ -110,7 +110,7 @@ try {
   check(true, 'play again: same people, back in the lobby');
   // stopping part way, then all eight seats
   for (let i = 0; i < 3; i++) await tv.click('[data-a=bot]');
-  await tv.click('[data-a="set:walk"][data-v="1"]'); await tv.waitForTimeout(300); await shot(tv, 'tv-lobby8'); await tv.click('[data-a=start]');
+  await tv.click('[data-a="set:walk"][data-v="1"]'); await tv.click('[data-a="set:scare"][data-v="1"]'); check(await tv.evaluate(() => window.__k.s.settings.scare === false), 'scares can be set to gentle'); await tv.waitForTimeout(300); await shot(tv, 'tv-lobby8'); await tv.click('[data-a=start]');
   check(await tv.evaluate(() => window.__k.s.order.length === 8), 'eight at the table');
   await run(s => s.theories >= 6 && s.k === 'ask'); await tv.waitForTimeout(250); await shot(tv, 'tv-eight'); await phones[1].click('[data-t=notes]').catch(() => {}); await tap(phones[1], '[data-g="1"]'); await shot(phones[1], 'phone-grid8');
   await tv.click('[data-a=endask]'); await tv.click('[data-a=end]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby'); check(true, 'ending a game part way asks first');

@@ -51,7 +51,7 @@ const inOrder = (s: State) => Object.keys(s.players).map(k => s.players[k]).sort
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
 function newGame(prev?: State): State {
-  const s: State = { game: 'mystery', v: 1, players: {}, settings: { walk: 'dice', time: 120, help: true }, phase: { k: 'lobby' }, gid: Math.random().toString(36).slice(2, 10),
+  const s: State = { game: 'mystery', v: 1, players: {}, settings: { walk: 'dice', time: 120, help: true, scare: true }, phase: { k: 'lobby' }, gid: Math.random().toString(36).slice(2, 10),
     order: [], turn: '', envelope: [], places: STARTS.slice(), weapons: WEAPONS.map(() => -1), theories: [], turns: 0 };
   if (prev) {
     s.settings = { ...prev.settings };
@@ -220,6 +220,7 @@ export const RULES: GameRules<State, View> = {
   settings: [
     { key: 'walk', label: 'Getting about', opts: [{ name: 'Dice', small: 'the classic way', v: 'dice' }, { name: 'Any room', small: 'quicker game', v: 'any' }] },
     { key: 'time', label: 'Thinking time', opts: [{ name: '1 min', v: 60 }, { name: '2 min', v: 120 }, { name: 'No limit', v: 0 }] },
+    { key: 'scare', label: 'Scares', opts: [{ name: 'Terrifying', small: 'screams, lightning, ghosts', v: true }, { name: 'Gentle', small: 'no flashes or screams', v: false }] },
     { key: 'help', label: 'Notebook help', opts: [{ name: 'On', small: 'fills in who passed', v: true }, { name: 'Off', small: 'only cards you saw', v: false }] },
   ],
   newGame, seated, start, act, advance, viewFor,
