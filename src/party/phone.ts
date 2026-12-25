@@ -29,8 +29,8 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   const board = new Board(tv, () => ({ rid, code, joinUrl: code ? joinLink(code) : '', now: ctx.now() }), !!host, P.busy ? () => !!v && P.busy!(v, ctx) : null); document.body.insertBefore(board.el, app);
 
   // the host's clock, from the quickest of its recent messages: a slow one would leave this phone's countdowns behind the others'
-  const heard: number[] = [];
-  function clock(at: number) { const d = at - Date.now(); if (heard.length && Math.abs(d - offset) > 5000) heard.length = 0; heard.push(d); if (heard.length > 20) heard.shift(); offset = Math.max(...heard); }
+  const heard: number[] = []; let stood = 0; // how long the host's clock has stood still in all, see host.ts
+  function clock(at: number, held = 0) { const d = at - Date.now(); if (held !== stood || (heard.length && Math.abs(d - offset) > 5000)) heard.length = 0; stood = held; heard.push(d); if (heard.length > 20) heard.shift(); offset = Math.max(...heard); }
   function leave(why: string) { error = why; joined = waiting = false; v = null; board.show(null, false); client?.close(); client = null; render(true); }
   function join() {
     if (!url) { error = 'This game has no server address yet.'; render(true); return; }
@@ -48,7 +48,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
           else if (m.t === 'wait') { waiting = true; render(true); }
           else if (m.t === 'state' && m.s) {
             if (m.s.game !== G.id) { leave('That code is for a different game.'); break; }
-            const before = v; v = m.s; clock(m.now); waiting = false; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
+            const before = v; v = m.s; clock(m.now, m.held); waiting = false; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
             if (board.on && (!before || before.phase.k !== v.phase.k)) scrollTo(0, 0); // the new screen starts under the picture
             if (v.phase.k !== 'lobby') P.changed(v, before, ctx);
             render();
@@ -100,7 +100,18 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
       ${people.length ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(people, kickAsk, '')}</div>` : ''}
       <p class="hint">Keep this phone on this page. No TV needed: the board is on every phone. To add one, open the game on it and choose "Show a phone's game here".</p></div>`;
   }
-  function render(force = false) {
+  // redrawing takes the button away from under a finger, and the tap is lost: wait until it lifts
+  let pressedAt = 0;
+  app.addEventListener('pointerdown', () => { pressedAt = Date.now(); });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (pressedAt) setTimeout(() => { pressedAt = 0; render(); }, 60); }); // the click comes just after
+  /** the screen moved on while this button was held: is it still on the new one? If not, the tap was meant for something that has gone */
+  const words = (b: HTMLElement) => { const c = b.cloneNode(true) as HTMLElement; for (const x of Array.from(c.querySelectorAll('small,[data-until]'))) x.remove(); return c.textContent; };
+  function stale(b: HTMLElement) {
+    const { key, body } = page(); if (key === lastKey) return false;
+    const t = document.createElement('div'); t.innerHTML = body;
+    return !Array.from(t.querySelectorAll('button')).some(x => !x.disabled && x.dataset.a === b.dataset.a && x.dataset.v === b.dataset.v && words(x) === words(b));
+  }
+  function page() {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     let { key, body } = screen();
     if (host && joined && v) {
@@ -111,7 +122,11 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
       else body += `<p class="foot hostfoot">${live ? '<button data-a="endask">End game</button> · ' : ''}<button data-a="switchask">Switch game</button></p>`;
     }
     if (joined && v && board.on && !panel) { key += '|' + board.speaker; body += `<p class="foot hostfoot spk"><button data-a="speaker">${board.speaker ? '🔊 Music and sounds: on' : '🔇 Music and sounds: off'}</button></p>`; } else if (joined && v && board.fx && !panel) { key += '|fx' + board.fxOn; body += `<p class="foot hostfoot spk"><button data-a="fx">${board.fxOn ? '🔊 Sound effects on this phone: on' : '🔇 Sound effects on this phone: off'}</button></p>`; } else if (joined && v) key += '|tv';
-    if (force || (key !== lastKey && !(document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)))) { lastKey = key; app.innerHTML = body; if (joined && P.drawn) P.drawn(app); board.acting(app); }
+    return { key, body };
+  }
+  function render(force = false) {
+    const { key, body } = page(), held = Date.now() - pressedAt < 3000;
+    if (force || (key !== lastKey && !held && !(document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)))) { lastKey = key; app.innerHTML = body; if (joined && P.drawn) P.drawn(app); board.acting(app); }
     tick();
   }
   /** countdowns: any element with data-until, and {s} in data-fmt for the seconds */
@@ -120,11 +135,13 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
       const n = Math.max(0, Math.ceil((+el.dataset.until! - ctx.now()) / 1000)); el.textContent = el.dataset.fmt!.replace('{s}', String(n)); el.classList.toggle('low', n <= 10);
     }
   }
+  (window as any).__now = ctx.now; // for automated tests
   setInterval(() => render(), 250);
 
   // ---------- buttons ----------
   app.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b || b.disabled) return;
+    if (stale(b)) { render(true); return; }
     keepAwake(); unlock(); tone(700, 0, 0.05, 'triangle', 0.05);
     const a = b.dataset.a || '';
     if (a.slice(0, 2) === 'h:') { if (a === 'h:end') panel = ''; host?.act(a.slice(2), b.dataset.v); render(true); return; }

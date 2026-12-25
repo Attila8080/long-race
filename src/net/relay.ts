@@ -154,6 +154,10 @@ export class RelayClient {
     this.retry = 0; this.connect();
   }
 
+  /** how long since anything at all was heard on a link that says it is open */
+  get quietFor() { return this.connected && this.lastHeard ? Date.now() - this.lastHeard : 0; }
+  /** ask the relay for a sign of life */
+  ask() { this.send({ k: 'ping', t: Date.now() }); }
   get connected() { return !!this.ws && this.ws.readyState === 1; }
   send(d: any) {
     if (d && (d.t === 'hello' || d.t === 'watch') && RelayClient.home) d = { ...d, page: RelayClient.home.page() };

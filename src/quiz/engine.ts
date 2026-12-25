@@ -135,7 +135,7 @@ export function courseLength(s: State) {
 
 // ---------- lobby ----------
 /** returns false if the race is full */
-export function addPlayer(s: State, rid: string, name: string): boolean {
+export function addPlayer(s: State, rid: string, name: string, now = Date.now()): boolean {
   const p = s.players[rid];
   if (p) { p.name = name || p.name; p.online = true; bump(s); return true; }
   if (Object.keys(s.players).length >= MAX_PLAYERS) {
@@ -150,7 +150,7 @@ export function addPlayer(s: State, rid: string, name: string): boolean {
   const start = s.phase.k === 'lobby' || !others.length ? 0 : Math.min(...others.map(r => r.score));
   s.players[rid] = { rid, name: name || 'Player', color, pace: DEFAULT_PACE, online: true, bot: false, score: start, prev: start, right: 0, joined: ++s.joinCount };
   // let a latecomer answer the open question
-  if (s.cur && s.phase.k === 'ask') s.cur.ends[rid] = Date.now() + deadline(s, s.players[rid], s.cur.kind);
+  if (s.cur && s.phase.k === 'ask') s.cur.ends[rid] = now + deadline(s, s.players[rid], s.cur.kind);
   bump(s); return true;
 }
 export function setOnline(s: State, rid: string, online: boolean) { const p = s.players[rid]; if (p && p.online !== online) { p.online = online; bump(s); } }

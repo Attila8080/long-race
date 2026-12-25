@@ -12,6 +12,7 @@
     "relaytest": "esbuild test/relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relaytest.mjs --log-level=warning && node test/.relaytest.mjs",
     "e2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/e2e.mjs",
     "lighte2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/light-e2e.mjs",
+    "steadye2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/steady-e2e.mjs",
     "phonestest": "esbuild test/phones.ts --bundle --platform=node --outfile=test/.phones.mjs --format=esm --log-level=warning && node test/.phones.mjs",
     "phonese2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/phones-e2e.mjs",
     "test": "npm run typecheck && npm run enginetest && npm run relaytest && npm run relayclienttest && npm run phonestest && npm run gametest",

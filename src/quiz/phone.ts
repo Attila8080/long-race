@@ -1,6 +1,7 @@
 // Quiz Race on the phone: one big question at a time, big buttons, no swiping, no rush.
 // Joining, reconnecting, friends and invites work exactly as in the board game's phone (src/play/main.ts).
 
+import { Sure, holdTaps } from '../steady';
 import { RelayClient, relayUrl, newRid, cleanCode, cleanName, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
 import { State, Racer, PACES, roundInfo, racers, places, correctAnswerText, MAX_PLAYERS } from './engine';
@@ -180,6 +181,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   /** the hosting phone plays what a TV would, so its own tunes and effects stay out of the way */
   const loud = () => board.on && board.speaker;
 
+  // an answer the host didn't hear is sent again
+  const sure = new Sure<ToHost>(send, () => joined && !!client?.connected, () => send({ t: 'hello', rid, name }));
   function join() {
     if (!url) { error = 'This game has no server address yet. Ask whoever set it up to check SETUP.md.'; render(true); return; }
     client?.close();
@@ -207,7 +210,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
               const u = new URL(location.href); u.searchParams.set('game', 'board'); u.searchParams.set('join', code); location.replace(u.toString()); return;
             }
             const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); render(changed); } else if (changed) render(true);
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
           }
           break;
         }
@@ -228,6 +231,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouch < 350 && !(e.target as HTMLElement).closest('input')) e.preventDefault(); lastTouch = n; }, { passive: false });
 
   // ---------- screens ----------
+  const pressing = holdTaps(app, () => render());
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     if (fr) fr.syncName(name);
@@ -243,6 +247,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     if (joined && s && !(fr && fr.view)) html.body += speakerFoot(board);
     const key = html.key + (board.on ? 'b' + board.speaker : '') + (fr ? fr.key() : '') + (midRace ? 'm' + endAsk : '') + 's' + switchOpen;
     if (!force && key === lastKey) { tick(); return; }
+    if (!force && pressing()) { tick(); return; }
     if (!force && document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
     lastKey = key;
     app.innerHTML = (fr ? fr.popupHtml() + (fr.view ? '' : fr.notesHtml()) : '') + html.body;
@@ -456,7 +461,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }
   setInterval(() => render(), 250);
 
-  function submit(v: any) { const r = s?.cur; if (!r) return; sent = v; xSfx('tap'); send({ t: 'ans', r: r.n, v }); render(true); }
+  function submit(v: any) { const r = s?.cur; if (!r) return; sent = v; xSfx('tap'); sure.do({ t: 'ans', r: r.n, v }, () => s?.phase.k === 'ask' && s.cur?.n === r.n && !(rid in s.cur.answers)); render(true); }
 
   // ---------- input ----------
   app.addEventListener('click', e => {
