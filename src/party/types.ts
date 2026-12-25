@@ -1,0 +1,71 @@
+// The party layer: everything a "TV is the board, phones are the private controllers" game needs that is not the game itself.
+// Rooms, joining, reconnecting, saving, computer players' seats, settings, removing players, hosting from a phone and
+// watching on a TV all live in src/party/. A game brings three things and nothing else:
+//   GameRules  the rules. No DOM, so they run on the TV, on a hosting phone and in Node tests.
+//   TvGame     draws a view on the 1920x1080 stage.
+//   PhoneGame  the player's screens.
+// Secrets: the host holds the full state. Nothing leaves it except viewFor(state, rid), made separately for each phone
+// and sent to that phone alone. The TV's own picture is drawn from viewFor(state, null), so it can't show a secret either.
+
+export interface Seat { rid: string; name: string; bot: boolean; level: number; online: boolean; joined: number; offAt: number }
+export type SettingValue = string | number | boolean;
+export interface PartyState {
+  game: string; v: number;
+  players: Record<string, Seat>;
+  settings: Record<string, SettingValue>;
+  phase: { k: string };            // 'lobby' and 'over' are known to the party layer; the rest belong to the game
+}
+/** the least a view must hold for the party layer's own screens */
+export interface PartyView {
+  game: string; v: number; settings: Record<string, SettingValue>; phase: { k: string };
+  players: { rid: string; name: string; bot: boolean; level: number; online: boolean }[];
+}
+export interface Setting { key: string; label: string; opts: { name: string; small?: string; v: SettingValue }[] }
+
+export interface GameRules<S extends PartyState = any, V extends PartyView = any> {
+  id: string;                      // also the prefix for everything this game keeps on the device
+  dir: string;                     // its folder on the site, such as 'mystery/'
+  title: string; tagline: string;
+  maxPlayers: number;
+  settings: Setting[];
+  levels: string[];                // how good computer players can be
+  botNames: string[];
+  /** a fresh lobby. With prev, the same people and settings for another go */
+  newGame(prev?: S): S;
+  /** a seat was just filled in the lobby: give it whatever the game needs */
+  seated(s: S, rid: string): void;
+  /** '' when the game can start, else why not */
+  canStart(s: S): string;
+  start(s: S, now: number): void;
+  /** something a phone sent. Untrusted: check everything */
+  act(s: S, rid: string, action: any, now: number): void;
+  /** let time pass. True if anything changed */
+  advance(s: S, now: number): boolean;
+  /** a saved game was just picked up again: restart whatever clock was running */
+  wake(s: S, now: number): void;
+  /** what one player may see; null = the TV, which everyone sees */
+  viewFor(s: S, rid: string | null): V;
+  /** ?speed= for automated tests */
+  speedUp(by: number): void;
+}
+
+export interface TvInfo { code: string; joinUrl: string; now: number; dt: number }
+export interface TvGame<V extends PartyView = any> { draw(g: CanvasRenderingContext2D, v: V, info: TvInfo): void }
+
+export interface PhoneCtx { rid: string; now(): number; send(action: any): void; render(): void }
+export interface PhoneGame<V extends PartyView = any> {
+  /** extra things in the lobby, such as choosing a character */
+  lobby(v: V, c: PhoneCtx): string;
+  /** the screen, once the game is on. It is redrawn when key changes */
+  screen(v: V, c: PhoneCtx): { key: string; body: string };
+  /** a button with data-a="g-..." was pressed. True to redraw at once */
+  press(a: string, b: HTMLElement, v: V, c: PhoneCtx): boolean;
+  /** a new view arrived: sounds, buzzes */
+  changed(v: V, before: V | null, c: PhoneCtx): void;
+  /** the how-to-play text on the join screen */
+  rules: string;
+}
+
+/** messages, the same shape as the site's other games so a code typed into the wrong game is recognised */
+export type ToHost = { t: 'hello'; rid: string; name: string } | { t: 'act'; a: any } | { t: 'watch' };
+export type ToPhone = { t: 'state'; s: PartyView; now: number } | { t: 'full' } | { t: 'wait' };
