@@ -2,7 +2,6 @@
 // put to the table laid over the plan. Draws only from the view everyone may see, so it cannot show a secret.
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { TvGame, TvInfo } from '../party/types';
-import { playMusic } from '../party/audio';
 import { SUSPECTS, WEAPONS, ROOMS, COLS, ROWS, MIDDLE, cardName, cardIcon, kindOf, KIND_NAMES, xy, isCorridor, R0 } from './board';
 import { T, type View } from './engine';
 import { SCENE } from './scene';
@@ -16,9 +15,10 @@ const ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 
 export class ManorTv implements TvGame<View> {
   start = SCENE;
+  // the start theme carries on through the lobby and comes back for the ending
+  music(v: View) { return v.phase.k === 'lobby' || v.phase.k === 'over' ? SCENE.music! : ['V2_manor_play', 'J3_jazz']; }
   plan: HTMLCanvasElement | null = null; lettered = false; before: View | null = null; confetti: { x: number; y: number; v: number; c: string; r: number }[] = [];
   draw(g: G2, v: View, i: TvInfo) {
-    playMusic('J3_jazz');
     if (this.before !== v) { if (this.before) sounds(v, this.before, -1); this.before = v; }
     // drawn once, and once more when the lettering has arrived
     const font = !document.fonts || document.fonts.check("27px 'Abril Fatface'");

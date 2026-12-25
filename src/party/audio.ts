@@ -17,19 +17,22 @@ export function unlock() {
       ac = new C() as AudioContext;
       master = ac.createGain(); master.connect(ac.destination);
       music = ac.createGain(); music.connect(master); volumes();
-      const w = want; want = ''; if (w) playMusic(w);
+      const w = want; want = []; if (w.length) playMusic(w);
     }
     if (ac.state === 'suspended') ac.resume().catch(() => {});
   } catch { /* no audio */ }
 }
-let want = '', playing = '';
-export function playMusic(id: string) {
+let want: string[] = [], playing = '', song: { src: AudioBufferSourceNode; vol: GainNode } | null = null;
+/** loop the first of these that is in audio/, fading out whatever was playing. Asking for the same tune again does nothing */
+export function playMusic(ids: string[]) {
+  const id = ids.find(i => FILES.some(f => f.split('.')[0] === i)) || '';
   if (id === playing) return;
-  if (!ac || !music) { want = id; return; }
+  if (!ac || !music) { want = ids; return; }
   playing = id;
+  if (song) { const t = ac.currentTime; song.vol.gain.setValueAtTime(1, t); song.vol.gain.linearRampToValueAtTime(0, t + 1.5); song.src.stop(t + 1.6); song = null; }
   const f = FILES.find(x => x.split('.')[0] === id); if (!f) return;
   fetch('../audio/' + f).then(r => r.arrayBuffer()).then(b => new Promise<AudioBuffer>((ok, no) => ac!.decodeAudioData(b, ok, no)))
-    .then(buf => { const s = ac!.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(music!); s.start(); }).catch(() => {});
+    .then(buf => { if (playing !== id) return; const src = ac!.createBufferSource(), vol = ac!.createGain(); src.buffer = buf; src.loop = true; src.connect(vol); vol.connect(music!); src.start(); song = { src, vol }; }).catch(() => {});
 }
 export function tone(f: number, at: number, len: number, type: OscillatorType = 'sine', vol = 0.12, to = 0) {
   if (!ac || !master) return;
