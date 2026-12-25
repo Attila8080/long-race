@@ -108,7 +108,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     nudgeMs: 15000, nudge: () => send({ t: 'hello', rid, name }),
     quietMs: 30000,
   });
-  setInterval(() => { if (joined && client?.connected) send({ t: 'alive' }); }, 8000);
+  setInterval(() => { if (joined && client?.connected) send({ t: 'alive' }); }, 3000); // see quiet() in host.ts
   (window as any).__ps = () => (s ? s.step : -1); // for automated tests
 
   // ---------- the little theatre (no TV in the room) ----------
@@ -132,7 +132,12 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (!host || !joined || !s) return v;
     return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
   }
+  // redrawing takes the button away from under a finger, and the tap is lost: wait until it lifts
+  let pressedAt = 0;
+  app.addEventListener('pointerdown', () => { pressedAt = Date.now(); });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (pressedAt) setTimeout(() => { pressedAt = 0; render(); }, 60); }); // the click comes just after
   function render(force = false) {
+    if (!force && Date.now() - pressedAt < 3000) return;
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     stage.show(joined && s ? s as any : null, !tv && joined);
     const v = withSwitch(withExit(screen())); if (joined && s && stage.on) { v.key += '|b' + stage.speaker; v.body += speakerFoot(stage); }
