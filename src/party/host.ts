@@ -22,7 +22,7 @@ export interface HostApi {
 }
 export { esc };
 /** a game's set-up as rows of boxes. pre: what the hosting phone's buttons start with */
-export const setupRows = (G: GameRules, s: PartyState, pre = ''): Row[] => G.settings.map(o => row(o.key, o.label, s.settings[o.key], o.opts, pre));
+export const setupRows = (G: GameRules, s: PartyState, pre = ''): Row[] => G.settings.map(o => row(o.key, o.label, s.settings[o.key], G.locked ? o.opts.map(x => { const why = G.locked!(s, o.key, x.v); return why ? { ...x, name: '🔒 ' + x.name, small: why } : x; }) : o.opts, pre));
 /** who is in, for the Players panel */
 export function seated(G: GameRules, s: PartyState, me = '') {
   const all = seats(s); return { bots: all.filter(p => p.bot).map(p => ({ id: p.rid, name: p.name, level: G.levels[p.level] })), people: all.filter(p => !p.bot && p.rid !== me), full: all.length >= G.maxPlayers };

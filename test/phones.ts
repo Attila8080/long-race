@@ -15,8 +15,9 @@ import { RULES as paper } from '../src/paper/engine';
 import { RULES as robin } from '../src/robin/engine';
 import { RULES as tinsel } from '../src/tinsel/engine';
 import { RULES as buzz } from '../src/buzz/engine';
+import { RULES as wrap } from '../src/wrap/engine';
 let fails = 0; const ok = (c: unknown, m: string) => { if (!c) { fails++; console.log('FAIL', m); } };
-const all: Record<string, GameRules> = { mystery, champions, mince, snap, thinice, tree, shoppers, stocking, getaway, paper, robin, tinsel, buzz };
+const all: Record<string, GameRules> = { mystery, champions, mince, snap, thinice, tree, shoppers, stocking, getaway, paper, robin, tinsel, buzz, wrap };
 for (const id in all) {
   const G = all[id], s = G.newGame(); let now = 1e6, looks = 0, seen = -1; const phases = new Set<string>(), wrong = new Set<string>();
   for (let i = 0; i < 5; i++) addBot(G, s); ok(!G.canStart(s), `${id} can start: ${G.canStart(s)}`); G.start(s, now);

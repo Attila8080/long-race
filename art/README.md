@@ -23,3 +23,5 @@ Behind the play, also Attila's from Leonardo: `S7_stocking_room` (Stocking Fille
 Pudding Bowl (`/pudding/`): `S8_pudding` (start screen and phone header) and `S8_pudding_lane` (the market behind the lane) are Attila's Leonardo pictures. In the second, the red panels on the posts and two tiny figures were painted out, because they looked like lettering. The pudding, sprout and nutcrackers are made in code (`src/pudding/scene.ts`).
 
 Buzz the Table (`/buzz/`): `S1_buzz` (start screen and phone header) is a view inside the game's own 3D room, drawn by its own code. The giants are cartoons made in code (`src/buzz/looks.ts`).
+
+Wrap Stars (`/wrap/`): all Attila's Leonardo pictures. `S6_wrap` (start screen and phone header), `S6_wrap_stage` (lobby and scores), `C1_wrap_nana` to `C6_wrap_red` (the six rappers, cut from their plain backgrounds, with a white paper edge added; green reflections on Big Red's radio were made grey) and `C1_wrapstage_…` to `C6_wrapstage_…` (each rapper's stage; a missing one is painted by the code).

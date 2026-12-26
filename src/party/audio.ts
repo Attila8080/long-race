@@ -82,7 +82,7 @@ function load(f: string, first = false): Promise<AudioBuffer> {
 }
 function pump() { while (busy < (light.on ? 1 : 2) && jobs.length) { busy++; const done = () => { busy--; pump(); }; jobs.shift()!().then(done, done); } }
 /** what brings each tune to the same loudness, about -16 LUFS for the big tunes and -17.5 for the ones people think to. Not listed: near enough already */
-const LEVEL: Record<string, number> = { N1_stocking_theme: 0.51, N2_stocking_play: 0.52, N3_stocking_final: 0.61, F1_robin_theme: 1.15, F2_robin_play: 1.19, F3_robin_final: 1.41, P2_paper_play: 1.15, T2_tree_climb: 1.12, U2_ice_cross: 1.16, V2_manor_play: 1.2, V7_mince_play: 0.85, K2_snap_play: 0.84, W2_getaway_run: 0.86, V4_champions_duel: 0.85, K3_snap_final: 0.88, T1_tree_theme: 0.88 };
+const LEVEL: Record<string, number> = { N1_stocking_theme: 0.51, N2_stocking_play: 0.52, N3_stocking_final: 0.61, F1_robin_theme: 1.15, F2_robin_play: 1.19, F3_robin_final: 1.41, P2_paper_play: 1.15, T2_tree_climb: 1.12, U2_ice_cross: 1.16, V2_manor_play: 1.2, V7_mince_play: 0.85, K2_snap_play: 0.84, W2_getaway_run: 0.86, V4_champions_duel: 0.85, K3_snap_final: 0.88, T1_tree_theme: 0.88, E7_wrap_theme: 1.08 };
 /** where each tune had got to, so that one that comes back carries on instead of starting again */
 const spot = new Map<string, number>();
 const bad = new Map<string, number>();
@@ -134,6 +134,13 @@ export function play(id: string, vol = 1, at = 0, len = 0, rate = 1, pan = 0) {
   });
 }
 function side(n: AudioNode, pan: number): AudioNode { if (!pan || !ac || !ac.createStereoPanner) return n; const p = ac.createStereoPanner(); p.pan.value = pan; n.connect(p); return p; }
+
+/** for a game whose sound has to keep time with something: the clock it all runs on, where to send it, and tunes as they are in audio/, unpacked but not kept.
+ *  Null while the browser is still waiting for a press. It can change: a TV whose sound sticks starts again with a new clock */
+export function desk(): { ac: AudioContext; out: AudioNode; tune(id: string): Promise<AudioBuffer | null> } | null {
+  if (!ac || !master || ac.state !== 'running') return null;
+  return { ac, out: master, tune: id => { const f = FILES.find(x => x.split('.')[0] === id); return f ? load(f, true).catch(() => null) : Promise.resolve(null); } };
+}
 
 // ---------- a big room, quieter music, sounds that carry on, and an organ ----------
 /** how much every effect echoes, 0 to 1: a stone hall is about 0.3 */

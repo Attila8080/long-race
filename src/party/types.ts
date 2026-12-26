@@ -33,6 +33,8 @@ export interface GameRules<S extends PartyState = any, V extends PartyView = any
   settings: Setting[];
   levels: string[];                // how good computer players can be
   botNames: string[];
+  /** why an option can't be chosen yet, in a few words; '' when it can */
+  locked?(s: S, key: string, v: SettingValue): string;
   /** a fresh lobby. With prev, the same people and settings for another go */
   newGame(prev?: S): S;
   /** a seat was just filled in the lobby: give it whatever the game needs */

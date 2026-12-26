@@ -38,6 +38,10 @@ Prices, streets and crackers are in `src/tinsel/town.ts`; more in `src/tinsel/RE
 the view from its own drone and flies it with one thumb; the TV shows the race with one moving camera, the order and a map. An autopilot helps as much as
 each pilot wants. How the room is made and changed is in `src/buzz/README.md`.
 
+**Wrap Stars (a rap-along rhythm game, its own page `/wrap/`):** solo or teams. Six paper rappers each say a line and everyone taps it back on their phone:
+copied, shared out, scratched, from memory, backwards, then made up. A sound check first makes the timing fair wherever people sit. The music is mixed from the
+other games' tunes. How it works, and how to change the words, is in `src/wrap/README.md`.
+
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.

@@ -37,5 +37,5 @@ export function cycleLevel(G: GameRules, s: PartyState, rid: string) {
 }
 /** v is the option's number in the game's list, as buttons carry it */
 export function choose(G: GameRules, s: PartyState, key: string, i: number) {
-  const o = G.settings.find(x => x.key === key)?.opts[i]; if (s.phase.k === 'lobby' && o) { s.settings[key] = o.v; s.v++; }
+  const o = G.settings.find(x => x.key === key)?.opts[i]; if (s.phase.k === 'lobby' && o && !G.locked?.(s, key, o.v)) { s.settings[key] = o.v; s.v++; }
 }
