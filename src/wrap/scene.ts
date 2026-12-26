@@ -66,14 +66,14 @@ export function note(g: G2, x: number, y: number, s: number, c: string, open: nu
   for (let i = 0; i < 4; i++) { g.save(); g.rotate((i * Math.PI) / 2); g.beginPath(); g.moveTo(-h, -h); g.lineTo(h, -h); g.lineTo(0, -h + (tip > 0 ? tip : tip * 0.62)); g.closePath(); g.fillStyle = tip > 0 ? shade(c, [0.18, 0, -0.16, 0.06][i]) : shade(c, 0.45); g.fill(); g.restore(); }
   if (o < 0.35 && icon !== null) glyph(g, icon, 0, 0, s * 0.3, '#fffaf0', scratch); g.restore();
 }
-/** a pad's sign: bell, ho (a big round shout), clap (a burst), pop (a cork flying up); or which way to swipe */
+/** a pad's sign: bell, ho (a big round shout), clap (a burst), pop (bubbles); or which way to swipe */
 export function glyph(g: G2, i: number, x: number, y: number, r: number, c: string, scratch = false) {
   g.save(); g.translate(x, y); g.fillStyle = c; g.strokeStyle = c; g.lineWidth = r * 0.34; g.lineCap = g.lineJoin = 'round'; g.beginPath();
   if (scratch) { g.rotate([0, -Math.PI / 2, Math.PI / 2, Math.PI][i]); g.moveTo(0, r * 0.85); g.lineTo(0, -r * 0.7); g.moveTo(-r * 0.7, -r * 0.1); g.lineTo(0, -r * 0.8); g.lineTo(r * 0.7, -r * 0.1); g.stroke(); }
   else if (i === 0) { g.moveTo(-r * 0.85, r * 0.55); g.quadraticCurveTo(-r * 0.55, r * 0.3, -r * 0.55, -r * 0.2); g.quadraticCurveTo(-r * 0.5, -r * 0.9, 0, -r * 0.9); g.quadraticCurveTo(r * 0.5, -r * 0.9, r * 0.55, -r * 0.2); g.quadraticCurveTo(r * 0.55, r * 0.3, r * 0.85, r * 0.55); g.closePath(); g.fill(); g.beginPath(); g.arc(0, r * 0.74, r * 0.22, 0, 7); g.fill(); }
   else if (i === 1) { g.arc(0, 0, r * 0.68, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, r * 0.2, 0, 7); g.fill(); }
   else if (i === 2) { for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, q = k % 2 ? r * 0.45 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill(); }
-  else { g.arc(0, -r * 0.3, r * 0.42, 0, 7); g.fill(); for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(k * r * 0.4, r * 0.45); g.lineTo(k * r * 0.62, r * 0.88); g.stroke(); } }
+  else for (const [u, w, q] of [[-0.25, 0.25, 0.58], [0.52, -0.38, 0.36], [-0.3, -0.72, 0.2]]) { g.beginPath(); g.arc(u * r, w * r, q * r, 0, 7); g.fill(); }
   g.restore();
 }
 /** a folded bird, flapping. t: seconds */
