@@ -188,7 +188,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         <button class="big" data-a="x-no">No, keep playing</button><button class="big alt" data-a="x-yes">${txt[2]}</button>` };
     }
     const label = { end: 'End the show', close: 'Main menu', leave: 'Leave the show' }[kind];
-    return { key: v.key + '|' + kind, body: v.body + `<button class="big alt toggle exit" data-a="x-ask" data-k="${kind}">${label}</button>` };
+    return { key: v.key + '|' + kind, body: v.body + (kind === 'leave' ? `<p class="foot exit"><button data-a="x-ask" data-k="leave">${label}</button></p>` // small and out of the way: it sits under the answer keys
+      : `<button class="big alt toggle exit" data-a="x-ask" data-k="${kind}">${label}</button>`) };
   }
   function mainMenu() { client?.close(); client = null; const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); }
 
@@ -210,7 +211,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
         <button class="big" data-a="join" ${busy ? 'disabled' : ''}>${busy ? (host ? 'Opening the theatre…' : 'Taking your seat…') : host ? 'Open the theatre' : 'Take my seat'}</button>
-        <p class="foot">${host ? 'This phone runs the show, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your answer pad. The theatre is on the TV, or on here if there is no TV.'}</p>`,
+        <p class="foot keep">${host ? 'This phone runs the show, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your answer pad. The theatre is on the TV, or on here if there is no TV.'}</p>`,
       };
     }
     const p = me();

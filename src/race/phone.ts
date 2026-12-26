@@ -271,7 +271,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
         <button class="big" data-a="join" ${busy ? 'disabled' : ''}>${busy ? (host ? 'Setting up…' : 'Joining…') : host ? 'Set up the race' : 'Join the race'}</button>
-        <p class="foot">${host ? 'This phone runs the race, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your controller. The map is on the TV, or on here if there is no TV.'}</p>`,
+        <p class="foot keep">${host ? 'This phone runs the race, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your controller. The map is on the TV, or on here if there is no TV.'}</p>`,
       };
     }
     const p = me();

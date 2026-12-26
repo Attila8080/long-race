@@ -281,9 +281,9 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
         <button class="big" data-a="join" ${(client && !error) || wantJoin ? 'disabled' : ''}>${(client && !error) || wantJoin ? (host ? 'Opening the race…' : 'Joining…') : host ? 'Create the race' : 'Join the race'}</button>
-        ${host ? '<p class="foot">This phone runs the game, so keep it on and on this page. A TV is optional.</p>' : ''}
+        ${host ? '<p class="foot keep">This phone runs the game, so keep it on and on this page. A TV is optional.</p>' : ''}
         ${fr ? '<button class="big alt toggle" data-a="friends">Friends</button>' : ''}
-        <p class="foot">Keep this page open. Your phone is your controller.${host ? '' : ' The race is on the TV, or on here if there is no TV.'}</p>`,
+        <p class="foot keep">Keep this page open. Your phone is your controller.${host ? '' : ' The race is on the TV, or on here if there is no TV.'}</p>`,
       };
     }
     const p = me();
