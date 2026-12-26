@@ -11,10 +11,12 @@ import { tilesFor } from './check';
 import { LinkGuard } from './link';
 import { PACKS, packOf, packName, packPref, savePack } from '../pack';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
+import { Door, lostSeat, rekey, type OpenSeat } from '../seat';
 import { Bouncer, kickHtml } from '../kick';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
+  | { t: 'take'; rid: string } // from the door of a game that has started (../seat.ts)
   | { t: 'color' } | { t: 'start' } | { t: 'again' }
   | { t: 'ans'; n: number; v: unknown } | { t: 'pass'; n: number }
   | { t: 'decide'; c: 'save' | 'go' }
@@ -22,7 +24,7 @@ export type ToHost =
   | { t: 'alive' }; // a phone saying it is still there, so the host can tell its own link has died
 /** hof: the Hall of Fame on the device running the game, so a watching TV can show it */
 /** tv: a big screen shows the show (the TV host, or a TV watching a phone host); without one, phones draw a little theatre */
-export type ToPhone = { t: 'state'; s: State; now: number; hof?: HofView; tv?: boolean } | { t: 'full' };
+export type ToPhone = { t: 'state'; s: State; now: number; hof?: HofView; tv?: boolean } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };
 export interface HofView { group: string; top: Entry[] }
 
 /** What a phone that hosts the show can do with it (see startHost's headless mode). */
@@ -62,6 +64,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
   const watchers = new Set<number>(); // TVs watching a phone-hosted show
+  const door = new Door((to, m) => client?.sendTo(to, m)); // latecomers
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
   function kickPlayer(prid: string) {
     const p = s.players[prid]; if (!p || p.bot) return;
@@ -91,7 +94,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       switch (e.k) {
         case 'welcome': code = e.code; netError = ''; watchers.forEach(id => { if (!e.peers.some(p => p.id === id)) watchers.delete(id); }); heardAt = Date.now(); guard.heard(); sendState(); save(); controls(true); api.onChange(); break; // back: everyone gets the show as it is now
         case 'peer': heardAt = Date.now(); break;
-        case 'gone': { if (watchers.delete(e.id)) sendState(); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
+        case 'gone': { if (watchers.delete(e.id)) sendState(); door.leave(e.id); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
         case 'down': netError = 'Reconnecting…'; api.onChange(); break;
         case 'error': if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); } else netError = e.msg; break;
         case 'msg': heardAt = Date.now(); guard.heard(); onMsg(e.from, e.d as ToHost); break;
@@ -106,7 +109,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let heardAt = Date.now();
   const humansHere = () => list(s).some(p => !p.bot && p.online);
   const guard = new LinkGuard({
-    connected: () => (client ? client.connected : null),
+    connected: () => (client && client.wanted ? client.connected : null),
     restart: () => { netError = 'Reconnecting…'; api.onChange(); connect(code); },
     quietFor: () => (peers.size && humansHere() && s.phase.k !== 'lobby' && s.phase.k !== 'over' ? Date.now() - heardAt : 0),
     quietMs: 25000,
@@ -126,10 +129,12 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
       if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
-      if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
-      peers.set(from, prid); if (isNew && !headless) sfx('join');
+      const back = lostSeat(s, prid, String(m.name || '').slice(0, 16)); if (back) { s = rekey(s, back, prid); s.v++; } // the same person on another browser or phone
+      if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { if (s.phase.k === 'lobby') client?.sendTo(from, { t: 'full' } as ToPhone); else door.add(from, prid, String(m.name || '').slice(0, 16), s); return; }
+      peers.set(from, prid); door.leave(from); if (isNew && !headless) sfx('join');
       sendState(from); after(); return;
     }
+    if (m.t === 'take') { const n = door.take(from, m.rid, s, peers); if (n) { s = n; sendState(from); } else door.tell(s); after(); return; }
     const pr = peers.get(from); if (!pr || !s.players[pr]) return;
     switch (m.t) {
       case 'color': nextColor(s, pr); if (!headless) sfx('color'); break;
@@ -148,6 +153,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {
+    if (door.size) { if (s.phase.k === 'lobby') door.empty().forEach(([id, p]) => onMsg(id, { t: 'hello', rid: p.rid, name: p.name })); else door.tell(s); }
     if (s.v === lastSent || timer) return;
     timer = setTimeout(() => { timer = null; lastSent = s.v; sendState(); save(); controls(); api.onChange(); }, 50);
   }
@@ -158,6 +164,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
 
   // ---------- saving: a reloaded TV picks the show up again ----------
   let saveAt = 0, saveLater: any = 0; // the last change always gets saved, if a moment late
+  addEventListener('pagehide', () => { if (saveLater > 0) { clearTimeout(saveLater); saveLater = 0; saveAt = 0; save(); } });
   function forget() { clearTimeout(saveLater); saveLater = -1; try { localStorage.removeItem(SAVE); } catch { /* */ } } // leaving for another game
   function save() {
     const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 1000); return; } saveAt = now;

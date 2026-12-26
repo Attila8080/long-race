@@ -44,6 +44,11 @@ appears at the top of every phone (`src/party/board.ts`) and the hosting phone m
 matters at each moment (`frame`); without that the whole stage is shown. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
 (see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
 
+**Getting in and staying in** works the same in every game. A phone that lost its place gets its seat back by typing the same name, and a
+latecomer can take over a computer player or an empty seat in the middle of a game (`src/seat.ts`; the player's key is changed throughout the
+saved game, so a game must keep everything it knows about its players in its state). Names are typed once for all games, the front page offers
+"Back to the game", and phones wait for a TV that is off (`src/handoff.ts`, `src/net/relay.ts`, `src/linknote.ts`). Test, for all the games: `npm run joine2e`.
+
 **On a TV the older games run light** (`src/light.ts`: Xmas Quiz, Snakes & Ladders, The Long Race, 1000 to 1): small tunes unpacked one at a time, no echo, 30 pictures
 a second, glows painted once, and a softer picture if the TV still can't keep up. Phones alone keep the full version. Add `&light=0` to a TV's address to compare.
 Test: `npm run lighte2e`.

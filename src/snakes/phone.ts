@@ -12,7 +12,9 @@ import { artFile } from './art';
 import { unlock, sfx, voice, preload, hasAudio, playMusic } from './audio';
 import { drawBoard, drawTokens } from './board';
 import { lineFor, allVoiceIds, faceAt, faceLength, drawFace, faceImg, talkFor, FACE_W, FACE_H } from './dad';
-import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
+import { follow, nameFromUrl, handName, rememberName, switchCardPhone, myName, joinedAs, gameGone, codeWords } from '../handoff';
+import { doorHtml, type OpenSeat } from '../seat';
+import { linkNote, linkWords } from '../linknote';
 import { kickHtml } from '../kick';
 import { PACKS, packOf, words } from '../pack';
 import { Renderer } from './render';
@@ -33,12 +35,14 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const face = document.createElement('canvas'); face.className = 'face'; face.width = FACE_W * 6; face.height = FACE_H * 6;
 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
-  let name = localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
+  let name = myName() || localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
   // coming from another game with everyone: the name comes along
   const carried = host ? handName() : nameFromUrl(); if (carried) { name = carried; localStorage.setItem(NAME, name); }
   let code = cleanCode(codeFromUrl);
   let s: State | null = null, offset = 0, client: RelayClient | null = null, joined = false, error = '', lastKey = '';
   let jmode: '' | 'pick' | 'swap' = '', sentTurn = '', answered = -1;
+  let door: OpenSeat[] | null = null; // the seats a latecomer can have, while this phone hasn't one
+  linkNote(status, () => client);
   const url = relayUrl(location.search);
   const me = (): Player | undefined => (s ? s.players[rid] : undefined);
   const send = (m: ToHost) => client?.send(m);
@@ -68,6 +72,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const act = (m: ToHost) => { const at = s ? spot() : ''; sure.do(m, () => !!s && spot() === at && !(s.phase.k === 'quiz' && s.phase.answers[rid])); };
   function join() {
     if (!url) { error = 'This game has no server address yet.'; render(true); return; }
+    joinedAs(name, host ? '' : code); keepAwake();
     client?.close();
     const c = new RelayClient(url); client = c;
     c.onEvent = e => {
@@ -75,16 +80,18 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         case 'welcome': joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); sfx('join'); break;
         case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
         case 'gone': if (e.id === c.host) { status.textContent = tv ? 'Waiting for the TV…' : "Waiting for the host's phone…"; status.hidden = false; } break;
-        case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
-        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
+        case 'down': status.textContent = linkWords(e.why, tv); status.hidden = false; break;
+        case 'error': error = codeWords(e.msg); if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; door = null; c.close(); if (!host && /No room|not valid/.test(e.msg)) { gameGone(code); code = ''; } } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
+          if (m.t === 'wait') { door = m.seats || []; s = null; render(true); break; }
           if (m.t === 'full') { error = `This game is full (${MAX_PLAYERS} players).`; joined = false; s = null; c.close(); render(true); break; }
+          if (m.t === 'state' && m.s && door && !m.s.players[rid]) break; // still at the door
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== 'snakes') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
             const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; door = null; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
           }
           break;
         }
@@ -200,6 +207,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   /** who is where, in one line: on a TV this is beside the board */
   const whereLine = () => `<p class="sub">${s!.order.filter(id => s!.players[id]).sort((a, b) => s!.players[b].pos - s!.players[a].pos).map(id => { const p = s!.players[id]; return `<span style="white-space:nowrap"><i style="display:inline-block;width:.7em;height:.7em;border-radius:50%;background:${COLORS[p.color]}"></i> ${esc(p.name)} ${p.pos || 'start'}</span>`; }).join(' · ')}</p>`;
   function screen(): { key: string; body: string } {
+    if (joined && !s && door) return { key: 'door' + JSON.stringify(door), body: doorHtml(door) };
     if (!joined || !s) {
       const needCode = !host && (!codeFromUrl || !!error);
       const busy = (!!client && !error) || wantJoin;
@@ -216,7 +224,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
         <button class="big" data-a="join" ${busy ? 'disabled' : ''}>${busy ? (host ? 'Setting up the board…' : 'Joining…') : host ? 'Set up the board' : 'Join the game'}</button>
-        <p class="foot">${host ? 'This phone runs the game, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your die. The board is on the TV, or on here if there is no TV.'}</p>`,
+        <p class="foot keep">${host ? 'This phone runs the game, so keep it on and on this page. A TV is optional.' : 'Keep this page open. Your phone is your die. The board is on the TV, or on here if there is no TV.'}</p>`,
       };
     }
     const p = me();
@@ -228,7 +236,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         key: 'lobby' + p.color + list(s).length + p.name + (host ? hostKey() : ''),
         body: bar(p) + (host ? hostPanel() + '<button class="big" data-a="start">Start the game<small>Everyone in? Off we go!</small></button>' : '') + `
           <div class="card center"><div class="bigtok" style="--c:${COLORS[p.color]}">${esc(p.name.slice(0, 1).toUpperCase())}</div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} counter</p>
-          <button class="big alt toggle" data-a="color">${words('Change colour', s!.settings.pack)}</button></div>
+          <button class="big alt toggle" data-a="color">${words('Change colour', s!.settings.pack)}</button></div>${host ? '' : '<p class="foot"><button data-a="rename">Change name</button></p>'}
           <div class="card rules"><b>How it works</b>
           <p>Take turns to throw the die on your phone. Ladders take you up, snakes bring you down. A 6 gives you another go. First to square 100 wins, but you need the exact number (or a ladder) to get there. Throw too many and you choose: stay where you are, or count forward to 100 and back.</p>
           <p><b>?</b> squares ask everyone a question: whoever landed there goes forward 3 if right, back 3 if wrong. Everyone else who gets it right earns a 🧠 brain. 3 brains buy a joker.</p>
@@ -354,6 +362,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         if (code.length !== CODE_LEN) { error = 'The room code has ' + CODE_LEN + ' letters'; render(true); return; }
         join(); return;
       }
+      case 'rename': joined = false; client?.close(); client = null; s = null; codeFromUrl = code; render(true); return;
+      case 'take': send({ t: 'take', rid: b.dataset.r || '' }); return;
       case 'letter': if (code.length < CODE_LEN) code += b.dataset.l; error = ''; render(true); return;
       case 'del': code = code.slice(0, -1); render(true); return;
       case 'color': send({ t: 'color' }); break;

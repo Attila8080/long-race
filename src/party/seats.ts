@@ -11,6 +11,7 @@ export function sit(G: GameRules, s: PartyState, rid: string, name: string): Joi
   if (s.phase.k !== 'lobby') return 'started';
   // a code typed on another game's page takes a seat there first; when that person arrives here, the empty seat they left goes
   const ghost = seats(s).find(q => !q.bot && !q.online && !!name && q.name === name); if (ghost) delete s.players[ghost.rid];
+  if (seats(s).length >= G.maxPlayers) removeBot(s); // a computer player gives up its seat for a person
   if (seats(s).length >= G.maxPlayers) return 'full';
   s.players[rid] = { rid, name: name || 'Player', bot: false, level: 1, online: true, joined: nextJoin(s), offAt: 0 };
   G.seated(s, rid); s.v++; return 'in';

@@ -10,7 +10,9 @@ import { PhoneFriends } from '../play/friends-ui';
 import type { HostApi } from './host';
 import { LENGTHS, courseLength, BOT_SKILL, LEVELS } from './engine';
 import { menuHref, siteRoot } from '../tvlock';
-import { follow, nameFromUrl, handName, rememberName, switchCardPhone, dirOf } from '../handoff';
+import { follow, nameFromUrl, handName, rememberName, switchCardPhone, dirOf, myName, joinedAs, gameGone, codeWords } from '../handoff';
+import { doorHtml, type OpenSeat } from '../seat';
+import { linkNote, linkWords } from '../linknote';
 import qrcode from 'qrcode-generator';
 import { artFile } from './art';
 import { xUnlock, xVolumes, xMusic, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
@@ -33,7 +35,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   const status = document.createElement('div'); status.className = 'status'; status.hidden = true; document.body.appendChild(status);
 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
-  let name = localStorage.getItem(NAME) || localStorage.getItem('brinkline.name') || '';
+  let name = myName() || localStorage.getItem(NAME) || localStorage.getItem('brinkline.name') || '';
   // coming from another game with everyone: the name comes along
   const carried = host ? handName() : nameFromUrl(); if (carried) { name = carried; localStorage.setItem(NAME, name); }
   let code = cleanCode(codeFromUrl);
@@ -45,6 +47,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   let lastKey = '';
   // what this phone is putting together before it sends it
   let draftRound = -1, digits = '', orderPick: number[] = [], sent: any = undefined;
+  let door: OpenSeat[] | null = null; // the seats a latecomer can have, while this phone hasn't one
+  linkNote(status, () => client);
   const url = relayUrl(location.search);
   const fr: PhoneFriends | null = url ? new PhoneFriends(url, {
     name: () => name,
@@ -185,6 +189,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   const sure = new Sure<ToHost>(send, () => joined && !!client?.connected, () => send({ t: 'hello', rid, name }));
   function join() {
     if (!url) { error = 'This game has no server address yet. Ask whoever set it up to check SETUP.md.'; render(true); return; }
+    joinedAs(name, host ? '' : code); keepAwake();
     client?.close();
     const c = new RelayClient(url); client = c;
     c.onEvent = e => {
@@ -192,14 +197,16 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
         case 'welcome': xSfx('join'); joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); break;
         case 'host': send({ t: 'hello', rid, name }); status.hidden = true; break;
         case 'gone': if (e.id === c.host) { status.textContent = tv ? 'Waiting for the TV…' : "Waiting for the host's phone…"; status.hidden = false; } break;
-        case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
-        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
+        case 'down': status.textContent = linkWords(e.why, tv); status.hidden = false; break;
+        case 'error': error = codeWords(e.msg); if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; door = null; c.close(); if (!host && /No room|not valid/.test(e.msg)) { gameGone(code); code = ''; } } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
           if (m.t === 'fammsg') { famMsg = String(m.m || ''); render(true); break; }
           if (m.t === 'bye') { bye = true; joined = false; s = null; c.close(); client = null; render(true); break; }
+          if (m.t === 'wait') { door = m.seats || []; s = null; render(true); break; }
           if (m.t === 'full') { error = `This race is full (${MAX_PLAYERS} players). You can join the next one.`; joined = false; s = null; c.close(); render(true); break; }
+          if (m.t === 'state' && m.s && door && !m.s.players[rid]) break; // still at the door
           if (m.t === 'state' && m.s) {
             // the TV is running the board game: hand over to its phone screens
             if (!(m.s as any).quiz) {
@@ -210,7 +217,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
               const u = new URL(location.href); u.searchParams.set('game', 'board'); u.searchParams.set('join', code); location.replace(u.toString()); return;
             }
             const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; door = null; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
           }
           break;
         }
@@ -256,6 +263,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }
 
   function screen(): { key: string; body: string } {
+    if (joined && !s && door) return { key: 'door' + JSON.stringify(door), body: doorHtml(door) };
     if (bye) return { key: 'bye', body: `<div class="watch"><div class="tv">📺</div><p>The host has gone back to the main menu.</p></div><a class="big" href="${esc(menuHref())}">Main menu<small>Pick the next game, then join with its code</small></a>` };
     if (!joined || !s) {
       const needCode = !host && (!codeFromUrl || !!error);
@@ -273,9 +281,9 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
         ${error ? `<p class="err">${esc(error)}</p>` : ''}
         ${host && host.netError && !host.code ? `<p class="err">${esc(host.netError)}</p>` : ''}
         <button class="big" data-a="join" ${(client && !error) || wantJoin ? 'disabled' : ''}>${(client && !error) || wantJoin ? (host ? 'Opening the race…' : 'Joining…') : host ? 'Create the race' : 'Join the race'}</button>
-        ${host ? '<p class="foot">This phone runs the game, so keep it on and on this page. A TV is optional.</p>' : ''}
+        ${host ? '<p class="foot keep">This phone runs the game, so keep it on and on this page. A TV is optional.</p>' : ''}
         ${fr ? '<button class="big alt toggle" data-a="friends">Friends</button>' : ''}
-        <p class="foot">Keep this page open. Your phone is your controller.${host ? '' : ' The race is on the TV, or on here if there is no TV.'}</p>`,
+        <p class="foot keep">Keep this page open. Your phone is your controller.${host ? '' : ' The race is on the TV, or on here if there is no TV.'}</p>`,
       };
     }
     const p = me();
@@ -509,6 +517,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
         if (!name) { error = 'Type your name first'; render(true); return; }
         localStorage.setItem(NAME, name); error = ''; join(); return;
       }
+      case 'take': send({ t: 'take', rid: b.dataset.r || '' }); return;
       case 'letter': keepName(); if (code.length < CODE_LEN) code += b.dataset.l; error = ''; render(true); return;
       case 'del': keepName(); code = code.slice(0, -1); render(true); return;
       case 'share': shareRoom(); return;

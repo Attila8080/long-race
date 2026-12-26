@@ -8,19 +8,21 @@ import { T, State, newGame, advance, addPlayer, setOnline, nextColor, start, can
 import { Renderer } from './render';
 import { unlock, sound, saveSound, sfx } from './audio';
 import { takeHandoff, handOff, switchPanelTv } from '../handoff';
+import { Door, lostSeat, rekey, type OpenSeat } from '../seat';
 import { Bouncer, kickHtml } from '../kick';
 import { dadOn, saveDad } from '../dadpref';
 import { PACKS, packPref, savePack, packOf, packName } from '../pack';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
+  | { t: 'take'; rid: string } // from the door of a game that has started (../seat.ts)
   | { t: 'color' } | { t: 'start' } | { t: 'again' }
   | { t: 'roll'; j?: 'double' | 'pick'; n?: number }
   | { t: 'swap'; to: string }
   | { t: 'change'; c: Change }
   | { t: 'ans'; n: number; v: number }
   | { t: 'watch' };
-export type ToPhone = { t: 'state'; s: State; now: number; tv?: boolean } | { t: 'full' };
+export type ToPhone = { t: 'state'; s: State; now: number; tv?: boolean } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };
 
 /** What a phone that hosts the game can do with it (see startHost's headless mode). */
 export interface HostApi {
@@ -55,6 +57,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const peers = new Map<number, string>();
   const watchers = new Set<number>(); // TVs showing a phone-hosted game; without one, the phones show the picture themselves
+  const door = new Door((to, m) => client?.sendTo(to, m)); // latecomers
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
   function kickPlayer(prid: string) {
     const p = s.players[prid]; if (!p || p.bot) return;
@@ -85,7 +88,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     c.onEvent = e => {
       switch (e.k) {
         case 'welcome': code = e.code; netError = ''; watchers.forEach(id => { if (!e.peers.some(p => p.id === id)) watchers.delete(id); }); save(); controls(true); api.onChange(); break;
-        case 'gone': { if (watchers.delete(e.id)) sendState(); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
+        case 'gone': { if (watchers.delete(e.id)) sendState(); door.leave(e.id); const p = peers.get(e.id); peers.delete(e.id); if (p && ![...peers.values()].includes(p)) setOnline(s, p, false); after(); break; }
         case 'down': netError = 'Reconnecting…'; api.onChange(); break;
         case 'error': if (/No room|closed|left the game/.test(e.msg)) { code = ''; connect(); } else netError = e.msg; break;
         case 'msg': onMsg(e.from, e.d as ToHost); break;
@@ -101,10 +104,12 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (m.t === 'hello' && typeof m.rid === 'string') {
       const prid = m.rid.slice(0, 32), isNew = !s.players[prid];
       if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
-      if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { client?.sendTo(from, { t: 'full' } as ToPhone); return; }
-      peers.set(from, prid); if (isNew && !headless) sfx('join');
+      const back = lostSeat(s, prid, String(m.name || '').slice(0, 16)); if (back) { s = rekey(s, back, prid); s.v++; } // the same person on another browser or phone
+      if (!addPlayer(s, prid, String(m.name || '').slice(0, 16), now)) { if (s.phase.k === 'lobby') client?.sendTo(from, { t: 'full' } as ToPhone); else door.add(from, prid, String(m.name || '').slice(0, 16), s); return; }
+      peers.set(from, prid); door.leave(from); if (isNew && !headless) sfx('join');
       sendState(from); after(); return;
     }
+    if (m.t === 'take') { const n = door.take(from, m.rid, s, peers); if (n) { s = n; sendState(from); } else door.tell(s); after(); return; }
     const pr = peers.get(from); if (!pr || !s.players[pr]) return;
     switch (m.t) {
       case 'color': nextColor(s, pr); break;
@@ -124,6 +129,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   function after() {
+    if (door.size) { if (s.phase.k === 'lobby') door.empty().forEach(([id, p]) => onMsg(id, { t: 'hello', rid: p.rid, name: p.name })); else door.tell(s); }
     if (s.v === lastSent || timer) return;
     timer = setTimeout(() => { timer = null; lastSent = s.v; sendState(); save(); controls(); api.onChange(); }, 40);
   }
@@ -132,6 +138,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
 
   // ---------- saving: a reloaded TV picks the game up again ----------
   let saveAt = 0, saveLater: any = 0; // the last change always gets saved, if a moment late
+  addEventListener('pagehide', () => { if (saveLater > 0) { clearTimeout(saveLater); saveLater = 0; saveAt = 0; save(); } });
   function forget() { clearTimeout(saveLater); saveLater = -1; try { localStorage.removeItem(SAVE); } catch { /* */ } } // leaving for another game
   function save() {
     const now = Date.now(); if (now - saveAt < 1000 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 1000); return; } saveAt = now;

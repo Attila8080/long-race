@@ -10,7 +10,7 @@ export const CODE_LEN = 4;
 export const LINK_TIMING = {
   connect: 8000,  // a socket still not open after this is thrown away and tried again
   ping: 10000,    // how often we ping the relay
-  lost: 600000,   // a room we were in is missing (the relay restarted): keep knocking this long while the TV opens it again
+  lost: 12 * 3600e3, // a room we were in is missing (the TV is off, or the relay restarted): keep knocking this long, so the phone is there when the TV is back
   answer: 3000,   // back from a locked screen or another app: a link that doesn't answer a ping this soon is dead
   silent: 30000,  // heard nothing at all (not even a pong) for this long: the link is dead
 };
@@ -29,7 +29,9 @@ export type NetEvent =
   | { k: 'gone'; id: number }
   | { k: 'host'; id: number }
   | { k: 'error'; msg: string }
-  | { k: 'down' }          // connection lost; reconnecting
+  /** connection lost; reconnecting. host: the room is not there just now, so it is the TV we wait for.
+   *  tab: this device opened the game somewhere else too, which has the seat now; wake() takes it back */
+  | { k: 'down'; why?: 'host' | 'tab' }
   | { k: 'msg'; from: number; d: any };
 
 export class RelayClient {
@@ -42,6 +44,8 @@ export class RelayClient {
   /** has been in the room, and since when it has been missing */
   private been = false; private lostAt = 0;
   private retry = 0;
+  /** this device has the game open in another tab, which took over: two tabs must not keep throwing each other out */
+  private other = false;
   private retryTimer: any = null;
   private pingTimer: any = null;
   private connectTimer: any = null;
@@ -65,7 +69,7 @@ export class RelayClient {
   }
 
   private connect() {
-    const p = this.params!; clearTimeout(this.retryTimer);
+    const p = this.params!; clearTimeout(this.retryTimer); this.other = false;
     if (p.create && !this.code && RelayClient.home) this.code = RelayClient.home.code(p.rid);
     const u = new URL(this.url.replace(/\/+$/, '') + '/ws');
     // a host that has a code already comes back into its room instead of making a new one
@@ -93,7 +97,7 @@ export class RelayClient {
         case 'peer': case 'gone': this.onEvent(m); break;
         case 'host': this.host = m.id; this.onEvent(m); break;
         case 'error':
-          if (/No room/.test(m.msg) && this.been && !this.params!.create) { if (!this.lostAt) this.lostAt = Date.now(); if (Date.now() - this.lostAt < LINK_TIMING.lost) break; } // the socket closes next, which tries again
+          if (/No room|closed|left the game/.test(m.msg) && this.been && !this.params!.create) { if (!this.lostAt) this.lostAt = Date.now(); if (Date.now() - this.lostAt < LINK_TIMING.lost) break; } // the socket closes next, which tries again
           if (/No room/.test(m.msg) && this.params!.create) RelayClient.home?.forget();
           // a room that is gone or full will not come back by retrying
           if (/No room|closed|not valid|full|Removed|left the game/.test(m.msg)) this.fatal = true;
@@ -105,11 +109,12 @@ export class RelayClient {
           this.onEvent({ k: 'msg', from: m.f, d: m.d }); break;
       }
     };
-    ws.onclose = () => {
+    ws.onclose = ev => {
       if (this.ws !== ws) return;
       this.ws = null;
       if (this.closedByMe || this.fatal) return;
-      this.onEvent({ k: 'down' });
+      if (ev && ev.code === 4001) { this.other = true; this.onEvent({ k: 'down', why: 'tab' }); return; }
+      this.onEvent(this.lostAt ? { k: 'down', why: 'host' } : { k: 'down' });
       this.scheduleRetry();
     };
     ws.onerror = () => { /* onclose follows */ };
@@ -137,7 +142,7 @@ export class RelayClient {
   }
 
   private scheduleRetry() {
-    const wait = Math.min(5000, 500 * 2 ** this.retry++) * (0.8 + Math.random() * 0.4); // not all the phones at the same moment
+    const wait = Math.min(this.lostAt && Date.now() - this.lostAt > 120000 ? 12000 : 5000, 500 * 2 ** this.retry++) * (0.8 + Math.random() * 0.4); // not all the phones at the same moment
     this.retryTimer = setTimeout(() => this.connect(), wait);
   }
 
@@ -158,6 +163,8 @@ export class RelayClient {
   get quietFor() { return this.connected && this.lastHeard ? Date.now() - this.lastHeard : 0; }
   /** ask the relay for a sign of life */
   ask() { this.send({ k: 'ping', t: Date.now() }); }
+  /** false while another tab of this device has the game: then nothing should reconnect by itself */
+  get wanted() { return !this.other; }
   get connected() { return !!this.ws && this.ws.readyState === 1; }
   send(d: any) {
     if (d && (d.t === 'hello' || d.t === 'watch') && RelayClient.home) d = { ...d, page: RelayClient.home.page() };
