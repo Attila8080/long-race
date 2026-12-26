@@ -79,8 +79,8 @@ export class ManorTv implements TvGame<View> {
     const all = this.found.ways, glow = 0.16 + 0.08 * Math.sin(now / 260); g.globalAlpha = a;
     all.filter(w => w.ok).forEach(w => { const r = ROOMS[w.r]; g.fillStyle = `rgba(255,200,100,${glow})`; g.fillRect(r.x, r.y, r.w, r.h); g.strokeStyle = '#ffd88a'; g.lineWidth = 0.12; g.strokeRect(r.x + 0.12, r.y + 0.12, r.w - 0.24, r.h - 0.24); });
     if (ph.dice.length) { all.filter(w => !w.ok).forEach(w => this.arrow(g, w.line, false, now)); all.filter(w => w.ok).forEach(w => this.arrow(g, w.line, true, now)); }
-    g.restore(); g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.font = `800 21px ${TEXT}`;
-    all.forEach(w => { const r = ROOMS[w.r], t = w.ok && ph.dice.length ? `${w.d} step${w.d === 1 ? '' : 's'}` : w.note, x = BX + (r.x + r.w / 2) * S, y = BY + r.y * S + 86, l = g.measureText(t).width + 24; g.fillStyle = w.ok ? C.brass : 'rgba(12,5,16,.85)'; rr(g, x - l / 2, y - 14, l, 30, 9); g.fill(); g.fillStyle = w.ok ? C.ink : C.snow; g.fillText(t, x, y + 8); }); g.restore();
+    g.restore(); g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.font = `800 25px ${TEXT}`;
+    all.forEach(w => { const r = ROOMS[w.r], t = w.ok && ph.dice.length ? `${w.d} step${w.d === 1 ? '' : 's'}` : w.note, x = BX + (r.x + r.w / 2) * S, y = BY + r.y * S + 86, l = g.measureText(t).width + 24; g.fillStyle = w.ok ? C.brass : 'rgba(12,5,16,.85)'; rr(g, x - l / 2, y - 17, l, 35, 9); g.fill(); g.fillStyle = w.ok ? C.ink : C.snow; g.fillText(t, x, y + 8); }); g.restore();
   }
   /** a line of moving dashes with a head on it. Drawn in squares */
   arrow(g: G2, l: Pt[], ok: boolean, now: number, c = '') {
@@ -130,7 +130,7 @@ export class ManorTv implements TvGame<View> {
     v.players.forEach((p, n) => {
       const x = PX + 36 + (n % 2) * 306, y = BY + 430 + (n >> 1) * 48, u = SUSPECTS[p.suspect];
       head(g, p.suspect, x + 18, y + 20, 21); g.textAlign = 'left';
-      g.fillStyle = C.snow; g.font = `800 23px ${TEXT}`; g.fillText(p.name, x + 46, y + 18, 240); g.fillStyle = C.dim; g.font = `600 18px ${TEXT}`; g.fillText(p.bot ? u.name + ', computer' : u.name, x + 46, y + 39, 240);
+      g.fillStyle = C.snow; g.font = `800 25px ${TEXT}`; g.fillText(p.name, x + 46, y + 18, 246); g.fillStyle = C.dim; g.font = `600 21px ${TEXT}`; g.fillText(p.bot ? u.name + ', computer' : u.name, x + 46, y + 40, 246);
     });
   }
 
@@ -144,26 +144,26 @@ export class ManorTv implements TvGame<View> {
       const left = Math.max(0, v.until - now), a = v.players[ph.k === 'show' ? v.players.findIndex(q => q.rid === ph.by) : v.turn];
       if (!a.bot && a.online && left < 31000) { g.textAlign = 'right'; g.fillStyle = left < 11000 ? C.red : C.dim; g.font = `800 26px ${TEXT}`; g.fillText(`${Math.ceil(left / 1000)}s`, PX + PW - 32, BY + 46); g.textAlign = 'left'; }
     }
-    const y0 = BY + 204, rh = 57;
+    const y0 = BY + 204, few = v.players.length < 7, rh = few ? 66 : 57;
     v.players.forEach((q, n) => {
       const y = y0 + n * rh, w = SUSPECTS[q.suspect];
       if (n === v.turn && ph.k !== 'over') { g.fillStyle = 'rgba(224,178,92,.16)'; rr(g, PX + 18, y, PW - 36, rh - 5, 12); g.fill(); }
       g.globalAlpha = q.out ? 0.5 : 1;
-      head(g, q.suspect, PX + 52, y + 26, 23);
-      g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 26px ${TEXT}`; g.fillText(q.name, PX + 84, y + 35, 250);
-      g.fillStyle = C.dim; g.font = `600 21px ${TEXT}`; g.fillText(q.out ? 'Out: wrong accusation' : !q.online ? 'Away' : w.name, PX + 346, y + 34, 190);
-      for (let c = 0; c < Math.min(q.cards, 11); c++) { g.fillStyle = '#7a2438'; rr(g, PX + PW - 48 - c * 10, y + 13, 18, 26, 3); g.fill(); g.strokeStyle = C.paper; g.lineWidth = 1.5; g.stroke(); }
+      const cy = y + (rh - 5) / 2; head(g, q.suspect, PX + 52, cy, few ? 26 : 23);
+      g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 ${few ? 30 : 27}px ${TEXT}`; g.fillText(q.name, PX + 88, cy + 10, 246);
+      g.fillStyle = q.out ? C.red : C.dim; g.font = `700 25px ${TEXT}`; g.fillText(q.out ? 'Out of the hunt' : !q.online ? 'Away' : w.name, PX + 346, cy + 9, 196);
+      for (let c = 0; c < Math.min(q.cards, 11); c++) { g.fillStyle = '#7a2438'; rr(g, PX + PW - 48 - c * 9, cy - 13, 18, 26, 3); g.fill(); g.strokeStyle = C.paper; g.lineWidth = 1.5; g.stroke(); }
       g.globalAlpha = 1;
     });
     // the latest theories, as many as there is room for: who asked, the three cards, and what came of it
     const live = ph.k === 'ask' || ph.k === 'show', top = y0 + v.players.length * rh + 40, high = 76, fit = Math.floor((BY + BH - 50 - top) / high), all = live ? v.theories.slice(0, -1) : v.theories;
-    g.fillStyle = C.brass; g.font = `800 23px ${TEXT}`; g.fillText('Theories so far', PX + 32, top); if (all.length > fit) { g.textAlign = 'right'; g.fillStyle = C.dim; g.font = `600 19px ${TEXT}`; g.fillText(`latest ${fit} of ${all.length}`, PX + PW - 32, top); g.textAlign = 'left'; }
-    if (!all.length) { g.fillStyle = C.dim; g.font = `600 22px ${TEXT}`; g.fillText('None yet. Walk to a room to start one.', PX + 32, top + 36); }
+    g.fillStyle = C.brass; g.font = `800 27px ${TEXT}`; g.fillText('Theories so far', PX + 32, top); if (all.length > fit) { g.textAlign = 'right'; g.fillStyle = C.dim; g.font = `700 24px ${TEXT}`; g.fillText(`latest ${fit} of ${all.length}`, PX + PW - 32, top); g.textAlign = 'left'; }
+    if (!all.length) { g.fillStyle = C.dim; g.font = `700 26px ${TEXT}`; g.fillText('None yet. Walk to a room to start one.', PX + 32, top + 40, PW - 64); }
     all.slice(-fit).reverse().forEach((t, n) => {
       const y = top + 16 + n * high; head(g, v.players[t.who].suspect, PX + 52, y + 30, 21);
-      t.cards.forEach((c, k) => { const x = PX + 88 + k * 62; g.save(); rr(g, x, y + 3, 56, 56, 8); g.clip(); g.drawImage(picture(c) as CanvasImageSource, x, y + 3, 56, 56); g.restore(); g.strokeStyle = '#b0843c'; g.lineWidth = 1.5; rr(g, x, y + 3, 56, 56, 8); g.stroke(); });
-      g.fillStyle = C.snow; g.font = `700 21px ${TEXT}`; g.fillText(t.cards.map((c, k) => (k ? cardName(c) : SUSPECTS[c].short)).join(', '), PX + 288, y + 26, PW - 316);
-      g.fillStyle = t.by >= 0 ? C.dim : C.red; g.font = `600 20px ${TEXT}`; g.fillText(t.by < 0 ? 'Nobody could show a card!' : `${v.players[t.by].name} showed a card`, PX + 288, y + 52, PW - 316);
+      t.cards.forEach((c, k) => { const x = PX + 84 + k * 58; g.save(); rr(g, x, y + 3, 56, 56, 8); g.clip(); g.drawImage(picture(c) as CanvasImageSource, x, y + 3, 56, 56); g.restore(); g.strokeStyle = '#b0843c'; g.lineWidth = 1.5; rr(g, x, y + 3, 56, 56, 8); g.stroke(); });
+      g.fillStyle = C.snow; g.font = `800 25px ${TEXT}`; g.fillText(t.cards.map((c, k) => (k ? cardName(c) : SUSPECTS[c].short)).join(', '), PX + 268, y + 27, PW - 290);
+      g.fillStyle = t.by >= 0 ? C.dim : C.red; g.font = `700 24px ${TEXT}`; g.fillText(t.by < 0 ? 'Nobody could show a card!' : `${v.players[t.by].name} showed a card`, PX + 268, y + 56, PW - 290);
     });
   }
   status(v: View, now: number): string {
@@ -204,7 +204,7 @@ export class ManorTv implements TvGame<View> {
     const y = b.y + 330, sealed = s > 0.75, hit = sealed ? Math.max(0, 1 - (s - 0.75) / 0.03) : 0; g.fillStyle = C.brass; g.font = `50px ${DISP}`; g.fillText(s < 0.76 ? 'Who, with what, and where?' : 'The rest are yours', b.mid, b.y + 80);
     // dealt cards fly out from behind the envelope to everyone's portrait
     const n = v.players.length, gap = Math.min(130, 800 / n), total = v.players.reduce((m, p) => m + p.cards, 0), px = (k: number) => b.mid + (k - (n - 1) / 2) * gap, py = b.y + 510;
-    if (s > 0.74) { g.globalAlpha = ease((s - 0.74) / 0.04); v.players.forEach((p, k) => { head(g, p.suspect, px(k), py, 34); g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `700 20px ${TEXT}`; g.fillText(p.name, px(k), py + 62, gap - 8); }); g.globalAlpha = 1; }
+    if (s > 0.74) { g.globalAlpha = ease((s - 0.74) / 0.04); v.players.forEach((p, k) => { head(g, p.suspect, px(k), py, 34); g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `700 24px ${TEXT}`; g.fillText(p.name, px(k), py + 64, gap - 8); }); g.globalAlpha = 1; }
     for (let k = 0; k < total; k++) { const f = ease((s - 0.79 - k * 0.0072) / 0.03); if (f <= 0 || f >= 1) continue; const w = k % n; mini(g, b.mid + (px(w) - b.mid) * f, y + (py - y) * f, f * 5 + k); }
     // the three go in from left, middle and right
     ['Who', 'What with', 'Where'].forEach((name, k) => { const f = ease((s - 0.54 - k * 0.06) / 0.05), x = b.mid + (k - 1) * 240; if (f >= 1) return; g.save(); g.globalAlpha = Math.min(1, (s - 0.52) / 0.02) * (1 - Math.max(0, f - 0.85) / 0.15); g.translate(x + (b.mid - x) * f, b.y + 200 + (y - b.y - 200) * f); g.rotate(f * (k - 1) * -0.5); g.scale(1 - f * 0.45, 1 - f * 0.45); back(g, -60, -80, 120, 160); if (!f) { g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `700 24px ${TEXT}`; g.fillText(name, 0, 112); } g.restore(); });
@@ -225,8 +225,8 @@ export class ManorTv implements TvGame<View> {
         g.globalAlpha = passed || (q === asking && !(ph.k === 'ask' && ph.i >= n)) ? 1 : 0.35;
         head(g, p.suspect, x, y, 34);
         if (q === asking && ph.k !== 'end') { g.strokeStyle = C.snow; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 38 + Math.sin(now / 150) * 3, 0, 7); g.stroke(); }
-        g.fillStyle = C.snow; g.font = `700 21px ${TEXT}`; const two = p.name.length > 9 && gap < 140 && p.name.indexOf(' ') > 0, low = two ? 22 : 0; if (two) { const c = p.name.lastIndexOf(' '); g.fillText(p.name.slice(0, c), x, y + 60, gap - 8); g.fillText(p.name.slice(c + 1), x, y + 82, gap - 8); } else g.fillText(p.name, x, y + 60, gap - 8);
-        g.fillStyle = passed ? C.dim : C.green; g.font = `700 19px ${TEXT}`; if (passed) g.fillText('nothing', x, y + 85 + low, gap - 8); else if (t.by === q) g.fillText('a card!', x, y + 85 + low, gap - 8);
+        g.fillStyle = C.snow; g.font = `700 24px ${TEXT}`; const two = p.name.length > 9 && gap < 140 && p.name.indexOf(' ') > 0, low = two ? 22 : 0; if (two) { const c = p.name.lastIndexOf(' '); g.fillText(p.name.slice(0, c), x, y + 60, gap - 8); g.fillText(p.name.slice(c + 1), x, y + 82, gap - 8); } else g.fillText(p.name, x, y + 60, gap - 8);
+        g.fillStyle = passed ? C.dim : C.green; g.font = `800 24px ${TEXT}`; if (passed) g.fillText('nothing', x, y + 87 + low, gap - 8); else if (t.by === q) g.fillText('a card!', x, y + 87 + low, gap - 8);
       }
       g.globalAlpha = 1; g.fillStyle = ph.k === 'end' && t.by < 0 ? C.red : C.snow; g.font = `800 32px ${TEXT}`;
       g.fillText(ph.k === 'end' ? (t.by >= 0 ? `${v.players[t.by].name} secretly showed ${who} a card.` : 'Nobody could show a card. Interesting…') : ph.k === 'show' ? `${v.players[asking].name} has something to show…` : ph.i < n ? `Can ${v.players[asking].name} prove it wrong?` : 'Nobody?', b.mid, b.y + 584, b.w - 60);
@@ -256,7 +256,7 @@ export class ManorTv implements TvGame<View> {
       v.envelope.forEach((c, k) => { soon(500 + k * 350); card(g, c, b.mid - 315 + k * 220, b.y + 158, 190, 252); }); soon(1700);
       g.fillStyle = C.snow; g.font = `700 30px ${TEXT}`; g.fillText(`It was ${cardName(v.envelope[0])}, in the ${cardName(v.envelope[2])}, with the ${cardName(v.envelope[1])}.`, b.mid, b.y + 462, b.w - 70); soon(2500);
       g.fillStyle = C.brass; g.font = `700 28px ${TEXT}`; g.fillText('Why?', b.mid, b.y + 516); g.fillStyle = C.snow; g.font = `italic 600 26px ${TEXT}`; wrap(g, MOTIVES[v.envelope[0]], b.mid, b.y + 554, b.w - 60, 36, 2);
-      honours(v).forEach((h, k, all) => { soon(3400 + k * 300); const x = b.mid + (k - (all.length - 1) / 2) * 268; g.fillStyle = 'rgba(12,5,16,.72)'; rr(g, x - 126, b.y + 626, 252, 156, 16); g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke(); head(g, h.suspect, x, b.y + 668, 30); g.fillStyle = C.brass; g.font = `800 21px ${TEXT}`; g.fillText(h.title, x, b.y + 724, 236); g.fillStyle = C.snow; g.font = `700 20px ${TEXT}`; g.fillText(h.who, x, b.y + 748, 236); g.fillStyle = C.dim; g.font = `600 17px ${TEXT}`; g.fillText(h.why, x, b.y + 770, 236); }); g.globalAlpha = 1;
+      honours(v).forEach((h, k, all) => { soon(3400 + k * 300); const x = b.mid + (k - (all.length - 1) / 2) * 268; g.fillStyle = 'rgba(12,5,16,.72)'; rr(g, x - 126, b.y + 626, 252, 156, 16); g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke(); head(g, h.suspect, x, b.y + 668, 30); g.fillStyle = C.brass; g.font = `800 25px ${TEXT}`; g.fillText(h.title, x, b.y + 722, 236); g.fillStyle = C.snow; g.font = `700 24px ${TEXT}`; g.fillText(h.who, x, b.y + 748, 236); g.fillStyle = C.dim; g.font = `600 21px ${TEXT}`; g.fillText(h.why, x, b.y + 772, 236); }); g.globalAlpha = 1;
       if (w) { while (this.confetti.length < 120) this.confetti.push({ x: BX + Math.random() * BW, y: -Math.random() * H, v: 130 + Math.random() * 170, c: SUSPECTS[this.confetti.length % 8].color, r: 6 + Math.random() * 7 });
         this.confetti.forEach(c => { c.y += c.v * i.dt; if (c.y > H) c.y = -20; g.save(); g.translate(c.x, c.y); g.rotate(c.y / 60); g.scale(1, Math.cos(c.y / 23)); g.fillStyle = c.c; g.fillRect(-c.r / 2, -c.r * 0.3, c.r, c.r * 0.6); g.restore(); }); }
     }

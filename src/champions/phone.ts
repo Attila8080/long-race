@@ -81,7 +81,7 @@ export class ChampionsPhone implements PhoneGame<View> {
   ask(v: View, label: string) {
     const y = v.you!, note = y.note && y.noteN ? `<p class="cnote">${esc(y.note)}</p>` : '';
     if (this.sent) return `<p class="sub lg">Sending…</p>`;
-    if (y.choices.length) return `${note}<div class="cchoices">${y.choices.map(t => btn('choose', esc(t), 'cchoice', `data-t="${esc(t)}"`)).join('')}</div>`;
+    if (y.choices.length) return `${note}<div class="cchoices${y.choices.length > 5 ? ' pair' : ''}">${y.choices.map(t => btn('choose', esc(t), 'cchoice', `data-t="${esc(t)}"`)).join('')}</div>`;
     const me = v.players.find(p => p.rid === y.rid)!; if (me.help) return '<p class="sub lg">Getting your choices…</p>';
     return `${note}<input class="inp" id="canswer" maxlength="40" autocomplete="off" autocorrect="on" enterkeyhint="send" placeholder="Type your answer" aria-label="Your answer" value="${esc(this.text)}">${btn('say', label)}`;
   }

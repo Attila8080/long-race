@@ -55,7 +55,7 @@ export class BowlPhone implements PhoneGame<View> {
   // ---------- pieces ----------
   chip(v: View, r: string) { const p = v.players.find(q => q.rid === r)!; return `<span style="--c:${colour(v, p)}">${faceImg(p.icon, colour(v, p))} ${esc(p.name)}</span>`; }
   nm(v: View, r: string) { const p = v.players.find(q => q.rid === r); return p ? esc(p.name) : 'Nobody'; }
-  card(v: View, me: PubPlayer) { const t = tally(me.frames, v.frames); let sum = 0; return `<div class="bcard${v.frames > 5 ? ' ten' : ''}">${Array.from({ length: v.frames }, (_, i) => { const f = me.frames[i], live = v.phase.k === 'roll' && v.go!.who === me.rid; if (f && t[i]) sum += t[i].pts; return `<div><i>${f ? marks(f).join(' ') || '&nbsp;' : '&nbsp;'}</i><b>${f && f.length && t[i].sure && !live ? sum : ''}</b></div>`; }).join('')}</div>`; }
+  card(v: View, me: PubPlayer) { const t = tally(me.frames, v.frames); let sum = 0; return `<div class="bcard${v.frames > 5 ? ' ten' : ''}">${Array.from({ length: v.frames }, (_, i) => { const f = me.frames[i], live = v.phase.k === 'roll' && v.go!.who === me.rid; if (f && t[i]) sum += t[i].pts; return `<div class="${f ? '' : 'todo'}"><i>${f ? marks(f).join(' ') || '&nbsp;' : i + 1}</i><b>${f && f.length && t[i].sure && !live ? sum : ''}</b></div>`; }).join('')}</div>`; }
 
   // ---------- screens ----------
   screen(v: View, c: PhoneCtx) {
@@ -69,14 +69,14 @@ export class BowlPhone implements PhoneGame<View> {
     switch (ph.k) {
       case 'intro': { const s = v.sides.find(x => x.id === me.side); return `<div class="prompt huge">${s ? `You're with ${s.name}` : 'Every bowler for themselves'}</div>${s ? `<div class="iwho mid">${v.players.filter(p => p.side === me.side).map(p => this.chip(v, p.rid)).join('')}</div>` : ''}<p class="sub lg">${v.frames} frames, two puddings each. Ten nutcrackers.</p>`; }
       case 'over': {
-        const l = v.players.slice().sort((a, b) => b.score - a.score), star = me.score === l[0].score, top = Math.max(0, ...v.sides.map(s => s.score)), w = v.sides.filter(s => s.score === top);
-        return `<div class="prompt huge">${v.solo ? (star ? 'You win!' : `${esc(l[0].name)} wins`) : w.length > 1 ? "It's a draw!" : `${w[0].name} win!`}</div><div class="ipay">${me.score}<small>${star && !v.solo ? 'pins, and that makes you the star bowler!' : 'pins'}</small></div>${this.card(v, me)}`;
+        const l = v.players.slice().sort((a, b) => b.score - a.score), star = me.score === l[0].score, best = l.filter(p => p.score === l[0].score), top = Math.max(0, ...v.sides.map(s => s.score)), w = v.sides.filter(s => s.score === top);
+        return `<div class="prompt huge">${v.solo ? (star ? (best.length > 1 ? "It's a tie at the top!" : 'You win!') : `${best.map(p => esc(p.name)).join(' and ')} ${best.length > 1 ? 'win' : 'wins'}`) : w.length > 1 ? "It's a draw!" : `${w[0].name} win!`}</div><div class="ipay">${me.score}<small>${star && !v.solo ? (best.length > 1 ? 'pins, and a share of star bowler!' : 'pins, and that makes you the star bowler!') : star && best.length > 1 ? `pins, level with ${best.filter(p => p !== me).map(p => esc(p.name)).join(' and ')}` : 'pins'}</small></div>${this.card(v, me)}`;
       }
     }
     let top = '';
     if (!c) top = `<div class="prompt huge">Frame ${v.players[0].frames.length} done</div>`;
     else if (y.up) {
-      const t = c.trick ? TRICK[c.trick] : null; top = ph.k === 'ready' ? `<div class="prompt huge">${t ? `${t.icon} ${t.name}!` : "You're up!"}</div><p class="sub lg">${t ? `${this.nm(v, c.by)} left you a surprise. ${{ gust: `It's blowing to the ${c.way > 0 ? 'right' : 'left'}, so aim the other way.`, ice: 'Look for the dark patch, and bowl round it.', sprout: "That's no pudding. Aim well." }[c.trick as Trick]}` : c.tipsy ? 'Is the lane moving, or is it you?' : 'Pick up your pudding.'}</p>`
+      const t = c.trick ? TRICK[c.trick] : null; top = ph.k === 'ready' ? `<div class="prompt huge">${t ? `${t.icon} ${t.name}!` : "You're up!"}</div><p class="sub lg">${t ? `${this.nm(v, c.by)} left you a surprise. ${{ gust: `It's blowing to the ${c.way > 0 ? 'right' : 'left'}, so aim the other way.`, ice: 'Look for the dark patch, and bowl round it.', sprout: "That's no pudding. Aim well." }[c.trick as Trick]}` : c.tipsy ? 'Is the lane moving, or is it you?' : me.frames.length > 1 || c.ball ? 'Pick up your pudding.' : ''}</p>${!t && me.frames.length < 2 && !c.ball ? '<ol class="bsteps"><li>Slide the pudding and the target to aim</li><li>Add some spin if you like</li><li>Hold the button, and let go just before the red line</li></ol>' : ''}`
         : ph.k === 'roll' ? `<div class="prompt huge">${c.elf ? 'An elf gave it a push' : c.th!.p > RED ? 'It slipped!' : 'There it goes!'}</div><p class="sub lg">Power ${Math.round(c.th!.p * 100)}%${c.th!.p > RED ? ', over the red line' : ''}</p>` : `<div class="prompt huge">${verdict(v)}</div>`;
     } else top = `<div class="prompt">${ph.k === 'show' ? `${who}: ${verdict(v)}` : ph.k === 'roll' ? `${who} bowls…` : `${who} is up`}</div>`;
     const next = v.next === me.rid && !y.up ? "<p class=\"sub lg next\">You're next!</p>" : '';
@@ -86,7 +86,7 @@ export class BowlPhone implements PhoneGame<View> {
   plot(v: View) {
     const y = v.you!, laid = y.laid.map(l => `<p class="sub laid">${TRICK[l.k].icon} is waiting for ${this.nm(v, l.on)}. Say nothing.</p>`).join(''); if (!y.tricks.length || !y.rivals.length) return laid;
     if (this.pick) { const t = TRICK[this.pick]; return `<div class="card"><p class="prompt">${t.icon} ${t.name}, for whom?</p><div class="bwho">${y.rivals.map(r => btn('lay', this.chip(v, r), '', `data-r="${r}"`)).join('')}</div>${btn('nolay', 'Not now', 'big alt')}</div>`; }
-    return `<div class="card"><label class="fld">Lay a secret trick on a rival</label><div class="btricks">${y.tricks.map(t => btn('trick', `<i>${TRICK[t].icon}</i><span>${TRICK[t].name}<small>${TRICK[t].what}</small></span>`, '', `data-t="${t}"`)).join('')}</div></div>${laid}`;
+    return `<div class="card"><label class="fld">Lay a secret trick on a rival</label><div class="btricks">${y.tricks.filter((t, i) => y.tricks.indexOf(t) === i).map(t => btn('trick', `<i>${TRICK[t].icon}</i><span>${TRICK[t].name}${y.tricks.filter(q => q === t).length > 1 ? ` ×${y.tricks.filter(q => q === t).length}` : ''}<small>${TRICK[t].what}</small></span>`, '', `data-t="${t}"`)).join('')}</div></div>${laid}`;
   }
   drinks(v: View, me: PubPlayer) {
     if (!v.settings.bar) return ''; const m = v.you!.menu, d = DRINKS.find(x => x.id === me.drink), state = me.tipsy ? `<p class="sub">${['', 'A little merry', 'Merry', 'Very merry', 'Seeing double', 'Which lane is it?'][me.tipsy]}. A soft drink helps.</p>` : '';

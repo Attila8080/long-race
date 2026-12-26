@@ -1,5 +1,5 @@
 // Round Robin on the TV: the board on the left, the wreath on the right, the sides along the bottom. Draws only from the view everyone may see.
-import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
+import { brief, rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FIN_BASE, FIN_EXTRA, FIN_PICKS, T, type PubPlayer, type View } from './engine';
 import { HINTS, VOWELS, isLetter, layout } from './puzzles';
@@ -106,7 +106,7 @@ export class RobinTv implements TvGame<View> {
   /** what everyone had been sitting on */
   eggs(g: G2, v: View, t: number) {
     const X = 1262, Y = 60, WW = 624, l = v.eggs, rh = Math.min(104, 600 / l.length); g.fillStyle = 'rgba(255,250,240,.95)'; rr(g, X, Y, WW, 716, 26); g.fill(); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `46px ${DISP}`; g.fillText('Crack the eggs!', X + 34, Y + 70);
-    l.forEach((e, k) => { const y = Y + 100 + k * rh, p = this.p(v, e.rid), on = t > 1500 + k * 450, m = y + rh / 2; badge(g, p, colour(v, p), X + 66, m, Math.min(38, rh / 2 - 5)); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `800 29px ${TEXT}`; g.fillText(p.name, X + 118, m - (rh > 70 ? 8 : -9), 300); if (rh > 70) { g.font = `700 21px ${TEXT}`; g.fillStyle = C.dim; g.fillText(on ? e.t : 'Shh…', X + 118, m + 25, 350); }
+    l.forEach((e, k) => { const y = Y + 100 + k * rh, p = this.p(v, e.rid), on = t > 1500 + k * 450, m = y + rh / 2; badge(g, p, colour(v, p), X + 66, m, Math.min(38, rh / 2 - 5)); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `800 29px ${TEXT}`; g.fillText(p.name, X + 118, m - (rh > 70 ? 8 : -9), 300); if (rh > 70) { g.font = `700 25px ${TEXT}`; g.fillStyle = C.dim; g.fillText(on ? e.t : 'Shh…', X + 118, m + 25, 350); }
       g.textAlign = 'right'; g.font = `40px ${DISP}`; if (on) { g.fillStyle = e.ok ? C.green : C.red; g.fillText(e.ok ? '+' + e.worth : 'Rotten', X + WW - 30, m + 14, 150); } else { const wob = Math.sin(t / 60) * 2; g.save(); g.translate(X + WW - 70, m); g.rotate(wob * 0.03); egg(g, 0, 0, Math.min(34, rh / 2 - 4)); g.restore(); } });
   }
 
@@ -120,10 +120,10 @@ export class RobinTv implements TvGame<View> {
       g.fillStyle = C.paper; rr(g, x, Y, w, h, 22); g.fill(); g.fillStyle = c; rr(g, x, Y, w, v.solo ? 62 : 70, 22); g.fill(); g.fillRect(x, Y + 40, w, v.solo ? 22 : 30); if (turn === s.id) { g.strokeStyle = C.gold; g.lineWidth = 9; rr(g, x + 1, Y + 1, w - 2, h - 2, 22); g.stroke(); }
       if (v.solo) {
         const p = all[0]; badge(g, p, c, x + 40, Y + 36, 36); g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `800 30px ${TEXT}`; g.fillText(p.name, x + 86, Y + 43, w - 100 - (p.egg ? 40 : 0)); if (p.egg) egg(g, x + w - 28, Y + 32, 20);
-        g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `60px ${DISP}`; g.fillText(String(s.score), x + w / 2, Y + 128, w - 20); this.pot(g, s.pot - late(s.id), s.feathers, x + w / 2, Y + 176, v, w); if (!p.online) { g.fillStyle = C.dim; g.font = `800 20px ${TEXT}`; g.fillText('Away', x + w / 2, Y + 206); }
+        g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `60px ${DISP}`; g.fillText(String(s.score), x + w / 2, Y + 128, w - 20); this.pot(g, s.pot - late(s.id), s.feathers, x + w / 2, Y + 176, v, w); if (!p.online) { g.fillStyle = C.dim; g.font = `800 25px ${TEXT}`; g.fillText('Away', x + w / 2, Y + 206); }
       } else {
         g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `44px ${DISP}`; g.fillText(s.name, x + 26, Y + 52, w * 0.5); g.textAlign = 'right'; g.font = `54px ${DISP}`; g.fillText(String(s.score), x + w - 26, Y + 56); this.pot(g, s.pot - late(s.id), s.feathers, x + w / 2 + 70, Y + 46, v, 0);
-        const cw = (w - 30) / Math.max(4, all.length); all.forEach((p, k) => { const px = x + 15 + k * cw, on = p.rid === act; if (on) { g.fillStyle = '#ffe39a'; rr(g, px + 3, Y + 77, cw - 6, h - 84, 16); g.fill(); } g.globalAlpha = p.online ? (out ? 0.5 : 1) : 0.4; const R = Math.min(40, cw / 2 - 6); badge(g, p, c, px + cw / 2, Y + 122, R); if (p.egg) egg(g, px + cw / 2 + R, Y + 144, 19); g.textAlign = 'center'; g.fillStyle = C.ink; g.font = `800 25px ${TEXT}`; g.fillText(p.name, px + cw / 2, Y + 192, cw - 12); });
+        const cw = (w - 30) / Math.max(4, all.length); all.forEach((p, k) => { const px = x + 15 + k * cw, on = p.rid === act; if (on) { g.fillStyle = '#ffe39a'; rr(g, px + 3, Y + 77, cw - 6, h - 84, 16); g.fill(); } g.globalAlpha = p.online ? (out ? 0.5 : 1) : 0.4; const R = Math.min(40, cw / 2 - 6); badge(g, p, c, px + cw / 2, Y + 122, R); if (p.egg) egg(g, px + cw / 2 + R, Y + 144, 19); g.textAlign = 'center'; g.fillStyle = C.ink; g.font = `800 25px ${TEXT}`; g.fillText(brief(g, p.name, cw - 12), px + cw / 2, Y + 192, cw - 12); });
       } g.globalAlpha = 1;
     });
   }
@@ -145,7 +145,7 @@ export class RobinTv implements TvGame<View> {
   final(g: G2, v: View, now: number, t: number) {
     const ph = v.phase, show = ph.k === 'finalshow', told = show && t > 3000, X = 1262, WW = 624, n = v.players.length, rh = Math.min(118, 800 / n), left = Math.max(0, v.until - now) / 1000;
     g.fillStyle = 'rgba(255,250,240,.95)'; rr(g, X, 40, WW, 960, 26); g.fill(); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `50px ${DISP}`; g.fillText('The final', X + 34, 112);
-    v.players.forEach((p, k) => { const f = v.final![p.rid], m = 150 + (k + 0.5) * rh; badge(g, p, colour(v, p), X + 74, m, Math.min(44, rh / 2 - 6)); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `800 33px ${TEXT}`; g.fillText(p.name, X + 134, m + (told && rh > 74 ? -4 : 11), 240); if (told && rh > 74) { g.font = `700 21px ${TEXT}`; g.fillStyle = C.dim; g.fillText(f.picks ? `Asked for ${f.picks.split('').join(' ')}` : 'Asked for nothing', X + 134, m + 27, 260); }
+    v.players.forEach((p, k) => { const f = v.final![p.rid], m = 150 + (k + 0.5) * rh; badge(g, p, colour(v, p), X + 74, m, Math.min(44, rh / 2 - 6)); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `800 33px ${TEXT}`; g.fillText(p.name, X + 134, m + (told && rh > 74 ? -4 : 11), 240); if (told && rh > 74) { g.font = `700 25px ${TEXT}`; g.fillStyle = C.dim; g.fillText(f.picks ? `Asked for ${f.picks.split('').join(' ')}` : 'Asked for nothing', X + 134, m + 27, 260); }
       g.textAlign = 'right'; if (told) { g.font = `46px ${DISP}`; g.fillStyle = f.won ? C.green : C.dim; g.fillText(f.won ? '+' + f.prize : '0', X + WW - 34, m + 16); } else { g.font = `800 27px ${TEXT}`; g.fillStyle = f.busy ? C.dim : C.green; g.fillText(show ? '…' : f.busy ? (ph.k === 'pick' ? 'Choosing' : 'Thinking') : ph.k === 'pick' ? 'Ready' : 'In the nest', X + WW - 34, m + 10); } });
     g.fillStyle = 'rgba(255,250,240,.93)'; rr(g, BX, 640, BW, 300, 26); g.fill(); g.textAlign = 'left'; const wide = show ? BW - 80 : BW - 300, a = ph.k === 'pick' ? 'Which letters do you need?' : ph.k === 'final' ? 'Spell it out, in secret' : told ? (v.players.some(p => v.final![p.rid].won) ? 'Who was in the nest?' : 'Nobody made it to the nest') : 'And who got it?';
     g.fillStyle = C.ink; fit(g, a, wide, 62, 34); g.fillText(a, BX + 40, 742, wide); g.font = `700 34px ${TEXT}`; g.fillStyle = C.red; wrap(g, ph.k === 'pick' ? `R, S, T, L, N and E are free. ${FIN_PICKS} more letters: play for ${FIN_BASE}. Just one: ${FIN_BASE + FIN_EXTRA * (FIN_PICKS - 1)}.` : ph.k === 'final' ? 'Your own letters are on your own phone. Try as often as you like.' : 'Prizes go straight on the score.', BX + 40, 806, wide, 46, 3);
@@ -160,13 +160,13 @@ export class RobinTv implements TvGame<View> {
     g.fillStyle = 'rgba(255,250,240,.95)'; rr(g, P, 24, PW, 1000, 26); g.fill();
     if (i.joinUrl) {
       g.drawImage(qrCanvas(i.joinUrl), P + 32, 56, 260, 260); g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `800 27px ${TEXT}`; g.fillText('Scan to join, or type', P + 322, 96); g.fillStyle = C.red; g.font = `88px ${DISP}`; g.fillText(i.code, P + 318, 196, 320);
-      g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 322, 252, 316); g.fillText(`${v.players.length} of 8 players`, P + 322, 292);
+      g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 322, 252, 316); g.font = `800 26px ${TEXT}`; g.fillText(`${v.players.length} of 8 players`, P + 322, 292);
     } else { g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `800 30px ${TEXT}`; g.fillText('Opening a room…', P + PW / 2, 190); }
   }
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number) {
     g.fillStyle = 'rgba(255,250,240,.93)'; rr(g, x, 290, w, 660, 26); g.fill(); g.fillStyle = c; rr(g, x + 12, 302, w - 24, 88, 18); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `44px ${DISP}`; g.fillText(head, x + w / 2, 361, w - 50); if (!l.length) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 490); }
     const rows = Math.ceil(8 / cols), rh = Math.min(110, 540 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 402 + (k % rows) * rh, R = Math.min(46, rh / 2 - 3); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 250); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 402 + (k % rows) * rh, R = Math.min(46, rh / 2 - 3); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.ink; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 250); if (p.bot) { g.fillStyle = C.dim; g.font = `700 25px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
   }
   over(g: G2, v: View, now: number, dt: number) {
     const l = v.players.slice().sort((a, b) => b.berries - a.berries), best = l.filter(p => p.berries === l[0].berries), stars = best.map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top), t = now - ('at' in v.phase ? v.phase.at : 0);

@@ -53,7 +53,8 @@ export class TinselPhone implements PhoneGame<View> {
   /** the whole deed, as on the TV */
   card(v: View, i: number) {
     const q = SQUARES[i], u = q.g >= 0 ? QUARTERS[q.g] : null, rows: [string, number][] = u ? u.rent.map((n, k) => [k === 0 ? 'Rent' : k === STAR ? 'With a star' : 'With ' + treesWord(k), n]) : FARES.slice(1).map((n, k) => [k ? `With ${k + 1} stops` : 'Rent', n]);
-    return `<div class="tdeed"><h3 style="${this.col(i)}">${q.name}<small>${u ? u.name + ' Quarter' : 'Sleigh stop'}</small></h3><table>${rows.map(([a, n]) => `<tr><td>${a}</td><td>${n}</td></tr>`).join('')}</table>${u ? `<p>A tree costs ${u.tree}</p>` : ''}</div>`;
+    // rents side by side, so that the buttons below stay on the screen
+    return `<div class="tdeed"><h3 style="${this.col(i)}">${q.name}<small>${u ? u.name + ' Quarter' : 'Sleigh stop'}</small></h3><div class="trents">${rows.map(([a, n], k) => `<div aria-label="${a}: ${n}"><small>${k === 0 ? 'Rent' : !u ? `${k + 1} stops` : k === STAR ? '⭐' : `${k}<i>🎄</i>`}</small><b>${n}</b></div>`).join('')}</div><p>${u ? `A tree costs ${u.tree}. Two streets of a colour to plant` : 'Rent goes up with every stop you own'}</p></div>`;
   }
   /** who has the rest of this colour, to help decide */
   rest(v: View, i: number) {

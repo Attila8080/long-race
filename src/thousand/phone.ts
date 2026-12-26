@@ -223,7 +223,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         return {
           key: 'decide' + s.step + (c || ''),
           body: bar(p) + (rung === SUDDEN_FROM && !c ? `<div class="card center warn"><p class="prompt">Only ONE life from here</p><p class="sub">One wrong answer and you\u2019re out, with your score halved. Are you sure you don\u2019t want to save?</p></div>` : `<p class="sub">${rung === SAVE_FROM ? 'From now on you can bank your score before every puzzle.' : 'Next puzzle'}</p>`) + `
-            <div class="prompt huge">Only ${rung} in 1,000</div><p class="sub lg">worth about ${s.worth[s.step] ?? 1} points · <span id="clock" class="clock"></span></p>
+            <div class="prompt huge">Only ${rung} in 1,000</div><p class="sub lg">worth about ${s.worth[s.step] ?? 1} ${(s.worth[s.step] ?? 1) === 1 ? 'point' : 'points'} · <span id="clock" class="clock"></span></p>
             ${c ? `<div class="card center"><p class="prompt">${c === 'save' ? `You saved ${p.score} points` : 'You\u2019re playing on!'}</p><p class="sub">Waiting for the others…</p></div>`
               : `<button class="big alt" data-a="save">Save my ${p.score} points<small>and stop playing</small></button>
                  <button class="big" data-a="go">Play on<small>${p.lives <= 1 || rung <= SUDDEN_FROM ? 'last life: a wrong answer puts you out, score halved' : `${p.lives} lives left`}${p.passUsed ? '' : ' · you still have your pass'}</small></button>`}`,
@@ -273,7 +273,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   function ask(p: Player): { key: string; body: string } {
     const r = s!.cur!, pz = r.puzzle, how = inputFor(pz), crowd = p.status !== 'in';
     if (draftStep !== r.n) { draftStep = r.n; draft = ''; tilesUsed = []; }
-    const head = `<div class="kchip">Only ${r.rung} in 1,000 · about ${s!.worth[r.n] ?? 1} pts · <span id="clock" class="clock"></span></div>
+    const head = `<div class="kchip">Only ${r.rung} in 1,000 · about ${s!.worth[r.n] ?? 1} ${(s!.worth[r.n] ?? 1) === 1 ? 'pt' : 'pts'} · <span id="clock" class="clock"></span></div>
       ${crowd ? '<p class="sub">Playing along for fun</p>' : ''}<div class="kq">${esc(pz.q)}</div>${pz.rebus ? `<div class="krebus">${rebusHtml(pz.rebus)}</div>` : ''}`;
     if (sentStep === r.n || r.answers[rid]) return { key: 'sent' + r.n, body: bar(p) + head + `<div class="card center"><p class="prompt">${sentText === 'PASS' || r.answers[rid]?.pass ? 'You passed' : 'Locked in'}</p>${sentText && sentText !== 'PASS' ? `<p class="kans">${esc(sentText)}</p>` : ''}<p class="sub">${tv ? 'Look at the TV…' : 'Waiting for the others…'}</p></div>` };
     if (hostNow() > r.ends) return { key: 'late' + r.n, body: bar(p) + head + `<div class="card center"><p class="prompt">Time's up</p></div>` };

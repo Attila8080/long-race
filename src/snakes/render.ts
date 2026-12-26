@@ -115,9 +115,9 @@ export class Renderer {
         this.qr = { text: v.joinUrl, c };
       }
       g.drawImage(this.qr.c, PX + 40, BY + 190, 230, 230);
-      g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 24px ${TEXT}`; g.fillText('Scan to join, or type the code', PX + 300, BY + 225);
+      g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `700 26px ${TEXT}`; g.fillText('Scan to join, or type the code', PX + 300, BY + 225);
       g.fillStyle = C.gold; g.font = `700 96px ${DISP}`; g.fillText(v.code, PX + 300, BY + 320);
-      g.fillStyle = C.dim; g.font = `600 20px ${TEXT}`; g.fillText(v.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), PX + 300, BY + 360, PW - 330);
+      g.fillStyle = C.dim; g.font = `700 25px ${TEXT}`; g.fillText(v.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), PX + 300, BY + 376, PW - 330);
     } else { g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `700 30px ${TEXT}`; g.fillText('Opening a room…', PX + PW / 2, BY + 300); }
     // who's in
     const ps = list(s);
@@ -127,7 +127,7 @@ export class Renderer {
       g.fillStyle = COLORS[p.color]; g.beginPath(); g.arc(x + 20, y + 22, 18, 0, 7); g.fill();
       g.fillStyle = C.snow; g.font = `700 28px ${TEXT}`; g.fillText(p.name + (p.bot ? ' 🤖' : ''), x + 52, y + 32, 280);
     });
-    if (!ps.length) { g.fillStyle = C.dim; g.font = `600 24px ${TEXT}`; g.fillText('Up to 8 players. Phones are the dice.', PX + 40, BY + 520); }
+    if (!ps.length) { g.fillStyle = C.dim; g.font = `600 28px ${TEXT}`; g.fillText('Up to 8 players. Phones are the dice.', PX + 40, BY + 520); }
     void t;
   }
 
@@ -146,7 +146,7 @@ export class Renderer {
       this.dice(s, now, PX + PW - 230, BY + 95);
     }
     // the players, furthest first
-    const rows = standings(s), y0 = BY + 300, rh = Math.min(66, 560 / Math.max(1, rows.length));
+    const rows = standings(s), y0 = BY + 324, rh = Math.min(64, 504 / Math.max(1, rows.length));
     rows.forEach((x, i) => {
       const y = y0 + i * rh, turn = x.rid === s.turn.pid;
       if (turn) { g.fillStyle = 'rgba(242,180,65,.15)'; rr(g, PX + 20, y, PW - 40, rh - 6, 14); g.fill(); }
@@ -159,11 +159,11 @@ export class Renderer {
       g.fillStyle = C.dim; g.font = `${Math.round(rh * 0.36)}px ${TEXT}`;
       for (let b = 0; b < 3; b++) { g.fillStyle = b < x.brains ? '#ff9ad5' : 'rgba(255,255,255,.15)'; g.beginPath(); g.arc(PX + 690 + b * 22, y + rh / 2 - 3, 8, 0, 7); g.fill(); }
     });
-    g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `600 18px ${TEXT}`;
-    g.fillText('🧠 3 brains = a joker', PX + 590, y0 - 8);
+    g.textAlign = 'right'; g.fillStyle = C.dim; g.font = `700 24px ${TEXT}`;
+    g.fillText('🧠 3 brains = a joker', PX + PW - 24, y0 - 12); g.textAlign = 'left';
     // the latest happenings
     const ly = BY + BS - 110;
-    if (!this.dadShowing) s.log.slice(-3).forEach((l, i) => { g.fillStyle = i === Math.min(2, s.log.length - 1) ? C.snow : C.dim; g.font = `600 24px ${TEXT}`; g.fillText(l, PX + 30, ly + i * 34, PW - 60); });
+    if (!this.dadShowing) s.log.slice(-3).forEach((l, i) => { g.fillStyle = i === Math.min(2, s.log.length - 1) ? C.snow : C.dim; g.font = `700 26px ${TEXT}`; g.fillText(l, PX + 30, ly + i * 34, PW - 60); });
     void t;
   }
   jokerChip(j: Joker, x: number, y: number, s: number) {
@@ -221,7 +221,7 @@ export class Renderer {
     g.fillStyle = 'rgba(14,26,51,.95)'; rr(g, x, y, w, h, 30); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 4; g.stroke();
     g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `700 28px ${DISP}`;
     g.fillText(`❓ Question for everyone · ${q.cat}`, x + w / 2, y + 52);
-    g.fillStyle = C.dim; g.font = `600 22px ${TEXT}`; g.fillText(`${p.name}: right = forward 3, wrong = back 3. Everyone else: a brain for a right answer`, x + w / 2, y + 86, w - 40);
+    g.fillStyle = C.dim; g.font = `700 26px ${TEXT}`; g.fillText(`${p.name}: right = on 3, wrong = back 3. Others: right = a brain`, x + w / 2, y + 86, w - 40);
     g.fillStyle = C.snow; g.font = `700 40px ${TEXT}`;
     const lines = wrap(g, q.q, x + w / 2, y + 150, w - 80, 50, 4, true);
     const oy = y + 170 + lines * 50;
@@ -285,7 +285,7 @@ export class Renderer {
       g.fillStyle = '#1a1a1a'; g.font = `700 28px ${TEXT}`; g.textAlign = 'left';
       wrap(g, rx.text, bx + 24, by + 48, bw - 48, 36, 4);
       const who = d.pid === '*' ? '' : s.players[d.pid]?.name;
-      if (who) { g.fillStyle = '#666'; g.font = `700 18px ${TEXT}`; g.fillText('Dad, to ' + who, bx + 24, by + bh - 14); }
+      if (who) { g.fillStyle = '#666'; g.font = `700 24px ${TEXT}`; g.fillText('Dad, to ' + who, bx + 24, by + bh - 14); }
     }
     g.globalAlpha = 1;
   }

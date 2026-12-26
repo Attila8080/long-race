@@ -15,7 +15,7 @@ body.party-phone{background:#0e0c2b;font-size:18px}
 .party-phone .sub{margin:0}.party-phone .timer{font:800 20px Nunito,sans-serif;margin:0;text-align:center}.party-phone .timer.low{color:#ff9d85}
 .party-phone .hostfoot{padding-top:18px}.party-phone .hostfoot button{font-size:15px;padding:8px}
 .rules p{margin:.5em 0;color:var(--dim)}.rules b,.cgold{color:var(--gold)}.center{text-align:center}
-.cme{display:flex;align-items:center}.cme b{display:block;font-size:26px;font-weight:800;line-height:1.1}.cme small{color:var(--dim)}
+.cme{display:flex;align-items:center;margin-bottom:18px}.cme b{display:block;font-size:26px;font-weight:800;line-height:1.1}.cme small{color:var(--dim)}
 .cbadge{width:112px;height:136px;background:none;margin-right:12px;flex:none;padding:0}.cfig{display:block;width:100%}.cfig.cbig{width:210px;margin:0 auto -6px}
 .cface{width:38px;height:38px;flex:none;vertical-align:middle;margin:-4px 7px -4px -3px}
 .csides{display:flex}.cside{flex:1;border-radius:16px;padding:24px 6px;font:400 22px 'Bowlby One',Impact,sans-serif;color:var(--ink);border:5px solid transparent;opacity:.75}
@@ -59,3 +59,5 @@ body.party-phone{background:#0e0c2b;font-size:18px}
 /* small celebrations on the phone */
 .cpay.up{animation:cpop .5s cubic-bezier(.2,1.6,.4,1) both}.cpay i{display:block;line-height:1}.cpay i img{width:52px;height:52px;margin:0 5px}
 @keyframes cpop{from{transform:scale(.4)}to{transform:none}}@media (prefers-reduced-motion:reduce){.cpay.up{animation:none}}
+/* a long list of answers goes two to a row, so none are off the screen while the clock runs */
+.cchoices.pair{display:grid;grid-template-columns:1fr 1fr;grid-gap:8px}.cchoices.pair .cchoice{margin:0;padding:8px 10px;justify-content:center;text-align:center;font-size:19px;line-height:1.15;min-height:64px;overflow-wrap:anywhere}

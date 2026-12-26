@@ -106,7 +106,7 @@ export class StockingTv implements TvGame<View> {
     if (k === 'boardshow') this.board(g, v, t);
     else if (k === 'pairshow') this.pair(g, v, fresh, t);
     else {
-      panel(g, 50, 112, 1820, 350, C.paper); const fill = star && star.open ? star.t || '…' : ''; this.line(g, r.line, fill, 110, r.tips.length ? 126 : 130, by || k === 'write' ? 1500 : 1700, r.tips.length ? 220 : 314, r.line.length < 22 ? 130 : 82, fresh === star && star ? pop(t / 450) : 1);
+      panel(g, 50, 112, 1820, 350, C.paper); const fill = star && star.open ? star.t || '…' : ''; this.line(g, r.line, fill, 110, r.tips.length ? 126 : 130, by || k === 'write' ? 1500 : 1700, r.tips.length ? 220 : k === 'laugh' || k === 'tally' ? 272 : 314, r.line.length < 22 ? 130 : 82, fresh === star && star ? pop(t / 450) : 1);
       if (r.tips.length) { g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `800 38px ${TEXT}`; g.fillText('Next door reckon:', 370, 412); g.fillStyle = '#c4500a'; g.font = `700 46px ${DISP}`; g.fillText(r.tips.join('    '), 1010, 414, 960); }
       if (by) { g.fillStyle = colour(v, by); rr(g, 1640, 262, 206, 176, 24); g.fill(); badge(g, by.icon, colour(v, by), 1743, 306, 36); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 32px ${TEXT}`; g.fillText(by.name, 1743, 380, 190); g.font = `800 24px ${TEXT}`; g.fillText(k === 'write' ? (star && star.done ? 'Ready!' : 'Thinking…') : k === 'tally' && star && star.got + (v.solo ? star.laughs : 0) ? `+${star.got + (v.solo ? star.laughs * LAUGH : 0)}` : 'Big chair', 1743, 416, 190); }
       if (k === 'write') this.clock(g, v, now, 1743, by ? 226 : 310, by ? 96 : 130);
@@ -160,7 +160,7 @@ export class StockingTv implements TvGame<View> {
     panel(g, P, 24, PW, 1000, C.green);
     if (i.joinUrl) {
       g.drawImage(qrCanvas(i.joinUrl), P + 32, 56, 240, 240); g.textAlign = 'left'; g.fillStyle = '#d9e5cf'; g.font = `800 28px ${TEXT}`; g.fillText('Scan to join, or type', P + 302, 92); g.fillStyle = '#ffd98c'; g.font = `700 98px ${DISP}`; g.fillText(i.code, P + 298, 196, 330);
-      g.fillStyle = '#d9e5cf'; g.font = `800 22px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 302, 246, 330); g.fillText(`${v.players.length} of 8 players`, P + 302, 284);
+      g.fillStyle = '#d9e5cf'; g.font = `800 22px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 302, 246, 330); g.font = `800 26px ${TEXT}`; g.fillText(`${v.players.length} of 8 players`, P + 302, 284);
     } else { g.textAlign = 'center'; g.fillStyle = '#d9e5cf'; g.font = `800 32px ${TEXT}`; g.fillText('Opening a room…', P + PW / 2, 180); }
   }
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number) {

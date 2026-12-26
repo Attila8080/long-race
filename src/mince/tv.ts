@@ -59,7 +59,7 @@ export class MinceTv implements TvGame<View> {
       list.forEach((p, k) => {
         const yy = y + k * rh, h = rh - 8, m = yy + h / 2, R = Math.min(38, h / 2 - 4), on = act === p.rid, out = !!v.puzzle && v.puzzle.out.includes(p.side) && !v.puzzle.answer;
         if (on) { g.fillStyle = C.snow; rr(g, x + 14, yy, 356, h, 18); g.fill(); } g.globalAlpha = p.online && !out ? 1 : 0.45; badge(g, p.icon, colour(v, p), x + 26 + R, m, R);
-        g.textAlign = 'left'; g.fillStyle = on ? C.ink : C.snow; g.font = `800 30px ${TEXT}`; const tag = !p.online ? 'Away' : out && v.solo ? 'Out' : ''; g.fillText(p.name, x + 40 + R * 2, m + (tag && h > 70 ? 2 : 11), 228 - R * 2 + 38); if (tag && h > 70) { g.font = `800 21px ${TEXT}`; g.fillText(tag, x + 40 + R * 2, m + 28); }
+        g.textAlign = 'left'; g.fillStyle = on ? C.ink : C.snow; g.font = `800 30px ${TEXT}`; const tag = !p.online ? 'Away' : out && v.solo ? 'Out' : ''; g.fillText(p.name, x + 40 + R * 2, m + (tag && h > 70 ? 2 : 11), 228 - R * 2 + 38); if (tag && h > 70) { g.font = `800 25px ${TEXT}`; g.fillText(tag, x + 40 + R * 2, m + 28); }
         g.textAlign = 'right'; g.font = `34px ${DISP}`; g.fillText(String(p.pies), x + 356, m + 12); g.globalAlpha = 1;
       });
     });
@@ -157,13 +157,13 @@ export class MinceTv implements TvGame<View> {
     panel(g, P, 24, PW, 1000);
     if (i.joinUrl) {
       g.drawImage(qrCanvas(i.joinUrl), P + 32, 56, 260, 260); g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `800 27px ${TEXT}`; g.fillText('Scan to join, or type', P + 322, 96); g.fillStyle = C.gold; g.font = `100px ${DISP}`; g.fillText(i.code, P + 318, 204, 320);
-      g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 322, 256, 316); g.fillText(`${v.players.length} of 8 players`, P + 322, 296);
+      g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 322, 256, 316); g.font = `800 26px ${TEXT}`; g.fillText(`${v.players.length} of 8 players`, P + 322, 296);
     } else { g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `800 30px ${TEXT}`; g.fillText('Opening a room…', P + PW / 2, 190); }
   }
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number) {
     panel(g, x, 300, w, 660); g.fillStyle = c; rr(g, x + 12, 312, w - 24, 88, 18); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `50px ${DISP}`; g.fillText(head, x + w / 2, 374, w - 50); if (!l.length) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 500); }
     const rows = Math.ceil(8 / cols), rh = Math.min(100, 530 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 420 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 420 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 25px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
   }
   over(g: G2, v: View, now: number, dt: number) {
     const l = v.players.slice().sort((a, b) => b.pies - a.pies), stars = l.filter(p => p.pies === l[0].pies).map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top), t = now - ('at' in v.phase ? v.phase.at : 0);
