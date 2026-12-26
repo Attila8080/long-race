@@ -10,7 +10,7 @@ import { WISHES } from './wishes';
 import { GRACE, PACE, SLEIGH, STEPS, TOP, ahead, apart, brick, flight, stirring, wind } from './night';
 import { COL, infoOf } from './info';
 import { air, listening, slam,  nap, sounds, tune } from './sound';
-import { fetchLetters, lands, stamp } from './stamp';
+import { fetchLetters, lands, stamp } from '../party/stamp';
 import { drawIcon, fetchIcons } from './icons';
 import { duck } from '../party/audio';
 import { tick } from './sound';

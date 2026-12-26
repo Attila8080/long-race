@@ -2,10 +2,11 @@
 // Light for a TV's small chip: each picture is made once, folding is only stretching and slanting, and nothing is blurred.
 import { brief, rr, wrap, qrCanvas, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
-import { BEATS, BREAK, CALL, IN, ROUNDS, HOW, WORTH, lineAt, lineOf, places, shown, taps, tier, type Round } from './rounds';
+import { fetchLetters, lands, stamp } from '../party/stamp';
+import { ANSWER, BEATS, BREAK, CALL, COUNT, IN, ROUNDS, HOW, WORTH, counts, lineAt, lineOf, places, shown, taps, tier, type Round } from './rounds';
 import { beatMs, depthOf, spot, which, type PubPlayer, type View } from './engine';
 import { C, COLOURS, DH, DISP, DW, H, LOOK, PADS, SCENE, SIDE, TEXT, W, bird, doll, fan, glyph, head, note, pleats, popup, puppet, ready, scissors, spring, stage, unfold } from './scene';
-import { PAD_SOUNDS, SWIPE, air, paper, sounds, tune } from './sound';
+import { PAD_SOUNDS, SWIPE, air, paper, slam, sounds, tune } from './sound';
 import { Clock, Deck, type Cue } from './deck';
 
 const clamp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
@@ -13,6 +14,10 @@ const clamp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), ease = (x: number) => 
 export const colour = (v: View, p: PubPlayer) => (v.solo || !SIDE[p.side] ? COLOURS[v.players.indexOf(p) % COLOURS.length] : SIDE[p.side]);
 /** how a line went, in the words of someone looking at a wrapped present */
 export const verdict = (f: number) => (f >= 0.85 ? 'Gift wrapped!' : f >= 0.65 ? 'Neat!' : f >= 0.4 ? 'A bit crumpled' : 'Torn to bits');
+/** what a tap was, by its q. The TV and the phones say the same */
+export const CALLED = ['Miss', 'Near miss', 'Perfect!', 'Mix it up'];
+/** the count before a go: 'Ready?', then 3, 2, 1. '' at any other time */
+export function counting(R: Round, b: number): string { for (const c of counts(R)) { const k = Math.floor(b - c + 4); if (k >= 0 && k < 4) return k ? String(4 - k) : 'Ready?'; } return ''; }
 /** on Insane the pads change places: whether they have in this round */
 export const moved = (v: View, R: Round) => places(R, 0, spot(v))[0] !== 0;
 export const songOf = (r: number) => [`E${r + 1}_wrap_${ROUNDS[r].id}`, `E${r + 1}_wraphype_${ROUNDS[r].id}`];
@@ -29,7 +34,7 @@ const SCREEN = 60;
 
 export class WrapTv implements TvGame<View> {
   start = SCENE; music = tune; air = air; before: View | null = null; deck = ((window as any).__deck = new Deck()); /* for automated tests too */ private clock = new Clock();
-  private moves = new Map<string, { n: number; t: number; q: number }>(); private floats: Float[] = []; private birds: { x: number; y: number; c: string; t: number }[] = []; private seen = ''; private opened: number[] = [];
+  private moves = new Map<string, { n: number; t: number; q: number }>(); private floats: Float[] = []; private birds: { x: number; y: number; c: string; t: number }[] = []; private opened: number[] = []; private slams = 0; private page = 0;
   flakes = Array.from({ length: 34 }, (_, i) => ({ x: (i * 397) % W, y: (i * 211) % H, r: 5 + (i % 4) * 3, a: i }));
   hush() { this.deck.stop(); }
   /** on a phone with no TV: the rapper and the dolls while a song is on (the line is on the phone's own strip), the lot otherwise */
@@ -59,10 +64,10 @@ export class WrapTv implements TvGame<View> {
   }
   private made: Cue[] & { at: number; beats: { b: number; p: number }[] } = Object.assign([], { at: 0, beats: [] });
   private notice(v: View, was: View) {
-    const now = performance.now(), n = v.players.length;
+    const now = performance.now(), n = v.players.length, down = shown(ROUNDS[which(v)]) ? 0 : 215; // under the tall strip of a live round there is no room above the dolls, so the points rise in front of them
     v.players.forEach((p, i) => {
       const o = was.players.find(q => q.rid === p.rid); if (!o) return; const x = this.spot(i, n);
-      if (p.last.n !== o.last.n) { this.moves.set(p.rid, { n: p.last.n, t: now, q: p.last.q }); if (v.phase.k === 'song') p.last.l.filter(e => e.n > o.last.n && e.v).forEach((e, k) => { if (this.floats.length > 30) return; const up = (y: number, s: string, size: number, dx = 0) => this.floats.push({ x: x + dx, y, img: tag(s, colour(v, p), size), t: -0.09 * k }), s = (e.v > 0 ? '+' : '−') + Math.abs(e.v); if (e.twice) { up(730, 'Double!', 40); up(785, s, 58); } else up(730, s, e.v < 0 ? 40 : p.last.q === 2 ? 66 : 50, ((e.n * 37) % 70) - 35); }); }
+      if (p.last.n !== o.last.n) { this.moves.set(p.rid, { n: p.last.n, t: now, q: p.last.q }); if (v.phase.k === 'song') p.last.l.filter(e => e.n > o.last.n && e.v).forEach((e, k) => { if (this.floats.length > 30) return; const up = (y: number, s: string, size: number, dx = 0) => this.floats.push({ x: x + dx, y: y + down, img: tag(s, colour(v, p), size), t: -0.09 * k }), s = (e.v > 0 ? '+' : '−') + Math.abs(e.v); if (e.twice) { up(655, 'Double!', 40); up(710, s, 58); } else up(660, s, e.v < 0 ? 40 : p.last.q === 2 ? 60 : 48, ((e.n * 37) % 70) - 35); }); }
       if (p.birds > o.birds && this.birds.length < 8) this.birds.push({ x, y: 760, c: colour(v, p), t: 0 });
     });
   }
@@ -70,9 +75,9 @@ export class WrapTv implements TvGame<View> {
   private back(g: G2, r: number) { g.drawImage(stage(r), 0, 0, W, H); }
   /** squares of paper coming down, turning over as they go */
   private snow(g: G2, dt: number) { for (const f of this.flakes) { f.y += (30 + f.r * 4) * dt; f.a += dt * 2; f.x += Math.sin(f.a * 0.7) * 20 * dt; if (f.y > H + 20) { f.y = -20; f.x = Math.random() * W; } const k = Math.cos(f.a); g.fillStyle = k > 0 ? 'rgba(255,250,240,.9)' : 'rgba(240,215,200,.9)'; g.fillRect(f.x - f.r * Math.abs(k), f.y - f.r, f.r * 2 * Math.abs(k), f.r * 2); } }
-  /** low: birds keep under the strip of a live round, so as not to hide what is coming */
+  /** low: points and birds keep under the strip of a live round, so as not to hide what is coming */
   private flying(g: G2, dt: number, low: boolean) {
-    for (let n = this.floats.length - 1; n >= 0; n--) { const f = this.floats[n]; f.t += dt; if (f.t > 1) { this.floats.splice(n, 1); continue; } if (f.t < 0) continue; const k = 0.5 + 0.5 * spring(f.t * 6), w = f.img.width * k, h = f.img.height * k; g.globalAlpha = clamp((1 - f.t) * 3); g.drawImage(f.img, f.x - w / 2, f.y - h / 2 - ease(f.t) * 150, w, h); } g.globalAlpha = 1;
+    for (let n = this.floats.length - 1; n >= 0; n--) { const f = this.floats[n]; f.t += dt; if (f.t > 1) { this.floats.splice(n, 1); continue; } if (f.t < 0) continue; const k = 0.5 + 0.5 * spring(f.t * 6), w = f.img.width * k, h = f.img.height * k; g.globalAlpha = clamp((1 - f.t) * 3); g.drawImage(f.img, f.x - w / 2, f.y - h / 2 - ease(f.t) * (low ? 80 : 150), w, h); } g.globalAlpha = 1;
     for (let n = this.birds.length - 1; n >= 0; n--) { const b = this.birds[n]; b.t += dt; if (b.t > 3.6) { this.birds.splice(n, 1); continue; } const k = b.t; bird(g, b.x + k * k * 90 * (b.x > 1200 ? 1 : -0.4) + Math.sin(k * 3) * 30, b.y - (low ? Math.min(k * 90, 100) : k * 250), 0.9 + k * 0.25, b.c, k + n); }
   }
   /** everyone's paper doll. beat: where the music is, for dancing; null: they stand still */
@@ -84,6 +89,8 @@ export class WrapTv implements TvGame<View> {
       g.globalAlpha = p.online ? 1 : 0.45; g.fillStyle = 'rgba(60,10,30,.22)'; g.beginPath(); g.ellipse(x, y - 6, w * 0.34, 11, 0, 0, 7); g.fill();
       g.save(); g.transform(1, 0, sway + (miss ? 0.12 : 0), sq, x, y - hop); g.drawImage(img, -w / 2, -h, w, h * (340 / 330)); g.restore();
       const tw = Math.min(1240 / n, 190) - 10; g.fillStyle = c; rr(g, x - tw / 2, y - 6, tw, 76, 12); g.fill(); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `800 26px ${TEXT}`; g.fillText(brief(g, p.name, tw - 14), x, y + 24, tw - 14); g.font = `26px ${DISP}`; g.fillText(o.tick ? (p.heard ? 'Ready' : '…') : String(p.score), x, y + 58, tw - 14);
+      // how their last tap went, in words, over their own doll
+      if (beat !== null && m && now - m.t < 800) { const u = (now - m.t) / 800, t = tag(CALLED[m.q], m.q === 2 ? c : m.q ? C.berry : '#7d6670', 34), s = Math.min(1.05, (tw + 8) / t.width) * (u < 0.12 ? 0.7 + u * 4 : u < 0.24 ? 1.18 - (u - 0.12) * 1.5 : 1); g.globalAlpha = clamp((1 - u) * 4); g.drawImage(t, x - (t.width * s) / 2, y - h - (o.pads ? 84 : 40) - (t.height * s) / 2, t.width * s, t.height * s); g.globalAlpha = 1; }
       if (o.pads) { const l = [0, 1, 2, 3].filter(b => (p.own[Math.min(v.line, p.own.length - 1)] || 0) & (1 << b)); l.forEach((b, j) => { const px = x + (j - (l.length - 1) / 2) * 44; g.fillStyle = PADS[b].c; g.beginPath(); g.arc(px, y - h - 24 - hop, 21, 0, 7); g.fill(); glyph(g, b, px, y - h - 24 - hop, 12, '#fff'); }); }
       g.globalAlpha = 1;
     });
@@ -92,7 +99,7 @@ export class WrapTv implements TvGame<View> {
   // ---------- a song ----------
   private song(g: G2, v: View, r: number, i: TvInfo) {
     const R = ROUNDS[r], L = LOOK[R.id], ph = v.phase as { at: number }, ms = beatMs(r, v.tempo), late = v.rate === 1 ? Math.max(0, v.lag - SCREEN) : 0, b = (this.clock.at(i.now) - ph.at - late) / ms, show = shown(R), half = R.lines.length / 2, again = lineAt(R, half);
-    const li = lineOf(R, b), call = show && li >= 0 && b < lineAt(R, li) + CALL, dance = b >= again - BREAK && b < again, dark = R.twist === 'dark' && li >= 0 && !call, mine = show && li >= 0 && !call;
+    const li = lineOf(R, b), x = li < 0 ? 0 : b - lineAt(R, li), go = CALL + COUNT, mine = show && li >= 0 && x >= go && x < go + ANSWER, count = counting(R, b), dance = b >= again - BREAK && b < again, dark = R.twist === 'dark' && mine;
     this.back(g, r); fan(g, 320, 1010, 640, b < 0 ? 0 : v.mood, L.c);
     // the rapper, talking on each word
     let mouth = 0; const say = (at: number) => { const d = b - at; if (d >= -0.05 && d < 0.55) mouth = Math.max(mouth, Math.sin(clamp((d + 0.05) / 0.6) * Math.PI)); }; if (li >= 0) R.lines[li].notes.forEach(n => say(lineAt(R, li) + n.t)); if (b < IN) [4, 5, 6, 7].forEach(say);
@@ -100,12 +107,13 @@ export class WrapTv implements TvGame<View> {
     if (dark) { g.fillStyle = 'rgba(14,6,34,.62)'; g.fillRect(0, 0, W, H); }
     this.crowd(g, v, b < 0 ? null : b, { pads: R.twist === 'band' }); this.hud(g, v, r); this.pads(g, v, R, b, li, ph.at);
     // what is coming is up well before it starts: during the count, and at the end of the dance
-    if (show) { if (li >= 0) this.card(g, v, r, li, b - lineAt(R, li), dark); } else { const second = b >= again - BREAK + 0.5, from = second ? again - 6 : 3.2, end = second ? BEATS - 8 : again - BREAK; if (b > from && b < end + 0.5) this.strip(g, v, r, b, second ? half : 0, Math.min((b - from) * 1.5, (end + 0.5 - b) * 2)); }
-    if (li < 0 && b < IN) { const name = b < 3.2; this.title(g, name ? R.title : String(Math.max(1, 4 - Math.floor(b - 4))), name ? 110 : 150, name ? 1 : 1 + 0.25 * (1 - (((b % 1) + 1) % 1)), name || show ? 300 : 625); }
+    if (show) { if (li >= 0 && x < go + ANSWER) this.card(g, v, r, li, x, dark); } else { const second = b >= again - BREAK + 0.5, from = second ? again - 6 : 3.2, end = second ? BEATS - 8 : again - BREAK; if (b > from && b < end + 0.5) this.strip(g, v, r, b, second ? half : 0, Math.min((b - from) * 1.5, (end + 0.5 - b) * 2)); }
+    if (b < 3.2) this.title(g, R.title, 110, 1); else if (show && b > 4.5 && b < IN) this.title(g, 'Listen!', 130, spring((b - 4.5) * 1.6));
     if (dance && (show || b < again - 6)) this.title(g, b % 8 < 4 ? 'Dance break!' : verdict(v.mood), 110, 1 + 0.05 * Math.abs(Math.cos(b * Math.PI)));
     if (li < 0 && b > BEATS - 8) this.title(g, `That's a wrap!`, 110, 1);
-    // how the last line went, for the first beats of the next
-    if (v.was && call && b - lineAt(R, li) > 2.2 && b - lineAt(R, li) < 5.5 && v.was.line === li - 1) { const a = b - lineAt(R, li) - 2.2; this.title(g, verdict(v.was.room), 76, spring(a * 1.6), 560); } else if (mine) { const a = b - lineAt(R, li) - CALL; if (a < 1.4) this.title(g, 'Your turn!', 76, a < 0.7 ? spring(a * 1.8) : 1, 560); }
+    if (count) this.title(g, count, count === 'Ready?' ? 120 : 210, 1 + 0.25 * (1 - (((b % 1) + 1) % 1)), show ? 560 : 660);
+    // the first moment of a go, and how it went, before the next one is shown
+    if (mine && x < go + 1.2) this.title(g, 'Go!', 120, 1, 560); else if (li >= 0 && show && x > go + ANSWER && v.was && v.was.line === li) this.title(g, verdict(v.was.room), 110, spring((x - go - ANSWER) * 1.2));
   }
   /** the four pads as they are on every phone, lighting up as the rapper plays them */
   private pads(g: G2, v: View, R: Round, b: number, li: number, at: number) {
@@ -135,8 +143,8 @@ export class WrapTv implements TvGame<View> {
   }
   /** a line that is shown first and tapped back after, on one card. b: beats into the line */
   private card(g: G2, v: View, r: number, li: number, b: number, dark: boolean) {
-    const R = ROUNDS[r], call = b < CALL, x = call ? b : b - CALL, d = depthOf(v, li), inn = b < 0.5 ? b * 2 : b > 15.6 ? (16 - b) * 2.5 : 1;
-    pleats(g, LX, LY, LW, LH, inn, q => this.head(q, LH, call ? LOOK[R.id].c : dark ? '#7a4fc0' : C.win, dark ? '#2a1a4a' : call ? C.paper : '#fff3c4', call ? `${R.who}: listen!` : dark ? 'From memory!' : 'Tap it back!', WORTH(d)), 10); if (inn < 1) return;
+    const R = ROUNDS[r], call = b < CALL, go = CALL + COUNT, x = call ? b : b - go, d = depthOf(v, li), end = go + ANSWER, inn = b < 0.5 ? b * 2 : b > end - 0.4 ? (end - b) * 2.5 : 1;
+    pleats(g, LX, LY, LW, LH, inn, q => this.head(q, LH, call ? LOOK[R.id].c : x < 0 ? C.berry : dark ? '#7a4fc0' : C.win, dark ? '#2a1a4a' : x < 0 || call ? C.paper : '#fff3c4', call ? `${R.who}: listen!` : x < 0 ? 'Get ready…' : dark ? 'From memory!' : 'Tap it back!', WORTH(d)), 10); if (inn < 1) return;
     // in the dark there is nothing to go by; at the start, where the taps fall
     if (dark && tier(d) > 1) { g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.font = `96px ${DISP}`; g.fillText('? ? ?', LX + LW / 2, NY + 34); } else this.notes(g, v, R, li, NY, x, true, { listen: call, secret: dark, dark });
   }
@@ -162,15 +170,17 @@ export class WrapTv implements TvGame<View> {
     g.save(); g.translate(-285, 0); this.crowd(g, v, null, { tick: true }); g.restore();
   }
   private marks(g: G2, v: View, r: number, t: number) {
-    const over = v.phase.k === 'over', l = v.players.slice().sort((a, b) => b.score - a.score), tops = l.filter(p => p.score === l[0].score), stars = tops.map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top), best = Math.max(0, ...v.players.map(p => p.got[v.round] || 0)), n = l.length;
+    const over = v.phase.k === 'over', at = (v.phase as { at: number }).at; if (this.page !== at) { this.page = at; this.slams = 0; fetchLetters(); } const l = v.players.slice().sort((a, b) => b.score - a.score), tops = l.filter(p => p.score === l[0].score), stars = tops.map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top), best = Math.max(0, ...v.players.map(p => p.got[v.round] || 0)), n = l.length;
     const headline = !over ? 'Wrapped up!' : v.solo ? (n < 2 ? `${l[0].score} points!` : `${stars} ${tops.length > 1 ? 'win' : 'wins'}!`) : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`, sub = over && v.won ? 'All six on Hard! Insane is now unlocked' : !over ? `${ROUNDS[r].who}: ${verdict(v.mood).toLowerCase()}` : v.solo ? 'Now that is a wrap star' : `Star of the night: ${stars}`;
     popup(g, W / 2, 232, t / 600, q => { q.fillStyle = 'rgba(60,10,30,.25)'; q.fillRect(-770, -196, 1560, 210); q.fillStyle = C.paper; q.fillRect(-780, -206, 1560, 206); q.textAlign = 'center'; q.fillStyle = C.red; fit(q, headline, 1480, 96, 40); q.fillText(headline, 0, -92); q.fillStyle = C.berry; q.font = `800 40px ${TEXT}`; q.fillText(sub, 0, -30, 1480); });
     if (!v.solo) v.sides.forEach((s, k) => popup(g, 540 + k * 840, 340, (t - 300) / 500, q => { q.fillStyle = SIDE[s.id]; q.fillRect(-390, -84, 780, 84); q.fillStyle = '#fff'; q.font = `46px ${DISP}`; q.textAlign = 'left'; q.fillText(s.name, -360, -26, 400); q.textAlign = 'right'; q.fillText(String(s.score), 360, -26, 300); }));
-    const y0 = v.solo ? 268 : 366, rh = Math.min(112, (1010 - y0) / n), w = 1200, x = over ? 640 : 360;
+    const y0 = v.solo ? 268 : 366, rh = Math.min(n < 5 ? 140 : 112, (1010 - y0) / n), w = 1040, x = over ? 640 : 330;
     l.forEach((p, k) => pleats(g, x, y0 + k * rh, w, rh - 12, (t - 500 - k * 170) / 600, q => {
-      const c = colour(v, p), h = rh - 12, m = h / 2; q.fillStyle = 'rgba(60,10,30,.22)'; q.fillRect(6, 8, w, h); q.fillStyle = C.paper; q.fillRect(0, 0, w, h); q.fillStyle = c; q.fillRect(0, 0, 16, h); const hh = Math.min(h - 6, 92); q.drawImage(head(p.icon, c), 30, m - hh / 2, hh * (130 / 158) , hh); q.fillStyle = C.ink; q.textAlign = 'left'; q.font = `${Math.min(40, h * 0.46)}px ${DISP}`; q.fillText(p.name, 130, m + 14, 400);
-      q.font = `800 32px ${TEXT}`; q.fillStyle = C.dim; q.textAlign = 'right'; if (p.birds) { bird(q, 610, m + 8, 0.5, c, 0.6); q.fillText(`× ${p.birds}`, 710, m + 11); } const got = p.got[v.round] || 0; if (!over) { q.fillStyle = got === best && got ? C.win : C.dim; q.fillText(`+${got}${got === best && got ? ' best!' : ''}`, 950, m + 11); } q.fillStyle = C.ink; q.font = `${Math.min(46, h * 0.52)}px ${DISP}`; q.fillText(String(p.score), w - 28, m + 16);
+      const c = colour(v, p), h = rh - 12, m = h / 2; q.fillStyle = 'rgba(60,10,30,.22)'; q.fillRect(6, 8, w, h); q.fillStyle = C.paper; q.fillRect(0, 0, w, h); q.fillStyle = c; q.fillRect(0, 0, 16, h); const hh = Math.min(h - 6, 92); q.drawImage(head(p.icon, c), 30, m - hh / 2, hh * (130 / 158) , hh); q.fillStyle = C.ink; q.textAlign = 'left'; q.font = `${Math.min(40, h * 0.46)}px ${DISP}`; const h2 = over ? [0, 1].map(j => p.hits.reduce((a, z) => a + ((z && z[j]) || 0), 0)) : p.hits[v.round] || [0, 0], tall = h >= 84; q.fillText(p.name, 130, m + (tall ? 0 : 14), 400); if (tall) { q.font = `800 27px ${TEXT}`; q.fillStyle = C.dim; q.fillText(`${h2[0]} perfect, ${h2[1]} near`, 130, m + 34, 420); }
+      q.font = `800 32px ${TEXT}`; q.fillStyle = C.dim; q.textAlign = 'right'; if (p.birds) { bird(q, 590, m + 8, 0.45, c, 0.6); q.fillText(`× ${p.birds}`, 685, m + 11); } const got = p.got[v.round] || 0; if (!over) { q.fillStyle = got === best && got ? C.win : C.dim; q.fillText(`+${got}${got === best && got ? ' best!' : ''}`, 885, m + 11, 190); } q.fillStyle = C.ink; q.font = `${Math.min(46, h * 0.52)}px ${DISP}`; q.fillText(String(p.score), w - 24, m + 16, 125);
     }, 10));
+    // the grades come down one after another, over everything
+    l.forEach((p, k) => { const s = over ? p.overall : p.grade, a = t / 1000 - lands(k, n, 1.4 + n * 0.12); stamp(g, s, x + w + 110, y0 + k * rh + (rh - 12) / 2, Math.min(136, rh * 1.12), a, k); if (s && a > 0.14 && k >= this.slams) { this.slams = k + 1; if (a < 1) slam(s); } });
     if (over) tops.slice(0, 3).forEach((p, k) => popup(g, 330 - (tops.length - 1) * 60 + k * 130, 1000, (t - 700) / 600, q => q.drawImage(doll(p.icon, colour(v, p), 'happy', 1.6), -190, -640 + Math.abs(Math.sin(t / 260)) * -26, 380, 646)));
     if (over && t > 1500 && this.birds.length < 3 && Math.random() < 0.03) this.birds.push({ x: 200 + Math.random() * 1500, y: 1000, c: COLOURS[Math.floor(Math.random() * 8)], t: 0 });
   }

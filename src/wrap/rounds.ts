@@ -8,16 +8,18 @@ export interface Line { say: string; notes: Note[]; /** nothing to copy: make up
 export interface Round { id: string; twist: Twist; who: string; title: string; how: string; /** for the phone, shorter */ tip: string; bpm: number; lines: Line[] }
 
 /** a round, in beats: two bars in, half its lines, four bars of dancing, the other half, two bars out.
- *  In two of the rounds the rapper shows each line first and it is tapped back after: six lines of four bars. The rest are live: twelve lines of two bars, tapped along with the rapper, once */
-export const IN = 8, CALL = 8, ANSWER = 8, BREAK = 16, OUT = 8;
+ *  In two of the rounds the rapper shows each line first, a count of 3, 2, 1 follows, and it is tapped back: four lines of six bars. The rest are live: twelve lines of two bars, tapped along with the rapper, once */
+export const IN = 8, CALL = 8, COUNT = 4, ANSWER = 8, REST = 4, BREAK = 16, OUT = 8;
 export const BEATS = 128;
 export const shown = (r: Round) => r.twist === 'echo' || r.twist === 'dark';
 /** beats a line takes, and how many of them go by before it is time to tap */
-export const span = (r: Round) => (shown(r) ? CALL + ANSWER : ANSWER), wait = (r: Round) => (shown(r) ? CALL : 0);
+export const span = (r: Round) => (shown(r) ? CALL + COUNT + ANSWER + REST : ANSWER), wait = (r: Round) => (shown(r) ? CALL + COUNT : 0);
 /** the beat a line starts on */
 export const lineAt = (r: Round, i: number) => IN + i * span(r) + (i >= r.lines.length / 2 ? BREAK : 0);
 /** which line a beat is in, or -1: the way in, the break and the way out */
 export function lineOf(r: Round, beat: number): number { for (let i = 0; i < r.lines.length; i++) if (beat >= lineAt(r, i) && beat < lineAt(r, i) + span(r)) return i; return -1; }
+/** the moments 3, 2 and 1 are called, right before anything that counts: after each line that is shown, or at the start of each half of a live round */
+export const counts = (r: Round) => (shown(r) ? r.lines.map((_, i) => lineAt(r, i) + CALL + COUNT) : [lineAt(r, 0), lineAt(r, r.lines.length / 2)]);
 /** which line a tap belongs to: one a little early belongs to the line that is about to start */
 export const lineFor = (r: Round, beat: number) => lineOf(r, beat + 0.4);
 
@@ -27,12 +29,10 @@ const line = (text: string): Line => { const notes = text.split('|').map(x => { 
 const free = (): Line => ({ say: '', notes: [], free: true });
 
 export const ROUNDS: Round[] = [
-  { id: 'nana', twist: 'echo', who: 'Nana Needles', title: 'Knit It Back', bpm: 92, how: 'Nana raps a line and shows you the pads. Then it is your turn: tap it back.', tip: 'Listen first, then tap it back.', lines: [
+  { id: 'nana', twist: 'echo', who: 'Nana Needles', title: 'Knit It Back', bpm: 92, how: 'Nana raps a line and shows you the pads. Then 3, 2, 1, and you tap it back.', tip: 'Listen first. After 3, 2, 1, tap it back.', lines: [
     line('b0 Knit | b1 one | c2 purl | c3 one | h4 pull | h5 it | r6 tight'),
     line('b0 Loop | b1 the | c2 wool | h3 and | b4 warm | b5 your | c6 toes'),
-    line('r0 Snip | r0.5 snip | c1 snap | h2 stitch | r4 snip | r4.5 snip | c5 snap | h6 hat'),
     line('h0 My | b1 socks | b1.5 have | c2 bells | h3 on | r4 hear | r4.5 them | b5 ring | b6 ding'),
-    line('c0 Drop | c0.5 a | b1 stitch | r2 pick | r2.5 it | h3 up | c4 don\'t | c4.5 you | b5 let | r6 go'),
     line('b0 Scarf | b0.5 so | h1 long | c2 it | c2.5 wraps | r3 the | r3.5 house | h4 round | h4.5 and | b5 round | c5.5 and | r6 round'),
   ] },
   { id: 'captain', twist: 'band', who: 'Captain Cracker', title: 'Pass the Mic', bpm: 108, how: 'Live! Everyone owns a sound. Tap yours along with the Captain, and the room plays the whole tune.', tip: 'Live! Tap your own sound along with the rap.', lines: [
@@ -63,12 +63,10 @@ export const ROUNDS: Round[] = [
     line('h0 Zig | c0.5 zag | h1 zig | c1.5 zag | b2 back | r2.5 flip | b3 whoa | h4 drift | c4.5 drift | h5 drift | r6 home'),
     line('h0 Slip | c0.5 slide | h1 slip | c1.5 slide | b2 jump | r3 drop | h4 slip | c4.5 slide | b5 av | r5.5 a | h6 lanche'),
   ] },
-  { id: 'sprouts', twist: 'dark', who: 'The Sprout Sisters', title: 'Lights Out', bpm: 98, how: 'Listen and remember. Then the lights go out, and you tap it back in the dark.', tip: 'Remember it. The notes will vanish.', lines: [
+  { id: 'sprouts', twist: 'dark', who: 'The Sprout Sisters', title: 'Lights Out', bpm: 98, how: 'Listen and remember. After 3, 2, 1 the lights go out, and you tap it back in the dark.', tip: 'Remember it. The notes will vanish.', lines: [
     line('c0 Green | c1 and | b2 mean | h4 eat | h5 your | r6 greens'),
     line('b0 Boil | h1 us | b2 steam | h3 us | c4 don\'t | c5 be | r6 rude'),
     line('r0 Roast | r1 me | c2 toast | c3 me | b4 butt | b4.5 er | h5 my | r6 leaves'),
-    line('h0 Ooh | h1 ooh | b2 baby | c4 pass | c4.5 the | r5 gravy | h6 ooh'),
-    line('b0 Love | c1 me | b2 leave | c3 me | h4 on | h4.5 the | r5 side | b6 plate'),
     line('c0 Sprouts | c0.5 on | b1 top | r2 top | h3 top | c4 sprouts | c4.5 don\'t | h5 stop | r6 stop'),
   ] },
   { id: 'rewind', twist: 'back', who: 'Rewind Reindeer', title: 'Backwards', bpm: 116, how: 'Live! The strip runs from right to left. Start at the far end, and tap along with the rap.', tip: 'Live! Follow the strip from right to left.', lines: [

@@ -3,19 +3,21 @@
 // People hear a TV late, and each phone's clock is a little out, so a sound check finds out how late each player taps and every tap of theirs is judged by that.
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
 import { perHead } from '../party/fair';
+import { grade } from '../party/grade';
 import { ANSWER, BEATS, HARD, HOW, INSANE, MEDIUM, ROUNDS, WORTH, depth, lineAt, lineFor, slackOf, span, taps, tempoOf, wait, type Note, type Spot } from './rounds';
 import { blank, drift, jam, jamPerfect, jamWorth, lagOf, median, perfect, tap, worth, type Tally, type Tap } from './judge';
 
-/** what a player's last tap did, for their paper doll. n: counts up. l: what the last few earned, for the points that fly up: n, and how many; twice: a perfect run, which doubled the line */
+/** what a player's last tap did, for their paper doll. n: counts up. q: 0 a miss, 1 near, 2 perfect, 3 in time but worth nothing. l: what the last few earned, for the points that fly up: n, and how many; twice: a perfect run, which doubled the line */
 export interface Last { n: number; p: number; q: number; l: { n: number; v: number; twice?: boolean }[] }
 export interface Player extends Seat {
   icon: number; picks: Record<string, string>; side: string; /** any pad will do */ any: boolean;
   /** how long after a beat they tap when they are in time, ms. null: not known yet */ lag: number | null; /** a computer player's lag means nothing if a person takes the seat */ auto: boolean;
   score: number; got: number[]; /** for each line of the song: which pads are theirs, how it is going, their taps and what it has earned. Only up to the line after the one that is on */ own: number[]; y: Tally[]; taps: Tap[][]; pts: number[]; /** taps of the sound check */ claps: number[]; plan: Tap[]; last: Last; frac: number; birds: number;
+  /** how well each line of this song went, 0 to 1, if they were here for it; each round out of a hundred, null if they weren't there; and the perfects and near misses of each round */ went: number[]; marks: (number | null)[]; hits: [number, number][];
 }
 export type Phase = { k: 'lobby' } | { k: 'check' | 'intro' | 'song' | 'marks' | 'over'; at: number };
 export interface State extends PartyState { game: 'wrap'; players: Record<string, Player>; phase: Phase; order: string[]; set: number[]; round: number; line: number; mood: number; /** how the room did on the line just gone */ was: { line: number; room: number } | null; /** Insane may be chosen */ open: boolean; /** and it was this game that opened it */ won: boolean }
-export interface PubPlayer { rid: string; name: string; bot: boolean; level: number; online: boolean; icon: number; side: string; any: boolean; score: number; got: number[]; own: number[]; last: Last; /** the line just gone, 0 to 1 */ frac: number; birds: number; /** has been heard tapping in the sound check */ heard: boolean }
+export interface PubPlayer { rid: string; name: string; bot: boolean; level: number; online: boolean; icon: number; side: string; any: boolean; score: number; got: number[]; own: number[]; last: Last; /** the line just gone, 0 to 1 */ frac: number; birds: number; /** has been heard tapping in the sound check */ heard: boolean; /** for the round just played, and for the whole game */ grade: string; overall: string; /** perfects and near misses, round by round */ hits: [number, number][] }
 export interface View {
   game: 'wrap'; v: number; settings: Record<string, SettingValue>; phase: Phase; until: number; solo: boolean; /** sped up for a test */ rate: number; /** how fast the songs go, that and the difficulty together */ tempo: number; /** 0 Easy to 3 Insane */ level: number; open: boolean; won: boolean;
   /** which of ROUNDS each round is, and which one is on */ set: number[]; round: number; line: number; mood: number; was: State['was'];
@@ -59,7 +61,7 @@ export const memory = { open: () => false, keep: () => {} };
 const checkMs = () => 60000 / CHECK.bpm / RATE;
 
 // ---------- the lobby ----------
-const fresh = () => ({ side: '', score: 0, got: [] as number[], own: [] as number[], y: [] as Tally[], taps: [] as Tap[][], pts: [] as number[], claps: [] as number[], plan: [] as Tap[], last: { n: 0, p: 0, q: 0, l: [] } as Last, frac: 0, birds: 0 });
+const fresh = () => ({ side: '', score: 0, got: [] as number[], own: [] as number[], y: [] as Tally[], taps: [] as Tap[][], pts: [] as number[], claps: [] as number[], plan: [] as Tap[], last: { n: 0, p: 0, q: 0, l: [] } as Last, frac: 0, birds: 0, went: [] as number[], marks: [] as (number | null)[], hits: [] as [number, number][] });
 function newGame(prev?: State): State {
   const s: State = { game: 'wrap', v: 1, players: {}, settings: { teams: 'solo', hard: MEDIUM, rounds: 6 }, phase: { k: 'lobby' }, order: [], set: [], round: 0, line: 0, mood: 0.5, was: null, open: memory.open(), won: false };
   if (prev) { s.open = s.open || prev.open; s.settings = { ...prev.settings }; everyone(prev).filter(here).forEach(p => { s.players[p.rid] = { ...p, ...fresh() }; }); }
@@ -98,7 +100,7 @@ function checked(s: State, now: number) {
   table(s).forEach(p => { if (!p.bot && p.claps.length) { const l = lagOf(p.claps, checkMs(), CHECK.count * checkMs()); if (l !== null) p.lag = l; } p.claps = []; }); to(s, { k: 'intro', at: now });
 }
 /** a song begins. Lines are made ready one ahead, because in most rounds they follow one another without a gap */
-function begin(s: State) { s.line = 0; table(s).forEach(p => { p.own = []; p.y = []; p.taps = []; p.pts = []; p.plan = []; }); prepare(s, 0); prepare(s, 1); }
+function begin(s: State) { s.line = 0; table(s).forEach(p => { p.own = []; p.y = []; p.taps = []; p.pts = []; p.plan = []; p.went = []; p.hits[s.round] = [0, 0]; }); prepare(s, 0); prepare(s, 1); }
 /** who has which sound in a line, and what the computer players are going to do about it */
 function prepare(s: State, i: number) {
   const R = song(s); if (i >= R.lines.length) return; const free = R.lines[i].free, notes = taps(R, i, depthOf(s, i)), all = table(s), ms = songMs(s), from = (lineAt(R, i) + wait(R)) * ms;
@@ -119,7 +121,7 @@ function earn(s: State, p: Player, i: number, v: number, pad: number, q: number,
 function close(s: State) {
   const R = song(s), i = s.line, d = depthOf(s, i), notes = taps(R, i, d), ms = songMs(s), free = R.lines[i].free; let sum = 0, n = 0;
   table(s).forEach(p => {
-    const y = p.y[i]; if (!y) return; const f = free ? jamWorth(y) : worth(notes, y, p.own[i]), run = !p.any && (free ? jamPerfect(y) : perfect(notes, y, p.own[i])); p.frac = f; if (here(p)) { sum += f; n++; }
+    const y = p.y[i]; if (!y) return; const f = free ? jamWorth(y) : worth(notes, y, p.own[i]), run = !p.any && (free ? jamPerfect(y) : perfect(notes, y, p.own[i])); p.frac = f; if (here(p)) { sum += f; n++; p.went.push(f); }
     if (run && p.pts[i] > 0) { p.birds++; earn(s, p, i, p.pts[i], p.last.p, 2, true); }
     // a phone that is steadily early or late is out of time with the room, not its owner: move with it, a little each line
     if (!p.bot && !free) { const o = drift(notes, p.taps[i], ms, p.own[i]); if (o !== null) p.lag = Math.round(Math.max(-150, Math.min(600, lagFor(s, p) + o * (p.lag === null || Math.abs(o) > GOODLAG ? 0.85 : 0.3)))); }
@@ -147,16 +149,16 @@ function strike(s: State, p: Player, t: number, pad: number) {
   if (s.phase.k === 'check') { if (p.claps.length < 60) p.claps.push(t); p.last = { ...p.last, n: p.last.n + 1, p: pad, q: 1 }; s.v++; return; }
   // its own time says which line a tap belongs to: it may arrive when the next one has begun
   const R = song(s), ms = songMs(s), x0 = t - lagFor(s, p), i = lineFor(R, x0 / ms); if (i < s.line || i > s.line + 1 || !p.y[i] || p.taps[i].length >= 60) return;
-  const x = x0 - (lineAt(R, i) + wait(R)) * ms; if (x < -ms) return; // while the rapper is showing how it goes, tap all you like
+  const x = x0 - (lineAt(R, i) + wait(R)) * ms; if (x < -0.45 * ms || x > ANSWER * ms) return; // while the rapper is showing how it goes, and during the count, tap all you like
   const d = depthOf(s, i), k = slack(s, i), full = WORTH(d), q = R.lines[i].free ? jam(p.y[i], [x, pad], ms, p.taps[i].map(z => z[1]), k) : tap(taps(R, i, d), p.y[i], [x, pad], ms, p.own[i], p.any, k); p.taps[i].push([x, pad]);
-  if (q > 0) earn(s, p, i, q === 2 ? full : full / 2, pad, q); else if (q < 0) { p.last = { ...p.last, n: p.last.n + 1, p: pad, q: 1 }; s.v++; } else earn(s, p, i, -Math.min(full / 2, p.pts[i]), pad, 0);
+  if (q > 0) p.hits[s.round][q === 2 ? 0 : 1]++; if (q > 0) earn(s, p, i, q === 2 ? full : full / 2, pad, q); else if (q < 0) { p.last = { ...p.last, n: p.last.n + 1, p: pad, q: 3 }; s.v++; } else earn(s, p, i, -Math.min(full / 2, p.pts[i]), pad, 0);
 }
 
 // ---------- the clock ----------
 /** all six rounds on Hard, with a person playing, open Insane */
 function finish(s: State, now: number) { if (levelOf(s) === HARD && s.set.length === ROUNDS.length && table(s).some(p => !p.bot)) { s.won = !s.open; s.open = true; memory.keep(); } to(s, { k: 'over', at: now }); }
 /** when the line that is on has been answered and the last taps are in */
-const lineEnd = (s: State) => (lineAt(song(s), s.line) + span(song(s))) * songMs(s) + Math.max(0, Math.min(450, roomLag(s))) / RATE + LATE / RATE;
+const lineEnd = (s: State) => (lineAt(song(s), s.line) + wait(song(s)) + ANSWER) * songMs(s) + Math.max(0, Math.min(450, roomLag(s))) / RATE + LATE / RATE;
 function deadline(s: State): number {
   const ph = s.phase; if (ph.k === 'lobby' || ph.k === 'over') return 0;
   if (ph.k === 'check') return ph.at + (CHECK.count + CHECK.claps + 4) * checkMs() + 500 / RATE;
@@ -174,7 +176,7 @@ function advance(s: State, now: number): boolean {
   if (now >= deadline(s)) switch (ph.k) {
     case 'check': checked(s, now); break;
     case 'intro': s.was = null; s.mood = 0.5; to(s, { k: 'song', at: now + T.lead / RATE }); begin(s); break;
-    case 'song': to(s, { k: 'marks', at: now }); break;
+    case 'song': table(s).forEach(p => { p.marks[s.round] = p.went.length ? (100 * p.went.reduce((a, x) => a + x, 0)) / p.went.length : null; }); to(s, { k: 'marks', at: now }); break;
     case 'marks': if (s.round + 1 >= s.set.length) finish(s, now); else { s.round++; s.line = 0; to(s, { k: 'intro', at: now }); } break;
   }
   return s.v !== v;
@@ -189,9 +191,10 @@ function wake(s: State, now: number) {
 /** what a point is worth to a side with fewer people on it */
 export function each(s: State, side: string): number { if (solo(s) || s.phase.k === 'lobby') return 1; const mine = table(s).filter(p => p.side === side).length; return perHead(100, mine, s.order.length - mine) / 100; }
 export const points = (s: State, p: Player) => Math.round(p.score * each(s, p.side));
+const graded = (s: State, p: Player) => { const k = s.phase.k, m = p.marks[s.round], l = p.marks.filter((x): x is number => typeof x === 'number'); return { grade: k === 'marks' && typeof m === 'number' ? grade(m) : '', overall: k === 'over' && l.length ? grade(l.reduce((a, x) => a + x, 0) / l.length) : '' }; };
 export function viewFor(s: State, rid: string | null): View {
   const now = s.phase.k === 'lobby' ? sidesNow(s) : null, m = String(s.settings.teams), all = table(s);
-  const players: PubPlayer[] = all.map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, any: p.any, score: points(s, p), got: p.got.map(g => Math.round(g * each(s, p.side))), own: p.own, last: { ...p.last, l: p.last.l.map(x => ({ ...x, v: Math.round(x.v * each(s, p.side)) })) }, frac: p.frac, birds: p.birds, heard: p.last.n > 4 }));
+  const players: PubPlayer[] = all.map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, any: p.any, score: points(s, p), got: p.got.map(g => Math.round(g * each(s, p.side))), own: p.own, last: { ...p.last, l: p.last.l.map(x => ({ ...x, v: Math.round(x.v * each(s, p.side)) })) }, frac: p.frac, birds: p.birds, heard: p.last.n > 4, hits: p.hits, ...graded(s, p) }));
   const me = rid !== null && own(s.players, rid) ? s.players[rid] : null;
   return {
     game: 'wrap', v: s.v, settings: s.settings, phase: s.phase, until: deadline(s), solo: solo(s), rate: RATE, tempo: tempo(s), level: levelOf(s), open: s.open, won: s.won, set: s.set, round: s.round, line: s.line, mood: s.mood, was: s.was, lag: Math.round(roomLag(s)),

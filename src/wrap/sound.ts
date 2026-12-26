@@ -15,6 +15,8 @@ export const paper = (vol = 0.5, at = 0) => play('Z5_pages', vol, at, 1.3, 1.25)
 const ding = (l: number[], gap = 0.1, at = 0) => l.forEach((f, i) => { tone(f, at + i * gap, 0.7, 'sine', 0.09); tone(f * 2.76, at + i * gap, 0.3, 'sine', 0.03); });
 /** the crowd speaks up after a line that was shown first; in a live round only when the music stops for a dance, so as not to talk over the rapper */
 const cheer = (v: View) => shown(ROUNDS[v.set[v.round] || 0]) || (v.was!.line + 1) % 6 === 0;
+/** a grade landing, and the shine on a good one */
+export function slam(s: string) { tone(95, 0, 0.28, 'triangle', 0.3, 45); if (s[0] === 'S') ding([1047, 1319, 1568, 2093], 0.05, 0.08); else if (s[0] === 'A') ding([1047, 1568], 0.06, 0.08); else if (s[0] === 'E') tone(150, 0.05, 0.4, 'triangle', 0.1, 95); }
 /** the TV's own noises, when the view changes */
 export function sounds(v: View, was: View) {
   const a = v.phase, b = was.phase, same = a.k === b.k && (!('at' in a) || !('at' in b) || a.at === b.at);

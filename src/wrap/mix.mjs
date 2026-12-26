@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { transform } from 'esbuild';
 const HERE = dirname(fileURLToPath(import.meta.url)), IN_DIR = join(HERE, '../../audio'), OUT = process.env.OUT || IN_DIR, SR = 44100, TAU = Math.PI * 2;
-const { ROUNDS, BEATS, shown, lineAt } = await import('data:text/javascript,' + encodeURIComponent((await transform(readFileSync(join(HERE, 'rounds.ts'), 'utf8'), { loader: 'ts' })).code));
+const { ROUNDS, BEATS, shown, lineAt, counts } = await import('data:text/javascript,' + encodeURIComponent((await transform(readFileSync(join(HERE, 'rounds.ts'), 'utf8'), { loader: 'ts' })).code));
 const ff = (args, input) => { const r = spawnSync('ffmpeg', ['-v', 'error', ...args], { input, maxBuffer: 1 << 29 }); if (r.status) throw new Error(String(r.stderr)); return r.stdout; };
 const floats = b => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length >> 2) * 4));
 let seed = 11; const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1, hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -129,11 +129,11 @@ function say(m, who, w, beat, room, plan, step = 0, vol = 1) {
 function round(r, no, pick) {
   const plan = PLANS[r.id][pick || PICK[r.id]], name = pick ? '_' + pick : '', f = FEEL[plan.feel], song = new Mix(r.bpm, BEATS), hype = new Mix(r.bpm, BEATS), drums = new Mix(r.bpm, BEATS), voice = new Mix(r.bpm, BEATS), kicks = [], root = plan.key % 12 + 24 + (plan.key % 12 < 4 ? 12 : 0), tonic = plan.key + (plan.key < 56 ? 24 : 12), show = shown(r);
   // the tune: full in the dance break, and stepping back while the rapper talks over it
-  plan.bars.forEach((k, i) => { const dance = i === 7 || i === 8, talk = !dance && i > 0 && i < 15 && (!show || (i < 7 ? i % 2 === 1 : i % 2 === 1)); song.put(i * 8, bars(plan, k, r.bpm), dance ? 1.3 : talk ? 0.8 : 1.05); });
+  plan.bars.forEach((k, i) => { const dance = i === 7 || i === 8, talk = !dance && i > 0 && i < 15 && r.lines.some((_, k) => lineAt(r, k) === i * 8); song.put(i * 8, bars(plan, k, r.bpm), dance ? 1.3 : talk ? 0.8 : 1.05); });
   const sw = b => { const w = Math.floor(b), q = b - w; return q === 0.5 || q === 0.25 || q === 0.75 ? b + f.swing * (q === 0.5 ? 1 : 0.6) : b; }, hit = (b, v) => { drums.kick(b, v, root); kicks.push(b); }, back = (b, v = 1) => { drums.snare(b, 1.05 * v); drums.clap(b, 0.75 * v); };
   for (let i = 0; i < 16; i++) {
     const b = i * 8, dance = i === 7 || i === 8, fill = i === 6 || i === 8 || i === 14;
-    if (i === 0) { [0, 1, 2, 3].forEach(k => { drums.hat(k, 1.4); drums.hat(k + 0.5, 0.8); }); [4, 5, 6, 7].forEach(k => { drums.clap(k, 0.9); hit(k, 0.9); drums.hat(k + 0.5, 1); }); ['one', 'two', 'three', 'yo'].forEach((w, k) => say(voice, r.id, w, 4 + k, 1, plan, k, 0.9)); continue; }
+    if (i === 0) { [0, 1, 2, 3].forEach(k => { drums.hat(k, 1.4); drums.hat(k + 0.5, 0.8); }); [4, 5, 6, 7].forEach(k => { drums.clap(k, 0.9); hit(k, 0.9); drums.hat(k + 0.5, 1); }); if (show) say(voice, r.id, 'listen', 5, 2, plan, 0, 0.9); continue; }
     if (i === 15) { drums.crash(b); for (const k of [0, 1, 2, 3]) hit(b + k, 1); back(b + 1); back(b + 3); drums.snare(b + 4, 1.2); hit(b + 4, 1.2); drums.crash(b + 4, 1.2); [0, 4, 7, 12].forEach((s, k) => song.bell(b + 4 + k * 0.25, tonic + (plan.minor && s === 4 ? 3 : s), 1)); continue; }
     for (const k of f.k) if (!(fill && k >= 6)) hit(b + sw(k), k % 1 ? 0.85 : 1.1);
     for (const k of f.s) if (!(fill && k >= 6)) back(b + k); for (const k of f.g) if (!(fill && k >= 6)) drums.tom(b + sw(k), tonic - (k % 2 > 1 ? 12 : 5), 0.5, k % 2 > 1 ? 0.4 : -0.4);
@@ -142,8 +142,10 @@ function round(r, no, pick) {
     if (i === 1 || i === 7 || i === 9) drums.crash(b, 1.1);
     if (dance && !fill) for (const [k, n] of [[3.5, 7], [3.75, 12], [7, 7], [7.25, 0]]) drums.tom(b + k, tonic - 12 + n, 0.9, n ? 0.3 : -0.3);
   }
-  // the rapper; and, where the line is tapped back, two bells that hand over
-  r.lines.forEach((l, i) => { const at = lineAt(r, i); l.notes.forEach((n, k) => { const next = k + 1 < l.notes.length ? l.notes[k + 1].t : Math.min(8, n.t + 1.4); say(voice, r.id, n.w, at + n.t, Math.min(1.5, next - n.t), plan, [0, 2, 3, 1][n.p] + (k % 3 === 2 ? 1 : 0), 0.9); }); if (show) { drums.bell(at + 7.5, tonic + 7, 0.8); drums.bell(at + 7.75, tonic + 12, 0.8); } else if (l.free) { drums.bell(at - 0.5, tonic + 7, 0.7); drums.bell(at - 0.25, tonic + 12, 0.7); } });
+  // the rapper; and, before a line of your own, two bells
+  r.lines.forEach((l, i) => { const at = lineAt(r, i); l.notes.forEach((n, k) => { const next = k + 1 < l.notes.length ? l.notes[k + 1].t : Math.min(8, n.t + 1.4); say(voice, r.id, n.w, at + n.t, Math.min(1.5, next - n.t), plan, [0, 2, 3, 1][n.p] + (k % 3 === 2 ? 1 : 0), 0.9); }); if (l.free) { drums.bell(at - 0.5, tonic + 7, 0.7); drums.bell(at - 0.25, tonic + 12, 0.7); } });
+  // ready, three, two, one: before each go at a line that was shown, and before each half of a live round
+  counts(r).forEach(b => ['ready', 'three', 'two', 'one'].forEach((w, k) => { say(voice, r.id, w, b - 4 + k, 1, plan, [0, 1, 2, 3][k], 1.1); if (k) drums.pop(b - 4 + k, 0.8, 500, 620, 0.09); }));
   // what a room on form adds: a crowd's claps, sleigh bells, a low end and, in the break, brass and a bell tune
   const sc = plan.minor ? [0, 3, 5, 7, 10, 12] : [0, 2, 4, 7, 9, 12];
   for (let i = 1; i < 15; i++) { const b = i * 8, dance = i === 7 || i === 8; for (let k = 0; k < 8; k++) { hype.sleigh(b + k + 0.5, 1.3); if (k % 2) hype.clap(b + k, 0.8); }
