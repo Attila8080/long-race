@@ -23,6 +23,7 @@ export function tvMenu() {
     const u = Math.min(innerWidth, innerHeight * 1.9) / 100, st = document.body.style;
     st.setProperty('--u', u + 'px'); st.setProperty('--tw', 100 / cols + '%'); st.setProperty('--th', Math.floor((innerHeight - 3.2 * u) / rows) + 'px');
   };
+  if (cols > 3) document.body.classList.add('many');
   fit(); addEventListener('resize', fit);
   const show = (i: number, first = false) => {
     const g = GAME_LIST[i]; if (!g || (i === at && !first)) return; at = i;
