@@ -3,6 +3,7 @@
 // This page lives at /snakes/, so the files are at ../audio/.
 
 import { decode, mind, newAudio } from '../light';
+import { prefs, savePrefs, onPrefs } from '../soundprefs';
 
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
@@ -11,10 +12,11 @@ export const hasAudio = (id: string) => !!fileFor(id);
 
 let ac: AudioContext | null = null, master: GainNode | null = null, music: GainNode | null = null;
 const buffers = new Map<string, AudioBuffer | null>();
-export const sound = { on: true, music: true };
-try { const v = JSON.parse(localStorage.getItem('snakes.sound') || 'null'); if (v) Object.assign(sound, v); } catch { /* */ }
-export function saveSound() { try { localStorage.setItem('snakes.sound', JSON.stringify(sound)); } catch { /* */ } volumes(); }
+export const sound = prefs, saveSound = savePrefs;
+onPrefs(() => volumes());
 
+/** waiting for a press before the browser lets any sound out */
+export const blocked = () => prefs.on && (!ac || ac.state !== 'running');
 export function unlock() {
   try {
     if (!ac) {

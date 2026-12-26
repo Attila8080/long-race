@@ -38,6 +38,10 @@ Prices, streets and crackers are in `src/tinsel/town.ts`; more in `src/tinsel/RE
 the view from its own drone and flies it with one thumb; the TV shows the race with one moving camera, the order and a map. An autopilot helps as much as
 each pilot wants. How the room is made and changed is in `src/buzz/README.md`.
 
+**Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
+`src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
+free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
+
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. **No TV is needed:** when a phone hosts and no TV is watching, the TV's picture
 appears at the top of every phone (`src/party/board.ts`) and the hosting phone makes the sounds. A `TvGame` can say which part of the stage

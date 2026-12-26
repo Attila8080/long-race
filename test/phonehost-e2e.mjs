@@ -6,6 +6,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press, leave } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -36,10 +37,9 @@ try {
   check((await host.textContent('.bar b')) === 'Attila', 'the name typed on the host phone is used, not an old saved one');
   check(await host.evaluate(() => { const r = document.querySelector('.hostcard').getBoundingClientRect(); return r.top < innerHeight; }), 'host controls are on the first screen');
   check(/^[A-Z]{4}$/.test(code), 'host phone opened room ' + code);
-  await host.click('[data-a=h-opts]');
-  await host.click('[data-a=h-len][data-n="10"]');
-  await host.click('[data-a=h-bot][data-n="2"]');
-  check(await host.evaluate(() => Object.values(window.__lr.s.players).some(p => p.bot && p.skill === 2)), 'a Hard computer was added');
+  await press(host, 'h:set:len', 0);
+  await press(host, 'h:bot');
+  check(await host.evaluate(() => Object.values(window.__lr.s.players).some(p => p.bot)), 'a computer was added');
 
   const names = ['Ann', 'Bob', 'Cat'];
   const phones = [host];
@@ -66,7 +66,7 @@ try {
     if (s.k === 'over') break;
     if (s.n === 2 && !tv) {
       tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } }); tv.on('pageerror', e => errors.push('tv: ' + e.message));
-      await tv.goto(`${BASE}?${R}`); await tv.click('.hubfoot a[href*="?watch"] >> nth=0'); await tv.fill('#wcode', code); await tv.click('[data-a=watch]');
+      await tv.goto(`${BASE}?${R}`); await leave(tv, 'watch'); await tv.fill('#wcode', code); await tv.click('[data-a=show]');
       await tv.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 10000 });
       check(true, 'a TV joined part way and shows the race');
     }

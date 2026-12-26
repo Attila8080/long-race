@@ -6,6 +6,7 @@
 // Phones play their own quiet jingle (J1-J4 files, else a different carol per phone) and Dad's voice clips (H*).
 // Volume, mute and read-aloud settings are shared with the board game (AudioSettings).
 
+import { prefs, onPrefs } from '../soundprefs';
 import { packPref } from '../pack';
 import { AudioSettings } from '../host/audio';
 import { Shelf, decode, light, mind, newAudio } from '../light';
@@ -39,6 +40,9 @@ export function xUnlock() {
   }
   if (ac.state === 'suspended') ac.resume().catch(() => {});
 }
+/** waiting for a press before the browser lets any sound out */
+export const blocked = () => prefs.on && (!ac || ac.state !== 'running');
+onPrefs(() => xVolumes());
 export function xVolumes() {
   if (!ac) return;
   master.gain.value = AudioSettings.muted ? 0 : 1;

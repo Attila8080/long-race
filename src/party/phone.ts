@@ -1,17 +1,15 @@
 // The phone controller's shell: joining, the lobby, staying connected, and the hosting phone's own controls.
 // What a player sees once the game is on comes from the game (PhoneGame).
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
-import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
-import { kickHtml } from '../kick';
+import { follow, nameFromUrl, handName, rememberName } from '../handoff';
 import { menuHref } from '../tvlock';
 import type { GameRules, PartyView, PhoneCtx, PhoneGame, ToHost, ToPhone, TvGame } from './types';
-import { esc, joinLink, type HostApi } from './host';
-import { seats } from './seats';
+import { esc, joinLink, seated, setupRows, type HostApi } from './host';
 import { phoneHero } from './start';
 import { Board } from './board';
 import { board as where } from './where';
 import { unlock, tone } from './audio';
-import qrcode from 'qrcode-generator';
+import { PhoneSheet } from '../sheet';
 
 export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: string, host?: HostApi) {
   document.body.className = 'phone party-phone ' + G.id;
@@ -21,7 +19,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   let name = (host ? handName() : nameFromUrl()) || localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
   let code = cleanCode(codeFromUrl), v: PartyView | null = null, offset = 0, client: RelayClient | null = null;
-  let joined = false, waiting = false, wantJoin = false, error = '', lastKey = '', kickAsk = '', panel: '' | 'end' | 'switch' = '';
+  let joined = false, waiting = false, wantJoin = false, error = '', lastKey = '';
   const url = relayUrl(location.search);
   const send = (m: ToHost) => client?.send(m);
   const ctx: PhoneCtx = { rid, get alone() { return board.on; }, now: () => Date.now() + offset, send: a => send({ t: 'act', a }), render: () => render(true) };
@@ -82,24 +80,17 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
     if (!v) return { key: 'connecting' + error, body: `<div class="watch"><div class="tv">📺</div><p>${error ? esc(error) : 'Finding the game…'}</p></div>` };
     if (v.phase.k === 'lobby') {
       const why = host ? G.canStart(host.s) : '';
-      return { key: 'lobby' + v.v + kickAsk + (host ? host.code + why : ''), body: `${P.lobby(v, ctx)}
-        ${host ? hostCard(host) + `<button class="big" data-a="h:start" ${why ? 'disabled' : ''}>${why || 'Start the game'}</button>` : '<p class="hint center">The game starts from the TV or the hosting phone.</p>'}` };
+      return { key: 'lobby' + v.v + (host ? host.code + why : ''), body: `${P.lobby(v, ctx)}
+        ${host ? sheet.hostCard() + `<button class="big stick" data-a="h:start" ${why ? 'disabled' : ''}>${why || 'Start the game'}</button>` : '<p class="hint center">The game starts from the TV or the hosting phone.</p>'}` };
     }
     const sc = P.screen(v, ctx);
     if (v.phase.k !== 'over') return sc;
     return { key: sc.key, body: sc.body + (host ? '<button class="big" data-a="h:again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>') + `<a class="big alt" href="${menuHref()}">Main menu</a>` };
   }
-  function hostCard(h: HostApi) {
-    const all = seats(h.s), bots = all.filter(p => p.bot), people = all.filter(p => !p.bot && p.rid !== rid);
-    let img = ''; try { const q = qrcode(0, 'M'); q.addData(joinLink(h.code)); q.make(); img = q.createDataURL(6, 2); } catch { /* */ }
-    return `<div class="card hostcard"><label class="fld">You're hosting. Others scan this or type the code.</label>
-      <div class="hostjoin">${img ? `<img src="${img}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
-      ${G.settings.map(o => `<label class="fld">${o.label}</label><div class="seg">${o.opts.map((x, i) => `<button class="${h.s.settings[o.key] === x.v ? 'on' : ''}" data-a="h:set:${o.key}" data-v="${i}">${x.name}${x.small ? `<small>${x.small}</small>` : ''}</button>`).join('')}</div>`).join('')}
-      <label class="fld">Computer players</label><div class="seg"><button data-a="h:nobot" ${bots.length ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots.length}</span><button data-a="h:bot" ${all.length < G.maxPlayers ? '' : 'disabled'}>+ Add</button></div>
-      ${bots.length ? `<p class="hint">Tap a computer player to change how clever it is.</p><div class="seg wrap">${bots.map(p => `<button data-a="h:level" data-v="${p.rid}">${esc(p.name)}<small>${G.levels[p.level]}</small></button>`).join('')}</div>` : ''}
-      ${people.length ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(people, kickAsk, '')}</div>` : ''}
-      <p class="hint">Keep this phone on this page. No TV needed: the board is on every phone. To add one, open the game on it and choose "Show a phone's game here".</p></div>`;
-  }
+  const sheet = new PhoneSheet({
+    dir: G.dir, word: 'game', board, phase: () => (joined && v ? v.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true),
+    host: host ? { rows: pre => setupRows(G, host.s, pre), seats: () => seated(G, host.s, rid), act: (a, x) => { if (a === 'switch') rememberName(name); host.act(a, x); } } : null,
+  });
   // redrawing takes the button away from under a finger, and the tap is lost: wait until it lifts
   let pressedAt = 0;
   app.addEventListener('pointerdown', () => { pressedAt = Date.now(); });
@@ -113,16 +104,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   }
   function page() {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
-    let { key, body } = screen();
-    if (host && joined && v) {
-      const live = v.phase.k !== 'lobby' && v.phase.k !== 'over'; if (!live && panel === 'end') panel = '';
-      key += '|' + panel;
-      if (panel === 'end') body = `<div class="card center"><p class="prompt">End this game?</p><p class="sub">Everyone goes back to the lobby, and this game can't be picked up again.</p><div class="row2"><button class="big alt" data-a="panelno">Keep playing</button><button class="big" data-a="h:end">Yes, end it</button></div></div>`;
-      else if (panel === 'switch') body = switchCardPhone(G.dir);
-      else body += `<p class="foot hostfoot">${live ? '<button data-a="endask">End game</button> · ' : ''}<button data-a="switchask">Switch game</button></p>`;
-    }
-    if (joined && v && board.on && !panel) { key += '|' + board.speaker; body += `<p class="foot hostfoot spk"><button data-a="speaker">${board.speaker ? '🔊 Music and sounds: on' : '🔇 Music and sounds: off'}</button></p>`; } else if (joined && v && board.fx && !panel) { key += '|fx' + board.fxOn; body += `<p class="foot hostfoot spk"><button data-a="fx">${board.fxOn ? '🔊 Sound effects on this phone: on' : '🔇 Sound effects on this phone: off'}</button></p>`; } else if (joined && v) key += '|tv';
-    return { key, body };
+    return sheet.page(screen());
   }
   function render(force = false) {
     const { key, body } = page(), held = Date.now() - pressedAt < 3000;
@@ -144,7 +126,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
     if (stale(b)) { render(true); return; }
     keepAwake(); unlock(); tone(700, 0, 0.05, 'triangle', 0.05);
     const a = b.dataset.a || '';
-    if (a.slice(0, 2) === 'h:') { if (a === 'h:end') panel = ''; host?.act(a.slice(2), b.dataset.v); render(true); return; }
+    if (sheet.press(b)) return;
     if (a.slice(0, 2) === 'g-') { if (v && P.press(a, b, v, ctx)) render(true); return; }
     switch (a) {
       case 'letter': if (code.length < CODE_LEN) code += b.dataset.l; error = ''; break;
@@ -157,15 +139,6 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
         if (code.length !== CODE_LEN) { error = `The room code has ${CODE_LEN} letters`; codeFromUrl = ''; break; }
         join(); return;
       }
-      case 'speaker': board.setSpeaker(!board.speaker); break;
-      case 'fx': board.setFx(!board.fxOn); break;
-      case 'endask': panel = 'end'; break;
-      case 'switchask': panel = 'switch'; break;
-      case 'panelno': case 'switchno': panel = ''; break;
-      case 'switch': rememberName(name); host?.act('switch', b.dataset.v); return;
-      case 'kick': kickAsk = b.dataset.r || ''; break;
-      case 'kickno': kickAsk = ''; break;
-      case 'kickyes': kickAsk = ''; host?.act('kick', b.dataset.r); break;
     }
     render(true);
   });

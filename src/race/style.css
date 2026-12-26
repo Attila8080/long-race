@@ -56,10 +56,5 @@ canvas.rmap{width:100%;max-width:460px;aspect-ratio:16/9;display:block;border-ra
 .rphone .seg.wrap{flex-wrap:wrap}.rphone .seg.wrap button{flex:1 1 30%}
 [data-until].low{color:#ff8a8a}
 /* the TV lobby's buttons sit under the team tiles */
-#hostui .lobbyctl.race{left:34.4vw;top:74.6vh;bottom:auto;transform:none;width:63.2vw;max-width:63.2vw;justify-content:flex-start;gap:.6vh .8vw;background:rgba(14,26,51,.9);border:2px solid rgba(242,180,65,.4);border-radius:22px;padding:1vh 1vw;box-sizing:border-box}
-#hostui .lobbyctl.race .seg{display:flex;align-items:center;gap:.35vw;flex-wrap:wrap;flex:1 1 46%}
-#hostui .lobbyctl.race .seg span{color:#a9b3c9;font:700 clamp(11px,.85vw,18px) Nunito,sans-serif;min-width:7.5em;text-align:right;margin-right:.2vw}
-#hostui .lobbyctl.race .seg span.sm{min-width:0;margin-left:.6vw}
-#hostui .lobbyctl.race .tvbtn{font-size:clamp(11px,.85vw,18px);padding:.35em .8em}
-#hostui .lobbyctl.race .seg .tvbtn{flex:0 0 auto;min-height:0;padding:.45em .75em;line-height:1.2;white-space:nowrap}
-#hostui .lobbyctl.race .tvbtn.go{font-size:clamp(16px,1.4vw,30px);margin-left:auto}
+#hostui .lobbyctl.race{left:34.4vw;top:80vh;bottom:auto;transform:none;width:63.2vw;max-width:63.2vw;box-sizing:border-box;flex-wrap:nowrap}
+#hostui .lobbyctl.race .bxs{flex:1}#hostui .lobbyctl.race .start{width:22vw;margin:0 0 0 .6vw}

@@ -6,19 +6,21 @@
 //   T6_house  in the lobby (the theatre filling up) and at the end     T7_think  under the questions
 //   T8_final  under the last ten rungs (10 down to 1)
 import { Shelf, decode, light, mind, newAudio } from '../light';
+import { prefs, savePrefs, onPrefs } from '../soundprefs';
 
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id) || '';
 
 let ac: AudioContext | null = null, out: GainNode | null = null, tunes: GainNode | null = null, dim: GainNode | null = null, verb: ConvolverNode | null = null;
-export const sound = { on: true, voice: true, music: true };
-try { const v = JSON.parse(localStorage.getItem('thousand.sound') || 'null'); if (v) Object.assign(sound, v); } catch { /* */ }
-export function saveSound() { try { localStorage.setItem('thousand.sound', JSON.stringify(sound)); } catch { /* */ }
+export const sound = prefs, saveSound = savePrefs;
+onPrefs(() => {
   if (tunes) tunes.gain.value = sound.music ? 1 : 0;
   if (!sound.on) { const w = wanted; bed(null); music(''); wanted = w; } else bed(...wanted); // back on: pick up whatever this moment should have
-}
+});
 
+/** waiting for a press before the browser lets any sound out */
+export const blocked = () => prefs.on && (!ac || ac.state !== 'running');
 export function unlock() {
   try {
     if (!ac) {

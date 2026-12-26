@@ -5,8 +5,8 @@ import { tvLocked, setTvLock, gameHref, siteRoot } from '../tvlock';
 import { esc, face } from './face';
 import { RelayClient, relayUrl } from '../net/relay';
 import { homeRoom } from '../handoff';
-import { quality, setQuality } from '../quality';
-import { menuMusic, musicOn, setMusicOn } from './music';
+import { menuMusic } from './music';
+import { redraw, tvSetting, tvSettings } from '../panel';
 
 function rq(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
 
@@ -35,11 +35,10 @@ export function tvMenu() {
     }
   };
   const draw = (focus: string) => {
-    const lock = tvLocked();
     document.body.innerHTML = `<div class="hubback"></div><div class="hubpic"></div><div class="hubwrap">
       <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a game. Everyone plays on their phones. <span class="hubcount"></span></p>
-        <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><a href="${siteRoot()}?watch${rq('&')}">Show a phone's game here</a><button id="c-lock">${lock ? '🔒 Locked as the TV · Unlock' : 'Lock this screen as the TV'}</button><button id="c-music">${musicOn() ? 'Music on 🎵' : 'Music off'}</button><button id="c-pic">Picture: ${quality.high ? 'high' : 'low'}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
-      <div class="tiles">${GAME_LIST.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}</a>`).join('')}</div></div>`;
+        <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><button id="c-set" data-a="settings">⚙ Settings</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
+      <div class="tiles">${GAME_LIST.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}</a>`).join('')}</div></div><div id="hostui"></div>`;
     // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from any column
     $('.tiles').addEventListener('keydown', e => {
       const down = e.key === 'ArrowDown' || e.key === 'Down' || e.keyCode === 40, up = e.key === 'ArrowUp' || e.key === 'Up' || e.keyCode === 38; if (!down && !up) return;
@@ -47,9 +46,19 @@ export function tvMenu() {
       const n = GAME_LIST.length, i = Number((e.target as HTMLElement).getAttribute('data-i')), row = Math.floor(i / cols), to = up ? i - cols : row < Math.floor((n - 1) / cols) ? Math.min(n - 1, i + cols) : i;
       if (to >= 0 && to !== i) (document.querySelectorAll('.tile')[to] as HTMLElement).focus();
     });
-    document.getElementById('c-lock')!.onclick = () => { setTvLock(!lock); draw('#c-lock'); };
-    document.getElementById('c-pic')!.onclick = () => { setQuality(!quality.high); draw('#c-pic'); };
-    document.getElementById('c-music')!.onclick = () => { setMusicOn(!musicOn()); draw('#c-music'); };
+    // Settings, over the menu
+    const ui = document.getElementById('hostui')!, paint = () => redraw(ui, tvSettings({ acts: [
+      { a: 'lock', text: tvLocked() ? 'Unlock this TV' : 'Lock as the TV', small: tvLocked() ? 'It opens games as the TV' : 'Always open games as the TV' },
+      { a: 'watch', text: "Show a phone's game", small: 'With its room code' }] }));
+    const close = () => { ui.innerHTML = ''; $('#c-set').focus(); };
+    $('#c-set').onclick = paint;
+    ui.onclick = e => {
+      const b = (e.target as HTMLElement).closest('button') as HTMLElement | null, a = b && b.dataset.a; if (!b || !a) return;
+      if (a === 'panelno') { close(); return; }
+      if (a === 'watch') { location.href = siteRoot() + '?watch' + rq('&'); return; }
+      if (a === 'lock') setTvLock(!tvLocked()); else tvSetting(a, b.dataset.v || '');
+      paint();
+    };
     Array.from(document.querySelectorAll<HTMLElement>('.tile')).forEach((t, i) => {
       t.onfocus = () => show(i);
       t.onmouseenter = () => show(i);

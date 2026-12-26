@@ -6,6 +6,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -60,11 +61,11 @@ async function team() {
   await tv.waitForTimeout(900); await shot(tv, 'tv-start'); await tv.click('[data-s=how]'); await tv.waitForTimeout(100); await shot(tv, 'tv-how'); await tv.click('[data-s=back]'); await tv.click('[data-s=play]');
   const code = await tv.evaluate(() => window.__k.code), names = ['Grandma', 'Leo', 'Zsofia'], phones = [];
   for (const n of names) { const p = await open(`${URL0}?join=${code}&${R}`, n); if (n === 'Leo') await shot(p, 'phone-join'); await p.fill('#name', n); await p.click('[data-a=join]'); await p.waitForSelector('[data-a=g-icon]'); phones.push(p); }
-  check(!/bar/i.test(await tv.textContent('.lobbyctl')), 'nothing about a bar on the TV'); await tv.click('[data-a="set:teams"][data-v="3"]'); await tv.click('[data-a="set:frames"][data-v="0"]');
+  check(!/bar/i.test(await tv.textContent('.lobbyctl')), 'nothing about a bar on the TV'); await press(tv, 'set:teams', 3); await press(tv, 'set:frames', 0);
   check(/still to pick/.test(await tv.textContent('[data-a=start]')), 'the TV waits until everyone has picked a side'); for (let i = 0; i < 3; i++) await phones[i].click(`[data-a=g-side][data-s=${i % 2 ? 'B' : 'A'}]`);
   await phones[1].click('[data-a=g-rails][data-on]'); await phones[0].click('[data-a=g-barask]'); await phones[0].fill('#barpw', 'beer'); await phones[0].click('[data-a=g-barok]'); check(await phones[0].$('.err') && !await tv.evaluate(() => window.__k.s.settings.bar), 'the wrong password leaves the bar shut'); await shot(phones[0], 'phone-bar');
   await phones[0].fill('#barpw', 'booze'); await phones[0].click('[data-a=g-barok]'); await tv.waitForFunction(() => window.__k.s.settings.bar); check(true, 'the right one opens it');
-  await tv.click('[data-a=bot]'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await phones[1].screenshot({ path: SHOTS + '/b-phone-lobby.png', fullPage: true }); await tv.click('[data-a=start]');
+  await press(tv, 'bot'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await phones[1].screenshot({ path: SHOTS + '/b-phone-lobby.png', fullPage: true }); await tv.click('[data-a=start]');
   let st = await run(tv, phones, s => s.turn >= 5 && s.k === 'ready', tv, 'tv-'); check(st.turn >= 5, 'five goes are bowled from the phones'); check(phones.some(p => p.nudged && p.nudged.x > 0.02 && p.nudged.s < -0.2), 'the TV follows the aiming ' + JSON.stringify(phones.map(p => p.nudged)));
   await tv.reload(); await tv.waitForFunction(() => window.__k.code && Object.values(window.__k.s.players).every(p => p.online), null, { timeout: 15000 }); check((await kst(tv)).turn >= st.turn, 'a reloaded TV picks the game up, and the phones come back'); await phones[0].reload(); await phones[0].waitForSelector('.ibar, #bgo'); check(true, 'a reloaded phone is back in its seat');
   st = await run(tv, phones, s => s.k === 'over', tv, 'tv-'); check(st.k === 'over', 'the game ends'); await tv.waitForTimeout(1200); await shot(tv, 'tv-end'); await shot(phones[0], 'phone-over'); check(laidOne > 0 && drank > 0, `tricks were laid (${laidOne}) and drinks served (${drank})`);
@@ -72,7 +73,7 @@ async function team() {
   await tv.click('.lobbyctl [data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby' && Object.keys(window.__k.s.players).length === 4); check(true, 'play again: same people');
 }
 async function alone() {
-  const hp = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'Dad'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode'); await hp.click('[data-a="h:set:frames"][data-v="0"]'); await hp.click('[data-a="h:set:rails"][data-v="1"]'); await hp.click('[data-a="h:bot"]'); await hp.waitForTimeout(300); await hp.screenshot({ path: SHOTS + '/b-phone-host.png', fullPage: true });
+  const hp = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'Dad'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode'); await press(hp, 'h:set:frames', 0); await press(hp, 'h:set:rails', 1); await press(hp, 'h:bot'); await hp.waitForTimeout(300); await hp.screenshot({ path: SHOTS + '/b-phone-host.png', fullPage: true });
   const code = (await hp.textContent('.hcode')).trim(), mo = await open(`${URL0}?join=${code}&${R}`, 'Mo'); await mo.fill('#name', 'Mo'); await mo.click('[data-a=join]'); await mo.waitForSelector('[data-a=g-icon]'); await hp.click('[data-a="h:start"]');
   await mo.waitForFunction(() => { const b = document.getElementById('pboard'); return b && !b.hidden; }, null, { timeout: 15000 }); check(true, 'with no TV the lane is on the phones'); let n = 0; const cam = setInterval(() => { if (n < 14) mo.screenshot({ path: `${SHOTS}/b-alone-${n++}.png` }).catch(() => {}); }, 900);
   const st = await run(hp, [hp, mo], s => s.k === 'over', null, ''); clearInterval(cam); check(st.k === 'over', 'a phone hosts a whole free for all'); check(clean(mo), 'and gives no secrets away');

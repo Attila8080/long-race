@@ -6,6 +6,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const ALL = { quiz: '', snakes: 'snakes/', race: 'race/', thousand: '1000/' }, only = process.argv.slice(2), WEB = 8930, RELAY = 8931, R = `relay=ws://localhost:${RELAY}`;

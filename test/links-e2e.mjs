@@ -7,6 +7,7 @@ import { readFileSync, existsSync, statSync } from 'fs';
 import { extname, join } from 'path';
 import { readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const BASE_PATH = '/long-race/';
 const web = createServer((req, res) => {
@@ -50,12 +51,13 @@ try {
   const tiles = await p.$$eval('.tile', as => as.map(a => a.href));
   check(tiles.length === GAMES.length, 'TV menu shows every game');
   GAMES.forEach((g, i) => check(tiles[i] && new URL(tiles[i]).pathname === BASE_PATH + g, `tile ${i} opens ${BASE_PATH + g}, not ${tiles[i]}`));
-  await p.click('#c-lock'); await p.waitForTimeout(200); await sweep(p, 'TV menu (locked)');
-  await p.click('#c-lock'); await p.close();
+  await press(p, 'lock'); await p.waitForTimeout(200); await sweep(p, 'TV menu (locked)');
+  await press(p, 'lock'); await p.close();
 
   // each game's TV screen and watch screen, then its Main menu button
   for (const g of GAMES) {
     p = await visit(tv, `${SITE}${g}?tv&${R}`, `TV ${g || 'quiz'}`, 2000);
+    const gear = await p.$('[data-a=settings]'); if (gear && await gear.isVisible()) { await gear.click(); await p.waitForTimeout(150); await sweep(p, `TV ${g || 'quiz'} Settings`); }
     const menu = await p.$('button:has-text("Main menu"), a:has-text("Main menu")');
     if (menu) {
       await Promise.all([p.waitForNavigation({ timeout: 8000 }).catch(() => {}), menu.click()]);

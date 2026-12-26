@@ -7,20 +7,28 @@
 // Browsers only allow sound after a click, tap or key press: unlock() is wired to those.
 
 import { Shelf, decode, light, mind, newAudio } from '../light';
+import { prefs, savePrefs, onPrefs } from '../soundprefs';
 
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 const fileFor = (id: string) => FILES.find(f => f.split('.')[0] === id);
 
-const SKEY = 'race.tv.audio.v1';
-export const AudioSettings = { music: 0.55, sfx: 0.8, voice: true, muted: false, musicOff: false };
-try { Object.assign(AudioSettings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch { /* defaults */ }
-export function saveAudio() { try { localStorage.setItem(SKEY, JSON.stringify(AudioSettings)); } catch { /* */ } applyVolumes(); if (light()) again(); }
+/** how loud, and the choices shared with every other game */
+export const AudioSettings = {
+  music: 0.55, sfx: 0.8,
+  get voice() { return prefs.voice; }, set voice(v) { prefs.voice = v; },
+  get muted() { return !prefs.on; }, set muted(v) { prefs.on = !v; },
+  get musicOff() { return !prefs.music; }, set musicOff(v) { prefs.music = !v; },
+};
+export const saveAudio = savePrefs;
+onPrefs(() => { applyVolumes(); if (light()) again(); });
 
 let ac: AudioContext | null = null;
 let musicGain: GainNode, sfxGain: GainNode, master: GainNode;
 const buffers = new Map<string, AudioBuffer | null>(), shelf = new Shelf(buffers);
 
+/** waiting for a press before the browser lets any sound out */
+export const blocked = () => prefs.on && (!ac || ac.state !== 'running');
 export function unlock() {
   if (!ac) {
     ac = newAudio(); if (!ac) return;

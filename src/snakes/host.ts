@@ -6,11 +6,14 @@ import { GameClock } from '../steady';
 import { RelayClient, relayUrl, newRid } from '../net/relay';
 import { T, State, newGame, advance, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, cycleSkill, roll, swap, change, answer, rematch, list, MAX_PLAYERS, TIMES, SKILLS, CHANGES, type Change } from './engine';
 import { Renderer } from './render';
-import { unlock, sound, saveSound, sfx } from './audio';
-import { takeHandoff, handOff, switchPanelTv } from '../handoff';
-import { Bouncer, kickHtml } from '../kick';
+import { unlock, blocked, sfx } from './audio';
+import { joinLink, row, ON_OFF, type Row, type Seats } from '../panel';
+import { TvUi } from '../tvui';
+import { menuHref } from '../tvlock';
+import { takeHandoff, handOff } from '../handoff';
+import { Bouncer } from '../kick';
 import { dadOn, saveDad } from '../dadpref';
-import { PACKS, packPref, savePack, packOf, packName } from '../pack';
+import { PACKS, packPref, savePack, packOf } from '../pack';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -22,12 +25,25 @@ export type ToHost =
   | { t: 'watch' };
 export type ToPhone = { t: 'state'; s: State; now: number; tv?: boolean } | { t: 'full' };
 
+/** the set-up, a row for each choice */
+export function setupRows(s: State, pre = ''): Row[] {
+  const st = s.settings;
+  return [
+    row('time', 'Time for questions', st.time, TIMES.map((t, i) => ({ name: t.name, small: t.s + ' seconds', v: i })), pre),
+    row('pack', 'Question pack', packOf(st.pack), PACKS.map(p => ({ name: p.name, v: p.v })), pre),
+    row('jokers', 'Jokers to start', st.jokers, [0, 1, 2].map(v => ({ name: String(v), v })), pre),
+    row('dad', "Dad's commentary", st.dad !== false, ON_OFF, pre),
+  ];
+}
+export function seated(s: State, me = ''): Seats {
+  const all = list(s); return { bots: all.filter(p => p.bot).map(p => ({ id: p.rid, name: p.name, level: SKILLS[p.skill].name })), people: all.filter(p => !p.bot && p.rid !== me), full: all.length >= MAX_PLAYERS };
+}
+
 /** What a phone that hosts the game can do with it (see startHost's headless mode). */
 export interface HostApi {
-  switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
-  act(a: 'time' | 'jokers' | 'dad' | 'pack' | 'skill' | 'botskill' | 'bot' | 'nobot' | 'start' | 'again' | 'end', v?: number | boolean | string): void;
-  kick(rid: string): void; // remove a player from the game
+  /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
+  act(a: string, v?: string): void;
   onChange: () => void;
 }
 
@@ -62,7 +78,6 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false);
     after();
   }
-  let kickAsk = '';
   let code = '', netError = '';
   const url = relayUrl(location.search);
   let client: RelayClient | null = null;
@@ -145,97 +160,51 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   function wake(d: { s: State; at: number; clock?: number }) { clock.resume(d.clock || d.at); d.s.v += 1000; return d.s; }
 
   // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
-  let key = '', resumeOpen = false, endOpen = false, saved: ReturnType<typeof loadSaved> = null;
   // everyone moves to another game together, in the same room
-  let switchOpen = false;
   function switchTo(dir: string) { forget(); handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
-  function controls(force = false) {
-    if (headless) return;
-    const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot), people = list(s).filter(p => !p.bot);
-    if (ph === 'lobby' || ph === 'over') endOpen = false;
-    const k = [kickAsk, people.map(p => p.rid + p.name).join(','), switchOpen, ph, JSON.stringify(st), n, bots.map(b => b.skill).join(), sound.on, sound.music, resumeOpen, endOpen].join('|');
-    if (k === key && !force) return; key = k;
-    const corner = `<div class="corner">
-      <button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
-      <button class="tvbtn" data-a="music">${sound.music ? 'Music on' : 'Music off'}</button>
-      ${ph === 'lobby' ? `<button class="tvbtn" data-a="dad" data-v="${st.dad === false}">${st.dad === false ? 'Dad off' : 'Dad on 👨'}</button>` : ''}
-      <button class="tvbtn" data-a="full">Full screen</button>
-      ${ph === 'lobby' ? '<button class="tvbtn" data-a="watchphone">Show a phone\'s game</button><button class="tvbtn" data-a="game" data-v="../">Main menu</button><button class="tvbtn" data-a="game" data-v="../1000/">1000 to 1</button>'
-        : ph === 'over' ? '' : '<button class="tvbtn" data-a="end">End game</button>'}<button class="tvbtn" data-a="switchask">Switch game</button></div>`;
-    if (switchOpen) { ui.innerHTML = corner + switchPanelTv('snakes/'); return; }
-    if (resumeOpen && saved) { ui.innerHTML = `<div id="resume"><h2>A game is still going</h2><p>${Object.keys(saved.s.players).length} players. Carry on?</p><div class="row"><button class="tvbtn go" data-a="resume">Resume</button><button class="tvbtn" data-a="fresh">New game</button></div></div>`; return; }
-    if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button><button class="tvbtn go" data-a="game" data-v="../">Main menu</button></div>` + corner; return; }
-    if (endOpen) { ui.innerHTML = `<div id="resume"><h2>End this game?</h2><p>Everyone goes back to the lobby, and this game can't be picked up again.</p><div class="row"><button class="tvbtn" data-a="endno">Keep playing</button><button class="tvbtn go" data-a="endyes">Yes, end it</button></div></div>` + corner; return; }
-    if (ph !== 'lobby') { ui.innerHTML = corner; return; }
-    const why = canStart(s);
-    const seg = (a: string, opts: { name: string; v: number | boolean | string }[], cur: number | boolean | string) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
-    ui.innerHTML = `<div class="lobbyctl snakes">
-        <div class="seg"><span>Question time</span>${seg('time', TIMES.map((t, i) => ({ name: `${t.name} ${t.s}s`, v: i })), st.time)}</div>
-        <div class="seg"><span>Jokers to start</span>${seg('jokers', [0, 1, 2].map(v => ({ name: String(v), v })), st.jokers)}<span>Question pack</span>${seg('pack', PACKS.map(p => ({ name: p.name, v: p.v })), packOf(st.pack))}</div>
-        <div class="seg"><span>Computer players</span>${n < MAX_PLAYERS ? '<button class="tvbtn" data-a="bot">+ Add</button>' : ''}${bots.length ? '<button class="tvbtn" data-a="nobot">− Remove</button>' : ''}${bots.map(b => `<button class="tvbtn" data-a="botskill" data-v="${b.rid}">${b.name}: ${SKILLS[b.skill].name}</button>`).join('')}</div>
-        ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
-        <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Start the game</button>
-      </div>` + corner;
-  }
-  ui.addEventListener('click', e => {
-    unlock();
-    const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b || b.disabled) return;
-    const v = b.dataset.v;
-    switch (b.dataset.a) {
-      case 'time': setSetting(s, 'time', +v!); break;
-      case 'jokers': setSetting(s, 'jokers', +v!); break;
-      case 'dad': setSetting(s, 'dad', v === 'true'); saveDad(v === 'true'); break;
-      case 'pack': choosePack(v); break;
-      case 'botskill': cycleSkill(s, v!); break;
-      case 'bot': addBot(s); break;
-      case 'nobot': removeBot(s); break;
-      case 'kick': kickAsk = b.dataset.r || ''; break;
-      case 'kickno': kickAsk = ''; break;
-      case 'kickyes': kickAsk = ''; kickPlayer(b.dataset.r || ''); break;
-      case 'start': begin(); break;
-      case 'again': again(); break;
-      case 'sound': sound.on = !sound.on; saveSound(); break;
-      case 'music': sound.music = !sound.music; saveSound(); break;
-      case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
-      case 'end': endOpen = true; break;
-      case 'switchask': switchOpen = true; endOpen = false; break;
-      case 'switchno': switchOpen = false; break;
-      case 'switch': switchTo(b.dataset.v || ''); return;
-      case 'endno': endOpen = false; break;
-      case 'endyes': endOpen = false; if (s.phase.k !== 'lobby') again(); break;
-      case 'game': { const rq = new URLSearchParams(location.search).get('relay'); location.href = v + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
-      case 'watchphone': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
-      case 'resume': if (saved) { s = wake(saved); resumeOpen = false; connect(saved.code); } break;
-      case 'fresh': resumeOpen = false; try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); break;
-    }
-    after(); controls(true);
+  let saved: ReturnType<typeof loadSaved> = null;
+  const tvui = headless ? null : new TvUi(ui, {
+    dir: 'snakes/', word: 'game', cls: 'snakes', start: 'Start the game', blocked,
+    phase: () => s.phase.k, rows: () => setupRows(s), seats: () => seated(s), code: () => code, link: () => joinLink(code), why: () => canStart(s) || '',
+    saved: () => (saved ? Object.keys(saved.s.players).length + ' players.' : ''),
+    act(a, v) {
+      switch (a) {
+        case 'menu': location.href = menuHref(); return;
+        case 'watch': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
+        case 'resume': if (saved) { s = wake(saved); connect(saved.code); } return;
+        case 'fresh': try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); return;
+      }
+      api.act(a, v);
+    },
   });
+  const controls = (force = false) => { if (tvui) tvui.draw(force); };
   if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
-  if (!headless) addEventListener('keydown', e => { if (e.key === 'Enter' && s.phase.k === 'lobby') begin(); });
+  // OK starts the game even before the remote has moved to a button
+  if (!headless) addEventListener('keydown', e => { if (e.key === 'Enter' && s.phase.k === 'lobby' && e.target === document.body && tvui && !tvui.panel) begin(); });
 
-  function choosePack(v: unknown) { setSetting(s, 'pack', packOf(v)); savePack(packOf(s.settings.pack)); }
-  // ---------- the phone host's controls ----------
+  function choose(key: string, v: any) {
+    if (key === 'pack') savePack(packOf(v)); if (key === 'dad') saveDad(v);
+    setSetting(s, key as 'time', v);
+  }
+  // ---------- the buttons, the TV's and the hosting phone's ----------
   let resumed = false;
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
-    act(a, v) {
-      switch (a) {
-        case 'time': setSetting(s, 'time', +(v as number)); break;
-        case 'jokers': setSetting(s, 'jokers', +(v as number)); break;
-        case 'dad': setSetting(s, 'dad', !!v); saveDad(!!v); break;
-        case 'pack': choosePack(v); break;
-        case 'skill': setSetting(s, 'skill', +(v as number)); break;
-        case 'botskill': cycleSkill(s, String(v)); break;
+    /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
+    act(a, v = '') {
+      if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
+      else switch (a) {
         case 'bot': addBot(s); break;
         case 'nobot': removeBot(s); break;
-        case 'start': begin(); break;
+        case 'level': cycleSkill(s, v); break;
         case 'again': if (s.phase.k === 'over') again(); break;
         case 'end': if (s.phase.k !== 'lobby') again(); break;
+        case 'start': begin(); break;
+        case 'kick': kickPlayer(v); break;
+        case 'switch': switchTo(v); return;
       }
-      after();
+      after(); controls(true);
     },
-    switchTo(dir) { switchTo(dir); },
-    kick(rid) { kickPlayer(rid); },
     onChange: () => {},
   };
 
@@ -248,7 +217,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (hand) { resumed = true; connect(hand.code); controls(true); }
   else if (headless) { if (saved) { resumed = true; s = wake(saved); connect(saved.code); } else connect(); } // a phone host carries straight on
   else if (saved && !seed && justNow(saved)) { s = wake(saved); connect(saved.code); controls(true); } // the TV's page reloaded
-  else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
+  else if (saved && !seed) { tvui!.panel = 'resume'; controls(true); } else { connect(); controls(true); }
   setInterval(() => { clock.tick(); if (advance(s, clock.now())) after(); }, 50);
   r?.start();
   if (light()) unlock(); // where the browser allows sound before a press, such as on the way from another game

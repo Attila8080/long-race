@@ -7,6 +7,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press, leave, done } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -71,8 +72,8 @@ try {
   }
   const was = await phones[0].textContent('.ptitle'); await phones[0].click('[data-a=g-suspect]'); await phones[0].waitForFunction(w => document.querySelector('.ptitle').textContent !== w, was);
   check(true, 'a phone can choose another character');
-  await tv.click('[data-a=bot]'); await tv.click('[data-a=bot]'); await tv.waitForTimeout(400);
-  const lv = () => tv.evaluate(() => window.__k.s.players.bot1.level), l0 = await lv(); await tv.click('[data-a=people]'); await tv.click('[data-a=level]'); check(await lv() !== l0, 'computer players can be made cleverer'); await shot(tv, 'tv-people'); await tv.click('[data-a=panelno]');
+  await press(tv, 'bot'); await press(tv, 'bot'); await tv.waitForTimeout(400);
+  const lv = () => tv.evaluate(() => window.__k.s.players.bot1.level), l0 = await lv(); await tv.click('[data-a=people]'); await tv.click('.pnl [data-a=level]'); check(await lv() !== l0, 'computer players can be made cleverer'); await shot(tv, 'tv-people'); await tv.click('[data-a=panelno]');
   await shot(tv, 'tv-lobby'); await shot(phones[0], 'phone-lobby');
   await tv.click('[data-a=start]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'intro'); await tv.waitForTimeout(500);
   await shot(tv, 'tv-intro'); await shot(phones[0], 'phone-intro');
@@ -92,9 +93,9 @@ try {
   let st = await run(s => s.theories >= 7 && s.k === 'turn');
   check(st.theories >= 7, `the table heard ${st.theories} theories in ${st.turns} turns`);
   // the TV hands its effects to the phones, and takes them back
-  await tv.click('.corner [data-a=fx]'); await phones[0].waitForSelector('[data-a=fx]'); check(await phones[1].isVisible('[data-a=fx]') && await phones[0].isHidden('#pboard'), 'the TV can leave its effects to the phones');
-  await phones[0].click('[data-a=fx]'); check(/off/.test(await phones[0].textContent('[data-a=fx]')), 'and each phone can switch its own off');
-  await tv.click('.corner [data-a=fx]'); await phones[0].waitForSelector('[data-a=fx]', { state: 'detached' }); check(true, 'and the TV takes them back');
+  await press(tv, 'fx', 'off'); await phones[0].waitForTimeout(600); await phones[0].click('[data-a=settings]'); await phones[0].waitForSelector('text=Sound effects from this phone'); check( await phones[0].isHidden('#pboard'), 'the TV can leave its effects to the phones');
+  await phones[0].click('[data-a=loud][data-v=off]'); check(!!(await phones[0].$('[data-a=loud][data-v=off].on')), 'and each phone can switch its own off');
+  await press(tv, 'fx', 'on'); await phones[0].waitForSelector('text=Sound effects from this phone', { state: 'detached' }); if (await phones[0].$('[data-a=panelno]')) await done(phones[0]); check(true, 'and the TV takes them back');
   // the relay restarts in the middle of the game, as it does when a new one is deployed: same code, same seats, same cards
   { const was = await tv.evaluate(() => ({ code: window.__k.code, hands: JSON.stringify(window.__k.s.order.map(r => window.__k.s.players[r].hand)) })), n = phones.map(p => p.heard.length);
     const socks = [...relay.rooms.values()].flatMap(r => [...r.peers.values()].map(p => p.sock)); relay.rooms.clear(); socks.forEach(s => s.close(1001, 'restart'));
@@ -126,17 +127,17 @@ try {
   await tv.click('.lobbyctl [data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby' && Object.keys(window.__k.s.players).length === 5); await phones[1].waitForSelector('[data-a=g-suspect]');
   check(true, 'play again: same people, back in the lobby');
   // stopping part way, then all eight seats
-  for (let i = 0; i < 3; i++) await tv.click('[data-a=bot]');
-  await tv.click('[data-a="set:walk"][data-v="1"]'); await tv.click('[data-a="set:scare"][data-v="1"]'); check(await tv.evaluate(() => window.__k.s.settings.scare === false), 'scares can be set to gentle'); await tv.waitForTimeout(300); await shot(tv, 'tv-lobby8'); await tv.click('[data-a=start]');
+  for (let i = 0; i < 3; i++) await press(tv, 'bot');
+  await press(tv, 'set:walk', 1); await press(tv, 'set:scare', 1); check(await tv.evaluate(() => window.__k.s.settings.scare === false), 'scares can be set to gentle'); await tv.waitForTimeout(300); await shot(tv, 'tv-lobby8'); await tv.click('[data-a=start]');
   check(await tv.evaluate(() => window.__k.s.order.length === 8), 'eight at the table');
   // the cards are really shuffled, so once in a while a game is solved before this: deal again
   for (let i = 0; i < 3; i++) { st = await run(s => s.k === 'over' || (s.theories >= 4 && s.k === 'ask')); if (st.k !== 'over') break; await tv.click('.lobbyctl [data-a=again]'); await tv.click('[data-a=start]'); }
   check(st.k !== 'over', `eight are still playing after ${st.theories} theories`); await tv.waitForTimeout(250); await shot(tv, 'tv-eight'); await phones[1].click('[data-t=notes]').catch(() => {}); await tap(phones[1], '[data-g="1"]'); await shot(phones[1], 'phone-grid8');
-  await tv.click('[data-a=endask]'); await tv.click('[data-a=end]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby'); check(true, 'ending a game part way asks first');
+  await leave(tv, 'endask'); await tv.click('[data-a=end]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby'); check(true, 'ending a game part way asks first');
 
   // a phone hosts, a TV watches, and the wrong page finds the right one
   const hp = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'host phone'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode');
-  await hp.click('[data-a="h:bot"]'); await hp.click('[data-a="h:bot"]'); await hp.waitForTimeout(400); await shot(hp, 'phone-host');
+  await press(hp, 'h:bot'); await press(hp, 'h:bot'); await hp.waitForTimeout(400); await shot(hp, 'phone-host');
   const hc = (await hp.textContent('.hcode')).trim(), w = await open(`${URL0}?watch=${hc}&${R}`, 'watch', false); await w.waitForFunction(() => window.__k.v);
   const lost = await open(`http://localhost:8786/?join=${hc}&${R}`, 'lost phone'); await lost.fill('#name', 'Mo'); await lost.click('[data-a=join]'); await lost.waitForURL(u => String(u).includes('/mystery/'), { timeout: 8000 });
   check(true, 'a code typed on the main page finds this game');

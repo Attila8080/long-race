@@ -8,6 +8,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const ALL = ['mystery', 'champions', 'mince', 'snap', 'thinice', 'tree', 'shoppers', 'stocking', 'getaway', 'paper', 'robin', 'tinsel', 'quiz', 'race', 'snakes', 'thousand'];
@@ -31,7 +32,7 @@ async function game(g) {
   /** the board as this phone has it: is it the phone's turn to use the whole screen, or is the picture up? */
   const board = p => p.evaluate(() => { const b = document.querySelector('#pboard'), c = b.querySelector('canvas'), r = c.getBoundingClientRect(); let ink = 0;
     if (!b.hidden) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); for (let i = 0; i < d.length; i += 4 * 997) seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); ink = seen.size; }
-    return { up: !b.hidden, full: b.className === 'full', w: r.width, h: r.height, ink, foot: (document.querySelector('.spk') || {}).textContent || '', tv: /\bthe TV\b/.test(document.querySelector('#app').innerText) }; });
+    return { up: !b.hidden, full: b.className === 'full', w: r.width, h: r.height, ink, foot: (document.querySelector('.gearfoot button') || { dataset: {} }).dataset.sound || '', tv: /\bthe TV\b/.test(document.querySelector('#app').innerText) }; });
   const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
   const phase = () => host.evaluate(() => (window.__k || window.__lr).s.phase.k);
   const host = await open(`${URL0}?host&bots=3&speed=2&${R}`, 'host', PHONE);
@@ -48,7 +49,7 @@ async function game(g) {
     }
     await host.screenshot({ path: `${SHOTS}/phones-${g}.png` });
     check((await board(host)).foot.includes('on'), 'the hosting phone makes the sounds'); check((await board(two)).foot.includes('off'), 'the other phone is quiet');
-    await two.click('[data-a=speaker]'); check(await until(async () => (await board(two)).foot.includes('on'), 2000), 'until its player says otherwise');
+    await press(two, 'loud', 'on'); check(await until(async () => (await board(two)).foot.includes('on'), 2000), 'until its player says otherwise');
     // the phone's own turn may take the screen back at any moment, so try more than once
     if (g !== 'thousand') check(await until(async () => { await host.evaluate(() => { const b = document.querySelector('#pboard'); if (!b.hidden && b.className !== 'full') b.click(); }); await host.waitForTimeout(120); const b = await board(host); return b.full && b.h === 760; }, 30000), 'a tap fills the phone with the board');
     await host.evaluate(() => { const b = document.querySelector('#pboard'); if (b.className === 'full') b.click(); });

@@ -7,6 +7,7 @@ import { readFileSync, existsSync, statSync } from 'fs';
 import { extname, join } from 'path';
 import { readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
+import { leave } from './panels.mjs';
 
 const web = createServer((req, res) => {
   let p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -39,7 +40,7 @@ try {
 
   // the TV moves everyone along: quiz -> snakes -> race -> Mistletoe Manor -> 1000 to 1 -> quiz, same code all the way
   for (const { dir, id: game } of [...readGames().filter(g => g.dir), readGames().find(g => !g.dir)]) {
-    await tv.click('[data-a=switchask]'); await tv.waitForSelector(`[data-a=switch][data-v="${dir}"]`);
+    await leave(tv, 'switchask'); await tv.waitForSelector(`[data-a=switch][data-v="${dir}"]`);
     await tv.click(`[data-a=switch][data-v="${dir}"]`);
     await tv.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 10000 }).catch(() => {});
     const st = await until(tv, async () => { const h = await hook(tv); return h && h.game === game && h.names.length === 2 ? h : null; }, 20000);
@@ -80,7 +81,7 @@ try {
   await gp.waitForTimeout(500); if (await gp.$('#name')) { await gp.fill('#name', 'Ann'); await gp.click('[data-a=join]'); }
   await tv.goto(`${BASE}snakes/?watch=${c2}&${R}`); await tv.waitForTimeout(1500);
   await hp.waitForTimeout(800);
-  await hp.click('[data-a=h-switch]'); await hp.click('[data-a=switch][data-v=""]');
+  await leave(hp, 'switchask'); await hp.click('[data-a=switch][data-v=""]');
   await hp.waitForURL(u => new URL(u).pathname === '/', { timeout: 10000 }).catch(() => {});
   const hs = await until(hp, async () => { const h = await hook(hp); return h && h.game === 'quiz' && h.names.join() === 'Ann,Dad' ? h : null; }, 20000);
   check(!!hs && hs.code === c2, 'host phone moved to the quiz with Dad and Ann, same code ' + JSON.stringify(hs || await hook(hp)));

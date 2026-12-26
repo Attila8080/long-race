@@ -7,6 +7,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press, leave, done } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -45,13 +46,13 @@ try {
   await tv.waitForFunction(g => Object.values(window.__k.s.players).find(p => p.name === 'Leo').team === g, teams.Grandma, { timeout: 4000 });
   teams = await teamOf();
   check(teams.Leo === teams.Grandma, 'Leo joined Grandma\'s team');
-  await tv.click('[data-a=bot]');
-  await tv.click('[data-a=length][data-v="0"]');
-  await tv.click('[data-a=time][data-v="0"]');
+  await press(tv, 'bot');
+  await press(tv, 'set:length', 0);
+  await press(tv, 'set:time', 0);
   await tv.waitForTimeout(600);
   await tv.screenshot({ path: SHOTS + '/r-1-tv-lobby.png' }); await phones[1].screenshot({ path: SHOTS + '/r-1-phone-lobby.png', fullPage: true });
   check((await tv.evaluate(() => window.__k.s.settings.dad)) === false, 'Dad is off by default');
-  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__k.s.settings.dad === true, null, { timeout: 4000 });
+  await press(tv, 'set:dad', 0); await tv.waitForFunction(() => window.__k.s.settings.dad === true, null, { timeout: 4000 });
   check(true, 'the TV can switch Dad on');
   await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
@@ -123,17 +124,17 @@ try {
   await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 4000 });
   check(true, 'Play again goes back to the lobby with the same teams');
   // the World theme, and ending a race part way through after an "are you sure?"
-  await tv.click('[data-a=theme][data-v="world"]'); await tv.waitForTimeout(400);
+  await press(tv, 'set:theme', 2); await tv.waitForTimeout(400);
   await tv.screenshot({ path: SHOTS + '/r-13-tv-lobby-world.png' });
   await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'roll', null, { timeout: 8000 });
   await tv.waitForTimeout(500);
   await tv.screenshot({ path: SHOTS + '/r-13-tv-world.png' }); await phones[2].screenshot({ path: SHOTS + '/r-13-phone-world.png', fullPage: true });
   check((await tv.evaluate(() => window.__k.s.theme)) === 'world', 'World theme chosen');
-  await tv.click('[data-a=end]'); await tv.waitForSelector('[data-a=endyes]');
-  await tv.click('[data-a=endno]'); await tv.waitForTimeout(300);
+  await leave(tv, 'endask'); await tv.waitForSelector('[data-panel=end]');
+  await done(tv); await tv.waitForTimeout(300);
   check((await tv.evaluate(() => window.__k.s.phase.k)) !== 'lobby', 'Keep playing carries on');
-  await tv.click('[data-a=end]'); await tv.click('[data-a=endyes]');
+  await leave(tv, 'endask'); await tv.click('[data-a=end]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 4000 });
   check(true, 'Yes, end it goes back to the lobby');
   // a phone hosts with no TV, and a TV shows that phone's race
@@ -143,7 +144,7 @@ try {
   await hp.waitForSelector('.hcode');
   const hcode = (await hp.textContent('.hcode')).trim();
   check(/^[A-Z]{4}$/.test(hcode), 'phone host opened room ' + hcode);
-  await hp.click('[data-a=h-bot]'); await hp.waitForTimeout(300);
+  await press(hp, 'h:bot'); await hp.waitForTimeout(300);
   await hp.screenshot({ path: SHOTS + '/r-14-phonehost-lobby.png', fullPage: true });
   const w = await browser.newPage({ viewport: { width: 1920, height: 1080 } }); w.on('pageerror', e => errors.push('watch: ' + e.message));
   await w.goto(`http://localhost:8798/race/?watch=${hcode}&${R}`);
@@ -160,7 +161,7 @@ try {
   const moved = await w.evaluate(() => window.__k.s.order.some(id => window.__k.s.teams[id].pos !== 0));
   check(moved, 'the watching TV follows the race');
   await w.screenshot({ path: SHOTS + '/r-15-watch.png' }); await hp.screenshot({ path: SHOTS + '/r-15-phonehost-game.png', fullPage: true });
-  await hp.click('[data-a=end]'); await hp.click('[data-a=endyes]');
+  await leave(hp, 'endask'); await hp.click('[data-a="h:end"]');
   await w.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 4000 });
   check(true, 'the host phone ended its race after asking');
 } catch (e) { console.log('FAIL', e.message); fails++; }

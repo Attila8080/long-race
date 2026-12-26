@@ -8,6 +8,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 await build({ entryPoints: ['src/tree/content.ts'], bundle: true, format: 'esm', outfile: 'test/.treelists.mjs', logLevel: 'warning' });
 const { LISTS } = await import('./.treelists.mjs');
@@ -78,7 +79,7 @@ async function team() {
   for (const n of names) { const p = await open(`${URL0}?join=${code}&${R}`, n); if (n === 'Leo') await shot(p, 'phone-join'); await p.fill('#name', n); await p.click('[data-a=join]'); await p.waitForSelector('[data-a=g-side]'); phones.push(p); }
   check(/still to pick/.test(await tv.textContent('[data-a=start]')), 'the TV waits until everyone has picked a side');
   for (let i = 0; i < 4; i++) await phones[i].click(`[data-a=g-side][data-s=${i % 2 ? 'B' : 'A'}]`);
-  await phones[1].click('[data-a=g-help][data-h="1"]'); await tv.click('[data-a=bot]'); await tv.click('[data-a=bot]'); await tv.click('[data-a="set:length"][data-v="0"]'); await tv.waitForTimeout(500);
+  await phones[1].click('[data-a=g-help][data-h="1"]'); await press(tv, 'bot'); await press(tv, 'bot'); await press(tv, 'set:length', 0); await tv.waitForTimeout(500);
   await shot(tv, 'tv-lobby'); await shot(phones[0], 'phone-lobby'); await tv.click('[data-a=start]');
   const rids = await tv.evaluate(ns => ns.map(n => Object.values(window.__k.s.players).find(p => p.name === n).rid), names);
   let st = await run(tv, phones, tv, s => s.n === 1 && s.k === 'guess', 'tv-'); check(st.n === 1, 'the first climb is played from the phones ' + JSON.stringify(st.scores));
@@ -92,7 +93,7 @@ async function team() {
 /** a phone hosts a solo game, a TV watches, and a code typed on the main page finds it */
 async function solo() {
   const hp = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'Dad'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode');
-  await hp.click('[data-a="h:set:teams"][data-v="4"]'); for (let i = 0; i < 6; i++) await hp.click('[data-a="h:bot"]'); await hp.waitForTimeout(300); await hp.screenshot({ path: SHOTS + '/t-phone-host.png', fullPage: true });
+  await press(hp, 'h:set:teams', 4); for (let i = 0; i < 6; i++) await press(hp, 'h:bot'); await hp.waitForTimeout(300); await hp.screenshot({ path: SHOTS + '/t-phone-host.png', fullPage: true });
   const hc = (await hp.textContent('.hcode')).trim(), wt = await open(`${URL0}?watch=${hc}&${R}`, 'watch', false); await wt.waitForFunction(() => window.__k.v);
   const lost = await open(`http://localhost:8764/?join=${hc}&${R}`, 'Mo'); await lost.fill('#name', 'Mo'); await lost.click('[data-a=join]'); await lost.waitForURL(u => String(u).includes('/tree/'), { timeout: 8000 }); check(true, 'a code typed on the main page finds this game');
   await lost.waitForSelector('[data-a=g-icon]'); await wt.waitForTimeout(400); await shot(wt, 'tv-solo-lobby'); await hp.click('[data-a="h:start"]');

@@ -7,6 +7,7 @@ import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import WebSocket from 'ws';
 import { startRelay } from './.relay.mjs';
+import { open } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -42,7 +43,7 @@ try {
   check(!ann.url().includes('snakes') && await ann.$('[data-a=pace]') !== null, "a phone ignores fake messages that don't come from the host");
   fake.close();
 
-  await tv.click('[data-a=opts]');
+  await open(tv, 'people');
   await tv.click('[data-a=kick] >> text=Bob');
   await tv.waitForSelector('[data-a=kickyes]');
   check(/Remove Bob/.test(await tv.textContent('.kickask')), 'TV asks before removing');
@@ -71,10 +72,10 @@ try {
   const cat = await (await phoneCtx()).newPage(); cat.on('pageerror', e => errors.push('cat: ' + e.message));
   await cat.goto(`${BASE}1000/?join=${code2}&${R}`); await cat.fill('#name', 'Cat'); await cat.click('[data-a=join]');
   await cat.waitForSelector('.hint.center');
-  await host.waitForSelector('[data-a=h-kick]');
-  check(!(await host.$$eval('[data-a=h-kick]', bs => bs.map(b => b.textContent))).some(t => t.includes('Attila')), "the host phone can't remove itself");
-  await host.click('[data-a=h-kick] >> text=Cat');
-  await host.click('[data-a=h-kickyes]');
+  await open(host, 'people'); await host.waitForSelector('[data-a=kick]');
+  check(!(await host.$$eval('[data-a=kick]', bs => bs.map(b => b.textContent))).some(t => t.includes('Attila')), "the host phone can't remove itself");
+  await host.click('[data-a=kick] >> text=Cat');
+  await host.click('[data-a=kickyes]');
   await cat.waitForFunction(() => /Removed/.test(document.body.textContent), null, { timeout: 5000 });
   await host.waitForTimeout(300);
   check(await host.evaluate(() => Object.values(window.__k.s.players).every(p => p.name !== 'Cat')), 'a hosting phone can remove a player');

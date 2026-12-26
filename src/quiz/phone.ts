@@ -5,21 +5,20 @@ import { Sure, holdTaps } from '../steady';
 import { RelayClient, relayUrl, newRid, cleanCode, cleanName, CODE_LEN, CODE_ALPHABET } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
 import { State, Racer, PACES, roundInfo, racers, places, correctAnswerText, MAX_PLAYERS } from './engine';
-import { QUIZ, GUESS, ORDER, CROWD, RACERS } from './content';
+import { RACERS } from './content';
 import { PhoneFriends } from '../play/friends-ui';
-import type { HostApi } from './host';
-import { LENGTHS, courseLength, BOT_SKILL, LEVELS } from './engine';
+import { setupRows, seated, type HostApi } from './host';
+import { courseLength } from './engine';
 import { menuHref, siteRoot } from '../tvlock';
-import { follow, nameFromUrl, handName, rememberName, switchCardPhone, dirOf } from '../handoff';
-import qrcode from 'qrcode-generator';
+import { follow, nameFromUrl, handName, rememberName, dirOf } from '../handoff';
 import { artFile } from './art';
-import { xUnlock, xVolumes, xMusic, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
-import { AudioSettings, saveAudio } from '../host/audio';
-import { kickHtml } from '../kick';
-import { PACKS, packOf, packName, words } from '../pack';
+import { xUnlock, xMusic, xSfx, xJingle, xVoice, xPreload, hasAudio } from './xmas-audio';
+import { joinLink } from '../panel';
+import { PhoneSheet } from '../sheet';
+import { words } from '../pack';
 import { Reaction, lineFor, revealMood, verdict, allVoiceIds } from './dad';
 import { QuizRenderer } from './render';
-import { oldBoard, speakerFoot, OLD_ACTS } from '../party/older';
+import { oldBoard, OLD_ACTS } from '../party/older';
 
 const RID = 'longrace.rid', NAME = 'longrace.name';
 const LETTERS = 'ABCD';
@@ -55,8 +54,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }) : null;
 
   // hosting on this phone: join our own room as soon as it is open
-  let kickAsk = '';
-  let switchOpen = false, wantJoin = false, famMsg = '', hostTick = '', bye = false, optsOpen = false, endAsk = false;
+  let wantJoin = false, famMsg = '', hostTick = '', bye = false;
   if (host) {
     host.onChange = () => {
       if (host.code && code !== host.code) { code = host.code; codeFromUrl = code; }
@@ -176,7 +174,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   const asking = () => !!app.querySelector('[data-a=ans],[data-a=digit],[data-a=orderpick],[data-a=ordersend]');
   const board = oldBoard<State>(app, {
     tv: show, onto: g => { show.ctx = g; }, rid, now: hostNow, loud: !!host, busy: asking, hush: () => { xMusic('off'); heard = ''; },
-    crop: (_st, me) => (me.busy || switchOpen || endAsk || (fr && fr.view) ? null : [0, 0, 1920, 1080]),
+    crop: (_st, me) => (me.busy || sheet.panel || (fr && fr.view) ? null : [0, 0, 1920, 1080]),
   });
   /** the hosting phone plays what a TV would, so its own tunes and effects stay out of the way */
   const loud = () => board.on && board.speaker;
@@ -231,6 +229,11 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouch < 350 && !(e.target as HTMLElement).closest('input')) e.preventDefault(); lastTouch = n; }, { passive: false });
 
   // ---------- screens ----------
+  // ---------- Settings, and the hosting phone's set-up ----------
+  const sheet = new PhoneSheet({
+    dir: '', word: 'race', board: board, phase: () => (joined && s && me() ? s.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true), tunes: true, menu: host ? () => host.act('menu') : undefined,
+    host: host ? { rows: pre => setupRows(host.s, pre), seats: () => seated(host.s, rid), act: (a, v) => { if (a === 'switch') rememberName(name); host.act(a, v); } } : null,
+  });
   const pressing = holdTaps(app, () => render());
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
@@ -238,14 +241,8 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     if (fr) fr.setStatus(!joined || !s ? 'menu' : s.phase.k === 'lobby' ? 'lobby' : 'match', !!s && s.phase.k === 'lobby');
     board.show(joined && s ? s as any : null, !tv && joined);
     sounds();
-    const html = fr && fr.view ? { key: 'fr', body: fr.screen() } : screen();
-    // the host phone can end a race part way, after an "are you sure?"
-    const midRace = !!host && joined && !!s && s.phase.k !== 'lobby' && s.phase.k !== 'over';
-    if (midRace && !(fr && fr.view)) html.body += endAsk ? `<div class="card endask"><label class="fld">End this race? Everyone goes back to the setup screen and the scores are lost.</label><div class="row2"><button class="big alt toggle" data-a="h-endyes">Yes, end it</button><button class="big" data-a="h-endno">Keep playing</button></div></div>` : `<p class="foot"><button data-a="h-end">End race</button></p>`;
-    // the host phone can move everyone to another game
-    if (host && joined && s && !(fr && fr.view)) html.body += switchOpen ? switchCardPhone('') : '<p class="foot"><button class="linkbtn" data-a="h-switch">Switch game</button></p>';
-    if (joined && s && !(fr && fr.view)) html.body += speakerFoot(board);
-    const key = html.key + (board.on ? 'b' + board.speaker : '') + (fr ? fr.key() : '') + (midRace ? 'm' + endAsk : '') + 's' + switchOpen;
+    const html = fr && fr.view ? { key: 'fr', body: fr.screen() } : sheet.page(screen());
+    const key = html.key + (fr ? fr.key() : '');
     if (!force && key === lastKey) { tick(); return; }
     if (!force && pressing()) { tick(); return; }
     if (!force && document.activeElement && document.activeElement.tagName === 'INPUT' && app.contains(document.activeElement)) { tick(); return; }
@@ -281,7 +278,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const p = me();
     if (!p) return { key: 'wait', body: `<div class="watch"><div class="tv">📺</div><p>Saying hello…</p></div>` };
     const ph = s.phase, r = s.cur;
-    const bar = `<div class="bar" style="--team:${RACERS[p.color].color};color:${dark(p.color) ? '#1a1300' : '#fff'}"><b>${esc(p.name)}</b><span class="me">${ph.k === 'lobby' ? '' : `${p.score} steps · ${ordinal(places(s)[rid])}`}</span><button class="mute ${AudioSettings.musicOff || AudioSettings.muted ? 'off' : ''}" data-a="music" aria-label="${AudioSettings.musicOff ? 'Music off' : 'Music on'}">🎵</button><button class="mute" data-a="mute" aria-label="${AudioSettings.muted ? 'Sound off' : 'Sound on'}">${AudioSettings.muted ? '🔇' : '🔊'}</button></div>`;
+    const bar = `<div class="bar" style="--team:${RACERS[p.color].color};color:${dark(p.color) ? '#1a1300' : '#fff'}"><b>${esc(p.name)}</b><span class="me">${ph.k === 'lobby' ? '' : `${p.score} steps · ${ordinal(places(s)[rid])}`}</span></div>`;
     switch (ph.k) {
       case 'lobby': return lobby(p, bar);
       case 'intro': return { key: 'intro', body: bar + `<div class="prompt huge">Get ready!</div><p class="sub lg">Answer on this phone. ${s.speed ? 'Speed points are on: be quick for a bonus!' : 'Fast or slow, the points are the same.'}</p>${dadCard()}` };
@@ -298,7 +295,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
       case 'over': {
         const pl = places(s)[rid];
         return { key: 'over' + pl, body: bar + `<div class="prompt huge">${pl === 1 ? '🏆 You won!' : 'You came ' + ordinal(pl)}</div><p class="sub lg">${p.score} steps</p>${dadCard()}${raceStrip()}
-          ${host ? '<button class="big" data-a="again">Back to setup<small>Same players, pick the next race</small></button><button class="big alt toggle" data-a="h-menu">Main menu</button>' : '<p class="hint center">The host picks what happens next.</p>'}${foot()}` };
+          ${host ? '<button class="big" data-a="again">Back to setup<small>Same players, pick the next race</small></button><button class="big alt toggle" data-a="mainmenu">Main menu</button>' : '<p class="hint center">The host picks what happens next.</p>'}${foot()}` };
       }
     }
   }
@@ -317,64 +314,21 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
 
   // the host's own controls, shown in the lobby of the phone that runs the game
   // the host phone's join card: QR code and room code
-  function hostPanel() {
-    const link = roomLink(code);
-    let qr = '';
-    try { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createDataURL(6, 2); } catch { /* */ }
-    return `<div class="card hostcard"><label class="fld">You're hosting. Others scan this or type the code.</label>
-      <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(code)}</div></div>
-      <p class="hint">This phone runs the game: keep it on and on this page. A TV is optional: open the game on it and choose "Show it here".</p></div>`;
-  }
-  // every game choice behind one Options button: on the host phone, or on the first phone in when a TV hosts
-  function optionsCard() {
-    const st = s!, bots = racers(st).filter(x => x.bot), n = racers(st).length;
-    const sum = `${LENGTHS.find(l => l.n === st.rounds)?.name || ''} · ${st.rounds} rounds · ${packName(st.pack)} pack · ${LEVELS[st.level || 0]}${st.ramp === false ? '' : ', harder as it goes'} · speed ${st.speed ? 'on' : 'off'} · Dad ${st.dad !== false ? 'on' : 'off'} · ${bots.length} computer${bots.length === 1 ? '' : 's'}`;
-    const head = host ? '' : '<label class="fld">You were first in, so you pick the options</label>';
-    if (!optsOpen) return `<div class="card">${head}<button class="big alt toggle" data-a="h-opts">⚙ Options<small>${esc(sum)}</small></button></div>`;
-    return `<div class="card hostcard">${head}<label class="fld">How long?</label>
-      <div class="seg">${LENGTHS.map(l => `<button class="${st.rounds === l.n ? 'on' : ''}" data-a="h-len" data-n="${l.n}">${l.name}<small>${l.n} rounds</small></button>`).join('')}</div>
-      <label class="fld">Question pack</label>
-      <div class="seg">${PACKS.map(x => `<button class="${packOf(st.pack) === x.v ? 'on' : ''}" data-a="h-pack" data-v="${x.v}">${x.name}</button>`).join('')}</div>
-      <label class="fld">Questions</label>
-      <div class="seg">${LEVELS.map((l, i) => `<button class="${(st.level || 0) === i ? 'on' : ''}" data-a="h-level" data-n="${i}">${l}</button>`).join('')}</div>
-      <div class="seg"><span class="cnt ${st.ramp === false ? '' : 'on'}">${st.ramp === false ? 'Same all race' : 'Harder as it goes ✓'}</span><button data-a="h-ramp">${st.ramp === false ? 'Turn on' : 'Turn off'}</button></div>
-      <label class="fld">Computer players</label>
-      <p class="hint">Tap a level to add a computer:</p>
-      <div class="seg addbots">${BOT_SKILL.map((k, i) => `<button data-a="h-bot" data-n="${i}" ${n < MAX_PLAYERS ? '' : 'disabled'}>${k.name}</button>`).join('')}</div>
-      ${bots.length ? `<div class="seg"><button data-a="h-nobot">− Remove the last one</button><span class="cnt">${bots.length}</span></div>
-        <p class="hint">Tap a computer to change its level.</p><div class="bots">${bots.map(x => `<button class="botk" data-a="h-skill" data-r="${esc(x.rid)}" style="--c:${RACERS[x.color].color}"><b>${esc(x.name)}</b><span>${BOT_SKILL[x.skill || 0].name}</span></button>`).join('')}</div>` : ''}
-      ${host && racers(st).some(x => !x.bot && x.rid !== rid) ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(racers(st).filter(x => !x.bot && x.rid !== rid), kickAsk, '', 'h-')}</div>` : ''}
-      <label class="fld">Speed points (fastest right +2, next +1)</label>
-      <div class="seg"><span class="cnt ${st.speed ? 'on' : ''}">${st.speed ? 'On ⚡' : 'Off'}</span><button data-a="h-speed">${st.speed ? 'Turn off' : 'Turn on'}</button></div>
-      <label class="fld">Dad: floating head and commentary on the phones</label>
-      <div class="seg"><span class="cnt ${st.dad !== false ? 'on' : ''}">${st.dad !== false ? 'On 👨' : 'Off'}</span><button data-a="h-dad">${st.dad !== false ? 'Turn off' : 'Turn on'}</button></div>
-      <button class="big" data-a="h-opts">Done</button></div>`;
-  }
   /** a setup change: straight to the game on the host phone, or sent to the TV from the first phone in */
-  function ctl(a: string, n?: number, r?: string, pw?: string) {
-    if (host) {
-      if (a === 'skill') host.skill(r || '');
-      else host.act(a as any, n);
-      return;
-    }
-    send({ t: 'opt', a, n, r, pw } as any);
-  }
 
   function lobby(p: Racer, bar: string) {
     const st = s!;
     const others = racers(st).filter(x => x.rid !== rid);
     const body = `${bar}
-      ${host ? hostPanel() : ''}
-      ${host ? '<button class="big" data-a="start">Start the race<small>Everyone in? Off we go!</small></button>' + optionsCard() : '<p class="hint center">Waiting for the host to start the race…</p>'}
+      ${host ? sheet.hostCard() + '<button class="big stick" data-a="start">Start the race</button>' : '<p class="hint center">Waiting for the host to start the race…</p>'}
       <div class="card"><label class="fld">How long do you want to answer each question?</label>
         <div class="paces">${PACES.map((x, i) => `<button class="pace ${p.pace === i ? 'on' : ''}" data-a="pace" data-n="${i}"><b>${x.name}</b><span>${x.s} seconds</span></button>`).join('')}</div>
         <p class="hint">${s!.speed ? 'Speed points are on: the fastest right answers get +2 and +1.' : 'No points for speed, so pick whatever feels comfy.'}</p></div>
       <button class="big alt toggle" data-a="color"><span class="swatch" style="background:${RACERS[p.color].color}"></span>${words('Change my colour', st.pack)}</button>
       <div class="card"><label class="fld">In the race (${racers(st).length} of ${MAX_PLAYERS})</label><div class="who">${[p, ...others].map(x => `<span style="--c:${RACERS[x.color].color}">${esc(x.name)}</span>`).join('')}</div></div>
       <button class="big alt toggle" data-a="share">Share the room link</button>
-      ${host ? '<button class="big alt toggle" data-a="h-menu">Main menu<small>Pick a different game</small></button>' : ''}
       ${foot()}`;
-    return { key: 'lobby' + st.v + famMsg + code + optsOpen, body };
+    return { key: 'lobby' + st.v + famMsg + code, body };
   }
 
   function ask(p: Racer, bar: string): { key: string; body: string } {
@@ -437,7 +391,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
 
   function watch(t = 'Watch the TV') { return board.on ? `<p class="sub lg">${t === 'Watch the TV' ? 'Waiting for the others…' : esc(t)}</p>` : `<div class="watch"><div class="tv">📺</div><p>${esc(t)}</p></div>`; }
   function foot() {
-    return `<p class="foot">${fr ? '<button data-a="friends">Friends</button> · ' : ''}${s && s.phase.k === 'lobby' ? '<button data-a="rename">Change name</button> · ' : ''}Room ${esc(code)}</p>`;
+    return `<p class="foot">${fr ? '<button data-a="friends">Friends</button> · ' : ''}${s && s.phase.k === 'lobby' ? '<button data-a="rename">Change name</button>' : ''}</p>`;
   }
 
   function keepName() { const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = cleanName(ni.value); }
@@ -468,32 +422,10 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     keepAwake(); soundOn();
-    if (b.dataset.a === 'music') { AudioSettings.musicOff = !AudioSettings.musicOff; saveAudio(); xVolumes(); render(true); return; }
-    if (b.dataset.a === 'mute') { AudioSettings.muted = !AudioSettings.muted; saveAudio(); xVolumes(); render(true); return; }
-    if (b.dataset.a === 'speaker') { board.setSpeaker(!board.speaker); render(true); return; }
+    if (sheet.press(b)) return;
     if (fr && b.dataset.a && fr.click(b.dataset.a, b)) return;
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
-      case 'h-end': endAsk = true; render(true); return;
-      case 'h-switch': switchOpen = !switchOpen; render(true); return;
-      case 'switchno': switchOpen = false; render(true); return;
-      case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
-      case 'h-endno': endAsk = false; render(true); return;
-      case 'h-endyes': endAsk = false; host?.act('end'); return;
-      case 'h-opts': optsOpen = !optsOpen; render(true); return;
-      case 'h-len': ctl('len', n); return;
-      case 'h-level': ctl('level', n); return;
-      case 'h-ramp': ctl('ramp'); return;
-      case 'h-bot': ctl('bot', n); return;
-      case 'h-nobot': ctl('nobot'); return;
-      case 'h-speed': ctl('speed'); return;
-      case 'h-dad': ctl('dad'); return;
-      case 'h-pack': host?.pack(packOf(b.dataset.v)); return;
-      case 'h-menu': host?.act('menu'); return;
-      case 'h-skill': ctl('skill', undefined, b.dataset.r || ''); return;
-      case 'h-kick': kickAsk = b.dataset.r || ''; render(true); return;
-      case 'h-kickno': kickAsk = ''; render(true); return;
-      case 'h-kickyes': kickAsk = ''; host?.kick(b.dataset.r || ''); render(true); return;
       case 'join': {
         if (host) {
           name = cleanName((document.getElementById('name') as HTMLInputElement).value) || name;

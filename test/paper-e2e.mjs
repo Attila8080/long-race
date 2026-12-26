@@ -7,6 +7,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -53,7 +54,7 @@ async function solo() {
   const tv = await open(`${URL0}?tv&speed=${SPEED}&${R}`, 'tv', false); await tv.waitForFunction(() => window.__k && window.__k.code, null, { timeout: 8000 });
   await tv.waitForTimeout(1200); await shot(tv, 'tv-start'); await tv.click('[data-s=how]'); await tv.waitForTimeout(100); await shot(tv, 'tv-how'); await tv.click('[data-s=back]'); await tv.click('[data-s=play]');
   const code = await tv.evaluate(() => window.__k.code), names = ['Grandma', 'Leo', 'Attila', 'Zsofia'], phones = [];
-  await tv.click('[data-a="set:size"][data-v="0"]'); for (let i = 0; i < 3; i++) await tv.click('[data-a=bot]');
+  await press(tv, 'set:size', 0); for (let i = 0; i < 3; i++) await press(tv, 'bot');
   for (const n of names) { const p = await open(`${URL0}?join=${code}&${R}`, n); if (n === 'Grandma') { await p.waitForTimeout(500); await shot(p, 'phone-join'); } await p.fill('#name', n); await p.click('[data-a=join]'); await p.waitForSelector('.pme', { timeout: 6000 }); phones.push(p); }
   await phones[1].click('[data-a=g-help][data-h="1"]'); await phones[0].click('[data-a=g-doll]'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await shot(phones[1], 'phone-lobby'); check(await tv.evaluate(() => Object.keys(window.__k.s.players).length === 7), 'seven in the chain');
   await tv.click('[data-a=start]'); await run(tv, phones, s => s.round === 2 && s.k === 'ask', tv, ''); check((await kst(tv)).out.length === 2, 'a short game snips two at a time');
@@ -72,7 +73,7 @@ async function first() {
 async function second() {
   const h = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'Anna'); await h.fill('#name', 'Anna'); await h.waitForTimeout(700); await h.click('[data-a=join]'); await h.waitForSelector('.hostcard', { timeout: 8000 }); const code = await h.evaluate(() => window.__k.code);
   const ps = [h]; for (const n of ['Ben', 'Carys']) { const p = await open(`${URL0}?join=${code}&${R}`, n); await p.fill('#name', n); await p.click('[data-a=join]'); await p.waitForSelector('.pme', { timeout: 6000 }); ps.push(p); }
-  const w = await open(`${URL0}?watch=${code}&${R}`, 'watcher', false); await h.click('[data-a="h:set:teams"][data-v="1"]'); await h.click('[data-a="h:set:size"][data-v="0"]'); for (let i = 0; i < 3; i++) await h.click('[data-a="h:bot"]');
+  const w = await open(`${URL0}?watch=${code}&${R}`, 'watcher', false); await press(h, 'h:set:teams', 1); await press(h, 'h:set:size', 0); for (let i = 0; i < 3; i++) await press(h, 'h:bot');
   for (const [i, p] of ps.entries()) { await p.waitForSelector('.pside'); await p.click(`.pside.s${i % 2}`); } await w.waitForTimeout(600); await shot(w, 'team-tv-lobby'); await shot(h, 'team-phone-host'); await h.click('[data-a="h:start"]');
   await run(h, ps, s => s.k === 'over', w, 'team-'); await w.waitForTimeout(3600); await shot(w, 'team-tv-over'); await finish(h, ps, 'team'); check(w.heard.length > 10 && clean(w, ''), 'the watching TV hears no secrets');
 }

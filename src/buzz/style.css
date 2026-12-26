@@ -8,12 +8,9 @@ body.party-phone{background:#17112e;font-size:18px}
 .party-phone .big small{font-size:15px;opacity:.9}
 .party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--mint);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
 .party-phone .codebox i{background:#0b0718}
-.party-phone .seg button{background:var(--panel);font:800 17px Nunito,sans-serif;border-color:var(--line)}
-.party-phone .seg button.on{background:var(--gold);color:var(--ink)}
 .party-phone .prompt{font:400 22px/1.2 'Bungee',Impact,sans-serif;overflow-wrap:break-word}
 .party-phone .prompt.huge{font-size:30px;margin-top:6px}
 .party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--snow)}.party-phone .timer{font:800 20px Nunito,sans-serif;margin:0;text-align:center}.party-phone .timer.low{color:var(--bad)}
-.party-phone .hostfoot{padding-top:12px}.party-phone .hostfoot button{font-size:15px;padding:8px}
 .rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
 .ime{display:flex;align-items:center}.ime b{display:block;font-size:26px;font-weight:800;line-height:1.1}.ime small{color:var(--dim)}
 .ibadge{width:96px;height:96px;border-radius:50%;background:none;line-height:1;margin-right:14px;flex:none;padding:0}
@@ -36,13 +33,7 @@ body.party-phone{background:#17112e;font-size:18px}
 /* the TV lobby's buttons sit in the right-hand panel */
 #hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
 #hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:5.5vh;width:auto}
-#hostui .lobbyctl.party .seg{display:flex;flex-wrap:wrap;justify-content:center;gap:.3vw}
-#hostui .lobbyctl.party .seg span{flex-basis:100%;text-align:center;color:var(--dim);font:700 clamp(11px,.95vw,20px) Nunito,sans-serif}
 #hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
-#hostui .lobbyctl.party .seg .tvbtn{background:var(--panel);flex:0 0 auto;min-height:0;font-size:clamp(11px,.92vw,20px);padding:.4em .8em}
-#hostui .lobbyctl.party .tvbtn.on{background:var(--gold);color:var(--ink)}
-#resume .row.wrap{flex-wrap:wrap;max-width:60vw}#resume .row.wrap .tvbtn{margin-bottom:.8vh}
 #start h1{font-size:5.1vw;max-width:30vw;text-shadow:0 .35vw 0 #5a1440,0 .5vw 1.6vw rgba(0,0,0,.7)}
 #start .sshade{background:linear-gradient(90deg,rgba(16,10,34,.7) 0%,rgba(16,10,34,.4) 28%,rgba(16,10,34,0) 50%)}
-.hostcard .seg{flex-wrap:wrap}.hostcard .seg button{flex:1 0 27%}
 #start .stag{font-size:1.45vw}
