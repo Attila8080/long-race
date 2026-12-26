@@ -130,6 +130,7 @@ function freeColor(s: State) { const used = new Set(list(s).map(p => p.color)); 
 export function addPlayer(s: State, rid: string, name: string, now = Date.now()): boolean {
   const p = s.players[rid];
   if (p) { p.online = true; if (name) p.name = name; s.v++; return true; }
+  if (s.phase.k === 'lobby' && list(s).length >= MAX_PLAYERS) removeBot(s); // a computer player gives up its seat for a person
   if (s.phase.k !== 'lobby' || list(s).length >= MAX_PLAYERS) return false;
   s.players[rid] = { rid, name: name || 'Player', color: freeColor(s), seat: freeSeat(s), bot: false, skill: 1, online: true, joined: now,
     status: 'in', lives: s.settings.lives, score: 0, passUsed: false, right: 0, best: 0, crowd: 0, endedAt: 0 };

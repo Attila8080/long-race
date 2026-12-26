@@ -12,7 +12,9 @@ import { artFile } from './art';
 import { unlock, sfx, bed } from './audio';
 import { LinkGuard } from './link';
 import { MiniHouse } from './mini';
-import { follow, nameFromUrl, handName, rememberName, switchCardPhone } from '../handoff';
+import { follow, nameFromUrl, handName, rememberName, switchCardPhone, myName, joinedAs, gameGone, codeWords } from '../handoff';
+import { doorHtml, type OpenSeat } from '../seat';
+import { linkNote, linkWords } from '../linknote';
 import { kickHtml } from '../kick';
 import { PACKS, packOf } from '../pack';
 import { Renderer } from './render';
@@ -31,13 +33,15 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const status = document.createElement('div'); status.className = 'status'; status.hidden = true; document.body.appendChild(status);
 
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
-  let name = localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
+  let name = myName() || localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
   // coming from another game with everyone: the name comes along
   const carried = host ? handName() : nameFromUrl(); if (carried) { name = carried; localStorage.setItem(NAME, name); }
   let code = cleanCode(codeFromUrl);
   let s: State | null = null, offset = 0, client: RelayClient | null = null, joined = false, error = '', lastKey = '';
   // what this phone is putting together before it sends it
   let draftStep = -1, draft = '', tilesUsed: number[] = [], sentStep = -1, sentText = '';
+  let door: OpenSeat[] | null = null; // the seats a latecomer can have, while this phone hasn't one
+  linkNote(status, () => client);
   const url = relayUrl(location.search);
   const me = (): Player | undefined => (s ? s.players[rid] : undefined);
   const send = (m: ToHost) => client?.send(m);
@@ -65,6 +69,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
 
   function join() {
     if (!url) { error = 'This game has no server address yet.'; render(true); return; }
+    joinedAs(name, host ? '' : code); keepAwake();
     client?.close();
     const c = new RelayClient(url); client = c;
     c.onEvent = e => {
@@ -72,18 +77,20 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
         case 'welcome': if (!joined && !s) sfx('join'); joined = true; error = ''; status.hidden = true; stateAt = Date.now(); hostGone = c.host < 0; send({ t: 'hello', rid, name }); break;
         case 'host': hostGone = false; stateAt = Date.now(); send({ t: 'hello', rid, name }); status.hidden = true; break;
         case 'gone': if (e.id === c.host) { hostGone = true; status.textContent = tv ? 'Waiting for the TV…' : 'Waiting for the host…'; status.hidden = false; } break;
-        case 'down': status.textContent = 'Reconnecting…'; status.hidden = false; break;
-        case 'error': error = e.msg; if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; c.close(); } render(true); break;
+        case 'down': status.textContent = linkWords(e.why, tv); status.hidden = false; break;
+        case 'error': error = codeWords(e.msg); if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) { joined = false; s = null; door = null; c.close(); if (!host && /No room|not valid/.test(e.msg)) { gameGone(code); code = ''; } } render(true); break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
+          if (m.t === 'wait') { door = m.seats || []; s = null; render(true); break; }
           if (m.t === 'full') { error = `This show is full (${MAX_PLAYERS} players).`; joined = false; s = null; c.close(); render(true); break; }
+          if (m.t === 'state' && m.s && door && !m.s.players[rid]) break; // still at the door
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== '1000to1') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
             stateAt = Date.now(); hostGone = false; guard.heard(); status.hidden = true;
             if (m.hof) hof = m.hof;
             const tvNow = m.tv !== false, tvChanged = tvNow !== tv; tv = tvNow;
-            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; offset = m.now - Date.now(); mini.set(s, rid); checkPending(); render(tvChanged); }
+            if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; door = null; offset = m.now - Date.now(); mini.set(s, rid); checkPending(); render(tvChanged); }
             else if (tvChanged) render(true);
           }
           break;
@@ -95,16 +102,18 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     history.replaceState(null, '', location.pathname + (host ? '?host' : '?join=' + code) + (rq ? '&relay=' + rq : ''));
     render(true);
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') client?.wake(); });
+  let lock: any = null;
+  async function keepAwake() { try { if ('wakeLock' in navigator && !lock) { lock = await (navigator as any).wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch { /* not allowed yet */ } }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { client?.wake(); keepAwake(); } });
   addEventListener('pageshow', () => client?.wake());
   addEventListener('online', () => client?.wake());
   // The host sends the show every few seconds. Silence means the link is broken somewhere: say hello
   // again (the host answers with the state), then start a fresh connection. A link stuck down comes
   // back the same way. Meanwhile the phone says it's still here, so the host can tell if its own end died.
   const guard = new LinkGuard({
-    connected: () => (client && (joined || !error) ? client.connected : null),
+    connected: () => (client && client.wanted && (joined || !error) ? client.connected : null),
     restart: () => join(),
-    quietFor: () => (joined && client?.connected && !hostGone ? Date.now() - stateAt : 0),
+    quietFor: () => (joined && client?.connected && !hostGone && !door ? Date.now() - stateAt : 0),
     nudgeMs: 15000, nudge: () => send({ t: 'hello', rid, name }),
     quietMs: 30000,
   });
@@ -184,6 +193,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   function mainMenu() { client?.close(); client = null; const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); }
 
   function screen(): { key: string; body: string } {
+    if (joined && !s && door) return { key: 'door' + JSON.stringify(door), body: doorHtml(door) };
     if (!joined || !s) {
       const needCode = !host && (!codeFromUrl || !!error);
       const busy = (!!client && !error) || wantJoin;
@@ -210,7 +220,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'lobby': return {
         key: 'lobby' + p.color + list(s).length + p.name + (host ? hostKey() : ''),
         body: bar(p) + (host ? hostPanel() + '<button class="big" data-a="start">Raise the curtain<small>Everyone in? On with the show!</small></button>' : '') + `<div class="card center"><p class="sub">Your seat in the theatre</p><div class="bigdot" style="--c:${COLORS[p.color]}"></div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} dot</p>
-          <button class="big alt toggle" data-a="color">Change colour</button></div>
+          <button class="big alt toggle" data-a="color">Change colour</button></div>${host ? '' : '<p class="foot"><button data-a="rename">Change name</button></p>'}
           <div class="card rules"><b>How it works</b><p>${s.ladder.length} puzzles, from ones 900 in 1,000 people get right down to ones only 1 in 1,000 gets. Harder rungs are worth more, and getting every one right scores a perfect 1,000. How many really got each one right is only revealed on the night, so the points move a little from show to show.</p>
           <p>You have ${s.settings.lives} ${s.settings.lives === 1 ? 'life' : 'lives'}. A wrong answer costs one; lose them all and you\u2019re out, with your score halved. From rung 100, before every puzzle you choose: <b>save</b> your score, or <b>play on</b>. From rung 10 everyone is down to <b>one life</b>. You get one pass.</p></div>
           ${host ? '' : '<p class="hint center">Waiting for the host to raise the curtain…</p>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} seats taken. ${host ? 'Only you can start the show.' : 'The host starts the show.'}</p>`,
@@ -314,6 +324,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       case 'h-switch': switchOpen = !switchOpen; render(true); return;
       case 'switchno': switchOpen = false; render(true); return;
       case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
+      case 'rename': joined = false; client?.close(); client = null; s = null; codeFromUrl = code; render(true); return;
+      case 'take': send({ t: 'take', rid: b.dataset.r || '' }); return;
       case 'letter': if (code.length < CODE_LEN) code += b.dataset.l; render(true); return;
       case 'del': code = code.slice(0, -1); render(true); return;
       case 'join': {
