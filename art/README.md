@@ -23,3 +23,5 @@ Behind the play, also Attila's from Leonardo: `S7_stocking_room` (Stocking Fille
 Pudding Bowl (`/pudding/`): `S8_pudding` (start screen and phone header) and `S8_pudding_lane` (the market behind the lane) are Attila's Leonardo pictures. In the second, the red panels on the posts and two tiny figures were painted out, because they looked like lettering. The pudding, sprout and nutcrackers are made in code (`src/pudding/scene.ts`).
 
 Buzz the Table (`/buzz/`): `S1_buzz` (start screen and phone header) is a view inside the game's own 3D room, drawn by its own code. The giants are cartoons made in code (`src/buzz/looks.ts`).
+
+Ho Ho Hush! (`/hush/`): `S1_hush` (start screen and phone header), `S1_hush_sky1` to `3`, `S1_hush_room1` to `3` and `S1_hush_bed1` to `3` (a different sky, living room and bedroom for each house) are Attila's, from Leonardo. The people, the elf, the bed and everything else that moves are painted in code (`src/hush/scene.ts`).
