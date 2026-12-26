@@ -24,4 +24,6 @@ Pudding Bowl (`/pudding/`): `S8_pudding` (start screen and phone header) and `S8
 
 Buzz the Table (`/buzz/`): `S1_buzz` (start screen and phone header) is a view inside the game's own 3D room, drawn by its own code. The giants are cartoons made in code (`src/buzz/looks.ts`).
 
+Ho Ho Hush! (`/hush/`): `S1_hush` (start screen and phone header), `S1_hush_sky1` to `3`, `S1_hush_room1` to `3` and `S1_hush_bed1` to `3` (a different sky, living room and bedroom for each house) are Attila's, from Leonardo. The people, the elf, the bed and everything else that moves are painted in code (`src/hush/scene.ts`).
+
 Wrap Stars (`/wrap/`): all Attila's Leonardo pictures. `S6_wrap` (start screen and phone header), `S6_wrap_stage` (lobby and scores), `C1_wrap_nana` to `C6_wrap_red` (the six rappers, cut from their plain backgrounds, with a white paper edge added; green reflections on Big Red's radio were made grey) and `C1_wrapstage_…` to `C6_wrapstage_…` (each rapper's stage; a missing one is painted by the code).

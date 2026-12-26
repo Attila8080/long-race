@@ -38,6 +38,10 @@ Prices, streets and crackers are in `src/tinsel/town.ts`; more in `src/tinsel/RE
 the view from its own drone and flies it with one thumb; the TV shows the race with one moving camera, the order and a map. An autopilot helps as much as
 each pilot wants. How the room is made and changed is in `src/buzz/README.md`.
 
+**Ho Ho Hush! (a Santa delivery game for one team, its own page `/hush/`):** everybody works together. Fly the sleigh, balance across the roof by tilting
+the phone, get past the Elf on the Shelf, share clues, tiptoe to the tree, settle the child who wakes and climb back up the chimney, then on to the next
+house. Stars for the team, points for each player. More in `src/hush/README.md`.
+
 **Wrap Stars (a rap-along rhythm game, its own page `/wrap/`):** solo or teams. Six paper rappers each say a line and everyone taps it back on their phone:
 copied, shared out, scratched, from memory, backwards, then made up. A sound check first makes the timing fair wherever people sit. The music is mixed from the
 other games' tunes. How it works, and how to change the words, is in `src/wrap/README.md`.

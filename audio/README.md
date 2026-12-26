@@ -38,4 +38,6 @@ Pudding Bowl (`/pudding/`): `R1_pudding_theme` (start screen, lobby and ending),
 
 Buzz the Table (`/buzz/`): `O1_buzz_theme` (start screen, lobby and ending), `O2_buzz_race` and `O3_buzz_drones` (the hum of the drones) were composed in code by Claude: `node src/buzz/compose.mjs` writes them again.
 
+Ho Ho Hush! (`/hush/`): `S1_hush_theme` (start screen, lobby and ending), `S2_hush_fly`, `S3_hush_tiptoe` and `S4_hush_lullaby` were composed in code by Claude: `node src/hush/compose.mjs` writes them again. `S5_snore`, `S6_dogsnore`, `S7_sob`, `S8_wail` and `S9_shh` are Creative Commons 0 recordings from freesound.org, cut and levelled from the previews: snore 472190, dog 346319, sob and wail 457611, shh 412673.
+
 Wrap Stars (`/wrap/`): everything is mixed by `node src/wrap/mix.mjs` from the other games' tunes in this folder, with drums, bass and robot voices made in code: `E0_wrap_check` (the sound check), `E1_wrap_nana` to `E6_wrap_red` (one song a round), `E1_wraphype_…` to `E6_wraphype_…` (the extra layer that comes in when the room does well), `E7_wrap_theme` (start screen, lobby and scores) and the four pads, `I1_wrap_bell`, `I2_wrap_ho`, `I3_wrap_clap` and `I4_wrap_rip`. Tunes that came from Suno, and those with their own licences, are listed above under their own games.
