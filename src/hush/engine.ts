@@ -5,6 +5,7 @@
 // Secrets: a player's clues, their answers before the reveal, and what they hold for the child (you, in viewFor).
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
 import { CLIMB, CREEP, FLY, GRACE, ROOF, ROPE, STEADY, STEPS, TOP, WIDE, ahead, brick, bump, flight, lean, naps, way, wind } from './night';
+import { GRADES, grade } from '../party/grade';
 import { together } from './ear';
 import { puzzle, type Puzzle } from './puzzle';
 import { ASKS } from './questions';
@@ -51,8 +52,7 @@ export const LONG = { ask: 25, show: 6, sort: [95, 80, 74, 68, 62], reveal: 9, s
 /** three stars for the puzzle take the whole team this much of the time, or less */
 const FAST = 0.6;
 /** a letter for how well somebody played, from what they scored out of 100 */
-export const GRADES: [number, string][] = [[97, 'S+'], [92, 'S'], [87, 'S-'], [82, 'A+'], [77, 'A'], [72, 'A-'], [67, 'B+'], [61, 'B'], [55, 'B-'], [49, 'C+'], [43, 'C'], [37, 'C-'], [31, 'D+'], [25, 'D'], [19, 'D-'], [13, 'E+'], [7, 'E'], [-1, 'E-']];
-export const grade = (x: number) => GRADES.filter(([k]) => x >= k)[0][1];
+export { GRADES, grade };
 export const LEVELS = ['Clumsy', 'Helpful', 'Expert'];
 export const ICONS = ['🦊', '🐻', '🐧', '🦉', '🐸', '🦁', '🐼', '🦄', '🐙', '🐯', '🐨', '🦖'];
 export const AWARDS: { name: string; of: string; score: (t: Tally) => number }[] = [

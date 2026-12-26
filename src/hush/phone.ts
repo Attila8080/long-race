@@ -11,7 +11,7 @@ import { COL, infoOf } from './info';
 import { LOW_H, LOW_W, SCENE, STORM_H, STORM_W, gift, low, spark, storm } from './scene';
 import { WISHES } from './wishes';
 import { loudTv, sounds } from './sound';
-import { fetchLetters, lands, stamp } from './stamp';
+import { fetchLetters, lands, stamp } from '../party/stamp';
 import { fetchIcons, icon } from './icons';
 import { Mic } from './mic';
 

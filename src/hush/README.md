@@ -17,7 +17,7 @@ wins the team up to three stars, and everyone has up to 100 points a round of th
 
 **Noise.** Bumps, slips, wrong answers and being caught fill the noise meter, and a noisy house makes the child harder to settle. Each house is a level harder.
 
-**Grades.** Everybody scores up to 100 a round for their own play, how well and how fast, and that is their grade, `E-` to `S+` (`GRADES` in `engine.ts`). The grade for
+**Grades.** Everybody scores up to 100 a round for their own play, how well and how fast, and that is their grade, `E-` to `S+` (`GRADES` in `src/party/grade.ts`). The grade for
 the night is the average of the rounds they played themselves, so whoever takes over a computer's seat isn't marked on its work. `stamp.ts` slams it down, lettered in Bangers.
 
 **Listening.** In the two quiet rounds the phones hear how noisy the real room is. Tiptoeing, a noise that goes on for about a second disturbs the sleeper; settling the child,

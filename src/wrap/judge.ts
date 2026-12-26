@@ -15,14 +15,19 @@ export function tap(notes: Note[], y: Tally, [t, p]: Tap, beat: number, own: num
 export function worth(notes: Note[], y: Tally, own: number): number {
   let n = 0, sum = 0; notes.forEach((x, i) => { if (own & (1 << x.p)) { n++; sum += [0, 0.7, 1][y.hits[i]]; } }); return n ? Math.max(0, Math.min(1, (sum - y.extra * 0.5) / n)) : 0;
 }
-/** every note of yours and nothing else */
-export const clean = (notes: Note[], y: Tally, own: number) => !y.extra && notes.some(n => own & (1 << n.p)) && notes.every((n, i) => !(own & (1 << n.p)) || y.hits[i] > 0);
-/** making it up: on the beat or halfway between, plenty of it, and not all on one pad. Tapping as fast as you can lands off the beat as often as on */
-export function freestyle(taps: Tap[], beat: number, k = 1): number {
-  if (!taps.length) return 0; const half = beat / 2, slots = new Set<number>(), pads = new Set<number>(); let on = 0;
-  for (const [t, p] of taps) { const n = Math.round(t / half); if (Math.abs(t - n * half) <= GREAT * k && n >= 0 && n < 16) { on++; slots.add(n); pads.add(p); } }
-  const tidy = Math.max(0, (on / taps.length - 0.4) / 0.6), much = Math.min(1, slots.size / 8), many = [0, 0.6, 0.8, 1, 1][pads.size]; return tidy * much * many;
+/** a perfect run: every note of yours spot on, and nothing else. It doubles the line */
+export const perfect = (notes: Note[], y: Tally, own: number) => !y.extra && notes.some(n => own & (1 << n.p)) && notes.every((n, i) => !(own & (1 << n.p)) || y.hits[i] === 2);
+/** making it up: how many half beats of a line can score, so that there is time to breathe */
+export const JAM = 8;
+/** any half beat will do, once each, but not the same pad three times running. before: the pads just tapped. Marks one of the 16 places and says how it went, like tap; -1: in time, but it earns nothing */
+export function jam(y: Tally, [t, p]: Tap, beat: number, before: number[], k = 1): number {
+  const h = beat / 2, n = Math.round(t / h), off = Math.abs(t - n * h); if (off > 75 * k || n < 0 || n > 15 || y.hits[n]) { y.extra++; return 0; }
+  const l = before.slice(-2); if ((l.length > 1 && l.every(x => x === p)) || y.hits.filter(x => x > 0).length >= JAM) return -1; return (y.hits[n] = off <= 45 * k ? 2 : 1);
 }
+const jammed = (y: Tally) => y.hits.reduce((a, h) => a + [0, 0.7, 1][h], 0) / JAM;
+/** 0 to 1, for a line that was made up */
+export const jamWorth = (y: Tally) => Math.max(0, Math.min(1, jammed(y) - (y.extra * 0.5) / JAM));
+export const jamPerfect = (y: Tally) => !y.extra && y.hits.filter(h => h === 2).length === JAM && !y.hits.includes(1);
 /** the shift that would have made most of these taps right: how far a player's sound is behind, or their phone's clock is out. null when it can't be told */
 export function drift(notes: Note[], taps: Tap[], beat: number, own: number): number | null {
   const mine = notes.filter(n => own & (1 << n.p)); if (mine.length < 3 || taps.length < 3) return null; let best = 0, at = 0;
