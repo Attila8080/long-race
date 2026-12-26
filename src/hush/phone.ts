@@ -5,18 +5,22 @@ import { esc } from '../party/host';
 import { faceImg, figure } from '../party/cast';
 import { tone } from '../party/audio';
 import { deer } from '../champions/props';
-import { AWARDS, rank, ropes, type Game, type PubRound, type View } from './engine';
-import { FLY, STEADY, STEPS, TOP, ahead, brick, flight, lean, wind } from './night';
+import { AWARDS, LOUD, rank, ropes, type Game, type PubRound, type View } from './engine';
+import { FLY, STEADY, STEPS, TOP, ahead, brick, flight, lean, stirring, wind } from './night';
 import { COL, infoOf } from './info';
 import { LOW_H, LOW_W, SCENE, STORM_H, STORM_W, gift, low, spark, storm } from './scene';
 import { WISHES } from './wishes';
-import { sounds } from './sound';
+import { loudTv, sounds } from './sound';
+import { fetchLetters, lands, stamp } from './stamp';
+import { fetchIcons, icon } from './icons';
+import { Mic } from './mic';
 
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`;
-const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x), buzz = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* */ } };
+const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x), mic = new Mic(), buzz = (p: number | number[]) => { mic.cover((typeof p === 'number' ? p : p.reduce((a, x) => a + x, 0)) + 180); try { navigator.vibrate?.(p); } catch { /* */ } };
 /** these rounds are all on the phone, so with no TV the picture makes way for them */
 const OWN: (Game | '')[] = ['roof', 'elf', 'sort'];
 const starry = (n: number, of = 3) => `<div class="hstars">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</div>`;
+const HEAR = `<div id="hear" style="visibility:hidden"><b>${icon('👂')}</b><div><span></span><u><i></i></u></div></div>`;
 type R<K> = Extract<PubRound, { g: K }>;
 type Asks = { requestPermission?: () => Promise<string> };
 
@@ -28,20 +32,32 @@ export class HushPhone implements PhoneGame<View> {
   private at = -1; private told = 0; private said = '';
   private y = 0.5; private tilt: number | null = null; private zero: number | null = null; private tiltAt = 0; private thumb = false; private slide = 0;
   private roof = { x: 0, n: 0, f: 0, down: 0, step: 0, last: 0, oops: 0 }; private held = false; private heldAt = 0; private draft: number[] = [-1, -1, -1, -1]; private bi = 0; private lock = 0; private ack = { i: 0, t: 0 }; private flash = 0;
+  /** the microphone: noEar when its owner would rather not, or can't. asking: the browser is putting it to them now */
+  private noEar = !Mic.can(); private asking = false; private heard = { l: -1, t: 0 };
   constructor() {
     if (typeof addEventListener === 'undefined') return; (window as { __hush?: HushPhone }).__hush = this; // for the tests
+    setInterval(() => this.listen(), 100); addEventListener('pointerdown', () => mic.cover(220), true);
     const off = () => this.hold(false); addEventListener('pointerup', off); addEventListener('pointercancel', off); addEventListener('blur', off); document.addEventListener('visibilitychange', () => { if (document.hidden) off(); });
     addEventListener('deviceorientation', e => {
       if (e.gamma === null || e.beta === null) return; const o = (screen.orientation && screen.orientation.angle) || Number((window as { orientation?: number }).orientation) || 0, a = o === 90 ? e.beta : o === 270 || o === -90 ? -e.beta : e.gamma; if (this.zero === null) this.zero = clamp(a, -14, 14); this.tilt = clamp((a - this.zero) / 26, -1, 1); this.tiltAt = performance.now();
     });
   }
   private begun() { return this.v && 'at' in this.v.phase ? this.v.phase.at : 0; }
+  // the two quiet rounds
+  private quiet(v: View) { return (v.now === 'creep' || v.now === 'shush') && v.settings.mic !== 0; }
+  /** tell the host how loud it is here: a number from 0 to 1, a few times a second while it changes */
+  private listen() {
+    const v = this.v; if (!v || !this.c) return; const play = v.phase.k === 'play'; mic.learning = !play; if (!mic.on || !play || !v.you) { this.heard.l = -1; return; } const r = v.r, t = this.t(); if (!r || (r.g !== 'creep' && r.g !== 'shush')) return;
+    if (r.g === 'creep') { const s = stirring(r.seed, v.lvl, t + 0.15, r.extra); if (s && t < s[0] + 0.5) mic.cover(400); } // the chair creaks
+    const l = Math.round(mic.level * 10) / 10, now = performance.now(), gone = now - this.heard.t; if (gone > 900 || (gone > 190 && l !== this.heard.l)) { this.heard = { l, t: now }; this.send({ k: 'hear', l }); }
+  }
   /** seconds since the round began, by the host's clock */
   private t() { return this.v && this.c ? (this.c.now() - this.begun()) / this.v.sec : 0; }
   private send(a: object) { this.c!.send({ ...a, at: this.begun() }); }
 
   changed(v: View, was: View | null, c: PhoneCtx) {
-    this.v = v; this.c = c; if (was) sounds(v, was, c.rid); const at = this.begun(), me = v.you ? v.you.me : -1, r = v.r;
+    fetchIcons(); fetchLetters(); this.v = v; this.c = c; if (was) sounds(v, was, c.rid); const at = this.begun(), me = v.you ? v.you.me : -1, r = v.r;
+    if (was) mic.cover(loudTv(v, was)); if (mic.on && (!this.quiet(v) || (v.now === 'shush' && v.phase.k === 'done') || v.phase.k === 'over' || v.phase.k === 'lobby')) mic.close();
     if (at !== this.at) {
       this.at = at; this.told = 0; this.said = ''; this.y = 0.5; this.held = false; this.slide = 0; this.lock = 0; this.draft = [-1, -1, -1, -1]; this.zero = null; if (v.phase.k !== 'lobby') scrollTo(0, 0); if (v.phase.k === 'play') buzz(120);
       // a phone that has just been reloaded picks up where it was
@@ -65,15 +81,15 @@ export class HushPhone implements PhoneGame<View> {
   screen(v: View, c: PhoneCtx) {
     this.v = v; this.c = c; const y = v.you; if (!y) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
     const me = v.players[y.me], ph = v.phase, at = this.begun(), top = `<div class="htop" style="--c:${COL[y.me]}">${faceImg(me.icon, COL[y.me])}<b>${esc(me.name)}</b><span>${ph.k === 'play' ? `<i class="timer" data-until="${v.until}" data-fmt="{s}s"></i>` : `${me.pts} points`}</span></div>`;
-    if (ph.k !== 'play') { const ready = v.ready.indexOf(y.me) >= 0; return { key: [ph.k, at, ready, v.ready.length, v.players.length, v.players.filter(p => p.online).length, this.thumb].join(), body: top + this.between(v, ready) }; }
+    if (ph.k !== 'play') { const ready = v.ready.indexOf(y.me) >= 0; return { key: [ph.k, at, ready, v.ready.length, v.players.length, v.players.filter(p => p.online).length, this.thumb, this.noEar, this.asking].join(), body: top + this.between(v, ready) }; }
     const r = v.r!, live = (body: string, k = '') => ({ key: [r.g, at, k].join(), body: top + body });
     switch (r.g) {
       case 'fly': return live('<canvas id="hcv" class="hpad" role="slider" aria-label="Your height. Slide up and down" tabindex="0"></canvas>');
       case 'roof': return live(`<canvas id="hcv"></canvas><div class="hslide" id="hslide" role="slider" aria-label="Lean" tabindex="0"><span>◀ Lean</span><i id="hknob"></i><span>Lean ▶</span></div><button class="big hgo" id="hstep">Step<small id="hsay">Only when you're steady</small></button>`);
       case 'elf': { const show = r.stage === 'show', p = show ? r.picks[y.me] : y.pick!; return live(`<div class="hq"><small>Question ${r.i + 1} of ${r.of}</small>${esc(r.q)}</div><div class="hans">${r.a.map((a, i) => btn('pick', esc(a), show ? (i === r.ok ? 'ok' : i === p ? 'no' : 'off') : i === p ? 'on' : '', `data-n="${i}"${show ? ' disabled' : ''}`)).join('')}</div><p class="sub mid">${show ? (r.passed[r.passed.length - 1] ? 'You got past that one!' : 'The elf is telling on you!') : p >= 0 ? 'You can still change your mind' : 'Talk it over, quietly'}</p>`, [r.i, r.stage, p].join()); }
       case 'sort': return live(this.sorting(v, r, y.me), [r.sent[y.me], r.ans.length, this.draft.join()].join());
-      case 'creep': return live(`<div class="hbar"><i id="hfill"></i><span>Fireplace</span><span>Tree</span></div><button class="hhold" id="hhold"><b id="hbig">Hold to tiptoe</b><small id="hsay">Let go when they stir</small></button><p class="sub mid" id="hsum"></p>`);
-      case 'shush': return live(this.shushing(v, r, y.items || []), [r.n, r.shh, r.end, r.till > 0, r.hint, r.last ? r.last.t : 0].join());
+      case 'creep': return live(`<div class="hbar"><i id="hfill"></i><span>Fireplace</span><span>Tree</span></div><button class="hhold" id="hhold"><b id="hbig">Hold to tiptoe</b><small id="hsay">Let go when they stir</small></button><p class="sub mid" id="hsum"></p>${c.alone ? '' : HEAR}`);
+      case 'shush': return live(this.shushing(v, r, y.items || []) + (r.shh || r.end || c.alone ? '' : HEAR), [r.n, r.shh, r.end, r.till > 0, r.hint, r.last ? r.last.t : 0].join());
       case 'climb': return live(`<div class="hbar"><i id="hfill"></i><span>Fireplace</span><span>Rooftop</span></div><p class="sub mid" id="hsum">Tap the side with the brick</p><div class="hpads"><button data-side="0" id="hl" aria-label="Left"><i></i></button><button data-side="1" id="hr" aria-label="Right"><i></i></button></div>`);
     }
   }
@@ -81,21 +97,21 @@ export class HushPhone implements PhoneGame<View> {
     const y = v.you!, me = v.players[y.me], ph = v.phase, humans = v.players.filter(p => !p.bot && p.online).length, wait = Math.max(0, humans - v.ready.length), go = (t: string) => (ready ? `<button class="big alt" disabled>${wait ? `Waiting for ${wait} more` : 'Here we go'}</button>` : btn('ready', t));
     if (ph.k === 'intro') return `<div class="prompt huge">Merry Christmas Eve!</div><p class="sub lg">You're all on one team. ${v.houses.length > 1 ? `${v.houses.length} houses` : 'One house'} to do tonight, seven rounds ${v.houses.length > 1 ? 'in each' : 'in all'}.</p><div class="hkids">${v.houses.map(h => `<div><b>${h.child}</b><small>${h.sleeper === 'dog' ? 'The dog' : h.sleeper === 'gran' ? 'Gran' : 'Dad'} in the armchair</small></div>`).join('')}</div>${go("Let's go")}`;
     if (ph.k === 'card') {
-      const inf = infoOf(v.now || 'fly', v.house), roof = v.now === 'roof'; return `<div class="prompt huge">${inf.icon} ${inf.name}</div><div class="hhow">${inf.how.map(([e, s]) => `<div><i>${e}</i>${s}</div>`).join('')}</div>${go("I'm ready")}${roof && !ready ? `<div class="seg">${btn('tilt', 'Tilt the phone', this.thumb ? '' : 'on')}${btn('thumb', 'Use my thumb', this.thumb ? 'on' : '')}</div>` : ''}<p class="sub mid">Starts in <i class="timer in" data-until="${v.until}" data-fmt="{s}s"></i></p>`;
+      const inf = infoOf(v.now || 'fly', v.house), roof = v.now === 'roof', ear = this.quiet(v) && Mic.can(); return `<div class="prompt huge">${icon(inf.icon)} ${inf.name}</div><div class="hhow">${inf.how.map(([e, s]) => `<div><i>${icon(e)}</i>${s}</div>`).join('')}</div>${this.asking ? '<button class="big alt" disabled>Tap Allow to let me listen</button>' : go("I'm ready")}${ear && !ready ? `<div class="seg">${btn('ear', icon('👂') + ' Listen', this.noEar ? '' : 'on')}${btn('noear', "Don't listen", this.noEar ? 'on' : '')}</div><p class="sub mid">${this.noEar ? 'Your phone will not listen' : 'Your phone listens for noise. Only how loud it is, never what you say'}</p>` : ''}${roof && !ready ? `<div class="seg">${btn('tilt', 'Tilt the phone', this.thumb ? '' : 'on')}${btn('thumb', 'Use my thumb', this.thumb ? 'on' : '')}</div>` : ''}<p class="sub mid">Starts in <i class="timer in" data-until="${v.until}" data-fmt="{s}s"></i></p>`;
     }
-    if (ph.k === 'done') { const n = v.stars[v.stars.length - 1] || 0; return `<div class="prompt huge">${['Oh dear!', 'Just about!', 'Good work!', 'Perfect!'][n]}</div>${starry(n)}<p class="sub mid">for the team</p><div class="hpts">+${me.got}<small>points for you, ${me.pts} altogether</small></div>${go(v.n + 1 >= v.total ? 'How did we do?' : 'Next round')}`; }
+    if (ph.k === 'done') { const n = v.stars[v.stars.length - 1] || 0; return `<div class="prompt huge">${['Oh dear!', 'Just about!', 'Good work!', 'Perfect!'][n]}</div>${this.c!.alone ? '' : `${starry(n)}<p class="sub mid">for the team</p>`}<div class="hgrade"><small>Your grade</small><canvas id="hgr" role="img" aria-label="${me.grade}"></canvas><b>+${me.got} points</b><small>${me.pts} altogether</small></div>${go(v.n + 1 >= v.total ? 'How did we do?' : 'Next round')}`; }
     const sum = v.stars.reduce((a, x) => a + x, 0), most = v.stars.length * 3, a = AWARDS[me.award], l = v.players.map((p, i) => ({ p, i })).sort((x, z) => z.p.pts - x.p.pts);
-    return `<p class="sub mid">Santa says you are</p><div class="prompt huge">${rank(sum, most)}</div><p class="sub mid lg">★ ${sum} of ${most} stars together</p>${a ? `<div class="haward"><small>Your medal</small><b>${a.name}</b><small>${a.of}</small></div>` : ''}<div class="hlist">${l.map(({ p, i }) => `<div class="${i === y.me ? 'me' : ''}">${faceImg(p.icon, COL[i])}<b>${esc(p.name)}</b><span>${p.pts}</span></div>`).join('')}</div>`;
+    return `<p class="sub mid">Santa says you are</p><div class="prompt huge">${rank(sum, most)}</div><p class="sub mid lg">★ ${sum} of ${most} stars together</p><div class="hgrade"><small>Your grade for the night</small><canvas id="hgr" role="img" aria-label="${me.overall}"></canvas>${a ? `<b>${a.name}</b><small>${a.of}</small>` : ''}</div><div class="hlist">${l.map(({ p, i }) => `<div class="${i === y.me ? 'me' : ''}">${faceImg(p.icon, COL[i])}<b>${esc(p.name)}</b><u>${p.overall}</u><span>${p.pts}</span></div>`).join('')}</div>`;
   }
   private sorting(v: View, r: R<'sort'>, me: number) {
     const show = r.ans.length > 0, sent = r.sent[me], d = this.draft, full = d.every(x => x >= 0);
-    return `<div class="hclues">${(v.you!.clues || []).map(c => `<p>${esc(c)}</p>`).join('')}</div><div class="hsort">${r.slots.map((s, k) => `<div><b>${r.skin === 'gifts' ? s.icon + ' ' : ''}${s.name}</b>${r.items.map((it, i) => btn('put', it.icon, show ? (r.ans[k] === i ? 'ok' : d[k] === i ? 'no' : 'off') : d[k] === i ? 'on' : d.indexOf(i) >= 0 ? 'used' : '', `data-k="${k}" data-i="${i}" aria-label="${it.name}"${sent || show ? ' disabled' : ''}`)).join('')}</div>`).join('')}</div>
+    return `${show || sent ? '' : '<div class="hfuse" id="hfuse"><i></i><s>★</s></div>'}<div class="hclues">${(v.you!.clues || []).map(c => `<p>${esc(c)}</p>`).join('')}</div><div class="hsort">${r.slots.map((s, k) => `<div><b>${r.skin === 'gifts' ? icon(s.icon) + ' ' : ''}${s.name}</b>${r.items.map((it, i) => btn('put', icon(it.icon), show ? (r.ans[k] === i ? 'ok' : d[k] === i ? 'no' : 'off') : d[k] === i ? 'on' : d.indexOf(i) >= 0 ? 'used' : '', `data-k="${k}" data-i="${i}" aria-label="${it.name}"${sent || show ? ' disabled' : ''}`)).join('')}</div>`).join('')}</div>
       ${show ? `<p class="sub mid lg">You got ${r.right[me]} of 4</p>` : sent ? '<button class="big alt" disabled>Sent. Help the others!</button>' : `<button class="big" data-a="g-sent" ${full ? '' : 'disabled'}>${full ? 'Send my answer' : 'Pick one for each'}</button>`}`;
   }
   private shushing(v: View, r: R<'shush'>, items: number[]) {
     const name = v.houses[v.house].child; if (r.end) return `<div class="prompt huge">${r.end === 'asleep' ? `${name} is fast asleep!` : r.end === 'cried' ? `${name} is crying!` : `${name} is still awake`}</div>`;
     if (r.shh) return `<div class="hsay">Everybody together…</div><button class="hhold shh" id="hhold"><b>Hold to shush</b><small>All of you, at the same time</small></button>`;
-    return `<div class="hsay">${r.till ? `“${esc(r.says)}”` : r.last && r.last.k === 'ok' ? 'That helped!' : r.last && r.last.k === 'shh' ? 'Lovely and quiet…' : `${name} is stirring…`}</div><div class="hitems">${items.map(i => btn('give', `<i>${WISHES[i].icon}</i>${WISHES[i].name}`, r.till && r.hint === i ? 'hint' : '', `data-i="${i}"${r.till ? '' : ' disabled'}`)).join('')}</div>${items.length ? '' : '<p class="sub mid">Help the others listen</p>'}`;
+    return `<div class="hsay">${r.till ? `“${esc(r.says)}”` : r.last && r.last.k === 'ok' ? 'That helped!' : r.last && r.last.k === 'shh' ? 'Lovely and quiet…' : `${name} is stirring…`}</div><div class="hitems">${items.map(i => btn('give', `<i>${icon(WISHES[i].icon)}</i>${WISHES[i].name}`, r.till && r.hint === i ? 'hint' : '', `data-i="${i}"${r.till ? '' : ' disabled'}`)).join('')}</div>${items.length ? '' : '<p class="sub mid">Help the others listen</p>'}`;
   }
 
   // ---------- presses ----------
@@ -103,9 +119,11 @@ export class HushPhone implements PhoneGame<View> {
     const d = b.dataset;
     switch (a) {
       case 'g-icon': c.send({ k: 'icon' }); return false;
-      case 'g-ready': if (v.now === 'roof' && v.phase.k === 'card' && !this.thumb) this.permit(); this.send({ k: 'ready' }); return false;
+      case 'g-ready': if (this.quiet(v) && v.phase.k === 'card' && !this.noEar && !mic.on) { this.hark(c); return true; } if (v.now === 'roof' && v.phase.k === 'card' && !this.thumb) this.permit(); this.send({ k: 'ready' }); return false;
       case 'g-tilt': this.thumb = false; this.permit(); return true;
       case 'g-thumb': this.thumb = true; return true;
+      case 'g-ear': this.noEar = false; return true;
+      case 'g-noear': this.noEar = true; mic.close(); return true;
       case 'g-pick': if (v.r && v.r.g === 'elf') this.send({ k: 'pick', i: v.r.i, n: +d.n! }); return false;
       case 'g-put': { const k = +d.k!, i = +d.i!, was = this.draft[k]; this.draft = this.draft.map((x, j) => (j === k ? (was === i ? -1 : i) : x === i ? -1 : x)); this.send({ k: 'put', d: this.draft }); return true; }
       case 'g-sent': this.send({ k: 'put', d: this.draft, done: true }); return false;
@@ -115,6 +133,8 @@ export class HushPhone implements PhoneGame<View> {
   }
   /** an iPhone only lets a page feel it tilt after being asked, and only from a tap */
   private permit() { const D = (window as { DeviceOrientationEvent?: Asks }).DeviceOrientationEvent; if (D && D.requestPermission) D.requestPermission().then(x => { if (x !== 'granted') this.thumb = true; }, () => { this.thumb = true; }); }
+  /** ask for the microphone, and only then say we're ready, so that nobody's round begins behind the question. Without it the round plays just the same */
+  private hark(c: PhoneCtx) { const at = this.begun(); this.asking = true; mic.open().then(ok => { this.asking = false; if (!ok) this.noEar = true; c.send({ k: 'ready', at }); c.render(); }); }
   private hold(on: boolean) {
     const v = this.v, r = v && v.r; if (!v || !r || v.phase.k !== 'play' || this.held === on || !this.c) return; const b = document.getElementById('hhold'); if (on && !b) return; this.held = on; this.heldAt = performance.now(); if (b) b.classList.toggle('on', on);
     if (r.g === 'creep') { const t = this.t(); if (on && r.frozen[v.you!.me] > t) { this.held = false; if (b) b.classList.remove('on'); return; } this.send({ k: 'go', on, t }); } else if (r.g === 'shush') this.send({ k: 'shh', on }); if (on) buzz(20);
@@ -122,10 +142,20 @@ export class HushPhone implements PhoneGame<View> {
 
   // ---------- the live ones: drawn once, then moved along by hand ----------
   drawn(el: HTMLElement) {
-    const v = this.v, r = v && v.r; if (!v || !r || v.phase.k !== 'play' || !v.you) return;
+    const v = this.v, r = v && v.r; const gr = el.querySelector('#hgr') as HTMLCanvasElement | null; if (gr && v && v.you) this.grading(gr, v); const fuse = el.querySelector('#hfuse') as HTMLElement | null; if (fuse) this.burning(fuse);
+    if (!v || !r || v.phase.k !== 'play' || !v.you) return;
     const hold = el.querySelector('#hhold') as HTMLElement | null; if (hold) { hold.onpointerdown = e => { e.preventDefault(); this.hold(true); }; hold.oncontextmenu = e => e.preventDefault(); hold.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); this.hold(true); } }; hold.onkeyup = () => this.hold(false); if (this.held) hold.classList.add('on'); }
+    const hear = el.querySelector('#hear') as HTMLElement | null; if (hear) this.hearing(hear);
     if (r.g === 'fly') this.flying(el); else if (r.g === 'roof') this.balancing(el); else if (r.g === 'creep') this.creeping(el); else if (r.g === 'climb') this.climbing(el);
   }
+  /** the grade comes down on the phone as it does on the TV */
+  private grading(cv: HTMLCanvasElement, v: View) {
+    const over = v.phase.k === 'over', me = v.you!.me, p = v.players[me], s = over ? p.overall : p.grade, n = v.players.length, k = over ? v.players.map((_, i) => i).sort((a, b) => v.players[b].pts - v.players[a].pts).indexOf(me) : me, at = lands(k, n, over ? 1.6 : 1.9), w = 320, h = this.c!.alone && !over ? 118 : 168, d = Math.min(2, devicePixelRatio || 1); cv.width = w * d; cv.height = h * d; cv.style.width = w + 'px'; cv.style.height = h + 'px'; const g = cv.getContext('2d')!; let hit = this.t() > at + 0.5;
+    this.loop(cv, () => { const t = this.t() - at; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); stamp(g, s, w / 2, h / 2, h * 0.76, t); if (!hit && t > 0.14) { hit = true; buzz(s[0] === 'S' ? [60, 40, 60, 40, 200] : 90); } });
+  }
+  private burning(el: HTMLElement) { const bar = el.querySelector('i') as HTMLElement, star = el.querySelector('s') as HTMLElement; this.loop(el, () => { const r = this.v!.r; if (!r || r.g !== 'sort') return; const left = clamp(1 - this.t() / r.long), mark = 1 - r.fast / r.long; bar.style.width = left * 100 + '%'; star.style.left = mark * 100 + '%'; el.className = 'hfuse' + (left < 0.18 ? ' hot' : left > mark ? ' quick' : ''); }); }
+  /** how loud the room is, as the host has it from everybody's phones */
+  private hearing(el: HTMLElement) { const fill = el.querySelector('i') as HTMLElement, say = el.querySelector('span') as HTMLElement; this.loop(el, () => { const r = this.v!.r; if (!r || (r.g !== 'creep' && r.g !== 'shush')) return; const bad = r.room > LOUD[r.g], k = Math.max(r.room, r.g === 'creep' ? r.din : 0), s = bad ? 'Too loud!' : 'Your room is quiet'; el.style.visibility = r.mics ? '' : 'hidden'; fill.style.width = k * 100 + '%'; el.className = bad ? 'bad' : ''; if (say.textContent !== s) say.textContent = s; }); }
   private canvas(el: HTMLElement, h: number) { const cv = el.querySelector('#hcv') as HTMLCanvasElement, w = cv.parentElement!.clientWidth - 28, d = Math.min(2, devicePixelRatio || 1); cv.width = w * d; cv.height = h * d; cv.style.width = w + 'px'; cv.style.height = h + 'px'; const g = cv.getContext('2d')!; g.setTransform(d, 0, 0, d, 0, 0); return { cv, g, w, h }; }
   private loop(el: Element, f: (now: number, dt: number) => void) { let last = performance.now(); const go = () => { if (!el.isConnected) return; requestAnimationFrame(go); const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; f(n, dt); }; go(); }
   /** the way ahead as this reindeer sees it */
@@ -136,7 +166,7 @@ export class HushPhone implements PhoneGame<View> {
     this.loop(cv, (now, dt) => {
       const v = this.v!, r = v.r; if (!r || r.g !== 'fly') return; const t = this.t() + lead, f = flight(r.seed, v.lvl); y += (this.y - y) * Math.min(1, dt * 5); const k = this.y.toFixed(2); if (now - this.told > 110 && k !== this.said) { this.told = now; this.said = k; this.send({ k: 'steer', y: +k }); }
       g.fillStyle = sky; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 26; i++) g.fillRect((((i * 97 - t * 14) % w) + w) % w, (i * 53) % (h * 0.8), 2, 2); g.fillStyle = '#dce9fb'; g.fillRect(0, h - 14, w, 14);
-      const X = (s: number) => px + (s - t) * pace, z = w / 620; for (const b of f.blocks) { const x = X(b.t); if (x < -80 || x > w + 90) continue; if (b.low) g.drawImage(low(b.look), x - (LOW_W * z) / 2, Y(b.h), LOW_W * z, Math.max(LOW_H * z, h - Y(b.h))); else g.drawImage(storm(b.look), x - (STORM_W * z) / 2, Math.min(0, Y(b.h) - STORM_H * z), STORM_W * z, Math.max(Y(b.h), STORM_H * z)); }
+      const X = (s: number) => px + (s - t) * pace, z = w / 620; for (const b of f.blocks) { const x = X(b.t); if (x < -80 || x > w + 90) continue; if (b.low) g.drawImage(low(b.look), x - (LOW_W * z) / 2, Y(b.h), LOW_W * z, Math.max(LOW_H * z, h - Y(b.h))); const top = b.low ? b.top : b.h; if (top) g.drawImage(storm(b.look), x - (STORM_W * z) / 2, Math.min(0, Y(top) - STORM_H * z), STORM_W * z, Math.max(Y(top), STORM_H * z)); }
       for (const s of f.stars) { const x = X(s.t); if (x > px - 6 && x < w + 20) g.drawImage(spark(), x - 19, Y(s.y) - 19, 38, 38); } for (const s of f.gifts) { const x = X(s.t); if (x > -30 && x < w + 20) g.drawImage(gift(1), x - 15, Y(s.y) - 17, 30, 33); }
       const D = 118; g.save(); g.translate(px, Y(y)); g.scale(-1, 1); g.drawImage(deer(Math.floor(now / 85) % 6, me === 0), -D * 0.4, -D * 0.4, D, (D * 225) / 290); g.restore();
       g.fillStyle = COL[me]; g.beginPath(); g.moveTo(4, Y(this.y)); g.lineTo(24, Y(this.y) - 13); g.lineTo(24, Y(this.y) + 13); g.fill(); if (t - lead < 4) { g.fillStyle = '#ffd76a'; g.font = "800 24px Nunito,sans-serif"; g.textAlign = 'center'; g.fillText('Slide up and down', w / 2, 40); } if (t - lead > FLY - 0.5) { g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = "800 24px Nunito,sans-serif"; g.fillText('Coming in to land…', w / 2, 40); }
