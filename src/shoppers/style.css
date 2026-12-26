@@ -68,3 +68,4 @@ body.party-phone{background:#101c3e;font-size:18px}
 .wshelf{grid-gap:6px}.wshelf button{display:flex;flex-wrap:wrap;align-content:center;align-items:center;position:relative;min-height:70px;padding:3px 4px 3px 62px;text-align:left}.wshelf i{position:absolute;left:3px;top:50%;margin-top:-27px}.wshelf i img{width:54px;height:54px;margin:0}.wshelf b,.wshelf small{width:100%;line-height:1.1}
 .wcall{padding:5px 9px}.wcall>i img{width:44px;height:44px}.wcall .row2{margin-top:4px}.wud{min-height:42px}
 .wpick{padding:5px 10px}.wpick i img{width:52px;height:52px}}
+@media (max-height:780px){.wtrio{display:block}.wtrio .witem{display:flex;text-align:left;padding:3px 8px}.wtrio .witem+.witem{margin:5px 0 0}.wtrio .witem i{margin-right:9px}.wtrio .witem:not(.sm) i img,.wtrio .witem i img{width:44px;height:36px;margin:0}.wtrio .witem b{font-size:16px}.wtrio .witem small{font-size:14px;margin:0;line-height:1.1}}

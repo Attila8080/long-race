@@ -182,7 +182,7 @@ export class ManorPhone implements PhoneGame<View> {
     const me = v.you!; if (!v.theories.length) return '<p class="sub lg">No theories yet. Every one put to the table is listed here.</p>';
     const nm = (i: number) => (i === me.i ? 'You' : esc(v.players[i].name));
     return `<div class="mlog">${v.theories.map((t, n) => { const s = me.seen.find(x => x.n === n), g = me.gave.find(x => x.n === n);
-      return `<div style="--c:${SUSPECTS[v.players[t.who].suspect].color}"><b>${nm(t.who)}</b> asked: ${t.cards.map(cardName).join(', ')}<small>${t.passed.length ? t.passed.map(nm).join(', ') + ' had nothing. ' : ''}${t.by >= 0 ? `${nm(t.by)} showed ${s || g ? cardName((s || g)!.c) : 'a card'}.` : t.passed.length === v.players.length - 1 ? 'Nobody could show a card!' : ''}</small></div>`; }).reverse().join('')}</div>`;
+      return `<div style="--c:${SUSPECTS[v.players[t.who].suspect].color}"><b>${nm(t.who)}</b> asked: ${t.cards.map(cardName).join(', ')}<small>${t.passed.length ? t.passed.map((x, i) => (i && nm(x) === 'You' ? 'you' : nm(x))).join(', ').replace(/, ([^,]+)$/, ' and $1') + ' had nothing. ' : ''}${t.by >= 0 ? `${nm(t.by)} showed ${s || g ? cardName((s || g)!.c) : 'a card'}.` : t.passed.length === v.players.length - 1 ? 'Nobody could show a card!' : ''}</small></div>`; }).reverse().join('')}</div>`;
   }
 
   // ---------- buttons ----------
