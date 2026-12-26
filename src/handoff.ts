@@ -65,6 +65,22 @@ export function switchCardPhone(cur: string) {
     <div class="gcards">${otherGames(cur, 'gcard')}</div><button class="big alt" data-a="switchno">Cancel</button></div>`;
 }
 
+// Who plays on this phone, and where they last did: the name is typed once for all the games, and the front page can offer the way back.
+const ME = 'xmas.me';
+type Me = { name: string; code: string; dir: string; at: number };
+function meNow(): Me | null { try { return JSON.parse(localStorage.getItem(ME) || 'null'); } catch { return null; } }
+export function myName() { const m = meNow(); return m && typeof m.name === 'string' ? m.name.slice(0, 16) : ''; }
+/** call when joining. code '' for the phone that hosts */
+export function joinedAs(name: string, code: string) {
+  try { localStorage.setItem(ME, JSON.stringify({ name, code, dir: location.pathname.replace(/index\.html$/, '').slice(siteRoot().length), at: Date.now() } as Me)); } catch { /* */ }
+}
+/** that code opens nothing any more */
+export function gameGone(code: string) { const m = meNow(); if (m && m.code === code) { m.code = ''; try { localStorage.setItem(ME, JSON.stringify(m)); } catch { /* */ } } }
+/** the game this phone was in this evening */
+export function lastGame(): Me | null { const m = meNow(); return m && /^[A-Z]{4}$/.test(m.code) && known(m.dir) && Date.now() - m.at < HOME_MS ? m : null; }
+/** what a phone says when its code opens nothing */
+export const codeWords = (msg: string) => (/No room|not valid/.test(msg) ? "That code isn't open now. Type the one on the TV or the host's phone." : msg);
+
 /** the name the hosting phone plays under, for the next game's page */
 export function rememberName(name: string) { try { localStorage.setItem(NAME_KEY, name); } catch { /* private mode */ } }
 
@@ -102,17 +118,25 @@ export function follow(m: any, role: 'phone' | 'watch', name = ''): boolean {
   if (location.pathname.replace(/index\.html$/, '') === siteRoot() + m.dir) return false; // already on that game's page
   const who = role === 'phone' && name ? '&name=' + encodeURIComponent(name) : '';
   const to = siteRoot() + m.dir + (role === 'watch' ? '?watch=' : '?join=') + m.code + who + relayQ('&');
-  // a moment's pause: the next game's page opens on the host first
-  setTimeout(() => location.replace(to), 700);
+  // a moment's pause: the next game's page opens on the host first. And only once that page can be had: leaving on a bad
+  // connection would end on the browser's own error page, with no way back
+  if (role === 'phone') banner('On to the next game…');
+  const go = () => {
+    if (typeof fetch !== 'function') { location.replace(to); return; }
+    let done = false; const once = (f: () => void) => { if (!done) { done = true; f(); } }, again = () => once(() => setTimeout(go, 1500));
+    fetch(to).then(r => (r.ok ? r.text().then(() => once(() => location.replace(to))) : again())).catch(again); setTimeout(again, 12000);
+  };
+  setTimeout(go, 500);
   return true;
 }
 /** a phone arriving from another game: its name, carried in the address */
 export function nameFromUrl() { return (new URLSearchParams(location.search).get('name') || '').slice(0, 16); }
 /** a note across a phone while the TV is at the main menu */
 let note: HTMLElement | null = null;
-function choosing(on: boolean) {
-  if (!on) { if (note) { note.remove(); note = null; } return; } if (note) return;
-  note = document.createElement('div'); note.setAttribute('role', 'status'); note.textContent = 'The TV is choosing the next game. Stay on this page and you\u2019ll come along.';
+function choosing(on: boolean) { banner(on ? 'The TV is choosing the next game. Stay on this page and you\u2019ll come along.' : ''); }
+function banner(text: string) {
+  if (!text) { if (note) { note.remove(); note = null; } return; } if (note) { note.textContent = text; return; }
+  note = document.createElement('div'); note.setAttribute('role', 'status'); note.textContent = text;
   note.style.cssText = 'position:fixed;left:12px;right:12px;bottom:18px;z-index:99;padding:16px 18px;border-radius:16px;background:#16264a;color:#fff;border:2px solid #f2b441;font:700 18px/1.35 Nunito,sans-serif;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.6)';
   document.body.appendChild(note);
 }

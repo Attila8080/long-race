@@ -66,3 +66,7 @@ export class Stage<V extends PartyView> {
     const w = Math.min(1000, g.measureText(t).width + 60); g.fillStyle = 'rgba(20,10,30,.94)'; rr(g, 960 - w / 2, 10, w, 52, 26); g.fill(); g.strokeStyle = '#e8b657'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.fillText(t, 960, 45, w - 40); g.restore();
   }
 }
+/** a name for a narrow space, in the font already set: the first part of a long one reads better than all of it squashed */
+export function brief(g: G2, name: string, w: number): string {
+  if (g.measureText(name).width <= w * 1.12) return name; const first = name.split(' ')[0]; return first.length > 1 ? first : name;
+}

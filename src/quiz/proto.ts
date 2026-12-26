@@ -1,8 +1,10 @@
 // Quiz Race messages between the TV and the phones, on top of the relay.
 import type { State } from './engine';
+import type { OpenSeat } from '../seat';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
+  | { t: 'take'; rid: string } // from the door of a race that has started (../seat.ts)
   | { t: 'watch' }
   | { t: 'pace'; p: number }
   | { t: 'color' }
@@ -14,5 +16,6 @@ export type ToHost =
 export type ToPhone =
   | { t: 'state'; s: State; now: number; tv?: boolean }
   | { t: 'full' }
+  | { t: 'wait'; seats?: OpenSeat[] }
   | { t: 'bye' }
   | { t: 'fammsg'; m: string };   // the host went back to the main menu

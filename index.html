@@ -96,8 +96,10 @@ a.big{text-align:center;text-decoration:none;box-sizing:border-box}
 .watch .tv{font-size:44px}
 .status{position:fixed;left:50%;top:calc(6px + var(--sat));transform:translateX(-50%);background:#5a1220;color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;z-index:5}
 .status[hidden]{display:none}
+.status{cursor:pointer;width:max-content;max-width:92vw;text-align:center}.door .big{margin-top:10px}.door .bots{display:grid;grid-template-columns:1fr 1fr;grid-gap:10px}.door .bots .big{font-size:17px;padding:12px 8px}.status.long::after{content:' Tap to try now';font-weight:800;text-decoration:underline}
 .err{color:#ff9aa8;text-align:center}
 .foot{margin-top:auto;text-align:center;color:var(--dim);font-size:13px}
+.foot.keep{font-size:16px}
 .foot button{background:none;color:var(--dim);text-decoration:underline}
 .big.toggle{font-size:18px;padding:12px}
 /* Brinkline-style code picker: boxes for the code, a grid of the only letters codes use */
@@ -186,6 +188,8 @@ body.quizphone #app{padding-bottom:calc(96px + var(--sab))}
 .quizphone .opt i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--gold);color:#2a1a00;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:24px}
 .quizphone .opt.picked{background:#1f5a2a;border-color:#7ee08a;opacity:1}
 .quizphone .opt.picked i{background:#7ee08a}
+/* short phones: the four things to put in order, Start again and Lock it in all on the screen */
+@media (max-height:780px){.quizphone .q{font-size:24px;padding:2px}.quizphone .sub.lg{font-size:18px;margin:2px 0}.quizphone .opt{padding:11px 14px;font-size:20px}.quizphone .row2 .big{padding:12px;font-size:20px;margin-top:0}}
 .timer{text-align:center;font:600 24px Fredoka,sans-serif;color:#d5dcea;margin:4px 0 0}
 .timer.low{color:#ff9aa8}
 .locked{text-align:center;font:600 44px Fredoka,sans-serif;color:#7ee08a;margin-top:18px}

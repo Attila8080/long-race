@@ -95,6 +95,7 @@ function fresh(rid: string, name: string, color: number, bot: boolean, skill: nu
 export function addPlayer(s: State, rid: string, name: string, now = Date.now()): boolean {
   const p = s.players[rid];
   if (p) { p.online = true; if (name) p.name = name; s.v++; return true; }
+  if (s.phase.k === 'lobby' && list(s).length >= MAX_PLAYERS) removeBot(s); // a computer player gives up its seat for a person
   if (s.phase.k !== 'lobby' || list(s).length >= MAX_PLAYERS) return false;
   s.players[rid] = fresh(rid, name || 'Player', freeColor(s), false, 1, now); s.v++; return true;
 }

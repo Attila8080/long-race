@@ -1,5 +1,5 @@
 // Thin Ice on the TV: the lake from shore to shore, with whoever is crossing standing on it. Draws only from the view everyone may see.
-import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
+import { brief, rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { CALL, CREAK, HOLD, LIVES, type PubPlayer, type View } from './engine';
@@ -57,7 +57,7 @@ export class IceTv implements TvGame<View> {
   clock(g: G2, v: View, now: number, x: number, y: number, size: number) { const left = Math.max(0, v.until - now) / 1000; g.textAlign = 'center'; g.fillStyle = left < 10 ? C.bad : C.gold; g.font = `${size}px ${DISP}`; g.fillText(String(Math.ceil(left)), x, y); }
   /** the two sides, in the top corners */
   pills(g: G2, v: View, wait = creaking(v, 0)) {
-    v.sides.forEach((s, n) => { const x = n ? W - 344 : 24; g.fillStyle = SOLO[n]; rr(g, x, 18, 320, 92, 30); g.fill(); g.fillStyle = C.ink; g.textAlign = 'left'; g.font = `800 28px ${TEXT}`; g.fillText(s.name, x + 24, 54, 150); g.font = `24px sans-serif`; if (s.sleigh) g.fillText('🛷', x + 24, 92); else { g.font = `800 19px ${TEXT}`; g.fillText('Sleigh used', x + 24, 90); } g.textAlign = 'right'; g.font = `62px ${DISP}`; g.fillText(String(wait ? this.old.sides[s.id] || 0 : s.score), x + 298, 86, 150); });
+    v.sides.forEach((s, n) => { const x = n ? W - 344 : 24; g.fillStyle = SOLO[n]; rr(g, x, 18, 320, 92, 30); g.fill(); g.fillStyle = C.ink; g.textAlign = 'left'; g.font = `800 28px ${TEXT}`; g.fillText(s.name, x + 24, 54, 150); g.font = `24px sans-serif`; if (s.sleigh) g.fillText('🛷', x + 24, 92); else { g.font = `800 24px ${TEXT}`; g.fillText('Sleigh used', x + 24, 90); } g.textAlign = 'right'; g.font = `62px ${DISP}`; g.fillText(String(wait ? this.old.sides[s.id] || 0 : s.score), x + 298, 86, 150); });
   }
 
   // ---------- the lake ----------
@@ -135,9 +135,9 @@ export class IceTv implements TvGame<View> {
     // the shore: everyone else, and what they called
     const ps = v.players.filter(p => p.rid !== c.who), cw = Math.min(110, 560 / ps.length), x0 = 1620 - ((ps.length - 1) * cw) / 2;
     ps.forEach((p, i) => {
-      const x = x0 + i * cw, told = (ph.k === 'advice' || ph.k === 'step') && p.rid in c.calls, call = c.calls[p.rid], in_ = ph.k === 'call' && c.done.includes(p.rid), R = Math.min(34, cw / 2 - 5); g.globalAlpha = p.online ? 1 : 0.4; badge(g, p.icon, colour(v, p), x, Y + 54, R); g.globalAlpha = 1; g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `800 21px ${TEXT}`; g.fillText(p.name, x, Y + 114, cw - 8);
+      const x = x0 + i * cw, told = (ph.k === 'advice' || ph.k === 'step') && p.rid in c.calls, call = c.calls[p.rid], in_ = ph.k === 'call' && c.done.includes(p.rid), R = Math.min(34, cw / 2 - 5); g.globalAlpha = p.online ? 1 : 0.4; badge(g, p.icon, colour(v, p), x, Y + 54, R); g.globalAlpha = 1; g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `800 25px ${TEXT}`; g.fillText(brief(g, p.name, cw - 6), x, Y + 115, cw - 6);
       const right = ph.k === 'step' && !wait && told && call === ph.held; g.font = `800 24px ${TEXT}`;
-      if (told) { g.fillStyle = call ? C.mint : C.bad; rr(g, x - R - 4, Y + 124, R * 2 + 8, 34, 12); if (ph.k !== 'step' || wait || right) g.fill(); g.fillStyle = ph.k !== 'step' || wait || right ? C.ink : C.dim; g.font = `800 ${cw < 90 ? 18 : 21}px ${TEXT}`; g.fillText(right ? `+${v.sides.find(s => s.id === p.side)?.call || CALL}` : call ? 'holds' : 'cracks', x, Y + 149, cw - 6); }
+      if (told) { g.fillStyle = call ? C.mint : C.bad; rr(g, x - R - 4, Y + 124, R * 2 + 8, 34, 12); if (ph.k !== 'step' || wait || right) g.fill(); g.fillStyle = ph.k !== 'step' || wait || right ? C.ink : C.dim; g.font = `800 ${cw < 90 ? 22 : 25}px ${TEXT}`; g.fillText(right ? `+${v.sides.find(s => s.id === p.side)?.call || CALL}` : call ? 'holds' : 'cracks', x, Y + 149, cw - 6); }
       else if (ph.k === 'call') { g.fillStyle = in_ ? C.gold : C.dim; g.fillText(in_ ? '✓' : p.online ? '…' : 'away', x, Y + 150); }
       else { g.fillStyle = C.dim; g.fillText(String(wait ? this.old.pts[p.rid] : p.pts), x, Y + 150); }
     });
@@ -172,13 +172,13 @@ export class IceTv implements TvGame<View> {
     g.fillStyle = C.panel; rr(g, Q, 24, QW, 1010, 26); g.fill();
     if (i.joinUrl) {
       g.drawImage(qrCanvas(i.joinUrl), Q + 32, 56, 260, 260); g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `800 27px ${TEXT}`; g.fillText('Scan to join, or type', Q + 322, 96); g.fillStyle = C.gold; g.font = `96px ${DISP}`; g.fillText(i.code, Q + 318, 202, 320);
-      g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), Q + 322, 256, 316); g.fillText(`${v.players.length} of 8 players`, Q + 322, 296);
+      g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), Q + 322, 256, 316); g.font = `800 26px ${TEXT}`; g.fillText(`${v.players.length} of 8 players`, Q + 322, 296);
     } else { g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `800 30px ${TEXT}`; g.fillText('Opening a room…', Q + QW / 2, 190); }
   }
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number) {
     g.fillStyle = C.panel; rr(g, x, 290, w, 660, 26); g.fill(); g.fillStyle = c; rr(g, x + 12, 302, w - 24, 88, 18); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `46px ${DISP}`; g.fillText(head, x + w / 2, 362, w - 50); if (!l.length) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 490); }
     const rows = Math.ceil(8 / cols), rh = Math.min(100, 530 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 410 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 410 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p.icon, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - (p.bot ? 268 : 160)); if (p.bot) { g.fillStyle = C.dim; g.font = `700 25px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
   }
   over(g: G2, v: View, t: number) {
     const l = v.players.slice().sort((a, b) => b.pts - a.pts), tops = l.filter(p => p.pts === l[0].pts), stars = tops.map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top);

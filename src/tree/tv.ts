@@ -68,7 +68,7 @@ export class TreeTv implements TvGame<View> {
   board(g: G2, v: View, now: number) {
     const r = v.round!, ph = v.phase, t = 'at' in ph ? now - ph.at : 0, judging = 'hit' in ph, hit = 'hit' in ph ? ph.hit : -9, at = judging ? land(hit) : 0;
     g.fillStyle = C.snow; rr(g, 24, 24, 1246, 146, 26); g.fill(); g.textAlign = 'center'; g.fillStyle = C.ink; g.font = `800 46px ${TEXT}`; const two = g.measureText(r.q).width > 1190; if (two) g.font = `800 40px ${TEXT}`; wrap(g, r.q, 647, two ? 72 : 90, 1190, 46, 2);
-    g.fillStyle = '#3f5f92'; g.font = `700 23px ${TEXT}`; g.fillText(r.src, 647, two ? 154 : 140, 1190);
+    g.fillStyle = '#3f5f92'; g.font = `700 26px ${TEXT}`; g.fillText(r.src, 647, two ? 154 : 140, 1190);
     if (!this.tree) { this.tree = document.createElement('canvas'); this.tree.width = 440; this.tree.height = 900; fir(this.tree.getContext('2d')!, 220, 34, 850, 420, 5); }
     g.drawImage(this.tree, CX - 220, TOP - 12);
     // where the running light is: a branch for every step, past the star if the answer isn't there
@@ -108,7 +108,7 @@ export class TreeTv implements TvGame<View> {
         const spare = r.spare && !(ph.k === 'judge' && ph.hit < 0 && there), out = r.end === 'fall' || (ph.k === 'judge' && ph.fatal && there);
         g.fillStyle = C.gold; g.font = `62px ${DISP}`; g.fillText(String(count), tx, mid + 14); const nw = g.measureText(String(count)).width; g.font = `800 30px ${TEXT}`; g.fillStyle = C.snow; g.fillText(out ? 'Fell! Worth nothing' : LADDER[count] ? `right, worth ${LADDER[count]}` : 'right', tx + nw + 14, mid - 8, tw - nw); g.fillStyle = out || !spare ? '#ff9d85' : C.dim; g.font = `800 25px ${TEXT}`; g.fillText(out ? '' : spare ? 'One slip forgiven' : 'No slips left', tx + nw + 14, mid + 24, tw - nw);
         // the ladder: what each step from five is worth
-        const lw = (PW - 40) / 6; for (let n = SAFE; n <= 10; n++) { const x = PX + 20 + (n - SAFE) * lw, on = count >= n && !out, ly = mid + 62; g.fillStyle = on ? C.gold : C.deep; rr(g, x + 4, ly, lw - 8, 66, 12); g.fill(); g.textAlign = 'center'; g.fillStyle = on ? C.ink : C.dim; g.font = `800 20px ${TEXT}`; g.fillText(`${n} right`, x + lw / 2, ly + 23, lw - 14); g.font = `28px ${DISP}`; g.fillText(String(LADDER[n]), x + lw / 2, ly + 55); }
+        const lw = (PW - 40) / 6; for (let n = SAFE; n <= 10; n++) { const x = PX + 20 + (n - SAFE) * lw, on = count >= n && !out, ly = mid + 62; g.fillStyle = on ? C.gold : C.deep; rr(g, x + 4, ly, lw - 8, 66, 12); g.fill(); g.textAlign = 'center'; g.fillStyle = on ? C.ink : C.dim; g.font = `800 24px ${TEXT}`; g.fillText(`${n} right`, x + lw / 2, ly + 23, lw - 14); g.font = `28px ${DISP}`; g.fillText(String(LADDER[n]), x + lw / 2, ly + 55); }
       }
     } else if (r.final) { g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `60px ${DISP}`; g.fillText('The final', PM, mid + 20); }
     g.fillStyle = C.panel; rr(g, PX, storyY, PW, storyH, 26); g.fill(); this.story(g, v, now, t, storyY, there);
@@ -155,13 +155,13 @@ export class TreeTv implements TvGame<View> {
     g.fillStyle = C.panel; rr(g, P, 24, w, 1000, 26); g.fill();
     if (!i.joinUrl) { g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `800 30px ${TEXT}`; g.fillText('Opening a room…', mid, 190); return; }
     g.drawImage(qrCanvas(i.joinUrl), P + 32, 56, 260, 260); g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `800 27px ${TEXT}`; g.fillText('Scan to join, or type', P + 322, 96); g.fillStyle = C.gold; g.font = `82px ${DISP}`; g.fillText(i.code, P + 318, 200, 320);
-    g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 322, 256, 316); g.fillText(`${v.players.length} of 8 players`, P + 322, 296);
+    g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 322, 256, 316); g.font = `800 26px ${TEXT}`; g.fillText(`${v.players.length} of 8 players`, P + 322, 296);
   }
   list(g: G2, v: View, headline: string, c: string, l: PubPlayer[], x: number, w: number, cols: number, now: number) {
     g.fillStyle = C.panel; rr(g, x, 300, w, 650, 26); g.fill(); g.fillStyle = c; rr(g, x, 300, w, 92, 26); g.fill(); g.fillStyle = C.ink; g.textAlign = 'center'; g.font = `40px ${DISP}`; g.fillText(headline, x + w / 2, 361, w - 40);
     if (!l.length) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText('Nobody yet', x + w / 2, 490); }
     const rows = Math.ceil(8 / cols), rh = Math.min(100, 530 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 416 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); this.head(g, v, p, px + R, y + rh / 2, R, now); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 416 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); this.head(g, v, p, px + R, y + rh / 2, R, now); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - (p.bot ? 268 : 160)); if (p.bot) { g.fillStyle = C.dim; g.font = `700 25px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
   }
   over(g: G2, v: View, now: number) {
     const at = 'at' in v.phase ? v.phase.at : 0, t = now - at, l = v.players.slice().sort((a, b) => b.pts - a.pts), best = l[0].pts, stars = l.filter(p => p.pts === best).map(p => p.name).join(' and '), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top), show = t > 3000;

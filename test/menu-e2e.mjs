@@ -111,7 +111,7 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   await open(hp, 'settings'); check(!!(await hp.$('[data-a=mainmenu]')), 'host phone setup has Main menu');
   await done(hp); await press(hp, 'h:bot');
   await hp.waitForTimeout(400); await hp.click('[data-a=start]');
-  await hp.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 15000 }); await leave(hp, 'endask'); await hp.click('[data-a="h:end"]');
+  await hp.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 15000 }); await hp.waitForTimeout(500); await leave(hp, 'endask'); await hp.click('[data-a="h:end"]');
   await hp.waitForSelector('.hostcard', { timeout: 8000 });
   check(await hp.evaluate(() => window.__lr.s.phase.k === 'lobby'), 'host phone can end a race part way, after asking');
   await leave(hp, 'mainmenu'); await hp.waitForSelector('a.hosttile', { timeout: 10000 });

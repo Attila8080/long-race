@@ -4,7 +4,7 @@ import { board as where } from '../party/where';
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { SUSPECTS, ROOMS, KINDS, KIND_NAMES, HAUNTS, R0, cardName, kindOf, ways, type Way } from './board';
-import { T, type View } from './engine';
+import { T, type PubTheory, type View } from './engine';
 import { SCENE } from './scene';
 import { suspicions } from './brain';
 import { sounds } from './sound';
@@ -86,21 +86,23 @@ export class ManorPhone implements PhoneGame<View> {
     if (mine) switch (ph.k) {
       case 'turn': {
         const tun = at < 100 ? ROOMS[at].tunnel : undefined, any = v.settings.walk === 'any';
-        return `<div class="prompt huge">Your turn</div><p class="sub lg">${at < 100 ? `You're in the ${ROOMS[at].name}.` : "You're in the corridor."}</p>${this.house(v)}
+        return `<div class="prompt huge">Your turn</div><p class="sub lg">${at < 100 ? `You're in the ${ROOMS[at].name}.` : "You're in the corridor."}</p>
           ${p.dragged && at < 100 ? btn('do', `Stay for a theory here<small>Someone brought you to the ${ROOMS[at].name}</small>`, 'big', 'data-k="stay"') : ''}
           ${btn('do', any ? 'Go to another room' : '🎲 Roll the dice', 'big', 'data-k="roll"')}
-          ${tun !== undefined ? btn('do', `Take the secret tunnel<small>To the ${ROOMS[tun].name}</small>`, 'big alt', 'data-k="tunnel"') : ''}${accuse}${clock}`;
+          ${tun !== undefined ? btn('do', `Take the secret tunnel<small>To the ${ROOMS[tun].name}</small>`, 'big alt', 'data-k="tunnel"') : ''}${clock}${this.house(v)}${v.settings.help !== false ? this.left(v, true) : ''}${accuse}`;
       }
       case 'rolled': {
         const rooms = ways(at, ph.steps), near = rooms.filter(x => x.ok), far = rooms.filter(x => !x.ok);
-        const row = (x: Way) => btn('go', `<i class="pic p${R0 + x.r}"></i><b>${ROOMS[x.r].name}</b><span>${x.note}</span>`, 'mroom' + (x.ok ? ' ok' : ''), `data-r="${x.r}"`);
+        // the rooms still in question come first, so nobody walks to one they have crossed off without meaning to
+        const help = v.settings.help !== false, shut = (x: Way) => help && this.known(R0 + x.r); near.sort((a, b) => +shut(a) - +shut(b));
+        const row = (x: Way) => btn('go', `<i class="pic p${R0 + x.r}"></i><b>${ROOMS[x.r].name}${shut(x) ? '<small>Crossed off in your notebook</small>' : ''}</b><span>${x.note}</span>`, 'mroom' + (x.ok ? ' ok' : '') + (shut(x) ? ' shut' : ''), `data-r="${x.r}"`);
         return `<div class="prompt huge">${ph.dice.length ? `You rolled ${ph.steps}` : 'Where to?'}</div><p class="sub lg">Tap a room on the board, or choose below.</p>${this.house(v, rooms)}${near.length ? near.map(row).join('') : '<p class="sub lg">No room in reach this time.</p>'}${far.length ? `<p class="sub">Or walk towards:</p>${far.map(row).join('')}` : ''}${clock}`;
       }
-      case 'theory': return `<div class="prompt">It happened in the ${ROOMS[at].name}…</div>${this.chooser(0, this.pickS, 's')}${this.chooser(1, this.pickW, 'w')}
+      case 'theory': return `<div class="prompt">It happened in the ${ROOMS[at].name}…</div><p class="sub">You always ask about the room you're in. To test another room, go there.</p>${this.chooser(0, this.pickS, 's')}${this.chooser(1, this.pickW, 'w')}
           <button class="big mstick" data-a="g-theory" ${this.pickS < 0 || this.pickW < 0 ? 'disabled' : ''}>${this.pickS < 0 ? 'Choose who' : this.pickW < 0 ? 'Choose what with' : `${SUSPECTS[this.pickS].name}, ${cardName(this.pickW)}: ask!`}</button>${clock}`;
       case 'end': {
         const s = me.seen.find(x => x.n === v.theories.length - 1);
-        return (s ? `<div class="prompt">${esc(v.players[s.by].name)} shows you</div><div class="mhand mflip">${card(s.c)}</div><p class="sub lg">So it's innocent. Crossed off in your notebook.</p>` : `<div class="prompt huge">Nobody could show a card!</div><p class="sub lg">Any of the three you don't hold yourself is in the envelope.</p>`) + btn('do', 'End my turn', 'big', 'data-k="end"') + accuse + clock;
+        return (s ? `<div class="prompt">${esc(v.players[s.by].name)} shows you</div><div class="mhand mflip">${card(s.c)}</div><p class="sub lg">So it's innocent. Crossed off in your notebook.</p>` : `<div class="prompt huge">Nobody could show a card!</div>${this.sealed(v, v.theories[v.theories.length - 1])}`) + btn('do', 'End my turn', 'big', 'data-k="end"') + accuse + clock;
       }
     }
     // everybody else's turn, and the parts told on the TV
@@ -111,13 +113,23 @@ export class ManorPhone implements PhoneGame<View> {
     const extra = ph.k === 'wrong' && mine ? 'You still have to show cards when asked. The rest of the time, you can haunt the house.' : ph.k === 'ask' && t ? (ph.i < v.players.length ? `Asking ${esc(v.players[(t.who + ph.i) % v.players.length].name)}…` : '') : ph.k === 'show' ? `${esc(v.players.find(q => q.rid === ph.by)!.name)} has something to show` : ph.k === 'turn' ? 'A good moment to look at your notebook.' : '';
     return `<div class="prompt huge">${line}</div>${show.length ? `<div class="mhand small">${show.map(c => card(c)).join('')}</div>` : ''}<p class="sub lg">${extra}</p>${this.ghost(v)}${ph.k === 'accuse' || ph.k === 'wrong' || this.alone ? '' : this.house(v)}`;
   }
+  /** nobody else could show a card, so whichever of the three this player doesn't hold is sealed up */
+  sealed(v: View, t: PubTheory) {
+    if (v.settings.help === false) return `<p class="sub lg">Any of the three you don't hold yourself is in the envelope.</p>`;
+    const l = t.cards.filter(c => !v.you!.hand.includes(c)); return l.length ? `<p class="sub lg">Nobody else has these and nor do you, so ${l.length > 1 ? 'they are' : 'it is'} in the envelope:</p><div class="mhand small">${l.map(c => card(c)).join('')}</div>` : '<p class="sub lg">You hold all three yourself, so this tells you nothing new.</p>';
+  }
+  /** cards this player has proved to be in the envelope */
+  proved(v: View, c: number) { return v.settings.help !== false && v.theories.some(t => t.who === v.you!.i && t.by < 0 && t.passed.length === v.players.length - 1 && t.cards.includes(c)) && !v.you!.hand.includes(c); }
   /** out of the hunt, but not out of the house */
   ghost(v: View) {
     const me = v.you!, k = v.phase.k; if (!v.players[me.i].out || k === 'accuse' || k === 'wrong' || k === 'over') return ''; const rest = me.rest > this.now;
     return `<div class="card mghost"><b>You're a ghost now</b><p>Haunt ${where.name} while the others play.</p><div class="mpicks">${HAUNTS.map((h, i) => `<button class="mpick" data-a="g-haunt" data-c="${i}" ${rest ? 'disabled' : ''}>${h[0]}</button>`).join('')}</div>${rest ? `<p class="timer" data-until="${me.rest}" data-fmt="Gathering your strength… {s}s"></p>` : ''}</div>`;
   }
   /** what could still be in the envelope, going by your own cards, what you were shown, and your crosses */
-  left(v: View) { const n = suspicions(v, 0).map(a => a.filter(c => this.marks[c] !== 1).length), w = (k: number, one: string, many: string) => `<b>${n[k]}</b> ${n[k] === 1 ? one : many}`; return `<p class="mleft">Still possible: ${w(0, 'person', 'people')}, ${w(1, 'weapon', 'weapons')}, ${w(2, 'room', 'rooms')}</p>`; }
+  left(v: View, secret = false) { // secret: on the Play screen, which others may see, only how many
+    const n = suspicions(v, 0).map((a, k) => { const [x, y] = KINDS[k], sure = Array.from({ length: y - x }, (_, i) => x + i).filter(c => this.proved(v, c)); return sure.length ? sure : a.filter(c => this.marks[c] !== 1); });
+    return `<div class="mleft">${n.map((l, k) => `<div class="${l.length === 1 ? 'found' : ''}"><small>${['Who', 'With what', 'Where'][k]}</small><b>${l.length !== 1 ? `${l.length} left` : secret ? 'You know!' : cardName(l[0])}</b></div>`).join('')}</div>`;
+  }
   chooser(kind: number, picked: number, k: string) {
     const [a, b] = KINDS[kind]; let h = '';
     for (let c = a; c < b; c++) h += `<button class="mpick ${picked === c ? 'on' : ''}" data-a="g-pick" data-k="${k}" data-c="${c}"><i class="pic p${c}"></i>${cardName(c)}${this.known(c) ? '<em>✗</em>' : ''}</button>`;
@@ -153,11 +165,11 @@ export class ManorPhone implements PhoneGame<View> {
     const rows = KINDS.map(([a, b], k) => {
       let h = `<tr class="h"><th>${KIND_NAMES[k]}</th>${this.grid ? others.map(p => `<th><span style="--c:${SUSPECTS[v.players[p].suspect].color};--i:${SUSPECTS[v.players[p].suspect].ink}">${esc(v.players[p].name.slice(0, 2))}</span></th>`).join('') : '<th></th>'}<th></th></tr>`;
       for (let c = a; c < b; c++) {
-        const o = this.owner(v, c), m = o >= 0 ? '✗' : MARKS[this.marks[c] || 0];
+        const o = this.owner(v, c), hit = this.proved(v, c), m = o >= 0 ? '✗' : hit ? '★' : MARKS[this.marks[c] || 0];
         h += `<tr class="${o >= 0 ? 'done' : m === '✗' ? 'mine' : ''}"><td class="n"><div><i class="pic mini p${c}"></i><span>${cardName(c)}</span></div></td>`;
         if (this.grid) h += others.map(p => { const [x, fixed] = cellOf(c, p); return `<td>${fixed ? `<b>${x}</b>` : `<button data-a="g-mark" data-c="${c}:${p}">${x || '&nbsp;'}</button>`}</td>`; }).join('');
-        else h += `<td class="o">${o === me.i ? 'yours' : o >= 0 ? esc(v.players[o].name) : ''}</td>`;
-        h += `<td class="m">${o >= 0 ? '<b>✗</b>' : `<button data-a="g-mark" data-c="${c}" aria-label="Mark ${cardName(c)}">${m || '&nbsp;'}</button>`}</td></tr>`;
+        else h += `<td class="o">${o === me.i ? 'yours' : o >= 0 ? esc(v.players[o].name) : hit ? 'in the envelope' : ''}</td>`;
+        h += `<td class="m">${o >= 0 || hit ? `<b>${m}</b>` : `<button data-a="g-mark" data-c="${c}" aria-label="Mark ${cardName(c)}">${m || '&nbsp;'}</button>`}</td></tr>`;
       }
       return h;
     }).join('');
@@ -170,7 +182,7 @@ export class ManorPhone implements PhoneGame<View> {
     const me = v.you!; if (!v.theories.length) return '<p class="sub lg">No theories yet. Every one put to the table is listed here.</p>';
     const nm = (i: number) => (i === me.i ? 'You' : esc(v.players[i].name));
     return `<div class="mlog">${v.theories.map((t, n) => { const s = me.seen.find(x => x.n === n), g = me.gave.find(x => x.n === n);
-      return `<div style="--c:${SUSPECTS[v.players[t.who].suspect].color}"><b>${nm(t.who)}</b> asked: ${t.cards.map(cardName).join(', ')}<small>${t.passed.length ? t.passed.map(nm).join(', ') + ' had nothing. ' : ''}${t.by >= 0 ? `${nm(t.by)} showed ${s || g ? cardName((s || g)!.c) : 'a card'}.` : t.passed.length === v.players.length - 1 ? 'Nobody could show a card!' : ''}</small></div>`; }).reverse().join('')}</div>`;
+      return `<div style="--c:${SUSPECTS[v.players[t.who].suspect].color}"><b>${nm(t.who)}</b> asked: ${t.cards.map(cardName).join(', ')}<small>${t.passed.length ? t.passed.map((x, i) => (i && nm(x) === 'You' ? 'you' : nm(x))).join(', ').replace(/, ([^,]+)$/, ' and $1') + ' had nothing. ' : ''}${t.by >= 0 ? `${nm(t.by)} showed ${s || g ? cardName((s || g)!.c) : 'a card'}.` : t.passed.length === v.players.length - 1 ? 'Nobody could show a card!' : ''}</small></div>`; }).reverse().join('')}</div>`;
   }
 
   // ---------- buttons ----------

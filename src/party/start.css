@@ -11,7 +11,7 @@
 #start button,#start a{display:block;box-sizing:border-box;width:20vw;margin-bottom:1.8vh;padding:1.5vh 1vw;border-radius:1vw;text-align:center;text-decoration:none;font:800 1.9vw Nunito,sans-serif;background:var(--gold);color:var(--ink);border:.2vw solid var(--gold);outline:none}
 #start .alt{background:rgba(12,8,26,.72);color:var(--snow);border-color:rgba(255,255,255,.35);font-size:1.5vw}
 #start button:focus,#start a:focus,#start button:hover,#start a:hover{border-color:#fff;box-shadow:0 0 0 .25vw #fff}
-#start ol{margin:0 0 4vh;padding:0;list-style:none}#start li{font-size:1.55vw;line-height:1.35;margin-bottom:2.2vh;max-width:32vw;text-shadow:0 1px 6px #000}#start li b{display:block;color:var(--gold);font-weight:800;font-size:1.8vw}
+#start ol{margin:0 0 4vh;padding:0;list-style:none}#start li{font-size:1.55vw;line-height:1.35;margin-bottom:2.2vh;max-width:32vw;text-shadow:0 1px 6px #000}#start li b{display:block;color:var(--gold);font-weight:800;font-size:1.8vw}#start ol.wide li{max-width:40vw;margin-bottom:1.6vh}#start ol.wide{margin-bottom:2.5vh}
 @media (prefers-reduced-motion:reduce){#start .spic{animation:none}}
 .phero{height:250px;margin:calc(-12px - var(--sat)) -14px -64px;background-size:auto 128%;background-position:84% 62%;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 .phero+.title{position:relative;text-shadow:0 2px 12px #000}

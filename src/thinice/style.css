@@ -42,3 +42,5 @@ div.ifloe{box-shadow:none}.ifloe.good{background:var(--mint)}.ifloe.bad{backgrou
 #hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
 #start h1{color:var(--snow);font-size:8.4vw;text-shadow:0 .4vw 0 #1b6f86,0 0 3vw rgba(125,255,207,.55)}
 #start .sshade{background:linear-gradient(90deg,rgba(3,12,28,.7) 0%,rgba(3,12,28,.4) 28%,rgba(3,12,28,0) 50%)}
+/* a full table: everybody fits without scrolling */
+.ivote:nth-last-child(n+6),.ivote:nth-last-child(n+6)~.ivote{padding:5px 14px;margin-bottom:6px;font-size:20px;min-height:50px}.ivote:nth-last-child(n+6) i,.ivote:nth-last-child(n+6)~.ivote i{width:38px;height:38px;font-size:26px}

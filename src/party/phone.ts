@@ -1,7 +1,9 @@
 // The phone controller's shell: joining, the lobby, staying connected, and the hosting phone's own controls.
 // What a player sees once the game is on comes from the game (PhoneGame).
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
-import { follow, nameFromUrl, handName, rememberName } from '../handoff';
+import { follow, nameFromUrl, handName, rememberName, myName, joinedAs, gameGone, codeWords } from '../handoff';
+import { doorHtml, type OpenSeat } from '../seat';
+import { linkNote, linkWords } from '../linknote';
 import { menuHref } from '../tvlock';
 import type { GameRules, PartyView, PhoneCtx, PhoneGame, ToHost, ToPhone, TvGame } from './types';
 import { esc, joinLink, seated, setupRows, type HostApi } from './host';
@@ -17,9 +19,11 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   const status = document.createElement('div'); status.className = 'status'; status.hidden = true; document.body.appendChild(status);
   const RID = G.id + '.rid', NAME = G.id + '.name';
   const rid = localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
-  let name = (host ? handName() : nameFromUrl()) || localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
+  let name = (host ? handName() : nameFromUrl()) || myName() || localStorage.getItem(NAME) || localStorage.getItem('longrace.name') || '';
   let code = cleanCode(codeFromUrl), v: PartyView | null = null, offset = 0, client: RelayClient | null = null;
   let joined = false, waiting = false, wantJoin = false, error = '', lastKey = '';
+  let door: OpenSeat[] = []; // the seats a latecomer can have
+  linkNote(status, () => client);
   const url = relayUrl(location.search);
   const send = (m: ToHost) => client?.send(m);
   const ctx: PhoneCtx = { rid, get alone() { return board.on; }, now: () => Date.now() + offset, send: a => send({ t: 'act', a }), render: () => render(true) };
@@ -29,21 +33,22 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   // the host's clock, from the quickest of its recent messages: a slow one would leave this phone's countdowns behind the others'
   const heard: number[] = []; let stood = 0; // how long the host's clock has stood still in all, see host.ts
   function clock(at: number, held = 0) { const d = at - Date.now(); if (held !== stood || (heard.length && Math.abs(d - offset) > 5000)) heard.length = 0; stood = held; heard.push(d); if (heard.length > 20) heard.shift(); offset = Math.max(...heard); }
-  function leave(why: string) { error = why; joined = waiting = false; v = null; board.show(null, false); client?.close(); client = null; render(true); }
+  function leave(why: string) { if (/No room|not valid|closed|left the game/.test(why) && !host) { gameGone(code); codeFromUrl = code = ''; } error = codeWords(why); joined = waiting = false; v = null; board.show(null, false); client?.close(); client = null; render(true); }
   function join() {
     if (!url) { error = 'This game has no server address yet.'; render(true); return; }
+    joinedAs(name, host ? '' : code); keepAwake();
     client?.close(); const c = new RelayClient(url); client = c;
     c.onEvent = e => {
       switch (e.k) {
         case 'welcome': case 'host': heard.length = 0; joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name }); break;
         case 'gone': if (e.id === c.host) say(board.on ? "Waiting for the host's phone…" : 'Waiting for the TV…'); break;
-        case 'down': say('Reconnecting…'); break;
+        case 'down': say(linkWords(e.why, !board.on)); break;
         case 'error': if (/No room|closed|not valid|full|left the game|Removed/.test(e.msg)) leave(e.msg); else { error = e.msg; render(true); } break;
         case 'msg': {
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; }
           if (m.t === 'full') leave(`This game is full (${G.maxPlayers} players).`);
-          else if (m.t === 'wait') { waiting = true; render(true); }
+          else if (m.t === 'wait') { waiting = true; door = m.seats || []; v = null; board.show(null, false); render(true); }
           else if (m.t === 'state' && m.s) {
             if (m.s.game !== G.id) { leave('That code is for a different game.'); break; }
             const before = v; v = m.s; clock(m.now, m.held); waiting = false; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
@@ -76,16 +81,16 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
         ${error ? `<p class="err">${esc(error)}</p>` : ''}<button class="big" data-a="join" ${wantJoin ? 'disabled' : ''}>${wantJoin ? 'Opening a room…' : host ? 'Host the game' : 'Join the game'}</button>
         <div class="card rules">${P.rules}</div>` };
     }
-    if (waiting) return { key: 'waiting', body: `<div class="watch"><div class="tv">⏳</div><p class="prompt">A game is already going.</p><p>Keep this page open: you'll get a seat when the next one starts.</p></div>` };
+    if (waiting) return { key: 'waiting' + JSON.stringify(door), body: doorHtml(door) };
     if (!v) return { key: 'connecting' + error, body: `<div class="watch"><div class="tv">📺</div><p>${error ? esc(error) : 'Finding the game…'}</p></div>` };
     if (v.phase.k === 'lobby') {
       const why = host ? G.canStart(host.s) : '';
       return { key: 'lobby' + v.v + (host ? host.code + why : ''), body: `${P.lobby(v, ctx)}
-        ${host ? sheet.hostCard() + `<button class="big stick" data-a="h:start" ${why ? 'disabled' : ''}>${why || 'Start the game'}</button>` : '<p class="hint center">The game starts from the TV or the hosting phone.</p>'}` };
+        ${host ? sheet.hostCard() + `<button class="big stick" data-a="h:start" ${why ? 'disabled' : ''}>${why || 'Start the game'}</button>` : `<p class="hint center">The game starts from the TV or the hosting phone.</p><p class="foot"><button data-a="rename">Playing as ${esc(name)}. Change name</button></p>`}` };
     }
     const sc = P.screen(v, ctx);
     if (v.phase.k !== 'over') return sc;
-    return { key: sc.key, body: sc.body + (host ? '<button class="big" data-a="h:again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>') + `<a class="big alt" href="${menuHref()}">Main menu</a>` };
+    return { key: sc.key, body: sc.body + (host ? '<button class="big" data-a="h:again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>') + (host ? `<a class="big alt" href="${menuHref()}">Main menu</a>` : '') };
   }
   const sheet = new PhoneSheet({
     dir: G.dir, word: 'game', board, phase: () => (joined && v ? v.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true),
@@ -139,6 +144,8 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
         if (code.length !== CODE_LEN) { error = `The room code has ${CODE_LEN} letters`; codeFromUrl = ''; break; }
         join(); return;
       }
+      case 'take': send({ t: 'take', rid: b.dataset.r || '' }); return;
+      case 'rename': client?.close(); client = null; joined = false; v = null; board.show(null, false); codeFromUrl = code; break;
     }
     render(true);
   });

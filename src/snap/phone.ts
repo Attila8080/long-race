@@ -102,7 +102,7 @@ export class SnapPhone implements PhoneGame<View> {
     return `<div class="stiles n${n > 6 ? 12 : 6}${thumbs ? ' thumbs' : ''}">${st.pics.map((q, i) => {
       const got = y.have[i], bad = y.wrong.includes(i), side = q.side ? v.sides.findIndex(s => s.id === q.side) : -1, clue = y.clue[i];
       const can = st.kind === 'final' && !me.help && !got && !clue && y.clues > 0 && !y.done;
-      return `<div class="stile${got ? ' got' : bad ? ' bad' : ''}${me.help && this.open === i && !y.done ? ' cur' : ''}${this.zoom === i ? ' zoom' : ''}${side >= 0 ? ' s' + side : ''}"><button data-a="g-tile" data-i="${i}">${thumbs ? this.img(v, i) : ''}<i>${i + 1}</i><b>${got ? esc(got) : bad ? '✕' : clue ? esc(clue) : side >= 0 && !can ? v.sides[side].name : ''}</b></button>${can ? btn('clue', 'clue', 'sclue', `data-i="${i}"`) : ''}</div>`;
+      return `<div class="stile${got ? ' got' : bad ? ' bad' : ''}${me.help && this.open === i && !y.done ? ' cur' : ''}${this.zoom === i ? ' zoom' : ''}${side >= 0 ? ' s' + side : ''}"><button data-a="g-tile" data-i="${i}">${thumbs ? this.img(v, i) : ''}<i>${i + 1}</i><b${got && /\S{11}/.test(got) ? ' class="long"' : ''}>${got ? esc(got) : bad ? '✕' : clue ? esc(clue) : side >= 0 && !can ? v.sides[side].name : ''}</b></button>${can ? btn('clue', 'clue', 'sclue', `data-i="${i}"`) : ''}</div>`;
     }).join('')}</div>`;
   }
   still(v: View, me: PubPlayer): string {

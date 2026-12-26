@@ -44,3 +44,5 @@ body.party-phone{background:#143c2d;font-size:18px}
 /* the start screen: only a light shade, so the tree at the edge still shows behind the words */
 #start .sshade{background:linear-gradient(90deg,rgba(30,10,4,.7) 0%,rgba(30,10,4,.55) 26%,rgba(30,10,4,0) 46%)}
 #start h1{font-weight:700;font-size:6.2vw;max-width:30vw}#start h2{font-weight:700}#start .stag{max-width:22vw}#start li{max-width:27vw}
+/* short phones: all the answers and "None of them" on one screen, two to a row */
+@media (max-height:780px){.schoices:not(.two){flex-direction:row;flex-wrap:wrap;justify-content:space-between}.schoices:not(.two) .schoice{width:48.5%;font-size:19px;padding:9px 7px;margin-bottom:8px}.schoices:not(.two) .slink,.schoices:not(.two) .smine{width:100%}}

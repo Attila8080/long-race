@@ -3,6 +3,7 @@
 import { RelayClient, relayUrl, newRid, cleanName } from '../net/relay';
 import { takeHandoff, handOff } from '../handoff';
 import { Bouncer } from '../kick';
+import { Door, lostSeat, rekey } from '../seat';
 import { gameHref, menuHref } from '../tvlock';
 import { esc, joinLink, row, type Row } from '../panel';
 import { TvUi } from '../tvui';
@@ -34,8 +35,9 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   const hand = takeHandoff(G.dir); // arriving from another game: the same room, so everyone's phone comes along
   const rid = hand ? hand.rid : localStorage.getItem(RID) || newRid(); localStorage.setItem(RID, rid);
   const url = relayUrl(location.search);
-  const peers = new Map<number, string>(), watchers = new Set<number>(), waiting = new Map<number, { rid: string; name: string }>();
+  const peers = new Map<number, string>(), watchers = new Set<number>();
   let client: RelayClient | null = null, code = '', netError = '', resumed = false;
+  const door = new Door((to, m) => client?.sendTo(to, m)); // latecomers
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
 
   // The game's clock stands still while the host can't hear the phones, so nobody's time runs out on them. Everything the game is told
@@ -51,13 +53,13 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   // ---------- the room ----------
   function connect(resume = '') {
     if (!url) { netError = 'No relay address yet: phones cannot join.'; return; }
-    client?.close(); peers.clear(); watchers.clear(); waiting.clear();
+    client?.close(); peers.clear(); watchers.clear(); door.clear();
     const c = new RelayClient(url); client = c; if (resume) c.code = resume;
     c.onEvent = e => {
       switch (e.k) {
         case 'welcome': code = e.code; netError = ''; save(true); break;
         case 'gone': {
-          const p = peers.get(e.id); peers.delete(e.id); watchers.delete(e.id); waiting.delete(e.id); last.delete(e.id);
+          const p = peers.get(e.id); peers.delete(e.id); watchers.delete(e.id); door.leave(e.id); last.delete(e.id);
           if (p && ![...peers.values()].includes(p)) setOnline(s, p, false, clock()); break;
         }
         case 'down': netError = 'Reconnecting…'; break;
@@ -72,16 +74,18 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'watch') { watchers.add(from); last.delete(from); return; }
     if (m.t === 'hello' && typeof m.rid === 'string') { hello(from, m.rid.slice(0, 32), cleanName(String(m.name || ''))); return; }
+    if (m.t === 'take') { const n = door.take(from, m.rid, s, peers); if (n) { s = n; last.delete(from); } else door.tell(s); return; }
     const p = peers.get(from);
     if (m.t === 'act' && p && s.players[p] && m.a && typeof m.a === 'object') G.act(s, p, m.a, clock());
   }
   function hello(from: number, prid: string, name: string) {
     if (!prid || /^bot\d/.test(prid) || prid in Object.prototype) return;
     if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
+    const mine = lostSeat(s, prid, name); if (mine) { s = rekey(s, mine, prid); s.v++; } // the same person on another browser or phone
     const r = sit(G, s, prid, name);
-    if (r === 'in') { peers.set(from, prid); waiting.delete(from); last.delete(from); return; }
-    if (r === 'started') waiting.set(from, { rid: prid, name }); // a latecomer gets a seat when the next game's lobby opens
-    client?.sendTo(from, { t: r === 'full' ? 'full' : 'wait' } as ToPhone);
+    if (r === 'in') { peers.set(from, prid); door.leave(from); last.delete(from); return; }
+    if (r === 'started') door.add(from, prid, name, s); // a latecomer takes over a seat, or gets one when the next game's lobby opens
+    else client?.sendTo(from, { t: 'full' } as ToPhone);
   }
 
   // ---------- sending: every phone gets its own view, and only when it changed ----------
@@ -103,7 +107,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   let seenV = -1;
   function after(force = false) {
     if (!force && s.v === seenV) return; seenV = s.v;
-    if (s.phase.k === 'lobby' && waiting.size) { const w = [...waiting]; waiting.clear(); w.forEach(([id, p]) => hello(id, p.rid, p.name)); }
+    if (door.size) { if (s.phase.k === 'lobby') door.empty().forEach(([id, p]) => hello(id, p.rid, p.name)); else door.tell(s); }
     if (!timer) timer = setTimeout(flush, Math.max(20, sentAt + (peers.size + watchers.size) * 45 - Date.now()));
     save(); controls(); api.onChange();
   }

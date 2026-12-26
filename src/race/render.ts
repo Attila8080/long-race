@@ -218,8 +218,8 @@ export class Renderer {
       const qr = this.qrFor(v.joinUrl), size = 380; g.imageSmoothingEnabled = false;
       roundRect(g, px + pw / 2 - size / 2 - 18, py + 90, size + 36, size + 36, 20); g.fillStyle = '#fff'; g.fill();
       g.drawImage(qr, px + pw / 2 - size / 2, py + 108, size, size); g.imageSmoothingEnabled = true;
-      g.fillStyle = C.dim; g.font = `600 21px ${TEXT}`; g.fillText('Scan with the camera, or open this and tap the code:', px + pw / 2, py + 548);
-      g.fillStyle = C.snow; g.font = `600 22px ${TEXT}`; g.fillText(shortUrl(v.joinUrl), px + pw / 2, py + 582);
+      g.fillStyle = C.dim; g.font = `600 23px ${TEXT}`; g.fillText('Scan with the camera, or open this and tap the code:', px + pw / 2, py + 548, pw - 50);
+      g.fillStyle = C.snow; g.font = `700 27px ${TEXT}`; g.fillText(shortUrl(v.joinUrl), px + pw / 2, py + 582);
       g.fillStyle = C.gold; g.font = `700 50px ${DISP}`; g.fillText('code ' + v.code, px + pw / 2, py + 638);
     } else { g.fillStyle = C.dim; g.font = `600 28px ${TEXT}`; g.fillText(v.netError ? 'Phones cannot join yet' : 'Opening a room…', px + pw / 2, py + 300); }
     // the teams
@@ -233,9 +233,9 @@ export class Renderer {
       g.textAlign = 'left'; g.fillStyle = on ? '#fff' : C.snow; g.font = `700 38px ${DISP}`; g.fillText(t.name, x + 20, y + 52);
       g.font = `700 19px ${TEXT}`; g.fillStyle = on ? 'rgba(255,255,255,.85)' : C.ai; g.fillText('AI: ' + t.companion, x + 20, y + 82);
       g.font = `700 25px ${TEXT}`;
-      if (t.bot) { g.fillStyle = '#fff'; g.fillText(botName(t), x + 20, y + 130); g.font = `600 21px ${TEXT}`; g.fillText(SKILLS[t.skill].name + ' at questions', x + 20, y + 162); }
+      if (t.bot) { g.fillStyle = '#fff'; g.fillText(botName(t), x + 20, y + 130); g.font = `600 24px ${TEXT}`; g.fillText(SKILLS[t.skill].name + ' at questions', x + 20, y + 162); }
       else if (ps.length) ps.forEach((p, k) => { g.fillStyle = p.online ? '#fff' : 'rgba(255,255,255,.55)'; g.fillText(trim(g, p.name + (p.online ? '' : ' (away)'), tw - 40), x + 20, y + 126 + k * 32); });
-      else { g.fillStyle = 'rgba(244,241,234,.45)'; g.font = `600 21px ${TEXT}`; g.fillText('Free: pick it on', x + 20, y + 130); g.fillText('your phone', x + 20, y + 158); }
+      else { g.fillStyle = 'rgba(244,241,234,.65)'; g.font = `600 24px ${TEXT}`; g.fillText('Free: pick it on', x + 20, y + 130); g.fillText('your phone', x + 20, y + 158); }
       if (ps.length >= 2) { g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.85)'; g.font = `700 18px ${TEXT}`; g.fillText(ps.length + ' of 4', x + 20, y + th - 20); }
     });
     g.textAlign = 'center'; g.font = `600 26px ${TEXT}`; g.fillStyle = C.dim;
@@ -282,12 +282,14 @@ export class Renderer {
     }
     const ph = s.phase;
     if (ph.k === 'choose') {
-      const t = s.teams[ph.team];
+      const t = s.teams[ph.team], tags: [number, number][] = [];
       ph.options.forEach((o, i) => {
         const sp = board.spaces[o.to], pulse = 0.5 + 0.5 * Math.sin(now / 200);
         g.fillStyle = o.advised ? `rgba(47,214,195,${0.35 + pulse * 0.4})` : `rgba(242,180,65,${0.3 + pulse * 0.3})`;
         g.beginPath(); g.arc(sp.x, sp.y, 30, 0, 7); g.fill();
-        pill(g, sp.x, sp.y < 200 ? sp.y + 54 : sp.y - 50, `${'ABC'[i] || i + 1}: ${o.label === 'HOME' ? WORDS[s.theme].homeShort : o.label}`, o.advised ? '#0d3b3d' : t.color, 24, o.advised ? C.ai : undefined);
+        // ways that start close together get their names one above the other, not on top of each other
+        const step = sp.y < 200 ? 50 : -50; let ty = sp.y + step; while (tags.some(([x, y]) => Math.abs(x - sp.x) < 250 && Math.abs(y - ty) < 48)) ty += step; tags.push([sp.x, ty]);
+        pill(g, sp.x, ty, `${'ABC'[i] || i + 1}: ${o.label === 'HOME' ? WORDS[s.theme].homeShort : o.label}`, o.advised ? '#0d3b3d' : t.color, 28, o.advised ? C.ai : undefined);
       });
     }
     const order = s.order.slice().sort((a, b) => ('team' in ph && ph.team === a ? 1 : 0) - ('team' in ph && ph.team === b ? 1 : 0));
@@ -330,10 +332,10 @@ export class Renderer {
       roundRect(g, rx, cy - 6, rw * t.reliance / 100, 12, 6); g.fillStyle = t.reliance > 60 ? '#a78bfa' : C.ai; g.fill();
       if (big) {
         const st = [t.gifts.length ? '🎴' + t.gifts.length : '', t.skip ? '❄️' : '', t.frozen ? '🧊' : '', t.fog ? '🌫️' : '', t.cap ? '🐢' : '', t.offline ? '📴' : '', t.shield ? '🛡️' : '', t.bonusNext ? '🌬️+' + t.bonusNext : ''].filter(Boolean).join(' ');
-        g.textAlign = 'right'; g.font = `600 19px ${TEXT}`; g.fillStyle = C.snow; g.fillText(st, x + w - 12, y + 108);
+        g.textAlign = 'right'; g.font = `600 23px ${TEXT}`; g.fillStyle = C.snow; g.fillText(st, x + w - 12, y + 108);
       }
       const away = !t.bot && !playersOf(s, id).some(p => p.online);
-      if (away) { g.fillStyle = '#ff9aa8'; g.font = `700 15px ${TEXT}`; g.textAlign = 'right'; g.fillText('no phone', x + w - 12, y + (big ? 62 : 50)); }
+      if (away) { g.fillStyle = '#ff9aa8'; g.font = `700 ${big ? 22 : 18}px ${TEXT}`; g.textAlign = 'right'; g.fillText('no phone', x + w - 12, y + (big ? 62 : 50)); }
     });
   }
 
@@ -341,7 +343,7 @@ export class Renderer {
     if (s.phase.k === 'over' || !s.endsAt) return;
     const left = Math.max(0, s.endsAt - wall);
     const text = s.final ? '⏱ Final round' : `⏱ ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')} left · round ${s.round}`;
-    pill(g, W - 20, 150, text, s.final ? '#7a1020' : 'rgba(14,26,51,.85)', 22, s.final ? C.gold : undefined, 'right');
+    pill(g, W - 20, 150, text, s.final ? '#7a1020' : 'rgba(14,26,51,.85)', 28, s.final ? C.gold : undefined, 'right');
   }
 
   bottomBar(g: CanvasRenderingContext2D, s: State, wall: number) {
@@ -365,7 +367,7 @@ export class Renderer {
         roundRect(g, 30, 1062, 700 * f, 6, 3); g.fillStyle = C.gold; g.fill();
       }
     } else if (ph.k === 'banner') prompt = ph.text;
-    else if (ph.k === 'intro') prompt = `Your secret destinations are on your phones. ${cap(w.deliver)} to them all, then fly home!`;
+    else if (ph.k === 'intro') prompt = 'Your secret destinations are on your phones';
     if (prompt) pill(g, 30, 1025, prompt, color, 30, undefined, 'left');
     const sp = this.speechShown;
     if (sp && performance.now() < sp.until && s.phase.k !== 'over') {
@@ -374,8 +376,8 @@ export class Renderer {
       drawPortrait(g, sp.who, x + 56, y + bh / 2, 40, performance.now());
       g.textAlign = 'left'; g.fillStyle = C.ai; g.font = `700 22px ${DISP}`;
       g.fillText(sp.who + (sp.team >= 0 ? ` · ${s.teams[sp.team].name}` : ''), x + 112, y + 32);
-      g.fillStyle = C.snow; g.font = `600 24px ${TEXT}`;
-      wrap(g, sp.text, x + 112, y + 62, bw - 130, 28, 2);
+      g.fillStyle = C.snow; g.font = `600 26px ${TEXT}`;
+      wrap(g, sp.text, x + 112, y + 62, bw - 130, 30, 2);
     }
   }
 
@@ -396,7 +398,7 @@ export class Renderer {
       g.beginPath(); g.moveTo(bx, by + 60); g.lineTo(bx - 24, by + 85); g.lineTo(bx, by + 95); g.fill();
       g.fillStyle = '#1a1a1a'; g.font = `700 27px ${TEXT}`; wrap(g, rx.text, bx + 22, by + 46, bw - 44, 34, 3);
       const who = d.team >= 0 ? s.teams[d.team].name : '';
-      if (who) { g.fillStyle = '#666'; g.font = `700 17px ${TEXT}`; g.textAlign = 'left'; g.fillText('Dad, to ' + who, bx + 22, by + bh - 12); }
+      if (who) { g.fillStyle = '#666'; g.font = `700 24px ${TEXT}`; g.textAlign = 'left'; g.fillText('Dad, to ' + who, bx + 22, by + bh - 12); }
     }
     g.globalAlpha = 1;
   }
