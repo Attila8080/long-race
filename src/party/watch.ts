@@ -2,9 +2,10 @@
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN } from '../net/relay';
 import { follow } from '../handoff';
 import type { GameRules, PartyView, TvGame } from './types';
-import { esc, joinLink } from './host';
+import { joinLink } from './host';
 import { Stage } from './stage';
-import { sound, saveSound, unlock } from './audio';
+import { blocked, unlock } from './audio';
+import { WatchUi } from '../tvui';
 
 export function startWatch(G: GameRules, tv: TvGame, codeFromUrl: string) {
   document.body.className = 'host';
@@ -35,27 +36,8 @@ export function startWatch(G: GameRules, tv: TvGame, codeFromUrl: string) {
     const rq = new URLSearchParams(location.search).get('relay');
     history.replaceState(null, '', location.pathname + '?watch=' + code + (rq ? '&relay=' + encodeURIComponent(rq) : ''));
   }
-  function corner() {
-    ui.innerHTML = `<div class="corner"><button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button><button class="tvbtn" data-a="music">${sound.music ? 'Music on' : 'Music off'}</button>
-      <button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="other">Watch another game</button></div>`;
-  }
-  function form() {
-    ui.innerHTML = `<div id="resume"><h2>Show a phone-hosted game here</h2><p>${netError ? esc(netError) : "Type the room code from the host's phone."}</p>
-      <input id="wcode" class="faminp" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${esc(code)}" placeholder="ABCD">
-      <div class="row"><button class="tvbtn go" data-a="watch">Show it</button></div></div>`;
-    netError = ''; document.getElementById('wcode')!.focus();
-  }
-  ui.addEventListener('click', e => {
-    unlock(); const b = (e.target as HTMLElement).closest('button'); if (!b) return;
-    switch (b.dataset.a) {
-      case 'watch': code = cleanCode((document.getElementById('wcode') as HTMLInputElement).value); if (code.length === CODE_LEN) watch(); break;
-      case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
-      case 'sound': sound.on = !sound.on; saveSound(); corner(); break;
-      case 'music': sound.music = !sound.music; saveSound(); corner(); break;
-      case 'other': client?.close(); client = null; v = null; form(); break;
-    }
-  });
-  ui.addEventListener('keydown', e => { if (e.key === 'Enter') (ui.querySelector('[data-a=watch]') as HTMLButtonElement | null)?.click(); });
+  const wui = new WatchUi(ui, { what: 'game', code: () => code, link: () => joinLink(code), blocked, show: c => { code = c; watch(); }, leave: () => { client?.close(); client = null; v = null; } });
+  const corner = () => wui.corner(), form = () => { const e = netError; netError = ''; wui.form(e); };
   for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') client?.wake(); });
   new Stage(cv, tv, () => ({ v, info: { code, joinUrl: joinLink(code), now: Date.now() + offset }, netError })).start();

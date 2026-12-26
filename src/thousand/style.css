@@ -27,24 +27,9 @@ body.phone.kphone{background:radial-gradient(120% 70% at 50% 0%,#4a0a16 0%,#1205
 .kres.ok{background:#0f4a40;color:#7fffe8}.kres.bad{background:#5a0f14;color:#ffd0d0}
 .kans{font:700 26px Fredoka,sans-serif;color:var(--gold);margin:.2em 0}
 .row3{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:19px}.row3 span{flex:1}.row3 b{color:var(--gold)}
-#hostui .lobbyctl.thousand{left:50%;top:auto;bottom:3vh;transform:translateX(-50%);flex-direction:column;gap:.6vh;background:rgba(18,5,9,.85);border:2px solid rgba(232,181,74,.4);border-radius:22px;padding:1vh 1.2vw;width:auto}
-#hostui .seg{display:flex;align-items:center;gap:.5vw;flex-wrap:wrap;justify-content:center}
-#hostui .seg span{color:#c9b79c;font:700 clamp(12px,.95vw,20px) Nunito,sans-serif;min-width:9em;text-align:right}
-#hostui .thousand .tvbtn{font-size:clamp(11px,.95vw,20px);padding:.35em .9em;background:#2a0b12;border-color:rgba(232,181,74,.3);color:#F6EBD9}
-#hostui .thousand .tvbtn.on{background:#E8B54A;color:#2a1205}
-#hostui .thousand .tvbtn.go{background:#E8B54A;color:#2a1205;font-size:clamp(16px,1.4vw,30px);margin-top:.4vh}
+#hostui .lobbyctl.thousand{left:50%;top:auto;bottom:3vh;transform:translateX(-50%);flex-direction:column;gap:.6vh;background:rgba(18,5,9,.85);border:2px solid rgba(232,181,74,.4);border-radius:22px;padding:1vh 1.2vw;width:46vw;box-sizing:border-box}
 #resume{background:#2a0b12!important;border-color:#E8B54A!important}
 
-#hostui .thousand .kcount{min-width:2em;text-align:center;color:#F6EBD9;font:700 clamp(14px,1.2vw,24px) Fredoka,sans-serif}
-#hostui .thousand .ksum{margin:.2vh 0 0;color:#c9b79c;font:600 clamp(11px,.85vw,18px) Nunito,sans-serif;text-align:center}
-#hostui .thousand .ksum a{color:#E8B54A;text-decoration:underline;cursor:pointer}
-#hostui .kopts{display:flex;flex-direction:column;gap:1vh;align-items:stretch;min-width:44vw}
-#hostui .kopts h2{margin:0 0 .5vh}
-#hostui .kopts .seg{display:flex;gap:.5vw;align-items:center;justify-content:flex-start}
-#hostui .kopts .seg span{min-width:13em;text-align:right;color:#c9b79c;font:700 clamp(12px,1vw,20px) Nunito,sans-serif;margin-right:.6vw}
-#hostui .kopts .tvbtn{min-height:0;line-height:1.2;font-size:clamp(12px,1vw,20px);padding:.55em .9em;background:#2a0b12;border-color:rgba(232,181,74,.3);color:#F6EBD9}
-#hostui .kopts .tvbtn.on,#hostui .kopts .tvbtn.go{background:#E8B54A;color:#2a1205}
-#hostui .kopts .row{margin-top:1vh}
 .kbar span .hearts{display:inline;flex:none;font:700 18px Nunito,sans-serif;color:#ff5a6e;letter-spacing:2px}
 .card.warn{border:2px solid #ff5a6e;background:rgba(120,14,30,.55)}
 .card.warn .prompt{color:#ff8a9a}

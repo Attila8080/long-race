@@ -7,6 +7,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const web = createServer((req, res) => {
   const p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
@@ -44,7 +45,7 @@ async function play(name) {
   await tv.waitForFunction(k => Object.keys(window[k].s.players).length === 1, G.k, { timeout: 8000 });
   const rid = await tv.evaluate(k => Object.keys(window[k].s.players)[0], G.k);
   if (name === 'race') { const b = await ph.$('[data-a=team]'); if (b) await b.click(); }
-  if (name !== 'quiz') { await tv.click('[data-a=bot]'); await tv.waitForTimeout(300); }
+  if (name !== 'quiz') { await press(tv, 'bot'); await tv.waitForTimeout(300); }
   await tv.click('[data-a=start]');
   if (name === 'quiz') await tv.evaluate(() => { window.__lr.s.schedule.fill('quiz'); });
 

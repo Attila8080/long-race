@@ -5,10 +5,11 @@ import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN } from '../net/relay
 import type { ToPhone } from './proto';
 import { State, newGame } from './engine';
 import { QuizRenderer } from './render';
-import { xUnlock, xVolumes } from './xmas-audio';
-import { AudioSettings, saveAudio } from '../host/audio';
+import { xUnlock, blocked } from './xmas-audio';
 import { siteRoot } from '../tvlock';
 import { follow, dirOf } from '../handoff';
+import { joinLink } from '../panel';
+import { WatchUi } from '../tvui';
 
 export function startQuizWatch(codeFromUrl: string) {
   goLight();
@@ -37,34 +38,19 @@ export function startQuizWatch(codeFromUrl: string) {
           // a code from another game: show it with that game's own TV screen
           const g = m && m.t === 'state' && m.s ? (m.s as any).game : '', dir = dirOf(g);
           if (dir) { c.close(); const rq = new URLSearchParams(location.search).get('relay'); location.replace(siteRoot() + dir + '?watch=' + code + (rq ? '&relay=' + encodeURIComponent(rq) : '')); return; }
-          if (m && m.t === 'state' && m.s && (m.s as any).quiz) { s = m.s; offset = m.now - Date.now(); netError = ''; if (!got) { got = true; ui.innerHTML = corner(); } } break; }
+          if (m && m.t === 'state' && m.s && (m.s as any).quiz) { s = m.s; offset = m.now - Date.now(); netError = ''; if (!got) { got = true; corner(); } } break; }
       }
     };
     c.open({ code, name: 'TV', rid });
     const rq = new URLSearchParams(location.search).get('relay');
     history.replaceState(null, '', location.pathname + '?watch=' + code + (rq ? '&relay=' + rq : ''));
   }
-  function corner() { return `<div class="corner"><button class="tvbtn ${AudioSettings.muted ? '' : 'on'}" data-a="sound">${AudioSettings.muted ? 'Sound off 🔇' : 'Sound on 🔊'}</button><button class="tvbtn ${AudioSettings.musicOff ? '' : 'on'}" data-a="music">${AudioSettings.musicOff ? 'Music off' : 'Music on 🎵'}</button><button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="other">Watch another game</button></div>`; }
-  function form() {
-    ui.innerHTML = `<div id="resume" class="fam"><h2>Show a phone's game here</h2><p>Type the room code from the host's phone. Any of the games works.</p>
-      <input id="wcode" class="faminp" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${code}" placeholder="ABCD">
-      ${netError ? `<p class="fammsg">${netError}</p>` : ''}
-      <div class="row"><button class="tvbtn go" data-a="watch">Show the game</button></div></div>`;
-    (document.getElementById('wcode') as HTMLInputElement | null)?.focus();
-  }
-  ui.addEventListener('click', e => {
-    xUnlock();
-    const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b) return;
-    if (b.dataset.a === 'watch') { code = cleanCode((document.getElementById('wcode') as HTMLInputElement).value); if (code.length !== CODE_LEN) return; netError = ''; ui.innerHTML = corner(); watch(); }
-    if (b.dataset.a === 'sound' || b.dataset.a === 'music') { if (b.dataset.a === 'sound') AudioSettings.muted = !AudioSettings.muted; else AudioSettings.musicOff = !AudioSettings.musicOff; saveAudio(); xVolumes(); ui.innerHTML = corner(); }
-    if (b.dataset.a === 'full') document.documentElement.requestFullscreen?.().catch(() => {});
-    if (b.dataset.a === 'other') { client?.close(); client = null; got = false; s = newGame(); form(); }
-  });
-  ui.addEventListener('keydown', e => { if (e.key === 'Enter') (ui.querySelector('[data-a=watch]') as HTMLButtonElement | null)?.click(); });
+  const wui = new WatchUi(ui, { what: 'game', code: () => code, link: () => joinLink(code), blocked, voice: 'Read aloud', show: c => { code = c; netError = ''; watch(); }, leave: () => { client?.close(); client = null; got = false; s = newGame(); } });
+  const corner = () => wui.corner(), form = () => { const e = netError; netError = ''; wui.form(e); };
   for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => xUnlock(), { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') client?.wake(); });
 
-  if (code.length === CODE_LEN) { ui.innerHTML = corner(); watch(); } else form();
+  if (code.length === CODE_LEN) { corner(); watch(); } else form();
   r.start();
   if (light()) xUnlock();
   (window as any).__lr = { get s() { return s; }, get code() { return code; } };

@@ -8,6 +8,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const web = createServer((req, res) => {
   const p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
@@ -38,7 +39,7 @@ try {
   const ph = await ctx.newPage(); ph.on('pageerror', e => errors.push('phone: ' + e.message));
   await ph.goto(`http://localhost:8794/1000/?join=${code}&${R}`);
   await ph.fill('#name', 'Ray'); await ph.click('[data-a=join]'); await tv.waitForFunction(() => Object.keys(window.__k.s.players).length === 1, null, { timeout: 8000 });
-  await tv.click('[data-a=bot]'); await tv.click('[data-a=start]');
+  await press(tv, 'bot'); await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'ask', null, { timeout: 15000 });
 
   // 1) closed socket, next attempt hangs

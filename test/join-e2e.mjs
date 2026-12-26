@@ -40,7 +40,7 @@ async function game(g) {
     for (const [i, p] of [ann, bob].entries()) { const b = p.locator('[data-a=g-side]'), n = await b.count(); if (n) await b.nth(i % n).click(); }
     await tv.evaluate(() => { const b = document.querySelector('[data-s=play]'); if (b) b.click(); });
     const ready = () => tv.evaluate(() => [...document.querySelectorAll('[data-a=start]')].some(x => !x.disabled)); // team games need more of them
-    for (let i = 0; i < 6 && (i < 2 || !(await ready())); i++) { await tv.evaluate(() => { const b = document.querySelector('[data-a=bot]'); if (b) b.click(); }); await tv.waitForTimeout(250); }
+    for (let i = 0; i < 6 && (i < 2 || !(await ready())); i++) { await tv.evaluate(() => { const people = document.querySelector('[data-a=people]'); if (people) people.click(); const b = document.querySelector('[data-a=bot]'); if (b) b.click(); const x = document.querySelector('.pnl [data-a=optsdone],.pnl [data-a=panelno]'); if (x) x.click(); }); await tv.waitForTimeout(250); }
     await until(async () => { await tv.evaluate(() => { const b = [...document.querySelectorAll('[data-a=start]')].find(x => !x.disabled); if (b) b.click(); }); const h = await hook(tv); return h && h.k !== 'lobby'; });
     const h0 = await hook(tv); check(h0 && h0.k !== 'lobby', 'the game starts ' + (h0 && h0.k));
 
@@ -61,7 +61,7 @@ async function game(g) {
     const catCtx = await phoneCtx(); ctxs.push(catCtx); const cat = await page(catCtx, g.folder + ' Cat', link); await cat.fill('#name', 'Cat'); await cat.click('[data-a=join]');
     const door = await until(async () => (await cat.$('[data-a=take]')) || on(await hook(tv), 'Cat'), 6000); if (door && door !== true) await cat.click('[data-a=take]');
     check(!!(await until(async () => on(await hook(tv), 'Cat'), 5000)), `a latecomer gets in${door === true ? '' : ', in place of a computer player'}`);
-    await cat.waitForTimeout(500); check(!(await cat.$('[data-a=take],[data-a=join]')) && (await cat.evaluate(() => document.getElementById('app').innerText.length > 10 || !!document.querySelector('#app canvas, #app button'))), 'and has a screen of their own');
+    await until(async () => !(await cat.$('[data-a=take]')), 5000); await cat.waitForTimeout(500); check(!(await cat.$('[data-a=take],[data-a=join]')) && (await cat.evaluate(() => document.getElementById('app').innerText.length > 10 || !!document.querySelector('#app canvas, #app button'))), 'and has a screen of their own');
 
     // the TV's page falls over, then the TV is off for longer than the relay keeps the room
     const all = async () => { const h = await hook(tv); return on(h, 'Ann') && on(h, 'Cat'); };

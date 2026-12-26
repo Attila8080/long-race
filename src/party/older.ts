@@ -33,7 +33,5 @@ export function oldBoard<S>(app: HTMLElement, o: OldOpts<S>): Board {
   };
   const b = new Board(tv, () => ({ code: '', joinUrl: '', now: o.now(), rid: o.rid }), o.loud, o.busy); document.body.insertBefore(b.el, app); return b;
 }
-/** the line at the bottom of the screen that says whether this phone makes the game's sounds */
-export const speakerFoot = (b: Board) => (b.on ? `<p class="foot spk"><button data-a="speaker">${b.speaker ? "🔊 Game sound on this phone: on" : "🔇 Game sound on this phone: off"}</button></p>` : '');
 /** everything in these games that asks the player for something */
 export const OLD_ACTS = '.opt:not([disabled]),.rollbtn,.keypad button,.pickn button,.presents button,.tapbtn,.jplay button,.row2 .big,input';

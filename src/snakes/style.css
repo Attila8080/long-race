@@ -44,9 +44,4 @@ canvas.mini{width:100%;max-width:440px;aspect-ratio:1;display:block}
 .clock.low,[data-until].low{color:#ff8a8a}
 /* the TV lobby's buttons sit in the right-hand panel */
 #hostui .lobbyctl.snakes{left:77.8%;top:auto;bottom:4.5vh;transform:translateX(-50%);flex-direction:column;gap:.7vh;background:rgba(10,24,20,.9);border:2px solid rgba(242,180,65,.4);border-radius:22px;padding:1.1vh 1vw;width:38vw;max-width:38vw}
-#hostui .seg{display:flex;align-items:center;gap:.45vw;flex-wrap:wrap;justify-content:center}
-#hostui .seg span{color:#b4c7bd;font:700 clamp(11px,.85vw,18px) Nunito,sans-serif;min-width:8.5em;text-align:right}
-#hostui .lobbyctl.snakes .tvbtn{font-size:clamp(11px,.9vw,19px);padding:.4em .9em}
-#hostui .lobbyctl.snakes .seg .tvbtn{flex:0 0 auto;min-height:0;padding:.5em .8em;line-height:1.2;white-space:nowrap}
-#hostui .lobbyctl.snakes .tvbtn.go{font-size:clamp(16px,1.4vw,30px)}
 .die{display:inline-flex;align-items:center;justify-content:center;width:92px;height:92px;border-radius:20px;background:#fff;color:#1a1a1a;font:700 58px Fredoka,sans-serif;box-shadow:0 6px 0 #9aa,0 10px 24px rgba(0,0,0,.4);transform:rotate(-4deg)}

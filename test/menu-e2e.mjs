@@ -7,6 +7,7 @@ import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
+import { press, leave, done, open } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -29,10 +30,10 @@ try {
   const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   ph.on('pageerror', e => errors.push('phone: ' + e.message));
   await ph.goto(`${BASE}?join=${code}&${R}`); await ph.fill('#name', 'Ann'); await ph.click('[data-a=join]'); await ph.waitForSelector('[data-a=pace]');
-  await tv.click('[data-a=opts]'); await tv.click('[data-a=bot][data-n="1"]'); await tv.click('[data-a=optsdone]');
+  await press(tv, 'bot');
   // finish a race quickly by jumping the TV's game to the end
   await tv.evaluate(() => { const s = window.__lr.s; s.phase = { k: 'over' }; s.cur = null; s.v += 10; });
-  await tv.click('.corner [data-a=music]'); await tv.click('.corner [data-a=music]'); // any click redraws the TV's buttons
+  await press(tv, 'music', 'off'); await press(tv, 'music', 'on'); // any click redraws the TV's buttons
   await tv.waitForSelector('[data-a=again]', { timeout: 10000 });
   check((await tv.textContent('.lobbyctl')).includes('Back to setup') && (await tv.textContent('.lobbyctl')).includes('Main menu'), 'TV after a game: Back to setup and Main menu');
   await tv.click('.lobbyctl [data-a=again]');
@@ -42,17 +43,17 @@ try {
   // ending a race part way asks first
   await tv.click('.lobbyctl [data-a=start]');
   await tv.waitForFunction(() => ['title', 'ask'].includes(window.__lr.s.phase.k), null, { timeout: 15000 });
-  await tv.click('.corner [data-a=new]'); await tv.waitForSelector('[data-a=endyes]');
-  check(/End this race/.test(await tv.textContent('#resume')), 'End race asks "are you sure?"');
-  await tv.click('[data-a=endno]'); await tv.waitForTimeout(300);
-  check(await tv.evaluate(() => window.__lr.s.phase.k !== 'lobby') && !(await tv.$('[data-a=endyes]')), 'Keep playing carries on');
-  await tv.click('.corner [data-a=new]'); await tv.click('[data-a=endyes]');
+  await leave(tv, 'endask'); await tv.waitForSelector('[data-panel=end]');
+  check(/End this race/.test(await tv.textContent('.pnl')), 'End race asks "are you sure?"');
+  await done(tv); await tv.waitForTimeout(300);
+  check(await tv.evaluate(() => window.__lr.s.phase.k !== 'lobby') && !(await tv.$('[data-panel=end]')), 'Keep playing carries on');
+  await leave(tv, 'endask'); await tv.click('[data-a=end]');
   await tv.waitForFunction(() => window.__lr.s.phase.k === 'lobby', null, { timeout: 5000 });
   check(true, 'Yes, end it goes back to setup');
   // lock the TV, then go to the main menu
-  await tv.click('[data-a=lock]');
+  await tv.evaluate(() => localStorage.setItem('xmas.tvlock', '1')); // Settings on the games menu does this
   check(await tv.evaluate(() => localStorage.getItem('xmas.tvlock') === '1'), 'TV locked');
-  await tv.click('.corner [data-a=menu]');
+  await leave(tv, 'menu');
   await tv.waitForSelector('.tile', { timeout: 10000 });
   await tv.screenshot({ path: SHOTS + '/menu-locked.png' });
   const links = await tv.$$eval('.tile', as => as.map(a => a.getAttribute('href')));
@@ -86,7 +87,7 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   await tv.goto(`${BASE}?${R}`); await tv.waitForSelector('.tile');
   check((await tv.$$('.tile')).length === readGames().length, 'plain address on a TV: the games menu');
   // unlock from the menu
-  await tv.goto(`${BASE}?menu&${R}`); await tv.click('#c-lock');
+  await tv.goto(`${BASE}?menu&${R}`); await press(tv, 'lock');
   check(await tv.evaluate(() => localStorage.getItem('xmas.tvlock') === null), 'TV unlocked from the menu');
 
   // a phone hosting on its own has Main menu in its setup
@@ -98,9 +99,8 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   await sp.goto(`${BASE}snakes/?host&${R}`); await sp.fill('#name', 'Mo'); await sp.click('[data-a=join]'); await sp.waitForSelector('.hcode', { timeout: 10000 });
   const scode = (await sp.textContent('.hcode')).trim();
   await tv.goto(`${BASE}?menu&${R}`); await tv.waitForSelector('.tile');
-  const wl = await tv.$$('.hubfoot a[href*="watch"]');
-  check(wl.length === 1, 'TV menu has one Show a phone\'s game here button');
-  await wl[0].click(); await tv.waitForSelector('#wcode'); await tv.fill('#wcode', scode); await tv.click('[data-a=watch]');
+  await open(tv, 'settings'); check((await tv.$$('[data-a=watch]')).length === 1, 'TV menu has one Show a phone\'s game button, in Settings');
+  await tv.click('[data-a=watch]'); await tv.waitForSelector('#wcode'); await tv.fill('#wcode', scode); await tv.click('[data-a=show]');
   await tv.waitForURL(u => String(u).includes('/snakes/?watch=' + scode), { timeout: 10000 }).catch(() => {});
   check(tv.url().includes('/snakes/?watch=' + scode), 'a Snakes code goes to the Snakes TV screen ' + tv.url());
   await sp.context().close();
@@ -108,14 +108,13 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   await hp.screenshot({ path: SHOTS + '/menu-phone.png' });
   check(/Join a game/.test(await hp.textContent('.big')), 'a phone sees Join a game first');
   await hp.click('a.hosttile >> nth=0'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hostcard');
-  check(!!(await hp.$('[data-a=h-menu]')), 'host phone setup has Main menu');
-  await hp.click('[data-a=h-bot][data-n="0"]').catch(async () => { await hp.click('[data-a=h-opts]'); await hp.click('[data-a=h-bot][data-n="0"]'); });
+  await open(hp, 'settings'); check(!!(await hp.$('[data-a=mainmenu]')), 'host phone setup has Main menu');
+  await done(hp); await press(hp, 'h:bot');
   await hp.waitForTimeout(400); await hp.click('[data-a=start]');
-  await hp.waitForSelector('[data-a=h-end]', { timeout: 15000 });
-  await hp.click('[data-a=h-end]'); await hp.click('[data-a=h-endyes]');
-  await hp.waitForSelector('[data-a=h-menu]', { timeout: 8000 });
+  await hp.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 15000 }); await hp.waitForTimeout(500); await leave(hp, 'endask'); await hp.click('[data-a="h:end"]');
+  await hp.waitForSelector('.hostcard', { timeout: 8000 });
   check(await hp.evaluate(() => window.__lr.s.phase.k === 'lobby'), 'host phone can end a race part way, after asking');
-  await hp.click('[data-a=h-menu]'); await hp.waitForSelector('a.hosttile', { timeout: 10000 });
+  await leave(hp, 'mainmenu'); await hp.waitForSelector('a.hosttile', { timeout: 10000 });
   check(true, 'host phone goes to the main menu');
   check(!errors.length, 'no page errors ' + errors.join(' | '));
 } catch (e) { fails++; console.log('FAIL', e.message); }

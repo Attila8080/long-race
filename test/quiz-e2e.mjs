@@ -6,6 +6,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const types = { '.html': 'text/html', '.png': 'image/png', '.m4a': 'audio/mp4' };
@@ -50,13 +51,12 @@ try {
   await phones[0].click('[data-a=pace][data-n="2"]');
   await phones[1].click('[data-a=color]');
   // only the TV sets up and starts the race: players' phones get no Start or Options
-  check(!(await phones[0].$('[data-a=h-opts]')) && !(await phones[0].$('[data-a=start]')) && !(await phones[1].$('[data-a=start]')), 'players\' phones have no Start or Options with a TV');
-  await tv.click('[data-a=opts]');
-  await tv.click('[data-a=len][data-n="10"]'); await tv.click('[data-a=bot][data-n="0"]'); await tv.click('[data-a=bot][data-n="3"]');
+  check(!(await phones[0].$('[data-a=setup]')) && !(await phones[0].$('[data-a=start]')) && !(await phones[1].$('[data-a=start]')), 'players\' phones have no Start or Options with a TV');
+  await press(tv, 'set:len', 0); await press(tv, 'bot'); await press(tv, 'bot');
   await tv.waitForFunction(() => window.__lr.s.rounds === 10 && Object.values(window.__lr.s.players).filter(p => p.bot).length === 2, null, { timeout: 8000 });
   check(true, 'the TV set the race length and added two computers');
   check((await tv.evaluate(() => window.__lr.s.dad)) === false, 'Dad is off by default');
-  await tv.click('[data-a=dad]'); await tv.waitForFunction(() => window.__lr.s.dad === true, null, { timeout: 5000 });
+  await press(tv, 'set:dad', 0); await tv.waitForFunction(() => window.__lr.s.dad === true, null, { timeout: 5000 });
   check(true, 'the TV can switch Dad on');
   await tv.screenshot({ path: SHOTS + '/quiz-0-tv-options.png' });
   check(!(await tv.$('[data-a=family]')), 'no family questions button any more');
@@ -69,7 +69,6 @@ try {
   await phones[3].evaluate(() => { const b = document.querySelector('[data-a=start]'); if (b) b.click(); });
   await tv.waitForTimeout(600);
   check(await tv.evaluate(() => window.__lr.s.phase.k === 'lobby'), 'a player\'s phone cannot start the race');
-  if (await tv.$('[data-a=optsdone]')) await tv.click('[data-a=optsdone]');
   await tv.click('.lobbyctl [data-a=start]');
   await tv.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 5000 });
   check(true, 'race started from the TV');

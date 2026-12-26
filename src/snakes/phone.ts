@@ -4,21 +4,21 @@
 
 import { Sure, holdTaps } from '../steady';
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } from '../net/relay';
-import type { ToHost, ToPhone, HostApi } from './host';
+import { setupRows, seated, type ToHost, type ToPhone, type HostApi } from './host';
 import { esc } from './host';
-import { State, Player, list, current, wording, JOKERS, COLORS, COLOR_NAMES, MAX_PLAYERS, TIMES, SKILLS, walk, LADDERS, SNAKES, squareKind, standings, MAX_HAND, SIZE, type Joker, type Change } from './engine';
-import qrcode from 'qrcode-generator';
+import { State, Player, list, current, wording, JOKERS, COLORS, COLOR_NAMES, MAX_PLAYERS, walk, LADDERS, SNAKES, squareKind, standings, MAX_HAND, SIZE, type Joker, type Change } from './engine';
 import { artFile } from './art';
 import { unlock, sfx, voice, preload, hasAudio, playMusic } from './audio';
 import { drawBoard, drawTokens } from './board';
 import { lineFor, allVoiceIds, faceAt, faceLength, drawFace, faceImg, talkFor, FACE_W, FACE_H } from './dad';
-import { follow, nameFromUrl, handName, rememberName, switchCardPhone, myName, joinedAs, gameGone, codeWords } from '../handoff';
+import { follow, nameFromUrl, handName, rememberName, myName, joinedAs, gameGone, codeWords } from '../handoff';
+import { joinLink } from '../panel';
+import { PhoneSheet } from '../sheet';
+import { words } from '../pack';
 import { doorHtml, type OpenSeat } from '../seat';
 import { linkNote, linkWords } from '../linknote';
-import { kickHtml } from '../kick';
-import { PACKS, packOf, words } from '../pack';
 import { Renderer } from './render';
-import { oldBoard, speakerFoot, OLD_ACTS } from '../party/older';
+import { oldBoard, OLD_ACTS } from '../party/older';
 const DIR = 'snakes/'; // this game's folder
 
 const RID = 'snakes.rid', NAME = 'snakes.name';
@@ -54,7 +54,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const top = oldBoard<State>(app, {
     tv: show, onto: g => { show.g = g; }, rid, now: hostNow, loud: !!host, hush: () => playMusic(''),
     busy: () => !!s && s.phase.k === 'quiz' && !!app.querySelector('[data-a=ans]'),
-    crop: (st, me) => (me.busy || switchOpen || ending ? null : st.phase.k === 'over' ? [0, 0, 1920, 1080] : [6, 50, 1074, 980]),
+    crop: (st, me) => (me.busy || sheet.panel ? null : st.phase.k === 'over' ? [0, 0, 1920, 1080] : [6, 50, 1074, 980]),
   });
   /** this phone is making the TV's sounds, so it leaves out its own copies of them */
   const loud = () => top.on && top.speaker;
@@ -142,18 +142,16 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   }
 
   // ---------- screens ----------
-  // the host phone can move everyone to another game
-  let switchOpen = false, kickAsk = '';
-  function withSwitch(v: { key: string; body: string }) {
-    if (!host || !joined || !s) return v;
-    return { key: v.key + '|s' + switchOpen, body: v.body + (switchOpen ? switchCardPhone(DIR) : '<p class="foot"><button data-a="h-switch">Switch game</button></p>') };
-  }
+  // ---------- Settings, and the hosting phone's set-up ----------
+  const sheet = new PhoneSheet({
+    dir: DIR, word: 'game', board: top, phase: () => (joined && s && me() ? s.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true),
+    host: host ? { rows: pre => setupRows(host.s, pre), seats: () => seated(host.s, rid), act: (a, v) => { if (a === 'switch') rememberName(name); host.act(a, v); } } : null,
+  });
   const pressing = holdTaps(app, () => render());
   function render(force = false) {
     const ni = document.getElementById('name') as HTMLInputElement | null; if (ni) name = ni.value.slice(0, 16);
     top.show(joined && s ? s as any : null, !tv && joined); sounds(); board = top.on ? whereLine() : LITTLE;
-    const v = withSwitch(withEnd(screen())), dc = s && s.phase.k !== 'lobby' && joined ? dadCard() : '';
-    if (joined && s) v.body += speakerFoot(top);
+    const v = sheet.page(screen()), dc = s && !sheet.panel && s.phase.k !== 'lobby' && joined ? dadCard() : '';
     const k = v.key + '|' + (dc ? s!.dad!.n : '') + (top.on ? 'b' + top.speaker + s!.order.map(id => s!.players[id]?.pos) : '');
     if (!force && k === lastKey) { tick(); return; }
     if (!force && pressing()) { tick(); return; }
@@ -233,8 +231,8 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
     if (ph.k !== 'turn') jmode = '';
     switch (ph.k) {
       case 'lobby': return {
-        key: 'lobby' + p.color + list(s).length + p.name + (host ? hostKey() : ''),
-        body: bar(p) + (host ? hostPanel() + '<button class="big" data-a="start">Start the game<small>Everyone in? Off we go!</small></button>' : '') + `
+        key: 'lobby' + p.color + list(s).length + p.name + (host ? host.s.v + host.code : ''),
+        body: bar(p) + (host ? sheet.hostCard() + '<button class=\"big stick\" data-a=\"start\">Start the game</button>' : '') + `
           <div class="card center"><div class="bigtok" style="--c:${COLORS[p.color]}">${esc(p.name.slice(0, 1).toUpperCase())}</div><p class="prompt">You're the ${COLOR_NAMES[p.color].toLowerCase()} counter</p>
           <button class="big alt toggle" data-a="color">${words('Change colour', s!.settings.pack)}</button></div>${host ? '' : '<p class="foot"><button data-a="rename">Change name</button></p>'}
           <div class="card rules"><b>How it works</b>
@@ -242,7 +240,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           <p><b>?</b> squares ask everyone a question: whoever landed there goes forward 3 if right, back 3 if wrong. Everyone else who gets it right earns a 🧠 brain. 3 brains buy a joker.</p>
           <p><b>★</b> squares give you a joker. <b>!</b> squares are one of Dad's surprises.</p>
           <p>Jokers: ${(Object.keys(JOKERS) as Joker[]).map(j => `${JOKERS[j].icon} ${JOKERS[j].name}`).join(', ')}.</p></div>
-          ${host ? '' : '<p class="hint center">Waiting for the host to start the game…</p>'}${menuLink()}<p class="foot">${list(s).length} of ${MAX_PLAYERS} players. ${host ? 'Only you can start.' : 'The host starts the game.'}</p>`,
+          ${host ? '' : '<p class="hint center">Waiting for the host to start the game…</p>'}<p class="foot">${list(s).length} of ${MAX_PLAYERS} players. ${host ? 'Only you can start.' : 'The host starts the game.'}</p>`,
       };
       case 'intro': return { key: 'intro', body: bar(p) + `<div class="prompt huge">Get ready!</div><p class="sub lg">${s.order[0] === rid ? "You're first." : `${esc(s.players[s.order[0]]?.name || '')} goes first.`} Find your counter on the board.</p><!--DAD-->${board}` };
       case 'turn': {
@@ -297,63 +295,17 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       }
     }
   }
-  /** the hosting phone can end the game part way through, after an "are you sure?" */
-  let ending = false;
-  function withEnd(v: { key: string; body: string }) {
-    if (!host || !s || !joined || s.phase.k === 'lobby' || s.phase.k === 'over') { ending = false; return v; }
-    if (ending) return { key: 'ending', body: `<div class="card center"><p class="prompt">End this game?</p><p class="sub">Everyone goes back to the lobby, and this game can't be picked up again.</p>
-      <div class="row2"><button class="big alt" data-a="endno">Keep playing</button><button class="big" data-a="endyes">Yes, end it</button></div></div>` };
-    return { key: v.key, body: v.body + '<p class="foot"><button data-a="end">End game</button></p>' };
-  }
   function menuLink() { const r = new URLSearchParams(location.search).get('relay'); return `<a class="big alt othergame" href="../${r ? '?relay=' + encodeURIComponent(r) : ''}">Main menu<small>All the games</small></a>`; }
   const key = (st: State) => st.turn.pid + ':' + (st.phase as any).until;
-
-  function hostKey() { const h = host!; return JSON.stringify(h.s.settings) + list(h.s).filter(x => x.bot).map(x => x.skill).join() + list(h.s).map(x => x.rid + x.name).join(',') + kickAsk + h.code; }
-  function hostPanel() {
-    const h = host!, st = h.s.settings, n = list(h.s).length, bots = list(h.s).filter(x => x.bot), people = list(h.s).filter(x => !x.bot && x.rid !== rid);
-    const u = new URL(location.href); u.search = ''; u.searchParams.set('join', h.code);
-    const rq = new URLSearchParams(location.search).get('relay'); if (rq) u.searchParams.set('relay', rq);
-    let qr = '';
-    try { const q = qrcode(0, 'M'); q.addData(u.toString()); q.make(); qr = q.createDataURL(6, 2); } catch { /* */ }
-    const seg = (a: string, opts: { name: string; small?: string; v: number | boolean | string }[], cur: number | boolean | string) =>
-      `<div class="seg">${opts.map(o => `<button class="${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}${o.small ? `<small>${o.small}</small>` : ''}</button>`).join('')}</div>`;
-    return `<div class="card hostcard"><label class="fld">You're hosting. Others scan this or type the code.</label>
-      <div class="hostjoin">${qr ? `<img src="${qr}" alt="QR code to join">` : ''}<div class="hcode">${esc(h.code)}</div></div>
-      <label class="fld">Time for questions</label>${seg('h-time', TIMES.map((t, i) => ({ name: t.name, small: t.s + ' seconds', v: i })), st.time)}
-      <label class="fld">Question pack</label>${seg('h-pack', PACKS.map(p => ({ name: p.name, v: p.v })), packOf(st.pack))}
-      <label class="fld">Jokers to start with</label>${seg('h-jokers', [0, 1, 2].map(v => ({ name: String(v), v })), st.jokers)}
-      <label class="fld">Dad's head and commentary</label>${seg('h-dad', [{ name: 'On', v: true }, { name: 'Off', v: false }], st.dad !== false)}
-      <label class="fld">Computer players</label>
-      <div class="seg"><button data-a="h-nobot" ${bots.length ? '' : 'disabled'}>− Remove</button><span class="cnt">${bots.length}</span><button data-a="h-bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+ Add</button></div>
-      ${bots.length ? `<p class="hint">Tap a computer to change how good it is at questions.</p><div class="seg wrap">${bots.map(b => `<button data-a="h-botskill" data-v="${esc(b.rid)}">${esc(b.name)}<small>${SKILLS[b.skill].name}</small></button>`).join('')}</div>` : ''}
-      ${people.length ? `<label class="fld">Remove a player</label><div class="seg wrap kick">${kickHtml(people, kickAsk, '', 'h-')}</div>` : ''}
-      <p class="hint">Keep this phone on and on this page. A TV is optional: open the game on it and choose "Show a phone's game here".</p></div>`;
-  }
 
   // ---------- input ----------
   app.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     keepAwake(); soundOn();
+    if (sheet.press(b)) return;
     const n = +(b.dataset.n || 0);
     switch (b.dataset.a) {
-      case 'speaker': top.setSpeaker(!top.speaker); render(true); return;
-      case 'h-switch': switchOpen = !switchOpen; render(true); return;
-      case 'switchno': switchOpen = false; render(true); return;
-      case 'switch': rememberName(name); host?.switchTo(b.dataset.v || ''); return;
-      case 'h-time': host?.act('time', +b.dataset.v!); return;
-      case 'h-jokers': host?.act('jokers', +b.dataset.v!); return;
-      case 'h-pack': host?.act('pack', b.dataset.v); return;
-      case 'h-dad': host?.act('dad', b.dataset.v === 'true'); return;
-      case 'h-bot': host?.act('bot'); return;
-      case 'h-nobot': host?.act('nobot'); return;
-      case 'h-botskill': host?.act('botskill', b.dataset.v); return;
-      case 'h-kick': kickAsk = b.dataset.r || ''; render(true); return;
-      case 'h-kickno': kickAsk = ''; render(true); return;
-      case 'h-kickyes': kickAsk = ''; host?.kick(b.dataset.r || ''); render(true); return;
-      case 'end': ending = true; render(true); return;
-      case 'endno': ending = false; render(true); return;
-      case 'endyes': ending = false; host?.act('end'); render(true); return;
       case 'join': {
         name = ((document.getElementById('name') as HTMLInputElement | null)?.value || name).trim().slice(0, 16);
         if (!name) { error = 'Type your name first'; render(true); return; }

@@ -2,16 +2,14 @@
 // Pages live one folder down, so files are at ../audio/.
 import { light } from './light';
 import { AHEAD } from '../quality';
+import { prefs, savePrefs, onPrefs } from '../soundprefs';
 declare const __AUDIO__: string[];
 const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
-const KEY = 'party.sound';
 let ac: AudioContext | null = null, master: GainNode | null = null, music: GainNode | null = null, dim: GainNode | null = null;
 // every effect goes through fx, which also feeds the echo; the music does not
 let fx: GainNode | null = null, send: GainNode | null = null, wet = 0;
-/** phones: the effects come out of the players' phones, and the TV only plays the music */
-export const sound = { on: true, music: true, phones: false };
-try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v) { sound.on = v.on !== false; sound.music = v.music !== false; sound.phones = v.phones === true; } } catch { /* */ }
-export function saveSound() { try { localStorage.setItem(KEY, JSON.stringify(sound)); } catch { /* */ } volumes(); }
+export const sound = prefs, saveSound = savePrefs;
+onPrefs(volumes);
 function volumes() { if (master) master.gain.value = sound.on ? 1 : 0; if (music) music.gain.value = sound.music ? 0.22 : 0; }
 
 let hushed = false;

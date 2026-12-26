@@ -49,7 +49,8 @@ If it goes red, open the run, click the red step, and paste the last lines into 
 ## 5. Play
 
 1. On the TV (laptop on HDMI, a Mac or iPad on AirPlay, or Edge on the Xbox) open
-   https://attila8080.github.io/long-race/ and press **Full screen** in the bottom-right corner.
+   https://attila8080.github.io/long-race/ and press **Settings**, then **Full screen**.
+   Sound, music, picture, the room code and ending a game are all in **Settings** too, on the TV and on every phone.
 2. Everyone scans the QR code with their iPhone camera, types their name and picks a team.
    No camera? Open the game address on the phone, tap **Join a game**, then tap the room code letters shown on the TV
    (the same letter picker as Brinkline). Anyone already in can tap **Share the room link**.

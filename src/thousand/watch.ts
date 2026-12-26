@@ -3,12 +3,13 @@
 import { goLight, light } from '../light';
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN } from '../net/relay';
 import type { ToPhone, HofView } from './host';
-import { esc } from './host';
 import { State, newGame } from './engine';
 import { Renderer, BoardView } from './render';
-import { unlock, sound, saveSound } from './audio';
+import { unlock, blocked } from './audio';
 import { LinkGuard } from './link';
 import { follow } from '../handoff';
+import { joinLink } from '../panel';
+import { WatchUi } from '../tvui';
 
 export function startWatch(codeFromUrl: string) {
   goLight();
@@ -40,7 +41,7 @@ export function startWatch(codeFromUrl: string) {
           if (follow(m, 'watch')) return; // the host moved everyone to another game
           if (m && m.t === 'state' && m.s && (m.s as any).game === '1000to1') {
             s = m.s; offset = m.now - Date.now(); netError = ''; if (m.hof) hof = m.hof; stateAt = Date.now(); hostGone = false; guard.heard();
-            if (!got) { got = true; ui.innerHTML = corner(); }
+            if (!got) { got = true; corner(); }
           }
           break;
         }
@@ -61,36 +62,12 @@ export function startWatch(codeFromUrl: string) {
   const wake = () => client?.wake();
   addEventListener('online', wake); addEventListener('pageshow', wake);
 
-  function corner() {
-    return `<div class="corner"><button class="tvbtn" data-a="sound">${sound.on ? 'Sound on' : 'Sound off'}</button>
-      <button class="tvbtn" data-a="music">${sound.music ? 'Music on' : 'Music off'}</button>
-      <button class="tvbtn" data-a="voice">${sound.voice ? 'Read aloud on' : 'Read aloud off'}</button>
-      <button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="other">Watch another show</button></div>`;
-  }
-  function form() {
-    ui.innerHTML = `<div id="resume"><h2>Show a phone-hosted show here</h2><p>Type the room code from the host's phone.</p>
-      <input id="wcode" class="faminp" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${esc(code)}" placeholder="ABCD">
-      ${netError ? `<p>${esc(netError)}</p>` : ''}
-      <div class="row"><button class="tvbtn go" data-a="watch">Show it</button></div></div>`;
-    (document.getElementById('wcode') as HTMLInputElement | null)?.focus();
-  }
-  ui.addEventListener('click', e => {
-    unlock();
-    const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b) return;
-    switch (b.dataset.a) {
-      case 'watch': code = cleanCode((document.getElementById('wcode') as HTMLInputElement).value); if (code.length !== CODE_LEN) return; netError = ''; ui.innerHTML = corner(); watch(); break;
-      case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
-      case 'sound': sound.on = !sound.on; saveSound(); ui.innerHTML = corner(); break;
-      case 'music': sound.music = !sound.music; saveSound(); ui.innerHTML = corner(); break;
-      case 'voice': sound.voice = !sound.voice; saveSound(); ui.innerHTML = corner(); break;
-      case 'other': client?.close(); client = null; got = false; s = newGame(); form(); break;
-    }
-  });
-  ui.addEventListener('keydown', e => { if (e.key === 'Enter') (ui.querySelector('[data-a=watch]') as HTMLButtonElement | null)?.click(); });
+  const wui = new WatchUi(ui, { what: 'show', code: () => code, link: () => joinLink(code), blocked, voice: 'Read aloud', show: c => { code = c; netError = ''; watch(); }, leave: () => { client?.close(); client = null; got = false; s = newGame(); } });
+  const corner = () => wui.corner(), form = () => { const e = netError; netError = ''; wui.form(e); };
   for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') client?.wake(); });
 
-  if (code.length === CODE_LEN) { ui.innerHTML = corner(); watch(); } else form();
+  if (code.length === CODE_LEN) { corner(); watch(); } else form();
   r.start();
   if (light()) unlock();
   (window as any).__k = { get s() { return s; }, get code() { return code; } }; // for automated tests

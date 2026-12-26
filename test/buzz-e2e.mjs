@@ -6,6 +6,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -34,7 +35,7 @@ const join1 = async (code, n) => { const p = await open(`${URL0}?join=${code}&${
 async function party() {
   const tv = await open(`${URL0}?tv&${R}`, 'tv', false); await tv.waitForFunction(() => window.__k && window.__k.code, null, { timeout: 8000 }); await tv.waitForTimeout(700); await shot(tv, 'tv-start'); await tv.click('[data-s=play]');
   const code = await tv.evaluate(() => window.__k.code), ann = await join1(code, 'Ann'), leo = await join1(code, 'Leo');
-  await tv.click('[data-a="set:course"][data-v="1"]').catch(() => check(false, 'the course can be chosen')); await tv.click('[data-a="set:far"][data-v="0"]'); await ann.click('[data-a=g-help][data-h="2"]'); await tv.click('[data-a=bot]'); await tv.click('[data-a=bot]'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await shot(ann, 'phone-lobby');
+  await press(tv, 'set:course', 1).catch(() => check(false, 'the course can be chosen')); await press(tv, 'set:far', 0); await ann.click('[data-a=g-help][data-h="2"]'); await press(tv, 'bot'); await press(tv, 'bot'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await shot(ann, 'phone-lobby');
   await tv.click('[data-a=start]'); await till(tv, s => s.k === 'intro', 5000); await tv.waitForTimeout(2500); await shot(tv, 'tv-intro'); await shot(ann, 'phone-intro'); check(await ann.evaluate(() => document.getElementById('pilot').className === 'on'), "the pilot's window opens on the phone");
   await till(tv, s => s.k === 'grid', 15000); await tv.waitForTimeout(1700); await shot(tv, 'tv-grid'); await shot(ann, 'phone-grid'); await till(tv, s => s.k === 'race', 8000);
   await leo.mouse.move(195, 500); await leo.mouse.down(); let n = 0, gone = false; const t0 = Date.now();
@@ -49,7 +50,7 @@ async function party() {
   st = await till(tv, s => s.k === 'over', 20000); check(st.k === 'over', 'the evening ends'); await tv.waitForTimeout(1200); await shot(tv, 'tv-over'); await shot(leo, 'phone-over'); check(clean(ann) && clean(leo), `nobody is told what the others are holding (${ann.heard.length} messages)`);
 }
 async function alone() {
-  const hp = await open(`${URL0}?host&${R}`, 'Dad'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode'); await hp.click('[data-a="h:set:far"][data-v="0"]'); await hp.click('[data-a="h:set:course"][data-v="2"]'); await hp.click('[data-a=g-help][data-h="2"]'); await hp.click('[data-a="h:bot"]');
+  const hp = await open(`${URL0}?host&${R}`, 'Dad'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode'); await press(hp, 'h:set:far', 0); await press(hp, 'h:set:course', 2); await hp.click('[data-a=g-help][data-h="2"]'); await press(hp, 'h:bot');
   const mo = await join1((await hp.textContent('.hcode')).trim(), 'Mo'); await mo.click('[data-a=g-help][data-h="2"]'); await hp.click('[data-a="h:start"]'); await till(hp, s => s.k === 'race', 25000); await hp.waitForTimeout(3000); await shot(hp, 'alone-host'); await shot(mo, 'alone-other');
   const st = await till(hp, s => s.pl.every(p => p.fin) || s.k !== 'race', 110000); check(st.pl.every(p => p.fin), 'with no TV, everyone gets home ' + JSON.stringify(st.pl.map(p => p.n + ' ' + p.fin))); await mo.waitForTimeout(3500); await shot(mo, 'alone-done'); check(clean(mo), 'and no secrets are given away');
 }

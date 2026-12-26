@@ -7,6 +7,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -55,7 +56,7 @@ async function tvGame() {
   await tv.waitForTimeout(700); await shot(tv, 'tv-start'); await tv.click('[data-s=how]'); await shot(tv, 'tv-how'); await tv.click('[data-s=back]'); await tv.click('[data-s=play]');
   const code = await tv.evaluate(() => window.__k.code), names = ['Grandma', 'Leo', 'Attila', 'Zsofia'], phones = [];
   for (const n of names) { const p = await open(`${URL0}?join=${code}&${R}`, n); if (n === 'Leo') await shot(p, 'phone-join'); await p.fill('#name', n); await p.click('[data-a=join]'); await p.waitForSelector('[data-a=g-icon]'); phones.push(p); }
-  await phones[1].click('[data-a=g-keen][data-on="1"]'); await phones[1].click('[data-a=g-face][data-f="4"]'); await phones[3].click('[data-a=g-easy][data-on="1"]'); await tv.click('[data-a=bot]'); await tv.click('[data-a=bot]'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await shot(phones[1], 'phone-lobby');
+  await phones[1].click('[data-a=g-keen][data-on="1"]'); await phones[1].click('[data-a=g-face][data-f="4"]'); await phones[3].click('[data-a=g-easy][data-on="1"]'); await press(tv, 'bot'); await press(tv, 'bot'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await shot(phones[1], 'phone-lobby');
   await tv.click('[data-a=start]'); const rids = await tv.evaluate(ns => ns.map(n => Object.values(window.__k.s.players).find(p => p.name === n).rid), names); await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby');
   let st = await kst(tv); check(st.chaser === 'Leo' && Object.keys(st.st).length === 5, 'Leo offered to chase, so Leo is the chaser');
   st = await run(tv, tv, phones, s => s.k === 'ran', 'tv-'); check(st.k === 'ran' && !Object.values(st.st).includes('run'), 'the run is played from the phones ' + JSON.stringify(st.st));
@@ -67,7 +68,7 @@ async function tvGame() {
 }
 async function phoneGame() {
   const hp = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'Dad'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode');
-  await hp.click('[data-a="h:set:chaser"][data-v="1"]'); await hp.click('[data-a="h:set:pace"][data-v="1"]'); await hp.click('[data-a="h:bot"]'); await hp.waitForTimeout(300); await hp.screenshot({ path: SHOTS + '/g-phone-host.png', fullPage: true });
+  await press(hp, 'h:set:chaser', 1); await press(hp, 'h:set:pace', 1); await press(hp, 'h:bot'); await hp.waitForTimeout(300); await hp.screenshot({ path: SHOTS + '/g-phone-host.png', fullPage: true });
   const hc = (await hp.textContent('.hcode')).trim(), wt = await open(`${URL0}?watch=${hc}&${R}`, 'watch', false); await wt.waitForFunction(() => window.__k.v);
   const lost = await open(`http://localhost:8762/?join=${hc}&${R}`, 'Mo'); await lost.fill('#name', 'Mo'); await lost.click('[data-a=join]'); await lost.waitForURL(u => String(u).includes('/getaway/'), { timeout: 8000 }); check(true, 'a code typed on the main page finds this game');
   await lost.waitForSelector('[data-a=g-icon]'); await hp.waitForTimeout(300); await hp.click('[data-a="h:start"]');

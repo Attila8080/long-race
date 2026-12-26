@@ -5,6 +5,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, statSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press, leave, chosen } from './panels.mjs';
 
 const web = createServer((req, res) => {
   let p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -30,35 +31,32 @@ try {
   tv.on('pageerror', e => errors.push('tv: ' + e.message));
   await tv.goto(`${BASE}?tv&${R}`); await until(tv, () => code(tv));
   check(await pack(tv) === 'uk', 'the UK pack to start with'); check(await dad(tv) === false, 'and Dad off to start with');
-  await tv.click('[data-a=opts]'); await tv.click('[data-a=pack][data-v=us]');
+  await press(tv, 'set:pack', 1);
   check(await pack(tv) === 'us', 'US pack picked in the quiz options');
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-quiz.png' });
-  await tv.click('[data-a=optsdone]');
   for (const dir of ['snakes/', 'race/', '']) {
-    await tv.click('[data-a=switchask]'); await tv.click(`[data-a=switch][data-v="${dir}"]`);
+    await leave(tv, 'switchask'); await tv.click(`[data-a=switch][data-v="${dir}"]`);
     await tv.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 10000 }); await until(tv, () => code(tv), 20000);
     check(await pack(tv) === 'us', `still the US pack after moving to /${dir}`); check(await dad(tv) === false, 'and Dad still off');
-    if (dir) { await tv.waitForTimeout(600); await tv.screenshot({ path: `test/shots/pack-tv-${dir.slice(0, -1)}.png` }); check(!!(await tv.$('[data-a=pack][data-v=us].on')), 'and it shows as picked'); }
+    if (dir) { await tv.waitForTimeout(600); await tv.screenshot({ path: `test/shots/pack-tv-${dir.slice(0, -1)}.png` }); check(await chosen(tv, 'pack') === 1, 'and it shows as picked'); }
   }
-  await tv.click('[data-a=opts]'); await tv.click('[data-a=pack][data-v=gl]');
+  await press(tv, 'set:pack', 2);
   check(await pack(tv) === 'gl', 'Global pack picked in the quiz options');
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-global.png' });
-  await tv.click('[data-a=optsdone]');
   // 1000 to 1: follows the choice too, and its own Options can change it
-  await tv.click('[data-a=switchask]'); await tv.click('[data-a=switch][data-v="1000/"]');
+  await leave(tv, 'switchask'); await tv.click('[data-a=switch][data-v="1000/"]');
   await tv.waitForURL(u => new URL(u).pathname === '/1000/', { timeout: 10000 }); await until(tv, () => code(tv), 20000);
   check(await pack(tv) === 'gl', 'still the Global pack after moving to /1000/');
-  await tv.click('[data-a=opts]'); check(!!(await tv.$('[data-a=pack][data-v=gl].on')), 'and it shows as picked');
+  check(await chosen(tv, 'pack') === 2, 'and it shows as picked');
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-1000.png' });
-  await tv.click('[data-a=pack][data-v=us]'); check(await pack(tv) === 'us', 'US pack picked in the 1000 to 1 options');
+  await press(tv, 'set:pack', 1); check(await pack(tv) === 'us', 'US pack picked in the 1000 to 1 options');
   // a hosting phone picks its own
-  for (const [dir, sel] of [['', 'h-pack'], ['snakes/', 'h-pack'], ['race/', 'hset'], ['1000/', 'h-pack']]) {
+  for (const dir of ['', 'snakes/', 'race/', '1000/']) {
     const hp = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })).newPage(); hp.on('pageerror', e => errors.push('phone: ' + e.message));
     await hp.goto(`${BASE}${dir}?host&${R}`); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode', { timeout: 10000 });
-    if (!dir) await hp.click('[data-a=h-opts]');
-    await hp.click(`[data-a=${sel}][data-v=us]`);
-    check(!!(await until(hp, async () => await pack(hp) === 'us' && await hp.$(`[data-a=${sel}][data-v=us].on`))), `hosting phone picks the US pack in /${dir}`);
-    await hp.locator(`[data-a=${sel}][data-v=us]`).scrollIntoViewIfNeeded(); await hp.screenshot({ path: `test/shots/pack-phone-${dir.slice(0, -1) || 'quiz'}.png` });
+    await press(hp, 'h:set:pack', 1);
+    check(!!(await until(hp, async () => await pack(hp) === 'us' && await chosen(hp, 'pack') === 1)), `hosting phone picks the US pack in /${dir}`);
+    await hp.screenshot({ path: `test/shots/pack-phone-${dir.slice(0, -1) || 'quiz'}.png` });
     await hp.reload(); await until(hp, () => pack(hp)); check(await pack(hp) === 'us', 'and it is remembered after a reload');
   }
   check(!errors.length, 'no page errors ' + errors.join(' | '));

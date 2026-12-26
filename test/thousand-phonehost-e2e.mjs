@@ -6,6 +6,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press, leave, open } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -31,15 +32,15 @@ try {
   const code = await host.evaluate(() => window.__k.code);
   check(/^[A-Z]{4}$/.test(code), 'host phone opened room ' + code);
   check(await host.evaluate(() => document.querySelector('.hostcard').getBoundingClientRect().top < innerHeight), 'host controls are on the first screen');
-  await host.click('[data-a=h-quick][data-v=true]');
-  await host.click('[data-a=h-bot]');
-  await host.fill('#hgroup', 'Hills'); await host.click('[data-a=h-group]');
+  await press(host, 'h:set:quick', 1);
+  await press(host, 'h:bot');
+  await open(host, 'setup'); await host.fill('#hgroup', 'Hills'); await host.click('[data-a=h-group]'); await host.evaluate(() => document.activeElement.blur()); await host.waitForTimeout(400);
   // a redraw in the middle of a tap must not swallow it
-  const lives = await host.locator('[data-a=h-lives][data-v="2"]').first(); await lives.scrollIntoViewIfNeeded(); const box = await lives.boundingBox();
+  const lives = await host.locator('[data-a="h:set:lives"][data-v="1"]').first(); await lives.evaluate(b => b.scrollIntoView({ block: 'center' })); const box = await lives.boundingBox();
   await host.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await host.mouse.down();
   await host.evaluate(() => { window.__k.s.settings.last = 30; window.__k.push(); }); await host.waitForTimeout(250); await host.mouse.up();
   check(await host.waitForFunction(() => window.__k.s.settings.lives === 2, null, { timeout: 3000 }).then(() => true, () => false), 'a tap counts even if the screen changes under it');
-  await host.click('[data-a=h-lives][data-v="3"]'); await host.click('[data-a=h-last][data-v="60"]');
+  await press(host, 'h:set:lives', 2); await press(host, 'h:set:last', 1);
   const phones = [host];
   for (const n of ['Ann', 'Bob']) {
     const p = await (await phoneCtx()).newPage(); p.on('pageerror', e => errors.push(n + ': ' + e.message));
@@ -66,8 +67,8 @@ try {
     }
     if (st.step === 2 && !tv) {
       tv = await browser.newPage({ viewport: { width: 1920, height: 1080 } }); tv.on('pageerror', e => errors.push('tv: ' + e.message));
-      await tv.goto(`${BASE}?tv&${R}`); await tv.waitForSelector('[data-a=opts]'); await tv.click('[data-a=opts]'); await tv.click('[data-a=watchphone]');
-      await tv.waitForSelector('#wcode'); await tv.fill('#wcode', code); await tv.click('[data-a=watch]');
+      await tv.goto(`${BASE}?tv&${R}`); await tv.waitForSelector('[data-a=settings]'); await leave(tv, 'watch');
+      await tv.waitForSelector('#wcode'); await tv.fill('#wcode', code); await tv.click('[data-a=show]');
       await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 10000 });
       check(true, 'a TV joined part way and shows the show');
       await phones[1].waitForFunction(() => !document.querySelector('.minihouse'), null, { timeout: 8000 }).catch(() => {});

@@ -5,6 +5,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { press, leave, done, open } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
@@ -34,8 +35,8 @@ try {
     await p.fill('#name', names[i]); await p.click('[data-a=join]');
     await p.waitForSelector('.hint.center'); phones.push(p);
   }
-  await tv.click('[data-a=quick][data-v=true]');
-  await tv.click('[data-a=bot]');
+  await press(tv, 'set:quick', 1);
+  await press(tv, 'bot');
   await tv.waitForTimeout(500);
   await tv.screenshot({ path: SHOTS + '/k-1-lobby.png' }); await phones[0].screenshot({ path: SHOTS + '/k-1-phone-lobby.png' });
   check((await tv.evaluate(() => Object.keys(window.__k.s.players).length)) === 4, 'four players seated');
@@ -93,18 +94,18 @@ try {
   check(board.length === 3 && board[0].name === 'Attila', 'Hall of Fame recorded the three humans');
   // cancelling half way: the TV asks first; a phone can leave (asked first too)
   await tv.click('[data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby');
-  check(!!(await tv.$('[data-a=menu]')), 'TV lobby has a Main menu button');
+  check(await open(tv, 'settings').then(() => tv.isVisible('[data-a=menu]')), 'TV lobby has a Main menu button'); await done(tv);
   await tv.click('[data-a=start]');
   await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby', null, { timeout: 5000 });
-  await tv.click('[data-a=new]'); await tv.waitForSelector('[data-a=endyes]');
+  await leave(tv, 'endask'); await tv.waitForSelector('[data-panel=end]');
   await tv.screenshot({ path: SHOTS + '/k-7-end-confirm.png' });
-  await tv.click('[data-a=endno]');
-  check((await tv.evaluate(() => window.__k.s.phase.k)) !== 'lobby' && !(await tv.$('[data-a=endyes]')), '"Keep playing" carries on');
-  await phones[1].click('[data-a=x-ask][data-k=leave]'); await phones[1].waitForSelector('[data-a=x-yes]');
+  await done(tv);
+  check((await tv.evaluate(() => window.__k.s.phase.k)) !== 'lobby' && !(await tv.$('[data-panel=end]')), '"Keep playing" carries on');
+  await phones[1].click('[data-a=settings]'); await phones[1].waitForSelector('[data-a=mainmenu]');
   await phones[1].screenshot({ path: SHOTS + '/k-7-phone-leave.png' });
-  await phones[1].click('[data-a=x-no]'); await phones[1].waitForSelector('[data-a=x-ask]');
-  check(true, 'a phone can ask to leave and change its mind');
-  await tv.click('[data-a=new]'); await tv.click('[data-a=endyes]');
+  await phones[1].click('[data-a=panelno]'); await phones[1].waitForSelector('[data-a=settings]');
+  check(true, 'a phone finds the way out in Settings, and can change its mind');
+  await leave(tv, 'endask'); await tv.click('[data-a=end]');
   await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby', null, { timeout: 3000 });
   check(true, 'ending the show part way takes everyone back to the lobby');
 } catch (e) { console.log('FAIL', e.message); fails++; }

@@ -23,7 +23,7 @@ const oldCss = async c => (await transform(c.replace(/([a-z-]+):min\(([^,()]+),(
 const css = async f => (existsSync(f) ? oldCss(readFileSync(f, 'utf8')) : '');
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const html0 = readFileSync('index.html', 'utf8'), st = html0.indexOf('<style>') + 7, en = html0.indexOf('</style>');
-const html = html0.slice(0, st) + await oldCss(html0.slice(st, en)) + await css('src/party/board.css') + await css('src/menu/style.css') + html0.slice(en);
+const html = html0.slice(0, st) + await oldCss(html0.slice(st, en)) + await css('src/panel.css') + await css('src/party/board.css') + await css('src/menu/style.css') + html0.slice(en);
 mkdirSync('dist', { recursive: true });
 for (const [dir, files] of [['art', art], ['audio', audio]]) {
   if (!files.length) continue;

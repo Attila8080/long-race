@@ -6,13 +6,16 @@ import { RelayClient, relayUrl, newRid } from '../net/relay';
 import { T, State, newGame, advance, hold, addPlayer, setOnline, nextColor, start, canStart, addBot, removeBot, setSetting, answer, decide, rematch, list, removePlayer, MAX_PLAYERS, TIMINGS, LAST_TEN, SKILLS } from './engine';
 import { Renderer } from './render';
 import { Board, Entry } from './board';
-import { unlock, sound, saveSound, sfx } from './audio';
+import { unlock, blocked, sfx } from './audio';
+import { joinLink, row, bxs, type Row, type Seats } from '../panel';
+import { TvUi } from '../tvui';
+import { menuHref } from '../tvlock';
 import { tilesFor } from './check';
 import { LinkGuard } from './link';
-import { PACKS, packOf, packName, packPref, savePack } from '../pack';
-import { takeHandoff, handOff, switchPanelTv } from '../handoff';
+import { PACKS, packOf, packPref, savePack } from '../pack';
+import { takeHandoff, handOff } from '../handoff';
+import { Bouncer } from '../kick';
 import { Door, lostSeat, rekey, type OpenSeat } from '../seat';
-import { Bouncer, kickHtml } from '../kick';
 
 export type ToHost =
   | { t: 'hello'; rid: string; name: string }
@@ -27,12 +30,27 @@ export type ToHost =
 export type ToPhone = { t: 'state'; s: State; now: number; hof?: HofView; tv?: boolean } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };
 export interface HofView { group: string; top: Entry[] }
 
+/** the set-up, a row for each choice */
+export function setupRows(s: State, pre = ''): Row[] {
+  const st = s.settings;
+  return [
+    row('quick', 'Show', !!st.quick, [{ name: 'Full', small: '27 rungs', v: false }, { name: 'Quick', small: '14 rungs', v: true }], pre),
+    row('pack', 'Question pack', packOf(st.pack), PACKS.map(p => ({ name: p.name, v: p.v })), pre),
+    row('lives', 'Lives until rung 10', st.lives, [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), pre),
+    row('timing', 'Time to answer', st.timing, TIMINGS.map((t, i) => ({ name: t.name, v: i })), pre),
+    row('last', 'Time in the last ten', st.last || 60, LAST_TEN.map(v => ({ name: v + 's', v })), pre),
+    row('skill', 'Computer players are', st.skill, SKILLS.map((k, i) => ({ name: k.name, v: i })), pre),
+  ];
+}
+export function seated(s: State, me = ''): Seats {
+  const all = list(s); return { bots: all.filter(p => p.bot).map(p => ({ id: p.rid, name: p.name })), people: all.filter(p => !p.bot && p.rid !== me), full: all.length >= MAX_PLAYERS };
+}
+
 /** What a phone that hosts the show can do with it (see startHost's headless mode). */
 export interface HostApi {
-  switchTo(dir: string): void; // everyone moves to another game together
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean; readonly group: string;
-  act(a: 'pack' | 'quick' | 'timing' | 'last' | 'lives' | 'skill' | 'bot' | 'nobot' | 'start' | 'again' | 'group' | 'end', v?: number | boolean | string): void;
-  kick(rid: string): void; // remove a player from the game
+  /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
+  act(a: string, v?: string): void;
   onChange: () => void;
 }
 
@@ -175,124 +193,57 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     return null;
   }
 
-  /** the question pack, remembered for every game on this screen */
-  function choosePack(v: unknown) { if (s.phase.k === 'lobby') { setSetting(s, 'pack', packOf(v)); savePack(packOf(v)); } }
-
-  // ---------- the TV's buttons (DOM over the canvas; mouse, touch or Xbox cursor) ----------
-  let key = '', resumeOpen = false, saved: ReturnType<typeof loadSaved> = null, groupOpen = false, endOpen = false, optsOpen = false, kickAsk = '';
+  // ---------- the TV's buttons (DOM over the canvas) ----------
   // everyone moves to another game together, in the same room
-  let switchOpen = false;
   function switchTo(dir: string) { forget(); handOff(m => client?.send(m as any), dir, code, rid, headless, () => { const c = client; client = null; c?.close(); }); } // client = null: the link guard lets it go
-  function controls(force = false) {
-    if (headless) return;
-    const ph = s.phase.k, st = s.settings, n = list(s).length, bots = list(s).filter(p => p.bot).length, people = list(s).filter(p => !p.bot);
-    const k = [kickAsk, people.map(p => p.rid + p.name).join(','), switchOpen, ph, JSON.stringify(st), n, bots, sound.on, sound.music, sound.voice, resumeOpen, groupOpen, endOpen, optsOpen, board.group].join('|');
-    if (k === key && !force) return; key = k;
-    const seg = (a: string, opts: { name: string; v: number | boolean | string }[], cur: number | boolean | string) => opts.map(o => `<button class="tvbtn ${o.v === cur ? 'on' : ''}" data-a="${a}" data-v="${o.v}">${o.name}</button>`).join('');
-    // a small, quiet corner: everything else lives under Options
-    const corner = `<div class="corner${ph === 'lobby' || ph === 'over' ? '' : ' top'}">
-      <button class="tvbtn" data-a="opts">Options</button>
-      ${ph === 'lobby' || ph === 'over' ? '<button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="menu">Main menu</button>' : '<button class="tvbtn" data-a="new">End show</button>'}<button class="tvbtn" data-a="switchask">Switch game</button></div>`;
-    if (switchOpen) { ui.innerHTML = corner + switchPanelTv('1000/'); return; }
-    const onOff = (a: string, on: boolean) => seg(a, [{ name: 'On', v: true }, { name: 'Off', v: false }], on);
-    const options = !optsOpen ? '' : `<div id="resume" class="kopts"><h2>Options</h2>
-      ${ph === 'lobby' ? `
-      <div class="seg"><span>Question pack</span>${seg('pack', PACKS.map(p => ({ name: p.name, v: p.v })), packOf(st.pack))}</div>
-      <div class="seg"><span>Time to answer (until rung 10)</span>${seg('timing', TIMINGS.map((t, i) => ({ name: t.name, v: i })), st.timing)}</div>
-      <div class="seg"><span>Last ten rungs</span>${seg('last', LAST_TEN.map(v => ({ name: v + 's', v })), st.last || 60)}</div>
-      <div class="seg"><span>Lives (until rung 10)</span>${seg('lives', [1, 2, 3, 4, 5].map(v => ({ name: String(v), v })), st.lives)}</div>
-      <div class="seg"><span>Computer players</span>${seg('skill', SKILLS.map((k, i) => ({ name: k.name, v: i })), st.skill)}</div>
-      ${people.length ? `<div class="seg"><span>Remove a player</span>${kickHtml(people, kickAsk, 'tvbtn')}</div>` : ''}
-      <div class="seg"><span>Hall of Fame group</span><button class="tvbtn" data-a="group">${esc(board.group)} ✎</button></div>` : ''}
-      <div class="seg"><span>Sound</span>${onOff('sound', sound.on)}</div>
-      <div class="seg"><span>Music</span>${onOff('music', sound.music)}</div>
-      <div class="seg"><span>Read puzzles aloud</span>${onOff('voice', sound.voice)}</div>
-      <div class="seg"><span>Screen</span><button class="tvbtn" data-a="full">Full screen</button></div>
-      ${ph === 'lobby' ? '<div class="seg"><span>A phone is hosting?</span><button class="tvbtn" data-a="watchphone">Show its show here</button></div>' : ''}
-      <div class="row"><button class="tvbtn go" data-a="optsclose">Done</button></div></div>`;
-    if (resumeOpen && saved) { ui.innerHTML = `<div id="resume"><h2>A show is still running</h2><p>${Object.keys(saved.s.players).length} players, rung ${saved.s.ladder[Math.max(0, saved.s.step)]}. Carry on?</p><div class="row"><button class="tvbtn go" data-a="resume">Resume</button><button class="tvbtn" data-a="fresh">New game</button></div></div>`; return; }
-    if (ph === 'over') { ui.innerHTML = `<div class="lobbyctl"><button class="tvbtn go" data-a="again">Play again</button><button class="tvbtn" data-a="menu">Main menu</button></div>` + corner + options; return; }
-    if (ph !== 'lobby') {
-      ui.innerHTML = corner + options + (endOpen ? `<div id="resume"><h2>End this show?</h2><p>Are you sure? Everyone goes back to the lobby and tonight's scores won't count.</p><div class="row"><button class="tvbtn go" data-a="endno">Keep playing</button><button class="tvbtn" data-a="endyes">Yes, end the show</button></div></div>` : '');
-      return;
-    }
-    const why = canStart(s);
-    ui.innerHTML = `<div class="lobbyctl thousand">
-        <div class="seg">${seg('quick', [{ name: 'Full show · 27 rungs', v: false }, { name: 'Quick show · 14 rungs', v: true }], st.quick)}</div>
-        <div class="seg"><span>Computer players</span><button class="tvbtn" data-a="nobot" ${bots ? '' : 'disabled'}>−</button><b class="kcount">${bots}</b><button class="tvbtn" data-a="bot" ${n < MAX_PLAYERS ? '' : 'disabled'}>+</button></div>
-        <button class="tvbtn go" data-a="start" ${why ? `disabled title="${why}"` : ''}>Raise the curtain</button>
-        <p class="ksum">${packName(st.pack)} questions · ${st.lives} ${st.lives === 1 ? 'life' : 'lives'} · ${timerText(st)}${bots ? ' · ' + SKILLS[st.skill].name.toLowerCase() + ' computers' : ''} · <a data-a="opts">change in Options</a></p>
-      </div>` + corner + options + (groupOpen ? `<div id="resume"><h2>Hall of Fame group</h2><p>Scores are kept per group on this TV.</p><input id="grp" class="faminp" maxlength="24" value="${esc(board.group)}"><div class="row"><button class="tvbtn go" data-a="grpok">Save</button><button class="tvbtn" data-a="grpcancel">Cancel</button></div></div>` : '');
-  }
-  ui.addEventListener('click', e => {
-    unlock();
-    const b = (e.target as HTMLElement).closest('button,a[data-a]') as HTMLButtonElement | null; if (!b || b.disabled) return;
-    const v = b.dataset.v;
-    switch (b.dataset.a) {
-      case 'opts': optsOpen = true; break;
-      case 'optsclose': optsOpen = false; kickAsk = ''; break;
-      case 'kick': kickAsk = b.dataset.r || ''; break;
-      case 'kickno': kickAsk = ''; break;
-      case 'kickyes': kickAsk = ''; kickPlayer(b.dataset.r || ''); break;
-      case 'quick': setSetting(s, 'quick', v === 'true'); break;
-      case 'timing': setSetting(s, 'timing', +v!); break;
-      case 'pack': choosePack(v); break;
-      case 'lives': setSetting(s, 'lives', +v!); break;
-      case 'last': setSetting(s, 'last', +v!); break;
-      case 'skill': setSetting(s, 'skill', +v!); break;
-      case 'bot': addBot(s); break;
-      case 'nobot': removeBot(s); break;
-      case 'group': groupOpen = true; optsOpen = false; controls(true); (document.getElementById('grp') as HTMLInputElement | null)?.focus(); return;
-      case 'grpok': board.setGroup((document.getElementById('grp') as HTMLInputElement).value); groupOpen = false; break;
-      case 'grpcancel': groupOpen = false; break;
-      case 'start': begin(); break;
-      case 'again': again(); break;
-      case 'sound': sound.on = v === 'true'; saveSound(); break;
-      case 'music': sound.music = v === 'true'; saveSound(); break;
-      case 'voice': sound.voice = v === 'true'; saveSound(); break;
-      case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
-      case 'new': endOpen = true; break;
-      case 'switchask': switchOpen = true; endOpen = false; break;
-      case 'switchno': switchOpen = false; break;
-      case 'switch': switchTo(b.dataset.v || ''); return;
-      case 'endyes': endOpen = false; if (s.phase.k !== 'lobby' && s.phase.k !== 'over') again(); break;
-      case 'endno': endOpen = false; break;
-      case 'menu': { const rq = new URLSearchParams(location.search).get('relay'); location.href = '../' + (rq ? '?relay=' + encodeURIComponent(rq) : ''); return; }
-      case 'watchphone': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
-      case 'resume': if (saved) { s = saved.s; s.v += 1000; resumeOpen = false; connect(saved.code); } break;
-      case 'fresh': resumeOpen = false; try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); break;
-    }
-    after(); controls(true);
+  let saved: ReturnType<typeof loadSaved> = null;
+  const tvui = headless ? null : new TvUi(ui, {
+    dir: '1000/', word: 'show', cls: 'thousand', start: 'Raise the curtain', blocked, compact: true, voice: 'Read aloud', cornerCls: 'top',
+    phase: () => s.phase.k, rows: () => setupRows(s), seats: () => seated(s), code: () => code, link: () => joinLink(code), why: () => canStart(s) || '',
+    saved: () => (saved ? `${Object.keys(saved.s.players).length} players, rung ${saved.s.ladder[Math.max(0, saved.s.step)]}.` : ''),
+    extra: () => `<div class="bxrow"><h3>Hall of Fame</h3>${bxs(1, [{ a: 'group', text: esc(board.group), small: 'Scores are kept for each group on this TV' }])}</div>`,
+    own: p => (p === 'group' ? `<div class="pnl small" data-panel="group"><h2>Hall of Fame group</h2><p>Scores are kept for each group on this TV.</p><input id="grp" class="faminp wide" maxlength="24" autocomplete="off" value="${esc(board.group)}">${bxs(2, [{ a: 'panelno', text: 'Cancel' }, { a: 'grpok', text: 'Save', cls: 'go' }])}</div>` : ''),
+    act(a, v) {
+      switch (a) {
+        case 'menu': location.href = menuHref(); return;
+        case 'watch': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
+        case 'resume': if (saved) { s = saved.s; s.v += 1000; connect(saved.code); } return;
+        case 'fresh': try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); return;
+        case 'group': tvui!.panel = 'group'; return;
+        case 'grpok': board.setGroup((document.getElementById('grp') as HTMLInputElement).value); tvui!.panel = 'setup'; return;
+      }
+      api.act(a, v);
+    },
   });
+  const controls = (force = false) => { if (tvui) tvui.draw(force); };
   if (!headless) for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
-  if (!headless) addEventListener('keydown', e => {
-    if ((e.target as HTMLElement).closest?.('input')) { if (e.key === 'Enter' && groupOpen) { board.setGroup((document.getElementById('grp') as HTMLInputElement).value); groupOpen = false; controls(true); } return; }
-    if (e.key === 'Enter' && s.phase.k === 'lobby') begin();
-  });
+  ui.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as HTMLElement).id === 'grp') { e.preventDefault(); (ui.querySelector('[data-a=grpok]') as HTMLElement).click(); } });
+  // OK starts the game even before the remote has moved to a button
+  if (!headless) addEventListener('keydown', e => { if (e.key === 'Enter' && s.phase.k === 'lobby' && e.target === document.body && tvui && !tvui.panel) begin(); });
 
-  // ---------- the phone host's controls ----------
+  function choose(key: string, v: any) {
+    if (key === 'pack') savePack(packOf(v));
+    setSetting(s, key as 'lives', v);
+  }
+  // ---------- the buttons, the TV's and the hosting phone's ----------
   let resumed = false;
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; }, get group() { return board.group; },
-    act(a, v) {
-      switch (a) {
-        case 'quick': setSetting(s, 'quick', !!v); break;
-        case 'timing': setSetting(s, 'timing', +(v as number)); break;
-        case 'pack': choosePack(v); break;
-        case 'lives': setSetting(s, 'lives', +(v as number)); break;
-        case 'last': setSetting(s, 'last', +(v as number)); break;
-        case 'skill': setSetting(s, 'skill', +(v as number)); break;
+    /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
+    act(a, v = '') {
+      if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
+      else switch (a) {
         case 'bot': addBot(s); break;
         case 'nobot': removeBot(s); break;
-        case 'start': begin(); break;
         case 'again': if (s.phase.k === 'over') again(); break;
-        case 'group': board.setGroup(String(v || '')); s.v++; break;
-        case 'end': if (s.phase.k !== 'lobby') again(); break; // cancel half way: everyone back to the lobby
+        case 'end': if (s.phase.k !== 'lobby') again(); break;
+        case 'start': begin(); break;
+        case 'kick': kickPlayer(v); break;
+        case 'switch': switchTo(v); return;
+        case 'group': board.setGroup(v); s.v++; break;
       }
-      after();
+      after(); controls(true);
     },
-    switchTo(dir) { switchTo(dir); },
-    kick(rid) { kickPlayer(rid); },
     onChange: () => {},
   };
 
@@ -305,7 +256,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (hand) { resumed = true; connect(hand.code); controls(true); }
   else if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
   else if (saved && !seed && justNow(saved)) { s = saved.s; s.v += 1000; connect(saved.code); controls(true); } // the TV's page reloaded
-  else if (saved && !seed) { resumeOpen = true; controls(true); } else { connect(); controls(true); }
+  else if (saved && !seed) { tvui!.panel = 'resume'; controls(true); } else { connect(); controls(true); }
   let tickAt = Date.now(), beatAt = 0;
   setInterval(() => {
     const now = Date.now(), dt = now - tickAt; tickAt = now;
@@ -323,12 +274,6 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (light()) unlock(); // where the browser allows sound before a press, such as on the way from another game
   (window as any).__k = { get s() { return s; }, get code() { return code; }, board, push: () => { s.v++; after(); }, get link() { return client; }, get netError() { return netError; } }; // for automated tests
   return api;
-}
-
-/** e.g. "20s timer, 60s for the last ten" */
-export function timerText(st: State['settings']) {
-  const t = TIMINGS[st.timing] || TIMINGS[0];
-  return `${t.s ? t.s + 's' : 'rising'} timer, ${st.last || 60}s for the last ten`;
 }
 
 export function esc(t: string) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!)); }

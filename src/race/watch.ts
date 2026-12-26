@@ -3,11 +3,12 @@
 import { goLight, light } from '../light';
 import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN } from '../net/relay';
 import type { ToPhone } from './host';
-import { esc } from './host';
 import { State, newGame } from './engine';
 import { Renderer } from './render';
-import { unlock, AudioSettings, saveAudio } from './tv-audio';
+import { unlock, blocked } from './tv-audio';
 import { follow } from '../handoff';
+import { joinLink } from '../panel';
+import { WatchUi } from '../tvui';
 
 export function startWatch(codeFromUrl: string) {
   goLight();
@@ -36,7 +37,7 @@ export function startWatch(codeFromUrl: string) {
           if (follow(m, 'watch')) return; // the host moved everyone to another game
           if (m && m.t === 'state' && m.s && (m.s as any).game === 'race') {
             s = m.s; offset = m.now - Date.now(); netError = '';
-            if (!got) { got = true; ui.innerHTML = corner(); }
+            if (!got) { got = true; corner(); }
           }
           break;
         }
@@ -46,34 +47,12 @@ export function startWatch(codeFromUrl: string) {
     const rq = new URLSearchParams(location.search).get('relay');
     history.replaceState(null, '', location.pathname + '?watch=' + code + (rq ? '&relay=' + rq : ''));
   }
-  function corner() {
-    return `<div class="corner"><button class="tvbtn" data-a="sound">${AudioSettings.muted ? 'Sound off' : 'Sound on'}</button>
-      <button class="tvbtn" data-a="music">${AudioSettings.musicOff ? 'Music off' : 'Music on'}</button>
-      <button class="tvbtn" data-a="full">Full screen</button><button class="tvbtn" data-a="other">Watch another race</button></div>`;
-  }
-  function form() {
-    ui.innerHTML = `<div id="resume"><h2>Show a phone-hosted race here</h2><p>Type the room code from the host's phone.</p>
-      <input id="wcode" class="faminp" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${esc(code)}" placeholder="ABCD">
-      ${netError ? `<p>${esc(netError)}</p>` : ''}
-      <div class="row"><button class="tvbtn go" data-a="watch">Show it</button></div></div>`;
-    (document.getElementById('wcode') as HTMLInputElement | null)?.focus();
-  }
-  ui.addEventListener('click', e => {
-    unlock();
-    const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b) return;
-    switch (b.dataset.a) {
-      case 'watch': code = cleanCode((document.getElementById('wcode') as HTMLInputElement).value); if (code.length !== CODE_LEN) return; netError = ''; ui.innerHTML = corner(); watch(); break;
-      case 'full': document.documentElement.requestFullscreen?.().catch(() => {}); break;
-      case 'sound': AudioSettings.muted = !AudioSettings.muted; saveAudio(); ui.innerHTML = corner(); break;
-      case 'music': AudioSettings.musicOff = !AudioSettings.musicOff; saveAudio(); ui.innerHTML = corner(); break;
-      case 'other': client?.close(); client = null; got = false; s = newGame(); form(); break;
-    }
-  });
-  ui.addEventListener('keydown', e => { if (e.key === 'Enter') (ui.querySelector('[data-a=watch]') as HTMLButtonElement | null)?.click(); });
+  const wui = new WatchUi(ui, { what: 'race', code: () => code, link: () => joinLink(code), blocked, voice: 'Voices', show: c => { code = c; netError = ''; watch(); }, leave: () => { client?.close(); client = null; got = false; s = newGame(); } });
+  const corner = () => wui.corner(), form = () => { const e = netError; netError = ''; wui.form(e); };
   for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') client?.wake(); });
 
-  if (code.length === CODE_LEN) { ui.innerHTML = corner(); watch(); } else form();
+  if (code.length === CODE_LEN) { corner(); watch(); } else form();
   r.start();
   if (light()) unlock();
   (window as any).__k = { get s() { return s; }, get code() { return code; } }; // for automated tests
