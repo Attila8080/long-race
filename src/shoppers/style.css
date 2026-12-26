@@ -69,3 +69,4 @@ body.party-phone{background:#101c3e;font-size:18px}
 .wcall{padding:5px 9px}.wcall>i img{width:44px;height:44px}.wcall .row2{margin-top:4px}.wud{min-height:42px}
 .wpick{padding:5px 10px}.wpick i img{width:52px;height:52px}}
 @media (max-height:780px){.wtrio{display:block}.wtrio .witem{display:flex;text-align:left;padding:3px 8px}.wtrio .witem+.witem{margin:5px 0 0}.wtrio .witem i{margin-right:9px}.wtrio .witem:not(.sm) i img,.wtrio .witem i img{width:44px;height:36px;margin:0}.wtrio .witem b{font-size:16px}.wtrio .witem small{font-size:14px;margin:0;line-height:1.1}}
+@media (max-height:780px){.wtrio~.wtwice{padding:5px 8px;font-size:16px;line-height:1.2}.wtrio~.wtill .wkey{min-height:40px}.wtrio~.wtill output{font-size:28px}.wtrio .witem{padding:2px 8px}.wtrio .witem:not(.sm) i img,.wtrio .witem i img{height:32px}}
