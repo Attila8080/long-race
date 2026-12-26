@@ -218,7 +218,7 @@ export class Renderer {
       const qr = this.qrFor(v.joinUrl), size = 380; g.imageSmoothingEnabled = false;
       roundRect(g, px + pw / 2 - size / 2 - 18, py + 90, size + 36, size + 36, 20); g.fillStyle = '#fff'; g.fill();
       g.drawImage(qr, px + pw / 2 - size / 2, py + 108, size, size); g.imageSmoothingEnabled = true;
-      g.fillStyle = C.dim; g.font = `600 23px ${TEXT}`; g.fillText('Scan with the camera, or open this and tap the code:', px + pw / 2, py + 548);
+      g.fillStyle = C.dim; g.font = `600 23px ${TEXT}`; g.fillText('Scan with the camera, or open this and tap the code:', px + pw / 2, py + 548, pw - 50);
       g.fillStyle = C.snow; g.font = `700 27px ${TEXT}`; g.fillText(shortUrl(v.joinUrl), px + pw / 2, py + 582);
       g.fillStyle = C.gold; g.font = `700 50px ${DISP}`; g.fillText('code ' + v.code, px + pw / 2, py + 638);
     } else { g.fillStyle = C.dim; g.font = `600 28px ${TEXT}`; g.fillText(v.netError ? 'Phones cannot join yet' : 'Opening a room…', px + pw / 2, py + 300); }
@@ -367,7 +367,7 @@ export class Renderer {
         roundRect(g, 30, 1062, 700 * f, 6, 3); g.fillStyle = C.gold; g.fill();
       }
     } else if (ph.k === 'banner') prompt = ph.text;
-    else if (ph.k === 'intro') prompt = `Your secret destinations are on your phones. ${cap(w.deliver)} to them all, then fly home!`;
+    else if (ph.k === 'intro') prompt = 'Your secret destinations are on your phones';
     if (prompt) pill(g, 30, 1025, prompt, color, 30, undefined, 'left');
     const sp = this.speechShown;
     if (sp && performance.now() < sp.until && s.phase.k !== 'over') {
