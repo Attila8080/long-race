@@ -2,21 +2,28 @@
 // Light for a TV's small chip: each picture is made once, folding is only stretching and slanting, and nothing is blurred.
 import { brief, rr, wrap, qrCanvas, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
-import { BEATS, BREAK, CALL, IN, LINES, ROUNDS, HOW, answer, heard, lineAt, lineOf, shut, type Note } from './rounds';
-import { beatMs, which, type PubPlayer, type View } from './engine';
+import { BEATS, BREAK, CALL, IN, ROUNDS, HOW, WORTH, lineAt, lineOf, places, shown, taps, tier, type Round } from './rounds';
+import { beatMs, depthOf, spot, which, type PubPlayer, type View } from './engine';
 import { C, COLOURS, DH, DISP, DW, H, LOOK, PADS, SCENE, SIDE, TEXT, W, bird, doll, fan, glyph, head, note, pleats, popup, puppet, ready, scissors, spring, stage, unfold } from './scene';
-import { air, paper, sounds, tune } from './sound';
-import { Clock, Deck } from './deck';
+import { PAD_SOUNDS, SWIPE, air, paper, sounds, tune } from './sound';
+import { Clock, Deck, type Cue } from './deck';
 
 const clamp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
 /** a player's colour: their side's, or their own when it's everyone for themselves */
 export const colour = (v: View, p: PubPlayer) => (v.solo || !SIDE[p.side] ? COLOURS[v.players.indexOf(p) % COLOURS.length] : SIDE[p.side]);
 /** how a line went, in the words of someone looking at a wrapped present */
 export const verdict = (f: number) => (f >= 0.85 ? 'Gift wrapped!' : f >= 0.65 ? 'Neat!' : f >= 0.4 ? 'A bit crumpled' : 'Torn to bits');
+/** on Insane the pads change places: whether they have in this round */
+export const moved = (v: View, R: Round) => places(R, 0, spot(v))[0] !== 0;
 export const songOf = (r: number) => [`E${r + 1}_wrap_${ROUNDS[r].id}`, `E${r + 1}_wraphype_${ROUNDS[r].id}`];
-type Float = { x: number; y: number; p: number; q: number; t: number };
+type Float = { x: number; y: number; img: HTMLCanvasElement; t: number };
 // the card the line is on
-const LX = 600, LY = 118, LW = 1290, LH = 330, BEAT = 148, X0 = LX + 78, NY = LY + 172;
+const LX = 600, LY = 118, LW = 1290, LH = 330, BEAT = 148, X0 = LX + 78, NY = LY + 172, ROW = 186;
+/** what the pads are called: in the record round they are ways to swipe */
+const names = (R: Round) => (R.twist === 'scratch' ? ['Up', 'Left', 'Right', 'Down'] : PADS.map(q => q.name));
+/** points, on their way up, in the colour of whoever made them */
+const tags = new Map<string, HTMLCanvasElement>();
+function tag(s: string, c: string, size: number) { const k = s + c + size; let v = tags.get(k); if (!v) { v = document.createElement('canvas'); const g = v.getContext('2d')!; g.font = `${size}px ${DISP}`; v.width = Math.ceil(g.measureText(s).width + size * 0.5); v.height = Math.ceil(size * 1.5); g.font = `${size}px ${DISP}`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = size * 0.3; g.strokeStyle = C.paper; g.strokeText(s, v.width / 2, size * 1.1); g.fillStyle = c; g.fillText(s, v.width / 2, size * 1.1); if (tags.size > 80) tags.clear(); tags.set(k, v); } return v; }
 /** pictures are a little late too, so they aim at this much before the sound is heard */
 const SCREEN = 60;
 
@@ -38,18 +45,24 @@ export class WrapTv implements TvGame<View> {
       case 'song': this.song(g, v, r, i); break;
       case 'marks': case 'over': this.back(g, ph.k === 'over' ? -1 : r); this.snow(g, i.dt); this.marks(g, v, r, t * v.rate); break;
     }
-    this.flying(g, i.dt, ROUNDS[r].twist === 'scratch');
+    this.flying(g, i.dt, ph.k === 'song' && !shown(ROUNDS[r]));
   }
   /** the song keeps itself in time; everything else only looks at the clock */
   private sing(v: View, i: TvInfo) {
     const ph = v.phase; if (i.quiet || v.rate !== 1) { this.deck.stop(); return; }
-    if (ph.k === 'check') this.deck.run(['E0_wrap_check'], ph.at, i.now, 0); else if (ph.k === 'song') this.deck.run(songOf(which(v)), ph.at, i.now, clamp((v.mood - 0.5) / 0.35), v.tempo); else { this.deck.stop(); if (ph.k === 'intro') this.deck.load(songOf(which(v))); }
+    if (ph.k === 'check') this.deck.run(['E0_wrap_check'], ph.at, i.now, 0); else if (ph.k === 'song') this.deck.run(songOf(which(v)), ph.at, i.now, clamp((v.mood - 0.5) / 0.35), v.tempo, this.cues(v, ph.at)); else { this.deck.stop(); if (ph.k === 'intro') this.deck.load(songOf(which(v))); }
   }
+  /** the pads as the rapper plays them: the very sounds the phones make, and just as clear. When the line is tapped back, the phones have it to themselves */
+  private cues(v: View, at: number) {
+    if (this.made.at === at) return this.made; const r = which(v), R = ROUNDS[r], ms = beatMs(r, v.tempo), swipe = R.twist === 'scratch', l: Cue[] = [], beats: { b: number; p: number }[] = [];
+    R.lines.forEach((_, i) => taps(R, i, depthOf(v, i)).forEach(n => { const b = lineAt(R, i) + n.t; beats.push({ b, p: n.p }); l.push({ t: (b * ms) / 1000, id: PAD_SOUNDS[swipe ? 3 : n.p], vol: shown(R) ? 0.8 : 0.65, rate: swipe ? SWIPE[n.p] : 1 }); })); return (this.made = Object.assign(l, { at, beats }));
+  }
+  private made: Cue[] & { at: number; beats: { b: number; p: number }[] } = Object.assign([], { at: 0, beats: [] });
   private notice(v: View, was: View) {
     const now = performance.now(), n = v.players.length;
     v.players.forEach((p, i) => {
       const o = was.players.find(q => q.rid === p.rid); if (!o) return; const x = this.spot(i, n);
-      if (p.last.n !== o.last.n) { this.moves.set(p.rid, { n: p.last.n, t: now, q: p.last.q }); if (v.phase.k === 'song' && p.last.q && this.floats.length < 40) this.floats.push({ x: x + ((p.last.n * 37) % 50) - 25, y: 740, p: p.last.p, q: p.last.q, t: 0 }); }
+      if (p.last.n !== o.last.n) { this.moves.set(p.rid, { n: p.last.n, t: now, q: p.last.q }); if (v.phase.k === 'song') p.last.l.filter(e => e.n > o.last.n && e.v).forEach((e, k) => { if (this.floats.length > 30) return; const up = (y: number, s: string, size: number, dx = 0) => this.floats.push({ x: x + dx, y, img: tag(s, colour(v, p), size), t: -0.09 * k }), s = (e.v > 0 ? '+' : '−') + Math.abs(e.v); if (e.twice) { up(730, 'Double!', 40); up(785, s, 58); } else up(730, s, e.v < 0 ? 40 : p.last.q === 2 ? 66 : 50, ((e.n * 37) % 70) - 35); }); }
       if (p.birds > o.birds && this.birds.length < 8) this.birds.push({ x, y: 760, c: colour(v, p), t: 0 });
     });
   }
@@ -57,9 +70,10 @@ export class WrapTv implements TvGame<View> {
   private back(g: G2, r: number) { g.drawImage(stage(r), 0, 0, W, H); }
   /** squares of paper coming down, turning over as they go */
   private snow(g: G2, dt: number) { for (const f of this.flakes) { f.y += (30 + f.r * 4) * dt; f.a += dt * 2; f.x += Math.sin(f.a * 0.7) * 20 * dt; if (f.y > H + 20) { f.y = -20; f.x = Math.random() * W; } const k = Math.cos(f.a); g.fillStyle = k > 0 ? 'rgba(255,250,240,.9)' : 'rgba(240,215,200,.9)'; g.fillRect(f.x - f.r * Math.abs(k), f.y - f.r, f.r * 2 * Math.abs(k), f.r * 2); } }
-  private flying(g: G2, dt: number, scratch: boolean) {
-    for (let n = this.floats.length - 1; n >= 0; n--) { const f = this.floats[n]; f.t += dt; if (f.t > 0.7) { this.floats.splice(n, 1); continue; } g.globalAlpha = clamp((0.7 - f.t) * 3); note(g, f.x, f.y - f.t * 170, f.q === 2 ? 52 : 38, PADS[f.p].c, clamp(f.t * 6), f.p, scratch); } g.globalAlpha = 1;
-    for (let n = this.birds.length - 1; n >= 0; n--) { const b = this.birds[n]; b.t += dt; if (b.t > 3.6) { this.birds.splice(n, 1); continue; } const k = b.t; bird(g, b.x + k * k * 90 * (b.x > 1200 ? 1 : -0.4) + Math.sin(k * 3) * 30, b.y - k * 250, 0.9 + k * 0.25, b.c, k + n); }
+  /** low: birds keep under the strip of a live round, so as not to hide what is coming */
+  private flying(g: G2, dt: number, low: boolean) {
+    for (let n = this.floats.length - 1; n >= 0; n--) { const f = this.floats[n]; f.t += dt; if (f.t > 1) { this.floats.splice(n, 1); continue; } if (f.t < 0) continue; const k = 0.5 + 0.5 * spring(f.t * 6), w = f.img.width * k, h = f.img.height * k; g.globalAlpha = clamp((1 - f.t) * 3); g.drawImage(f.img, f.x - w / 2, f.y - h / 2 - ease(f.t) * 150, w, h); } g.globalAlpha = 1;
+    for (let n = this.birds.length - 1; n >= 0; n--) { const b = this.birds[n]; b.t += dt; if (b.t > 3.6) { this.birds.splice(n, 1); continue; } const k = b.t; bird(g, b.x + k * k * 90 * (b.x > 1200 ? 1 : -0.4) + Math.sin(k * 3) * 30, b.y - (low ? Math.min(k * 90, 100) : k * 250), 0.9 + k * 0.25, b.c, k + n); }
   }
   /** everyone's paper doll. beat: where the music is, for dancing; null: they stand still */
   private crowd(g: G2, v: View, beat: number | null, o: { pads?: boolean; tick?: boolean } = {}) {
@@ -70,57 +84,67 @@ export class WrapTv implements TvGame<View> {
       g.globalAlpha = p.online ? 1 : 0.45; g.fillStyle = 'rgba(60,10,30,.22)'; g.beginPath(); g.ellipse(x, y - 6, w * 0.34, 11, 0, 0, 7); g.fill();
       g.save(); g.transform(1, 0, sway + (miss ? 0.12 : 0), sq, x, y - hop); g.drawImage(img, -w / 2, -h, w, h * (340 / 330)); g.restore();
       const tw = Math.min(1240 / n, 190) - 10; g.fillStyle = c; rr(g, x - tw / 2, y - 6, tw, 76, 12); g.fill(); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `800 26px ${TEXT}`; g.fillText(brief(g, p.name, tw - 14), x, y + 24, tw - 14); g.font = `26px ${DISP}`; g.fillText(o.tick ? (p.heard ? 'Ready' : '…') : String(p.score), x, y + 58, tw - 14);
-      if (o.pads) { const l = [0, 1, 2, 3].filter(b => p.own & (1 << b)); l.forEach((b, j) => { const px = x + (j - (l.length - 1) / 2) * 44; g.fillStyle = PADS[b].c; g.beginPath(); g.arc(px, y - h - 24 - hop, 21, 0, 7); g.fill(); glyph(g, b, px, y - h - 24 - hop, 12, '#fff'); }); }
+      if (o.pads) { const l = [0, 1, 2, 3].filter(b => (p.own[Math.min(v.line, p.own.length - 1)] || 0) & (1 << b)); l.forEach((b, j) => { const px = x + (j - (l.length - 1) / 2) * 44; g.fillStyle = PADS[b].c; g.beginPath(); g.arc(px, y - h - 24 - hop, 21, 0, 7); g.fill(); glyph(g, b, px, y - h - 24 - hop, 12, '#fff'); }); }
       g.globalAlpha = 1;
     });
   }
 
   // ---------- a song ----------
   private song(g: G2, v: View, r: number, i: TvInfo) {
-    const R = ROUNDS[r], L = LOOK[R.id], ph = v.phase as { at: number }, ms = beatMs(r, v.tempo), late = v.rate === 1 ? Math.max(0, v.lag - SCREEN) : 0, b = (this.clock.at(i.now) - ph.at - late) / ms;
-    const li = lineOf(b), call = li >= 0 && b < lineAt(li) + CALL, dance = b >= lineAt(LINES / 2) - BREAK && b < lineAt(LINES / 2), dark = R.twist === 'dark' && li >= 0 && !call, mine = li >= 0 && !call;
+    const R = ROUNDS[r], L = LOOK[R.id], ph = v.phase as { at: number }, ms = beatMs(r, v.tempo), late = v.rate === 1 ? Math.max(0, v.lag - SCREEN) : 0, b = (this.clock.at(i.now) - ph.at - late) / ms, show = shown(R), half = R.lines.length / 2, again = lineAt(R, half);
+    const li = lineOf(R, b), call = show && li >= 0 && b < lineAt(R, li) + CALL, dance = b >= again - BREAK && b < again, dark = R.twist === 'dark' && li >= 0 && !call, mine = show && li >= 0 && !call;
     this.back(g, r); fan(g, 320, 1010, 640, b < 0 ? 0 : v.mood, L.c);
     // the rapper, talking on each word
-    let mouth = 0; const say = (at: number) => { const d = b - at; if (d >= -0.05 && d < 0.55) mouth = Math.max(mouth, Math.sin(clamp((d + 0.05) / 0.6) * Math.PI)); }; if (li >= 0) R.lines[li].notes.forEach(n => say(lineAt(li) + n.t)); if (b < IN) [4, 5, 6, 7].forEach(say);
-    const nod = b < 0 ? 0 : Math.cos(b * Math.PI * 2); puppet(g, r, 320, H + 6 + (nod + 1) * 5, 700, nod, mouth, Math.sin(b * Math.PI / 2) * 0.025);
+    let mouth = 0; const say = (at: number) => { const d = b - at; if (d >= -0.05 && d < 0.55) mouth = Math.max(mouth, Math.sin(clamp((d + 0.05) / 0.6) * Math.PI)); }; if (li >= 0) R.lines[li].notes.forEach(n => say(lineAt(R, li) + n.t)); if (b < IN) [4, 5, 6, 7].forEach(say);
+    const nod = b < 0 ? 0 : Math.cos(b * Math.PI * 2); puppet(g, r, 320, H + 6 + (nod + 1) * 5, 680, nod, mouth, Math.sin(b * Math.PI / 2) * 0.025);
     if (dark) { g.fillStyle = 'rgba(14,6,34,.62)'; g.fillRect(0, 0, W, H); }
-    this.crowd(g, v, b < 0 ? null : b, { pads: R.twist === 'band' });
-    this.hud(g, v, r);
-    if (li >= 0) this.card(g, v, r, li, b - lineAt(li), dark); else if (b < IN) this.title(g, b < 3.6 ? R.title : String(Math.max(1, 4 - Math.floor(b - 4))), b < 3.6 ? 110 : 190, b < 3.6 ? 1 : 1 + 0.25 * (1 - (b % 1)));
-    if (dance) this.title(g, b % 8 < 4 ? 'Dance break!' : verdict(v.mood), 110, 1 + 0.05 * Math.abs(Math.cos(b * Math.PI)));
+    this.crowd(g, v, b < 0 ? null : b, { pads: R.twist === 'band' }); this.hud(g, v, r); this.pads(g, v, R, b, li, ph.at);
+    // what is coming is up well before it starts: during the count, and at the end of the dance
+    if (show) { if (li >= 0) this.card(g, v, r, li, b - lineAt(R, li), dark); } else { const second = b >= again - BREAK + 0.5, from = second ? again - 6 : 3.2, end = second ? BEATS - 8 : again - BREAK; if (b > from && b < end + 0.5) this.strip(g, v, r, b, second ? half : 0, Math.min((b - from) * 1.5, (end + 0.5 - b) * 2)); }
+    if (li < 0 && b < IN) { const name = b < 3.2; this.title(g, name ? R.title : String(Math.max(1, 4 - Math.floor(b - 4))), name ? 110 : 150, name ? 1 : 1 + 0.25 * (1 - (((b % 1) + 1) % 1)), name || show ? 300 : 625); }
+    if (dance && (show || b < again - 6)) this.title(g, b % 8 < 4 ? 'Dance break!' : verdict(v.mood), 110, 1 + 0.05 * Math.abs(Math.cos(b * Math.PI)));
     if (li < 0 && b > BEATS - 8) this.title(g, `That's a wrap!`, 110, 1);
     // how the last line went, for the first beats of the next
-    if (v.was && call && b - lineAt(li) < 4.5 && v.was.line === li - 1) { const a = b - lineAt(li); this.title(g, verdict(v.was.room), 76, spring(a * 1.6), 560); } else if (mine) { const a = b - lineAt(li) - CALL; this.title(g, R.lines[li].free ? 'Make it up!' : R.twist === 'back' ? 'Back to front!' : 'Your turn!', 76, a < 0.7 ? spring(a * 1.8) : 1, 560); }
+    if (v.was && call && b - lineAt(R, li) > 2.2 && b - lineAt(R, li) < 5.5 && v.was.line === li - 1) { const a = b - lineAt(R, li) - 2.2; this.title(g, verdict(v.was.room), 76, spring(a * 1.6), 560); } else if (mine) { const a = b - lineAt(R, li) - CALL; if (a < 1.4) this.title(g, 'Your turn!', 76, a < 0.7 ? spring(a * 1.8) : 1, 560); }
+  }
+  /** the four pads as they are on every phone, lighting up as the rapper plays them */
+  private pads(g: G2, v: View, R: Round, b: number, li: number, at: number) {
+    const cue = this.cues(v, at).beats, label = names(R), scratch = R.twist === 'scratch', now = [9, 9, 9, 9]; for (const c of cue) { const d = b - c.b; if (d >= 0 && d < 0.5) now[c.p] = Math.min(now[c.p], d); }
+    places(R, li >= 0 ? li : b < lineAt(R, R.lines.length / 2) - BREAK ? 0 : R.lines.length - 1, spot(v)).forEach((p, k) => { const x = 24 + (k % 2) * 275, y = 112 + (k >> 1) * 112, lit = now[p] < 0.5, s = lit ? 1 + 0.12 * (1 - now[p] * 2) : 1; g.save(); g.translate(x + 132, y + 51); g.scale(s, s); g.globalAlpha = lit ? 1 : 0.9; g.fillStyle = PADS[p].c; rr(g, -132, -51, 265, 102, 18); g.fill(); if (lit) { g.lineWidth = 9; g.strokeStyle = C.paper; g.stroke(); } glyph(g, p, -84, 0, 32, '#fffaf0', scratch); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `34px ${DISP}`; g.fillText(label[p], -38, 12, 160); g.restore(); });
   }
   private title(g: G2, s: string, size: number, k: number, y = 300) { if (k <= 0) return; g.save(); g.translate(1245, y); g.scale(k, k); fit(g, s, 1200, size, 40); g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = size * 0.24; g.strokeStyle = C.paper; g.strokeText(s, 0, size * 0.36); g.fillStyle = C.red; g.fillText(s, 0, size * 0.36); g.restore(); }
   private hud(g: G2, v: View, r: number) {
     g.fillStyle = LOOK[ROUNDS[r].id].dark; rr(g, 24, 20, 540, 78, 18); g.fill(); g.textAlign = 'left'; g.fillStyle = C.gold; g.font = `800 25px ${TEXT}`; g.fillText(`${HOW[v.level].name}, round ${v.round + 1} of ${v.set.length}`, 46, 50); g.fillStyle = C.paper; g.font = `32px ${DISP}`; g.fillText(ROUNDS[r].title, 46, 86, 380);
     // how the room is doing, line by line
-    for (let i = 0; i < LINES; i++) { const x = 448 + (i % 3) * 36, y = 42 + Math.floor(i / 3) * 34; g.fillStyle = i < v.line ? C.gold : i === v.line ? C.paper : 'rgba(255,255,255,.25)'; g.fillRect(x, y - 11, 26, 24); }
+    const n = ROUNDS[r].lines.length / 2, gap = 108 / n; for (let i = 0; i < n * 2; i++) { const x = 446 + (i % n) * gap, y = 42 + Math.floor(i / n) * 34; g.fillStyle = i < v.line ? C.gold : i === v.line ? C.paper : 'rgba(255,255,255,.25)'; g.fillRect(x, y - 11, gap - 6, 24); }
     v.sides.forEach((s, n) => { const x = 1890 - (2 - n) * 330 + 10; g.fillStyle = SIDE[s.id]; rr(g, x, 20, 320, 78, 18); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `800 30px ${TEXT}`; g.fillText(s.name, x + 20, 70, 150); g.textAlign = 'right'; g.font = `44px ${DISP}`; g.fillText(String(s.score), x + 302, 76, 140); });
   }
-  /** the line, on a strip of paper with scissors cutting along under it as it goes. b: beats into the line */
+  /** the top of a card: what to do, and what a perfect tap is worth just now */
+  private head(q: G2, h: number, c: string, bg: string, text: string, worth: number) { q.fillStyle = 'rgba(60,10,30,.25)'; q.fillRect(8, 10, LW, h); q.fillStyle = bg; q.fillRect(0, 0, LW, h); q.fillStyle = c; q.fillRect(0, 0, LW, 62); q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `34px ${DISP}`; q.fillText(text, 26, 43, LW - 400); if (worth) { q.textAlign = 'right'; q.fillStyle = C.paper; q.font = `30px ${DISP}`; q.fillText(`Perfect = ${worth}`, LW - 24, 42, 340); } }
+  /** one line's notes. y: the middle of them; x: where the music is, in beats after the line starts; now: it is this line's turn */
+  private notes(g: G2, v: View, R: Round, li: number, y: number, x: number, now: boolean, o: { secret?: boolean; dark?: boolean; listen?: boolean } = {}) {
+    const back = R.twist === 'back', at = (t: number) => X0 + (back ? 7 - t : t) * BEAT, scratch = R.twist === 'scratch', l = taps(R, li, depthOf(v, li));
+    if (R.lines[li].free) { for (let k = 0; k < 16; k++) { g.fillStyle = now && k / 2 <= x ? C.gold : 'rgba(58,22,38,.2)'; g.beginPath(); g.arc(X0 + (k * BEAT) / 2, y, k % 2 ? 9 : 16, 0, 7); g.fill(); } g.fillStyle = C.berry; g.textAlign = 'left'; g.font = `800 34px ${TEXT}`; g.fillText('Make it up! Any pads, on the beat', X0 - 16, y + 74); }
+    l.forEach(n => {
+      const px = at(n.t), tight = l.some(m => m !== n && Math.abs(m.t - n.t) <= 0.5), open = now ? clamp((x - n.t) * 5) : 0, dim = o.listen && x < n.t - 0.1 ? 0.55 : 1; note(g, px, y, tight ? 66 : 84, o.secret ? '#9a7f88' : PADS[n.p].c, open, o.secret && open < 0.5 ? null : n.p, scratch, dim);
+      if (n.w && !o.secret) { g.fillStyle = dim < 1 ? 'rgba(58,22,38,.45)' : C.ink; g.textAlign = 'center'; g.font = `800 ${tight ? 29 : 34}px ${TEXT}`; const room = Math.min(2, ...l.filter(m => m !== n && m.w).map(m => Math.abs(m.t - n.t))) * BEAT - 6, half = Math.min(room, g.measureText(n.w).width) / 2; g.fillText(n.w, Math.max(px, LX + 12 + half), y + 78, room); }
+    });
+    // scissors cut along under it as it goes
+    const yy = y + 100, sx = at(Math.max(-0.4, Math.min(x, 7.6))), from = LX + 26, to = LX + LW - 26; g.setLineDash([16, 12]); g.lineWidth = 5; g.strokeStyle = o.dark ? '#8f79c4' : '#c9ab8d'; g.beginPath(); g.moveTo(now && !back ? sx : from, yy); g.lineTo(now && back ? sx : to, yy); g.stroke(); g.setLineDash([]);
+    if (now) { g.fillStyle = 'rgba(228,65,47,.85)'; g.fillRect(sx - 3, y - 62, 6, 160); g.save(); g.translate(sx, yy); if (back) g.scale(-1, 1); scissors(g, Math.abs(Math.sin(x * Math.PI)) * 0.9, 0.42); g.restore(); }
+  }
+  /** a line that is shown first and tapped back after, on one card. b: beats into the line */
   private card(g: G2, v: View, r: number, li: number, b: number, dark: boolean) {
-    const R = ROUNDS[r], line = R.lines[li], call = b < CALL, scratch = R.twist === 'scratch', back = R.twist === 'back', x = call ? b : b - CALL, notes: Note[] = call ? heard(R, li, v.level) : answer(R, li, v.level), secret = !call && (dark || shut(R, li, v.level));
-    // in at the start, out at the end, and turned right over in the middle when the line has to go backwards
-    const inn = b < 0.5 ? b * 2 : b > 15.6 ? (16 - b) * 2.5 : 1, turn = back && b > 7.3 && b < 8 ? Math.cos(((b - 7.3) / 0.7) * Math.PI) : 1;
-    g.save(); if (turn !== 1) { g.translate(LX + LW / 2, 0); g.scale(Math.max(0.02, Math.abs(turn)), 1); g.translate(-LX - LW / 2, 0); }
-    pleats(g, LX, LY, LW, LH, inn, q => {
-      q.fillStyle = 'rgba(60,10,30,.25)'; q.fillRect(8, 10, LW, LH); q.fillStyle = dark ? '#2a1a4a' : call ? C.paper : '#fff3c4'; q.fillRect(0, 0, LW, LH); q.fillStyle = call ? LOOK[R.id].c : dark ? '#7a4fc0' : C.win; q.fillRect(0, 0, LW, 62); q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `34px ${DISP}`;
-      q.fillText(call ? `${R.who}: listen!` : line.free ? 'Anything you like, on the beat' : scratch ? 'Swipe it!' : dark ? 'From memory!' : back ? 'Last word first!' : R.twist === 'band' ? 'Tap your own sound!' : 'Tap it back!', 26, 43, LW - 330);
-      for (let k = 0; k < 8; k++) { q.fillStyle = Math.floor(x) === k ? C.gold : 'rgba(255,255,255,.35)'; q.fillRect(LW - 300 + k * 34 + (k > 3 ? 12 : 0), 20, 24, 24); }
-    }, 10);
-    if (inn >= 1 && (turn === 1 || turn > 0)) {
-      if (!call && line.free) for (let k = 0; k < 16; k++) { g.fillStyle = k / 2 <= x ? C.gold : 'rgba(58,22,38,.2)'; g.beginPath(); g.arc(X0 + (k * BEAT) / 2, NY, k % 2 ? 9 : 16, 0, 7); g.fill(); }
-      notes.forEach((n, k) => {
-        const px = X0 + n.t * BEAT, tight = notes.some(m => m !== n && Math.abs(m.t - n.t) <= 0.5), open = call ? clamp((x - n.t) * 5) : clamp((x - n.t) * 5) * (v.was || v.line >= 0 ? 1 : 0); if (!call && dark) { g.fillStyle = 'rgba(255,255,255,.2)'; g.font = `60px ${DISP}`; return; }
-        note(g, px, NY, tight ? 66 : 84, secret ? '#9a7f88' : PADS[n.p].c, open, secret && open < 0.5 ? null : n.p, scratch, call && x < n.t - 0.1 ? 0.55 : 1);
-        if (!secret) { g.fillStyle = call && x < n.t - 0.1 ? 'rgba(58,22,38,.45)' : C.ink; g.textAlign = 'center'; g.font = `800 ${tight ? 29 : 34}px ${TEXT}`; g.fillText(n.w, px, NY + 88, tight ? BEAT / 2 - 4 : BEAT - 8); }
-      });
-      if (dark) { g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.font = `96px ${DISP}`; g.fillText('? ? ?', LX + LW / 2, NY + 44); }
-      const y = LY + LH - 26, sx = X0 + Math.min(x, 7.9) * BEAT; g.setLineDash([16, 12]); g.lineWidth = 5; g.strokeStyle = dark ? '#8f79c4' : '#c9ab8d'; g.beginPath(); g.moveTo(Math.max(sx, X0 - 40), y); g.lineTo(LX + LW - 26, y); g.stroke(); g.setLineDash([]); g.save(); g.translate(sx, y); scissors(g, Math.abs(Math.sin(x * Math.PI)) * 0.9, 0.42); g.restore();
-    }
-    g.restore();
+    const R = ROUNDS[r], call = b < CALL, x = call ? b : b - CALL, d = depthOf(v, li), inn = b < 0.5 ? b * 2 : b > 15.6 ? (16 - b) * 2.5 : 1;
+    pleats(g, LX, LY, LW, LH, inn, q => this.head(q, LH, call ? LOOK[R.id].c : dark ? '#7a4fc0' : C.win, dark ? '#2a1a4a' : call ? C.paper : '#fff3c4', call ? `${R.who}: listen!` : dark ? 'From memory!' : 'Tap it back!', WORTH(d)), 10); if (inn < 1) return;
+    // in the dark there is nothing to go by; at the start, where the taps fall
+    if (dark && tier(d) > 1) { g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.font = `96px ${DISP}`; g.fillText('? ? ?', LX + LW / 2, NY + 34); } else this.notes(g, v, R, li, NY, x, true, { listen: call, secret: dark, dark });
+  }
+  /** a live round: two lines at a time, one under the other. While one is played the other is already there, and nothing moves. first: the line this half starts with */
+  private strip(g: G2, v: View, r: number, b: number, first: number, inn: number) {
+    const R = ROUNDS[r], n = R.lines.length / 2, li = Math.max(first, Math.min(first + n - 1, first + Math.floor((b - lineAt(R, first)) / 8))), x = b - lineAt(R, li), h = 62 + ROW * 2 + 40;
+    pleats(g, LX, LY, LW, h, inn, q => { this.head(q, h, LOOK[R.id].c, C.paper, R.lines[li].free ? 'Your own line!' : R.twist === 'scratch' ? 'Live! Swipe along' : R.twist === 'back' ? 'Live! Right to left' : R.twist === 'band' ? 'Live! Tap your own sound' : 'Live! Tap along', WORTH(depthOf(v, li))); if (x >= -1) { q.fillStyle = '#ffe9a8'; q.fillRect(0, 62 + ((li - first) % 2) * (ROW + 20), LW, ROW + 20); } }, 10); if (inn < 1) return;
+    for (const k of [li, x < 0.7 && li > first ? li - 1 : li + 1]) if (k < first + n) this.notes(g, v, R, k, LY + 62 + 76 + ((k - first) % 2) * (ROW + 20), k === li ? x : 9, k === li);
   }
 
   // ---------- between songs ----------
@@ -130,8 +154,8 @@ export class WrapTv implements TvGame<View> {
     g.fillStyle = C.berry; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.05)'; for (let k = 0; k < 12; k++) g.fillRect(k * 180 - 40, 0, 60, H);
     if (t < 1300) { unfold(g, stage(was), 1 - t / 1300); return; } unfold(g, stage(r), (t - 1300) / 1500); if (t < 2800) return;
     fan(g, 420, 1010, 640, ease((t - 2900) / 900) * 0.7, LOOK[R.id].c); popup(g, 420, H + 6, (t - 2800) / 650, q => puppet(q, r, 0, 0, 760, Math.sin(t / 160), t > 4200 && t < 6600 ? Math.abs(Math.sin(t / 90)) : 0));
-    const p = (t - 3300) / 700, x = 860, w = 1000; pleats(g, x, 210, w, 430, p, q => { q.fillStyle = 'rgba(60,10,30,.3)'; q.fillRect(10, 12, w, 430); q.fillStyle = C.paper; q.fillRect(0, 0, w, 430); q.fillStyle = LOOK[R.id].c; q.fillRect(0, 0, w, 92); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = `40px ${DISP}`; q.fillText(`Round ${v.round + 1}: ${R.who}`, w / 2, 61, w - 60); q.fillStyle = C.ink; fit(q, R.title, w - 80, 104, 50); q.fillText(R.title, w / 2, 212); q.font = `800 36px ${TEXT}`; q.fillStyle = C.berry; wrap(q, R.how + (v.level === 3 && R.twist !== 'scratch' ? ' And your pads keep moving!' : ''), w / 2, 280, w - 90, 46, 3); }, 8);
-    if (t > 4300) { const names = R.twist === 'scratch' ? ['Up', 'Left', 'Right', 'Down'] : PADS.map(q => q.name); PADS.forEach((q, k) => popup(g, 985 + k * 250, 860, (t - 4300 - k * 160) / 450, h => { note(h, 0, -92, 130, q.c, clamp((t - 4700 - k * 160) / 300), k, R.twist === 'scratch'); h.fillStyle = C.ink; h.textAlign = 'center'; h.lineWidth = 9; h.strokeStyle = C.paper; h.lineJoin = 'round'; h.font = `34px ${DISP}`; h.strokeText(names[k], 0, 24); h.fillText(names[k], 0, 24); })); }
+    const p = (t - 3300) / 700, x = 860, w = 1000; pleats(g, x, 210, w, 430, p, q => { q.fillStyle = 'rgba(60,10,30,.3)'; q.fillRect(10, 12, w, 430); q.fillStyle = C.paper; q.fillRect(0, 0, w, 430); q.fillStyle = LOOK[R.id].c; q.fillRect(0, 0, w, 92); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = `40px ${DISP}`; q.fillText(`Round ${v.round + 1}: ${R.who}`, w / 2, 61, w - 60); q.fillStyle = C.ink; fit(q, R.title, w - 80, 104, 50); q.fillText(R.title, w / 2, 212); q.font = `800 36px ${TEXT}`; q.fillStyle = C.berry; wrap(q, R.how + (moved(v, R) ? ' And your pads have moved!' : ''), w / 2, 280, w - 90, 46, 3); }, 8);
+    if (t > 4300) { const label = names(R); PADS.forEach((q, k) => popup(g, 985 + k * 250, 860, (t - 4300 - k * 160) / 450, h => { note(h, 0, -92, 130, q.c, clamp((t - 4700 - k * 160) / 300), k, R.twist === 'scratch'); h.fillStyle = C.ink; h.textAlign = 'center'; h.lineWidth = 9; h.strokeStyle = C.paper; h.lineJoin = 'round'; h.font = `34px ${DISP}`; h.strokeText(label[k], 0, 24); h.fillText(label[k], 0, 24); })); }
   }
   private check(g: G2, v: View, t: number, i: TvInfo) {
     popup(g, W / 2, 470, (t + 2500) / 600, q => { q.fillStyle = 'rgba(60,10,30,.25)'; q.fillRect(-640, -380, 1296, 396); q.fillStyle = C.paper; q.fillRect(-650, -390, 1300, 390); q.fillStyle = C.red; q.fillRect(-650, -390, 1300, 92); q.textAlign = 'center'; q.fillStyle = '#fff'; q.font = `46px ${DISP}`; q.fillText('Sound check', 0, -328); q.fillStyle = C.ink; fit(q, 'Tap along with the claps', 1180, 78, 40); q.fillText('Tap along with the claps', 0, -190); q.fillStyle = C.berry; q.font = `800 38px ${TEXT}`; q.fillText('Use your ears, not your eyes. This sets the timing on every phone.', 0, -112, 1200); const s = Math.max(0, Math.ceil((v.until - i.now) / 1000)); q.fillStyle = C.dim; q.fillText(t < 0 ? 'Get ready…' : s > 3 ? `${s} seconds` : 'Lovely!', 0, -42); });
@@ -153,7 +177,7 @@ export class WrapTv implements TvGame<View> {
 
   // ---------- the lobby ----------
   private lobby(g: G2, v: View, i: TvInfo) {
-    const Q = 1238, QW = 658, m = v.settings.teams; g.textAlign = 'center'; g.lineJoin = 'round'; g.font = `128px ${DISP}`; g.lineWidth = 30; g.strokeStyle = C.paper; g.strokeText('Wrap Stars', 622, 160); g.fillStyle = C.red; g.fillText('Wrap Stars', 622, 160); g.font = `800 40px ${TEXT}`; g.fillStyle = '#fff'; g.fillText('Hear the rap. Tap it back.', 622, 236, 1130);
+    const Q = 1238, QW = 658, m = v.settings.teams; g.textAlign = 'center'; g.lineJoin = 'round'; g.font = `128px ${DISP}`; g.lineWidth = 30; g.strokeStyle = C.paper; g.strokeText('Wrap Stars', 622, 160); g.fillStyle = C.red; g.fillText('Wrap Stars', 622, 160); g.font = `800 40px ${TEXT}`; g.fillStyle = '#fff'; g.fillText('Hear the rap. Tap the beat.', 622, 236, 1130);
     if (m === 'solo' || m === 'random') this.list(g, v, m === 'solo' ? 'Everyone for themselves' : 'Sides are drawn at the start', C.gold, v.players, 48, 1148, 4);
     else { v.sides.forEach((s, n) => this.list(g, v, s.name, SIDE[s.id], v.players.filter(p => p.side === s.id), 48 + n * 590, 558, 3)); const lost = v.players.filter(p => !p.side); if (lost.length) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `800 32px ${TEXT}`; g.fillText(`Pick a side on your phone: ${lost.map(p => p.name).join(', ')}`, 622, 1030, 1140); } }
     g.fillStyle = C.berry; rr(g, Q, 24, QW, 1032, 26); g.fill();

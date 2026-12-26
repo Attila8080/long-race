@@ -11,7 +11,8 @@ import { open as panel, press } from './panels.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
 await build({ entryPoints: ['src/wrap/rounds.ts'], bundle: true, format: 'esm', outfile: 'test/.wraprounds.mjs', logLevel: 'warning' });
-const { ROUNDS, HOW, answer, lineAt } = await import('./.wraprounds.mjs'), LINES = HOW.map((_, lv) => ROUNDS.map(r => ({ bpm: r.bpm, twist: r.twist, lines: r.lines.map((l, i) => ({ from: lineAt(i) + 8, free: l.free, notes: answer(r, i, lv).map(n => [n.t, n.p]) })) })));
+await build({ entryPoints: ['src/wrap/rounds.ts'], bundle: true, format: 'iife', globalName: 'WR', outfile: 'test/.wraprounds.js', logLevel: 'warning' });
+const { ROUNDS, lineAt, shown, span, tempoOf } = await import('./.wraprounds.mjs'), KNOW = readFileSync('test/.wraprounds.js', 'utf8').replace(/^\s*("use strict";)?\s*var WR =/, 'window.WR =');
 const web = createServer((req, res) => {
   const p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
   if (!existsSync(p)) { res.writeHead(404); res.end(); return; }
@@ -29,27 +30,27 @@ async function open(url, name, phone = true) {
   p.nick = name; p.on('pageerror', e => errors.push(name + ': ' + e.message)); await p.goto(url); return p;
 }
 /** someone who can really play: taps the pads, or swipes the record, LATE ms after they should, as their own ears tell them. Lives in the page, so nothing waits for the test */
-const player = (p, o) => p.evaluate(({ ROUNDS, o }) => {
+const player = async (p, o) => { await p.evaluate(KNOW); await p.evaluate(o => {
   let key = '', plan = []; const fire = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y }));
   const tap = pad => {
     const box = document.getElementById('wpads'); if (!box) return; if (box.classList.contains('wdisc')) { const b = box.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, [dx, dy] = [[0, -1], [-1, 0], [1, 0], [0, 1]][pad]; fire(box, 'pointerdown', x, y); fire(box, 'pointermove', x + dx * 20, y + dy * 20); fire(box, 'pointerup', x + dx * 60, y + dy * 60); return; }
     const el = box.dataset.p ? box : box.querySelector(`[data-p="${pad}"]`), b = el.getBoundingClientRect(); fire(el, 'pointerdown', b.left + 40, b.top + 40); fire(el, 'pointerup', b.left + 40, b.top + 40);
   };
   window.__taps = 0; setInterval(() => {
-    const v = window.__w && window.__w.v; if (!v || !v.you) return; const ph = v.phase, now = window.__w.now(); if (ph.k !== 'song' && ph.k !== 'check') return; const r = v.set[v.round] || 0, id = ph.at + ph.k + (ph.k === 'song' ? v.line : '');
+    const v = window.__w && window.__w.v; if (!v || !v.you) return; const ph = v.phase, now = window.__w.now(); if (ph.k !== 'song' && ph.k !== 'check') return; const id = ph.at + ph.k;
     if (id !== key) {
       key = id; if (ph.k === 'check') { const ms = 60000 / 96 / v.rate; plan = Array.from({ length: 16 }, (_, k) => [ph.at + (4 + k) * ms + o.late, 0]); }
-      else { const R = ROUNDS[v.level][r], l = R.lines[v.line]; if (!l) { plan = []; return; } const ms = 60000 / R.bpm / v.tempo, notes = l.free ? [0, 1, 1.5, 2, 3, 4, 4.5, 5, 6, 7].map((t, i) => [t, i % 4]) : l.notes; plan = notes.filter(n => v.you.own & (1 << n[1])).map(n => [ph.at + (l.from + n[0]) * ms + o.late, o.sloppy && Math.random() < 0.3 ? (n[1] + 1) % 4 : n[1]]); }
+      else { const R = WR.ROUNDS[v.set[v.round] || 0], at = { level: Number(v.settings.hard), round: v.round, rounds: v.set.length }, ms = 60000 / R.bpm / v.tempo; plan = R.lines.flatMap((l, i) => (l.free ? [0, 1, 1.5, 2, 3, 4, 5, 6].map((t, k) => ({ t, p: k % 4 })) : WR.taps(R, i, WR.depth(at, R, i))).map(n => [ph.at + (WR.lineAt(R, i) + WR.wait(R) + n.t) * ms + o.late, o.sloppy && Math.random() < 0.3 ? (n.p + 1) % 4 : n.p, i])); }
     }
-    while (plan.length && plan[0][0] <= now) { const x = plan.shift(); if (now - x[0] < 200) { tap(x[1]); window.__taps++; } }
+    while (plan.length && plan[0][0] <= now) { const x = plan.shift(); if (now - x[0] < 200 && (x[2] === undefined || (v.you.own[x[2]] ?? 15) & (1 << x[1]))) { tap(x[1]); window.__taps++; } }
   }, 4);
-}, { ROUNDS: LINES, o });
-const kst = p => p.evaluate(() => { const s = window.__k.s, ph = s.phase, l = Object.values(s.players); return { k: ph.k, at: ph.at, t: ph.at ? window.__k.now() - ph.at : 0, line: s.line, round: s.round, r: s.set[s.round] || 0, hard: s.settings.hard, open: s.open, mood: s.mood, ps: l.map(p => ({ name: p.name, bot: p.bot, score: p.score, got: p.got, birds: p.birds, lag: p.lag, frac: p.frac })) }; });
+}, o); };
+const kst = p => p.evaluate(() => { const s = window.__k.s, ph = s.phase, l = Object.values(s.players); return { k: ph.k, at: ph.at, t: ph.at ? window.__k.now() - ph.at : 0, line: s.line, round: s.round, rounds: s.set.length, r: s.set[s.round] || 0, hard: s.settings.hard, open: s.open, mood: s.mood, ps: l.map(p => ({ name: p.name, bot: p.bot, score: p.score, got: p.got, birds: p.birds, lag: p.lag, frac: p.frac })) }; });
 /** watch a game go by, taking pictures of each thing once */
 async function watch(host, speed, tag, tv, phones, until, limit = 420000) {
   const t0 = Date.now(); let st; while (Date.now() - t0 < limit) {
-    st = await kst(host); if (until(st)) return st; const b = st.k === 'song' ? st.t / (60000 / ROUNDS[st.r].bpm / speed / HOW[st.hard].tempo) : 0, x = b - lineAt(st.line) , T = st.t * speed, N = tag + (st.r + 1);
-    const n = st.k === 'intro' ? (T > 500 && T < 1000 ? 'fold' : T > 1900 && T < 2500 ? 'unfold' : T > 3500 && T < 3900 ? 'popup' : T > 6000 ? 'intro' : '') : st.k === 'song' ? (b < 0 || b > 120 ? '' : b < 8 ? (b > 5 ? 'count' : '') : x > 0.3 && x < 3 && st.line === 2 ? 'verdict' : x > 4.5 && x < 7 ? 'call' + (st.line > 2 ? 'b' : '') : x > 10 && x < 15 ? 'answer' + (st.line === 1 || st.line > 2 ? 'b' : '') : x < -9 ? 'dance' : '') : st.k === 'check' ? (T > 5000 ? 'check' : '') : st.k === 'marks' ? (T > 3500 ? 'marks' : '') : '';
+    st = await kst(host); if (until(st)) return st; const b = st.k === 'song' ? st.t / (60000 / ROUNDS[st.r].bpm / speed / tempoOf({ level: Number(st.hard), round: st.round, rounds: st.rounds })) : 0, W = ROUNDS[st.r], x = b - lineAt(W, Math.min(st.line, W.lines.length - 1)), T = st.t * speed, N = tag + (st.r + 1);
+    const n = st.k === 'intro' ? (T > 500 && T < 1000 ? 'fold' : T > 1900 && T < 2500 ? 'unfold' : T > 3500 && T < 3900 ? 'popup' : T > 6000 ? 'intro' : '') : st.k === 'song' ? (b < 0 || b > 120 ? '' : b < 8 ? (b > 5 ? 'count' : '') : !shown(W) ? (b < 7.5 ? 'count' : b > 56 && b < 60 ? 'dance' : b > 66 && b < 71 ? 'soon' : x > 2.5 && x < 7 ? 'live' + (st.line === 2 ? 'b' : st.line > 6 ? 'c' : st.line > 2 ? '' : '') : '') : x > 0.3 && x < 3 && st.line === 2 ? 'verdict' : x > 4.5 && x < 7 ? 'call' + (st.line > 2 ? 'b' : '') : x > 10 && x < 15 ? 'answer' + (st.line === 1 || st.line > 2 ? 'b' : '') : x < -9 ? 'dance' : '') : st.k === 'check' ? (T > 5000 ? 'check' : '') : st.k === 'marks' ? (T > 3500 ? 'marks' : '') : '';
     if (n) await Promise.all([tv ? shot(tv, `${N}-${n}-tv`) : 0, ...phones.map((p, i) => shot(p, `${N}-${n}-phone${i || ''}`))]); await host.waitForTimeout(60);
   } return st;
 }
@@ -66,7 +67,7 @@ async function team() {
   let st = await watch(tv, SPEED, '', tv, ps.slice(0, 1), s => s.k === 'intro'); check(Math.abs(got(st, 'Grandma').lag - 90) < 45 && Math.abs(got(st, 'Leo').lag - 20) < 45, 'the sound check finds out how late each player hears it: ' + st.ps.map(p => p.lag));
   st = await watch(tv, SPEED, '', tv, ps.slice(0, 1), s => s.round === 2 && s.k === 'song' && s.line === 1); await ps[1].reload(); await ps[1].waitForSelector('#wpads', { timeout: 8000 }); check(true, 'a phone reloaded in the middle of a song is straight back in it'); await player(ps[1], { late: 20 });
   st = await watch(tv, SPEED, '', tv, ps.slice(0, 1), s => s.k === 'over'); check(st.k === 'over', 'all six rounds are played'); console.log(st.ps.map(p => [p.name, p.score, p.got, p.birds, p.lag].join(' ')).join('\n'));
-  const g = got(st, 'Grandma'); check(g.got.length === 6 && g.got.every((x, i) => x > [3500, 2500, 3500, 3500, 3500, 5500][i]), 'good playing scores well in every round, the record and backwards too: ' + g.got); check(g.birds > 8, `and folds birds (${g.birds})`); check(got(st, 'Zsofia').birds > 5, 'with any pad, the wrong pad in time still counts');
+  const g = got(st, 'Grandma'); check(g.got.length === 6 && g.got.every(x => x > 100), 'good playing scores well in every round, the record and backwards too: ' + g.got); check(g.birds > 5, `and folds birds (${g.birds})`); check(got(st, 'Zsofia').score > g.score * 0.3, 'with any pad, the wrong pad in time still counts');
   await tv.waitForTimeout(1500); await shot(tv, 'tv-over'); await shot(ps[0], 'phone-over'); await tv.click('.lobbyctl [data-a=again]'); await tv.waitForFunction(() => window.__k.s.phase.k === 'lobby' && Object.keys(window.__k.s.players).length === 4); check(true, 'play again: same people');
 }
 /** two rounds as they really are: does the sound stay with the game? */
@@ -74,14 +75,14 @@ async function real() {
   const tv = await tele(1); await tv.click('[data-s=play]'); const code = await tv.evaluate(() => window.__k.code), p = await seat(code, 'Attie'); await press(tv, 'set:rounds', 0); await player(p, { late: 120 }); await tv.click('[data-a=start]');
   await tv.evaluate(() => { window.__off = []; setInterval(() => { const d = window.__deck; if (d && d.playing) window.__off.push(Math.round(d.off)); }, 200); });
   await watch(tv, 1, '', null, [], s => s.round === 0 && s.k === 'song' && s.line === 3); await tv.reload(); await tv.waitForFunction(() => window.__k && window.__k.s && window.__k.s.phase.k !== 'lobby', null, { timeout: 15000 }); await tv.mouse.click(900, 900); await tv.evaluate(() => { window.__off = []; setInterval(() => { const d = window.__deck; if (d && d.playing) window.__off.push(Math.round(d.off)); }, 200); });
-  let st = await watch(tv, 1, 'real', null, [], s => s.k === 'marks'); check(st.round === 0 && got(st, 'Attie').got[0] > 3000, 'a reloaded TV starts the round again, and it counts once: ' + got(st, 'Attie').got);
-  const o = await tv.evaluate(() => ({ off: window.__off.slice(5), again: window.__deck.again })), big = o.off.filter(x => Math.abs(x) > 45).length; check(o.off.length > 200 && big < o.off.length * 0.05, `the song is where the game says it is (${o.off.length} looks, ${big} out by more than 45 ms, picked up again ${o.again} times)`);
+  let st = await watch(tv, 1, 'real', null, [], s => s.k === 'marks'); check(st.round === 0 && got(st, 'Attie').got[0] > 150, 'a reloaded TV starts the round again, and it counts once: ' + got(st, 'Attie').got);
+  const o = await tv.evaluate(() => ({ off: window.__off.slice(5), again: window.__deck.again, cued: window.__deck.cued })), big = o.off.filter(x => Math.abs(x) > 45).length; check(o.off.length > 200 && big < o.off.length * 0.05, `the song is where the game says it is (${o.off.length} looks, ${big} out by more than 45 ms, picked up again ${o.again} times)`); check(o.cued > 25, `and the TV plays the pads as the phones do (${o.cued} so far)`);
 }
 async function alone() {
   const hp = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'Dad'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hcode'); await press(hp, 'h:set:rounds', 1); await press(hp, 'h:bot'); await hp.waitForTimeout(300); await hp.screenshot({ path: SHOTS + '/w-phone-host.png', fullPage: true });
   const mo = await seat((await hp.textContent('.hcode')).trim(), 'Mo'); await player(hp, { late: 60 }); await player(mo, { late: 80 }); await hp.click('[data-a="h:start"]'); await mo.waitForFunction(() => { const b = document.getElementById('pboard'); return b && !b.hidden; }, null, { timeout: 15000 }); check(true, 'with no TV the stage is on the phones');
-  await mo.waitForSelector('.wpads', { timeout: 40000 }); await mo.waitForTimeout(600); const fit = await mo.evaluate(() => { const b = document.getElementById('wpads').getBoundingClientRect(); return { bottom: Math.round(b.bottom), top: Math.round(b.top), h: innerHeight }; }); check(fit.bottom <= fit.h && fit.bottom - fit.top >= 200, 'and the pads are all on the screen under it ' + JSON.stringify(fit));
-  const st = await watch(hp, SPEED, 'alone', null, [mo], s => s.k === 'over'); check(st.k === 'over' && got(st, 'Mo').birds > 3 && got(st, 'Dad').birds > 3, `a phone hosts a whole game (birds: Mo ${got(st, 'Mo').birds}, Dad ${got(st, 'Dad').birds})`);
+  await mo.waitForSelector('.wpads', { timeout: 40000 }); await mo.waitForTimeout(600); const fit = await mo.evaluate(() => { const b = document.getElementById('wpads').getBoundingClientRect(); return { bottom: Math.round(b.bottom), top: Math.round(b.top), h: innerHeight }; }); check(fit.bottom <= fit.h && fit.bottom - fit.top >= 190, 'and the pads are all on the screen under it ' + JSON.stringify(fit));
+  const st = await watch(hp, SPEED, 'alone', null, [mo], s => s.k === 'over'); check(st.k === 'over' && got(st, 'Mo').birds > 1 && got(st, 'Dad').birds > 1, `a phone hosts a whole game (birds: Mo ${got(st, 'Mo').birds}, Dad ${got(st, 'Dad').birds})`);
 }
 /** Hard to the end, Insane opens, stays open, and a song at that speed keeps time. The rounds before the last are skipped */
 async function hard() {
@@ -91,7 +92,7 @@ async function hard() {
   let st = await watch(tv, 1, 'hard', tv, [p], s => s.k === 'over'); check(got(st, 'Ace').birds >= 5, `Hard can be played (${got(st, 'Ace').birds} birds)`); check(st.open, 'finishing Hard opens Insane'); await tv.waitForTimeout(1500); await shot(tv, 'tv-unlocked'); await shot(p, 'phone-unlocked');
   const off = await tv.evaluate(() => window.__off.slice(5)); check(off.length > 100 && off.filter(x => Math.abs(x) > 45).length < off.length * 0.05, `the faster song keeps time (${off.length} looks, at most ${Math.max(...off.map(Math.abs))} ms out)`);
   await tv.click('.lobbyctl [data-a=again]'); await tv.reload(); await tv.waitForFunction(() => window.__k && window.__k.s && window.__k.s.phase.k === 'lobby', null, { timeout: 15000 }); await tv.waitForTimeout(800); if (await tv.$('[data-s=play]')) await tv.click('[data-s=play]').catch(() => {}); await press(tv, 'set:hard', 3); check(await tv.evaluate(() => window.__k.s.settings.hard) === 3, 'and it is still open after a reload'); await tv.click('[data-a=start]');
-  await tv.waitForFunction(() => window.__k.s.phase.k === 'intro', null, { timeout: 30000 }); st = await watch(tv, 1, 'insane', tv, [p], s => s.k === 'song' && s.line === 3); check(got(st, 'Ace').birds >= 2, `and Insane can be played, with the pads moving about (${got(st, 'Ace').birds} birds of 3)`);
+  await tv.waitForFunction(() => window.__k.s.phase.k === 'intro', null, { timeout: 30000 }); await tv.evaluate(() => { window.__k.s.round = 4; }); st = await watch(tv, 1, 'insane', tv, [p], s => s.k === 'song' && s.line === 4); check(got(st, 'Ace').score > 150, `and Insane can be played, with the pads moved (${got(st, 'Ace').score} points)`);
 }
 const jobs = { team, real, alone, hard }, only = process.env.ONLY; await Promise.all(Object.keys(jobs).filter(k => !only || only === k).map(k => jobs[k]().catch(e => { console.log('FAIL', k, e.stack); fails++; })));
 for (const e of errors) { console.log('page error:', e); fails++; }

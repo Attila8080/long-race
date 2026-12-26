@@ -5,3 +5,4 @@ dist/
 test/.*.mjs
 .wrangler/
 test/shots/
+test/.wraprounds.js

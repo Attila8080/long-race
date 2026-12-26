@@ -1,14 +1,16 @@
-// Mixes Wrap Stars' music out of every other game's tunes: a bar or two of each, brought to one speed and one key, over new drums, with the rappers' voices on top.
+// Mixes Wrap Stars' music: each round is one of the project's six signature tunes, cut up on the bar and put over a new beat, with the rapper's voice on top.
+// The pads themselves are not in the songs: the TV plays the very same sounds as the phones, on top (cues in deck.ts).
 //   node src/wrap/mix.mjs            writes all of audio/E*_wrap*.m4a (needs an ffmpeg with librubberband and libflite)
 //   node src/wrap/mix.mjs nana red   just those rounds; also: check, theme, pads
+//   node src/wrap/mix.mjs nana:b     another of a round's choices of tune, as audio/E1_wrap_nana_b.m4a, to listen to (OUT=folder puts everything there)
 // The rappers' words and their times come from rounds.ts. A round is two files that play together: the song, and what is added when the room is on form.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { transform } from 'esbuild';
-const HERE = dirname(fileURLToPath(import.meta.url)), OUT = join(HERE, '../../audio'), SR = 44100, TAU = Math.PI * 2;
-const { ROUNDS, BEATS, IN, CALL, ANSWER, BREAK, lineAt } = await import('data:text/javascript,' + encodeURIComponent((await transform(readFileSync(join(HERE, 'rounds.ts'), 'utf8'), { loader: 'ts' })).code));
+const HERE = dirname(fileURLToPath(import.meta.url)), IN_DIR = join(HERE, '../../audio'), OUT = process.env.OUT || IN_DIR, SR = 44100, TAU = Math.PI * 2;
+const { ROUNDS, BEATS, shown, lineAt } = await import('data:text/javascript,' + encodeURIComponent((await transform(readFileSync(join(HERE, 'rounds.ts'), 'utf8'), { loader: 'ts' })).code));
 const ff = (args, input) => { const r = spawnSync('ffmpeg', ['-v', 'error', ...args], { input, maxBuffer: 1 << 29 }); if (r.status) throw new Error(String(r.stderr)); return r.stdout; };
 const floats = b => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length >> 2) * 4));
 let seed = 11; const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1, hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -23,23 +25,41 @@ const TUNES = {
 };
 /** tune, from which bar, semitones to move it. half: play it at half time, two of its beats to one of ours */
 const cut = (id, bar, semi = 0, half = false) => ({ id, bar, semi, half });
-// sixteen lots of two bars: the way in, three lines (call and answer), four bars of dancing, three lines, the way out
-const PLAN = {
-  nana: { key: 55, minor: false, feel: 'bap', cuts: [cut('J1_musicbox', 4, 5), cut('Q1_lobby', 0, 0, true), cut('Q1_lobby', 4, 0, true), cut('U1_ice_theme', 0), cut('U1_ice_theme', 2), cut('F2_robin_play', 8, 5), cut('F2_robin_play', 10, 5), cut('Q1_lobby', 16, 0, true), cut('Q1_lobby', 20, 0, true), cut('V9_champions_play', 8), cut('V9_champions_play', 10), cut('Q2_think', 8, -5), cut('Q2_think', 10, -5), cut('T2_tree_climb', 8, -5), cut('T2_tree_climb', 10, -5), cut('Q1_lobby', 28, 0, true)] },
-  captain: { key: 55, minor: true, feel: 'march', cuts: [cut('W3_shop_final', 0, 5), cut('P3_paper_final', 8), cut('P3_paper_final', 10), cut('R2_tinsel_play', 8), cut('R2_tinsel_play', 10), cut('T8_final', 16), cut('T8_final', 18), cut('W3_shop_final', 16, 5), cut('W3_shop_final', 18, 5), cut('P1_paper_theme', 8), cut('P1_paper_theme', 10), cut('F3_robin_final', 16, 5), cut('F3_robin_final', 18, 5), cut('V4_champions_duel', 8, 5), cut('V4_champions_duel', 10, 5), cut('P3_paper_final', 22)] },
-  drift: { key: 62, minor: false, feel: 'break', cuts: [cut('K2_snap_play', 0), cut('G1_menu', 8), cut('G1_menu', 10), cut('W2_shop_play', 8), cut('W2_shop_play', 10), cut('J1_musicbox', 16), cut('J1_musicbox', 18), cut('G1_menu', 16), cut('G1_menu', 18), cut('K2_snap_play', 8), cut('K2_snap_play', 10), cut('T7_think', 8, -1), cut('T7_think', 10, -1), cut('O1_buzz_theme', 8), cut('O1_buzz_theme', 10), cut('K2_snap_play', 20)] },
-  sprouts: { key: 60, minor: false, feel: 'soul', cuts: [cut('R2_pudding_play', 0), cut('J3_jazz', 8, -1), cut('J3_jazz', 10, -1), cut('R2_pudding_play', 8), cut('R2_pudding_play', 10), cut('V7_mince_play', 8, 2), cut('V7_mince_play', 10, 2), cut('J3_jazz', 16, -1), cut('J3_jazz', 18, -1), cut('J4_folk', 8, 2), cut('J4_folk', 10, 2), cut('W2_getaway_run', 4), cut('W2_getaway_run', 6), cut('N2_stocking_play', 8, 5), cut('N2_stocking_play', 10, 5), cut('R2_pudding_play', 22)] },
-  rewind: { key: 64, minor: true, feel: 'step', rev: true, cuts: [cut('P2_paper_play', 0), cut('P2_paper_play', 8), cut('P2_paper_play', 10), cut('U2_ice_cross', 8), cut('U2_ice_cross', 10), cut('V6_mince_theme', 8, 1), cut('V6_mince_theme', 10, 1), cut('U3_ice_last', 8), cut('U3_ice_last', 10), cut('V1_manor_theme', 8, 4), cut('V1_manor_theme', 10, 4), cut('R3_tinsel_final', 8), cut('R3_tinsel_final', 10), cut('V8_mince_final', 8, 2), cut('V8_mince_final', 10, 2), cut('P2_paper_play', 30)] },
-  red: { key: 55, minor: false, feel: 'floor', cuts: [cut('R1_tinsel_theme', 0), cut('T1_tree_theme', 8), cut('R1_tinsel_theme', 8), cut('W1_getaway_theme', 8), cut('N1_stocking_theme', 8), cut('W1_shop_theme', 8, 2), cut('K1_snap_theme', 8, 2), cut('V5_champions_win', 16, 4), cut('Q3_results', 8), cut('O1_buzz_theme', 16), cut('R1_pudding_theme', 12), cut('V3_champions_theme', 16, 4), cut('F3_robin_final', 8, 2), cut('T3_tree_final', 8, 2), cut('W3_getaway_dash', 8, -5), cut('T1_tree_theme', 28)] },
+// Where every second bar of the signature tunes really starts, in seconds, measured: people and machines both drift a little.
+const BARS = {
+  V1_manor_theme: [0.138, 5.134, 10.134, 15.138, 20.138, 25.138, 30.138, 35.138, 40.142, 45.142, 50.142, 55.138, 60.138, 65.138, 70.126, 75.13, 80.138, 85.126, 90.126, 95.13, 100.142, 105.146, 110.15],
+  V3_champions_theme: [0.365, 4.094, 7.816, 11.542, 15.256, 18.953, 22.651, 26.341, 30.031, 33.724, 37.414, 41.084, 44.789, 48.483, 52.169, 55.859],
+  V4_champions_duel: [2.136, 6.5, 10.856, 15.219, 19.591, 23.947, 28.31, 32.674, 37.033, 41.401, 45.765, 50.128, 54.488],
+  V5_champions_win: [1.381, 5.208, 9.056, 12.896, 16.727, 20.343, 24.166, 28.002, 31.826, 35.661, 39.493, 43.32, 47.144, 50.967, 54.787, 58.603, 62.418, 66.242, 70.057, 73.869, 77.681, 81.492, 85.296, 89.103, 92.907, 96.714, 100.518, 104.314, 108.113],
+  V6_mince_theme: [0.141, 4.279, 8.417, 12.555, 16.693, 20.831, 24.969, 29.107, 33.248, 37.386, 41.52, 45.658, 49.8, 53.938],
+  V7_mince_play: [0.158, 5.425, 10.687, 15.954, 21.225, 26.495, 31.762, 37.025, 42.295, 47.57, 52.845, 58.119, 63.386, 68.657, 73.931, 79.206, 84.493],
 };
-// the way out of the last round runs through the ones that didn't fit anywhere else, a beat or two at a time
-const FAST = ['F1_robin_theme', 'Q4_victory', 'T6_house', 'K3_snap_final', 'N3_stocking_final', 'O2_buzz_race', 'R3_pudding_last', 'V3_champions_theme'];
+// sixteen lots of two bars: the way in, six of rapping, two of dancing, six of rapping, the way out. bars: which two bars of the tune each one is.
+// key: the tune's own, so nothing is out of tune. Each round has three to choose from, and PICK says which one is in the game
+const run = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i), straight = run(0, 15);
+const PLANS = {
+  nana: { a: { key: 58, minor: false, feel: 'bap', tune: 'V7_mince_play', bars: [0, 2, 3, 4, 5, 6, 7, 10, 11, 2, 3, 4, 5, 13, 14, 15] }, b: { key: 50, minor: false, feel: 'creep', tune: 'J1_musicbox', bars: straight }, c: { key: 55, minor: false, feel: 'bap', tune: 'Q1_lobby', half: true, bars: straight } },
+  captain: { a: { key: 50, minor: true, feel: 'march', tune: 'V4_champions_duel', bars: [0, 3, 4, 5, 6, 7, 8, 1, 2, 5, 6, 7, 8, 9, 10, 11] }, b: { key: 60, minor: true, feel: 'march', tune: 'V1_manor_theme', bars: [0, ...run(4, 9), 14, 15, 10, ...run(16, 21)] }, c: { key: 55, minor: true, feel: 'bap', tune: 'P3_paper_final', bars: [...run(0, 8), ...run(1, 4), ...run(9, 11)] } },
+  drift: { a: { key: 51, minor: false, feel: 'break', tune: 'V3_champions_theme', bars: straight }, b: { key: 50, minor: true, feel: 'break', tune: 'V4_champions_duel', bars: [0, 3, 4, 5, 6, 7, 8, 1, 2, 5, 6, 7, 8, 9, 10, 11] }, c: { key: 62, minor: false, feel: 'floor', tune: 'G1_menu', bars: straight } },
+  sprouts: { a: { key: 60, minor: true, feel: 'creep', tune: 'V1_manor_theme', bars: [0, ...run(4, 9), 14, 15, 10, ...run(16, 21)] }, b: { key: 61, minor: false, feel: 'bap', tune: 'J3_jazz', bars: [...run(0, 8), ...run(2, 8)] }, c: { key: 58, minor: false, feel: 'creep', tune: 'V7_mince_play', bars: [0, 2, 3, 4, 5, 6, 7, 10, 11, 2, 3, 4, 5, 13, 14, 15] } },
+  rewind: { a: { key: 63, minor: true, feel: 'step', tune: 'V6_mince_theme', bars: [0, ...run(1, 6), 10, 11, ...run(2, 7), 12] }, b: { key: 60, minor: true, feel: 'step', tune: 'V1_manor_theme', bars: [0, ...run(4, 9), 14, 15, 10, ...run(16, 21)] }, c: { key: 64, minor: true, feel: 'break', tune: 'P2_paper_play', bars: straight } },
+  red: { a: { key: 51, minor: false, feel: 'floor', tune: 'V5_champions_win', bars: [13, ...run(14, 19), 22, 23, ...run(14, 20)] }, b: { key: 51, minor: false, feel: 'floor', tune: 'V3_champions_theme', bars: straight }, c: { key: 55, minor: false, feel: 'break', tune: 'T1_tree_theme', bars: straight } },
+};
+const PICK = { nana: 'a', captain: 'a', drift: 'a', sprouts: 'a', rewind: 'a', red: 'a' };
 
-/** a cut at our speed and in our key, stereo, all brought to one loudness; a little longer than asked, to melt into the next */
 const TAIL = 0.06;
+/** two bars of a signature tune at our speed, a little longer than asked, to melt into the next */
+function bars(p, k, bpm) {
+  const g = BARS[p.tune]; if (g) { const len = k + 1 < g.length ? g[k + 1] - g[k] : g[k] - g[k - 1]; return stretch(p.tune, g[k], len, len / ((8 * 60) / bpm), 0, 8, bpm); }
+  return piece(cut(p.tune, k * (p.half ? 4 : 2), 0, p.half), bpm, 8);
+}
+/** a cut at our speed and in our key, stereo, all brought to one loudness; a little longer than asked, to melt into the next */
 function piece(c, bpm, beats) {
   const [own, first = 0] = TUNES[c.id], theirs = beats * (c.half ? 2 : 1), len = (theirs * 60) / own, tempo = len / ((beats * 60) / bpm), from = first + (c.bar * 4 * 60) / own;
-  const lead = Math.min(from, 0.5), raw = floats(ff(['-ss', String(from - lead), '-t', String(len + lead + 1), '-i', join(OUT, c.id + '.m4a'), '-af', `aresample=${SR},rubberband=tempo=${tempo}:pitch=${Math.pow(2, c.semi / 12)}:pitchq=quality`, '-ac', '2', '-f', 'f32le', '-']));
+  return stretch(c.id, from, len, tempo, c.semi, beats, bpm);
+}
+function stretch(id, from, len, tempo, semi, beats, bpm) {
+  const lead = Math.min(from, 0.5), raw = floats(ff(['-ss', String(from - lead), '-t', String(len + lead + 1), '-i', join(IN_DIR, id + '.m4a'), '-af', `aresample=${SR},rubberband=tempo=${tempo}:pitch=${Math.pow(2, semi / 12)}:pitchq=quality`, '-ac', '2', '-f', 'f32le', '-']));
   const skip = Math.round((lead / tempo) * SR), n = Math.round(((beats * 60) / bpm + TAIL) * SR), out = [new Float32Array(n), new Float32Array(n)]; let sum = 0;
   for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { const s = raw[(i + skip) * 2 + k] || 0; out[k][i] = s; sum += s * s; }
   const g = 0.115 / Math.sqrt(sum / n / 2 + 1e-9); for (const o of out) for (let i = 0; i < n; i++) o[i] *= g; return out;
@@ -64,13 +84,20 @@ class Mix {
   put(beat, st, vol = 1, back = false) { const at = Math.round(beat * this.spb * SR), n = st[0].length, f = TAIL * SR; for (let i = 0; i < n; i++) { const k = at + i; if (k < 0 || k >= this.n) continue; const e = Math.min(1, i / (f / 4), (n - i) / f) * vol, j = back ? n - 1 - i : i; this.c[0][k] += st[0][j] * e; this.c[1][k] += st[1][j] * e; } }
   /** everything so far breathes with the kick drum */
   duck(beats, deep = 0.45) { const hits = beats.map(b => b * this.spb).sort((a, b) => a - b); let j = 0; for (let i = 0; i < this.n; i++) { const t = i / SR; while (j + 1 < hits.length && hits[j + 1] <= t) j++; const d = t - hits[j]; if (d >= 0 && d < 0.24) { const g = 1 - deep * (1 - d / 0.24) * Math.min(1, d * 300); this.c[0][i] *= g; this.c[1][i] *= g; } } }
+  /** take the rumble out from under a tune, so that the kick drum has the bottom to itself */
+  thin(f = 85) { const a = Math.exp(-TAU * f / SR); for (const c of this.c) { let x1 = 0, y1 = 0, x2 = 0, y2 = 0; for (let i = 0; i < this.n; i++) { const x = c[i], y = a * (y1 + x - x1); x1 = x; y1 = y; const z = a * (y2 + y - x2); x2 = y; y2 = z; c[i] = z; } } }
   level(vol) { for (const c of this.c) for (let i = 0; i < this.n; i++) c[i] *= vol; }
   over(m, vol = 1) { for (let k = 0; k < 2; k++) for (let i = 0; i < this.n; i++) this.c[k][i] += m.c[k][i] * vol; }
   save(id, gain, rate = '128k') { const pcm = Buffer.alloc(this.n * 4); for (let i = 0; i < this.n; i++) for (let k = 0; k < 2; k++) pcm.writeInt16LE(Math.round(Math.tanh(this.c[k][i] * gain) * 32000), i * 4 + k * 2); ff(['-y', '-f', 's16le', '-ar', String(SR), '-ac', '2', '-i', '-', '-c:a', 'aac', '-b:a', rate, '-movflags', '+faststart', join(OUT, id + '.m4a')], pcm); console.log(id, (this.n / SR).toFixed(2) + 's'); }
 }
-const FEEL = { // kick, snare and hat over two bars: beats
-  bap: { k: [0, 1.75, 2.5, 4, 5.5, 6.5], s: [1, 3, 5, 7], h: 0.5, swing: 0.1 }, march: { k: [0, 2, 4, 5.5, 6], s: [1, 3, 3.5, 5, 6.75, 7, 7.25, 7.5], h: 1, swing: 0 }, break: { k: [0, 0.5, 2.5, 4, 4.5, 6.25, 6.5], s: [1, 3, 3.75, 5, 7], h: 0.5, swing: 0 },
-  soul: { k: [0, 1.5, 2, 4, 5.5, 6], s: [1, 3, 5, 7], h: 0.5, swing: 0.12 }, step: { k: [0, 1.5, 3, 4, 5.5, 7], s: [2, 6], h: 0.5, swing: 0 }, floor: { k: [0, 1, 2, 3, 4, 5, 6, 7], s: [1, 3, 5, 7], h: 0.5, swing: 0 },
+const FEEL = { // over two bars, in beats: kick, snare and clap together, quiet snares between, the hats' step and how loud the ones between are, swing
+  bap: { k: [0, 0.75, 2.5, 4, 4.75, 5.75, 6.5], s: [1, 3, 5, 7], g: [2.75, 5.25, 7.75], h: 0.5, off: 0.8, swing: 0.1 },
+  march: { k: [0, 0.75, 1.5, 2.5, 4, 4.75, 5.5, 6.5], s: [1, 3, 5, 7], g: [1.75, 3.5, 3.75, 5.75, 7.25, 7.5, 7.75], h: 0.25, off: 0.6, swing: 0 },
+  break: { k: [0, 0.5, 2.5, 2.75, 4, 4.5, 6.25, 6.5], s: [1, 3, 5, 7], g: [1.75, 2.25, 3.75, 5.75, 6.75, 7.75], h: 0.25, off: 0.6, swing: 0 },
+  creep: { k: [0, 1.5, 2, 2.75, 4, 5.5, 6, 6.75], s: [1, 3, 5, 7], g: [3.75, 7.5], h: 0.25, off: 0.55, swing: 0 },
+  step: { k: [0, 1.5, 2.5, 4, 5.75, 6.5], s: [1, 3, 5, 7], g: [0.75, 2.75, 3.75, 6.25, 7.75], h: 0.25, off: 0.7, swing: 0.04 },
+  floor: { k: [0, 1, 2, 3, 4, 5, 6, 7], s: [1, 3, 5, 7], g: [3.75, 6.75, 7.75], h: 0.25, off: 0.6, swing: 0 },
+  soft: { k: [0, 1.75, 2.5, 4, 5.5, 6.5], s: [1, 3, 5, 7] },
 };
 
 // ---------- the rappers' voices: a plain reading voice, one word at a time, run through a talk box ----------
@@ -98,32 +125,30 @@ function say(m, who, w, beat, room, plan, step = 0, vol = 1) {
 }
 
 // ---------- a round ----------
-function round(r, no) {
-  const plan = PLAN[r.id], f = FEEL[plan.feel], song = new Mix(r.bpm, BEATS), hype = new Mix(r.bpm, BEATS), drums = new Mix(r.bpm, BEATS), kicks = [], root = plan.key - 24, tonic = plan.key + 12, last = r.id === 'red';
-  plan.cuts.forEach((c, i) => { if (last && i === 15) return; const turn = plan.rev && (i === 7 || i === 2 || i === 11); song.put(i * 8, piece(c, r.bpm, 8), i === 0 || i === 15 ? 1.05 : i === 7 || i === 8 ? 1.25 : i % 2 ? 0.7 : 0.98, turn); });
-  if (last) FAST.forEach((id, i) => { const semi = { F1_robin_theme: 0, Q4_victory: 0, T6_house: 2, K3_snap_final: -5, N3_stocking_final: 2, O2_buzz_race: 2, R3_pudding_last: 0, V3_champions_theme: 4 }[id]; song.put(120 + i, piece(cut(id, 16, semi), r.bpm, 1), 1.1); drums.scratch(120 + i + 0.75, 0.25, 0.5, i % 2 === 0); });
-  const sw = b => { const w = Math.floor(b), q = b - w; return q >= 0.45 && q <= 0.55 ? w + 0.5 + f.swing : b; };
+function round(r, no, pick) {
+  const plan = PLANS[r.id][pick || PICK[r.id]], name = pick ? '_' + pick : '', f = FEEL[plan.feel], song = new Mix(r.bpm, BEATS), hype = new Mix(r.bpm, BEATS), drums = new Mix(r.bpm, BEATS), voice = new Mix(r.bpm, BEATS), kicks = [], root = plan.key % 12 + 24 + (plan.key % 12 < 4 ? 12 : 0), tonic = plan.key + (plan.key < 56 ? 24 : 12), show = shown(r);
+  // the tune: full in the dance break, and stepping back while the rapper talks over it
+  plan.bars.forEach((k, i) => { const dance = i === 7 || i === 8, talk = !dance && i > 0 && i < 15 && (!show || (i < 7 ? i % 2 === 1 : i % 2 === 1)); song.put(i * 8, bars(plan, k, r.bpm), dance ? 1.3 : talk ? 0.8 : 1.05, r.id === 'rewind' && i === 0); });
+  const sw = b => { const w = Math.floor(b), q = b - w; return q === 0.5 || q === 0.25 || q === 0.75 ? b + f.swing * (q === 0.5 ? 1 : 0.6) : b; }, hit = (b, v) => { drums.kick(b, v, root); kicks.push(b); }, back = (b, v = 1) => { drums.snare(b, 1.05 * v); drums.clap(b, 0.75 * v); };
   for (let i = 0; i < 16; i++) {
-    const b = i * 8, dance = i === 7 || i === 8, fill = i === 6 || i === 8 || i === 14, start = i === 0, end = i === 15;
-    if (start) { [0, 1, 2, 3].forEach(k => drums.hat(k, 1.4)); [4, 5, 6, 7].forEach(k => { drums.clap(k, 0.75); drums.kick(k, 0.7, root); kicks.push(k); }); drums.rise(4, 4); say(song, r.id, 'one', 4, 1, plan, 0, 0.8); say(song, r.id, 'two', 5, 1, plan, 1, 0.8); say(song, r.id, 'three', 6, 1, plan, 2, 0.8); say(song, r.id, 'yo', 7, 1, plan, 3, 0.9); continue; }
-    if (end) { drums.crash(b); for (const k of [0, 1, 2, 3]) { drums.kick(b + k, 1, root); kicks.push(b + k); } drums.clap(b + 1); drums.clap(b + 3); drums.snare(b + 4, 1.1); drums.kick(b + 4, 1.1, root); drums.crash(b + 4, 1.2); kicks.push(b + 4); [0, 4, 7, 12].forEach((s, k) => song.bell(b + 4 + k * 0.25, tonic + (plan.minor && s === 4 ? 3 : s), 1)); continue; }
-    for (const k of f.k) { if (fill && k >= 6) continue; drums.kick(b + sw(k), k % 1 ? 0.75 : 1, root); kicks.push(b + sw(k)); }
-    for (const k of f.s) if (!(fill && k >= 6)) { if (k % 2 === 1 || k === 2 || k === 6) drums.snare(b + k, 1); else drums.snare(b + k, 0.4); }
-    for (let k = 0; k < 8; k += f.h) drums.hat(b + sw(k), k % 1 ? 0.95 : 0.6, dance && k % 1 === 0.5);
-    if (fill) { [6, 6.5, 7, 7.25, 7.5, 7.75].forEach((k, j) => drums.snare(b + k, 0.5 + j * 0.1)); drums.rise(b + 4, 4); }
-    if (i === 1 || i === 7 || i === 9) drums.crash(b);
+    const b = i * 8, dance = i === 7 || i === 8, fill = i === 6 || i === 8 || i === 14;
+    if (i === 0) { [0, 1, 2, 3].forEach(k => { drums.hat(k, 1.4); drums.hat(k + 0.5, 0.8); }); [4, 5, 6, 7].forEach(k => { drums.clap(k, 0.9); hit(k, 0.9); drums.hat(k + 0.5, 1); }); drums.rise(4, 4); ['one', 'two', 'three', 'yo'].forEach((w, k) => say(voice, r.id, w, 4 + k, 1, plan, k, 0.9)); continue; }
+    if (i === 15) { drums.crash(b); for (const k of [0, 1, 2, 3]) hit(b + k, 1); back(b + 1); back(b + 3); drums.snare(b + 4, 1.2); hit(b + 4, 1.2); drums.crash(b + 4, 1.2); [0, 4, 7, 12].forEach((s, k) => song.bell(b + 4 + k * 0.25, tonic + (plan.minor && s === 4 ? 3 : s), 1)); continue; }
+    for (const k of f.k) if (!(fill && k >= 6)) hit(b + sw(k), k % 1 ? 0.85 : 1.1);
+    for (const k of f.s) if (!(fill && k >= 6)) back(b + k); for (const k of f.g) if (!(fill && k >= 6)) drums.snare(b + sw(k), 0.28);
+    for (let k = 0; k < 8; k += f.h) { const q = k % 1; drums.hat(b + sw(k), q === 0 ? 0.8 : q === 0.5 ? 1.15 : f.off, (dance || plan.feel === 'floor') && q === 0.5); }
+    if (fill) { [6, 6.5, 7, 7.25, 7.5, 7.75].forEach((k, j) => drums.snare(b + k, 0.5 + j * 0.12)); drums.rise(b + 4, 4); }
+    if (i === 1 || i === 7 || i === 9) drums.crash(b, 1.1);
     if (dance) for (const [k, l, up] of [[3.5, 0.25, 1], [3.75, 0.25, 0], [7, 0.33, 1]]) if (!fill) drums.scratch(b + k, l, 0.8, !!up);
   }
-  // the rapper; an open space before each answer, and a scratch that hands over
-  r.lines.forEach((l, i) => { const at = lineAt(i); l.notes.forEach((n, k) => { const next = k + 1 < l.notes.length ? l.notes[k + 1].t : n.t + 1.4; say(song, r.id, n.w, at + n.t, Math.min(1.5, next - n.t), plan, [0, 2, 3, 1][n.p] + (k % 3 === 2 ? 1 : 0)); }); drums.scratch(at + 7.5, 0.25, 0.7, true); drums.scratch(at + 7.75, 0.25, 0.7, false); });
-  // what a room on form adds: a crowd's claps, sleigh bells, brass and a bell tune
+  // the rapper; and, where the line is tapped back, a scratch that hands over
+  r.lines.forEach((l, i) => { const at = lineAt(r, i); l.notes.forEach((n, k) => { const next = k + 1 < l.notes.length ? l.notes[k + 1].t : Math.min(8, n.t + 1.4); say(voice, r.id, n.w, at + n.t, Math.min(1.5, next - n.t), plan, [0, 2, 3, 1][n.p] + (k % 3 === 2 ? 1 : 0), 0.9); }); if (show) { drums.scratch(at + 7.5, 0.25, 0.7, true); drums.scratch(at + 7.75, 0.25, 0.7, false); } else if (l.free) { drums.scratch(at - 0.5, 0.25, 0.6, true); drums.scratch(at - 0.25, 0.25, 0.6, false); } });
+  // what a room on form adds: a crowd's claps, sleigh bells, a low end and, in the break, brass and a bell tune
   const sc = plan.minor ? [0, 3, 5, 7, 10, 12] : [0, 2, 4, 7, 9, 12];
-  for (let i = 1; i < 15; i++) { const b = i * 8, dance = i === 7 || i === 8, call = !dance && ((i < 7 && i % 2 === 1) || (i > 8 && i % 2 === 1));
-    for (let k = 0; k < 8; k++) { hype.sleigh(b + k + 0.5, 1.3); if (k % 2) hype.clap(b + k, 0.8); }
-    hype.sub(b, root, 0.45, 0.7); hype.sub(b + 1.5, root, 0.4, 0.55); hype.sub(b + 4, root, 0.45, 0.7); hype.sub(b + 5.5, root + 7, 0.4, 0.5);
-    if (dance) { for (let k = 0; k < 16; k++) hype.bell(b + k * 0.5, tonic + sc[[0, 3, 5, 3, 1, 3, 4, 3][k % 8]], 0.5, k % 2 ? 0.6 : -0.6); [[0, 0.4], [1.5, 0.3], [3, 0.8], [4, 0.4], [5.5, 0.3]].forEach(([k, l]) => [0, 7, 12].forEach(s => hype.brass(b + k, plan.key + s, l, 1))); }
-    else if (!call) { [[6.5, 0.25], [7, 0.6]].forEach(([k, l]) => [0, 7, 12].forEach(s => hype.brass(b + k, plan.key + s, l, 0.8))); } }
-  song.duck(kicks); hype.duck(kicks, 0.3); song.over(drums, 0.92); song.save(`E${no}_wrap_${r.id}`, 1); hype.save(`E${no}_wraphype_${r.id}`, 0.95, '96k');
+  for (let i = 1; i < 15; i++) { const b = i * 8, dance = i === 7 || i === 8; for (let k = 0; k < 8; k++) { hype.sleigh(b + k + 0.5, 1.3); if (k % 2) hype.clap(b + k, 0.8); }
+    hype.sub(b, root, 0.45, 0.6); hype.sub(b + 4, root, 0.45, 0.6);
+    if (dance) for (let k = 0; k < 16; k++) hype.bell(b + k * 0.5, tonic + sc[[0, 3, 5, 3, 1, 3, 4, 3][k % 8]], 0.4, k % 2 ? 0.6 : -0.6); [0, 7, 12].forEach(s => { if (i % 2 === 0) hype.brass(b + 7.5, plan.key + 12 + s, 0.4, 0.6); }); }
+  song.thin(); song.duck(kicks, 0.5); hype.duck(kicks, 0.3); song.over(drums, 1.0); song.over(voice, 0.85); song.save(`E${no}_wrap_${r.id}${name}`, 1); hype.save(`E${no}_wraphype_${r.id}${name}`, 0.95, '96k');
 }
 /** the sound check: a count, then sixteen claps to tap along with, over the music box */
 function check() {
@@ -133,7 +158,7 @@ function check() {
 /** the start screen, the lobby and the end: a loop of the best bits of every round, no rapping */
 function theme() {
   const bpm = 104, l = [cut('G1_menu', 16, 5), cut('G1_menu', 18, 5), cut('Q1_lobby', 0, 0, true), cut('Q1_lobby', 4, 0, true), cut('V9_champions_play', 16), cut('V9_champions_play', 18), cut('T1_tree_theme', 8), cut('T1_tree_theme', 10), cut('R2_pudding_play', 8, -5), cut('R2_pudding_play', 10, -5), cut('U1_ice_theme', 8), cut('U1_ice_theme', 10), cut('J1_musicbox', 8, 5), cut('J1_musicbox', 10, 5), cut('Q1_lobby', 16, 0, true), cut('Q1_lobby', 20, 0, true)];
-  const m = new Mix(bpm, 128), d = new Mix(bpm, 128), kicks = []; l.forEach((c, i) => { m.put(i * 8, piece(c, bpm, 8), 1); for (const k of FEEL.bap.k) { d.kick(i * 8 + k, 0.8, 31); kicks.push(i * 8 + k); } for (const k of FEEL.bap.s) d.snare(i * 8 + k, 0.8); for (let k = 0; k < 8; k += 0.5) { d.hat(i * 8 + k + (k % 1 ? 0.1 : 0), 0.7); if (k % 1) d.sleigh(i * 8 + k, 0.8); } if (i % 4 === 3) [[7, 1], [7.25, 0], [7.5, 1], [7.75, 0]].forEach(([k, u]) => d.scratch(i * 8 + k, 0.25, 0.7, !!u)); if (i % 4 === 0) d.crash(i * 8, 0.8); });
+  const m = new Mix(bpm, 128), d = new Mix(bpm, 128), kicks = []; l.forEach((c, i) => { m.put(i * 8, piece(c, bpm, 8), 1); for (const k of FEEL.soft.k) { d.kick(i * 8 + k, 0.8, 31); kicks.push(i * 8 + k); } for (const k of FEEL.soft.s) d.snare(i * 8 + k, 0.8); for (let k = 0; k < 8; k += 0.5) { d.hat(i * 8 + k + (k % 1 ? 0.1 : 0), 0.7); if (k % 1) d.sleigh(i * 8 + k, 0.8); } if (i % 4 === 3) [[7, 1], [7.25, 0], [7.5, 1], [7.75, 0]].forEach(([k, u]) => d.scratch(i * 8 + k, 0.25, 0.7, !!u)); if (i % 4 === 0) d.crash(i * 8, 0.8); });
   m.duck(kicks, 0.35); m.over(d, 0.8); m.save('E7_wrap_theme', 1.0);
 }
 /** the four pads, and paper */
@@ -142,4 +167,4 @@ function pads() {
   one('I1_wrap_bell', 0.7, m => { m.bell(0, 79, 5, 0); m.bell(0, 91, 2, 0); }); one('I2_wrap_ho', 0.4, m => { const s = word('red', 'ho'), v = vowel(s); m.add(0, 0.38, 1, 0, (_, i) => s[i + Math.max(0, v - 700)] || 0); m.kick(0, 0.7, 36); }); one('I3_wrap_clap', 0.35, m => { m.clap(0, 2); m.snare(0, 0.5); }); one('I4_wrap_rip', 0.3, m => { m.scratch(0, 0.12, 1.8, true); m.scratch(0.12, 0.14, 1.6, false); });
 }
 const only = process.argv.slice(2), want = k => !only.length || only.includes(k);
-if (want('pads')) pads(); if (want('check')) check(); if (want('theme')) theme(); ROUNDS.forEach((r, i) => { if (want(r.id)) round(r, i + 1); });
+if (want('pads')) pads(); if (want('check')) check(); if (want('theme')) theme(); ROUNDS.forEach((r, i) => { if (want(r.id)) round(r, i + 1); only.filter(k => k.startsWith(r.id + ':')).forEach(k => round(r, i + 1, k.split(':')[1])); });
