@@ -122,7 +122,7 @@ export class ChampionsTv implements TvGame<View> {
     g.globalAlpha = p.online ? 1 : 0.45; badge(g, p, c, x + 12 + R, m, R, !!r && r.champs.includes(p.rid) && !r.final);
     const tx = x + 24 + R * 2, tw = 356 - (tx - x) - 100; g.textAlign = 'left'; g.fillStyle = act ? C.ink : C.snow; g.font = `800 29px ${TEXT}`;
     const tag = !p.online ? 'Away' : r && r.champs.includes(p.rid) && ph.k !== 'finalintro' && ph.k !== 'final' && ph.k !== 'finalshow' ? 'Champion' : p.loan ? 'On loan' : '';
-    g.fillText(p.name, tx, m + (tag && h > 70 ? 2 : 10), tw); if (tag && h > 70) { g.fillStyle = act ? '#5b4bb0' : C.gold; g.font = `800 21px ${TEXT}`; g.fillText(tag, tx, m + 28); }
+    g.fillText(p.name, tx, m + (tag && h > 70 ? 2 : 10), tw); if (tag && h > 70) { g.fillStyle = act ? '#5b4bb0' : C.gold; g.font = `800 25px ${TEXT}`; g.fillText(tag, tx, m + 28); }
     g.textAlign = 'right';
     if (r && ['vote', 'bet', 'final'].includes(ph.k)) {
       const need = ph.k === 'final' || (ph.k === 'bet' && !r.champs.includes(p.rid)) || ph.k === 'vote', done = r.done.includes(p.rid);
@@ -212,7 +212,7 @@ export class ChampionsTv implements TvGame<View> {
       g.fillStyle = late ? C.snow : C.ink; g.textAlign = 'left'; const w = SW - 130, size = fit(g, s!.t, w, 38, 27, TEXT, '800 '), who = s!.who || [];
       const lines = g.measureText(s!.t).width > w ? 2 : 1, has = !!by || who.length > 0, ty = y + h / 2 + size * 0.35 - (lines - 1) * size * 0.55 - (has ? 20 : 0);
       wrap(g, s!.t, x + 26, ty, w, size * 1.1, 2);
-      if (by) { g.font = `800 23px ${TEXT}`; badge(g, by, colour(v, by), x + 42, y + h - 30, 20); g.textAlign = 'left'; g.fillStyle = C.ink; g.fillText(by.name, x + 70, y + h - 22, 300); }
+      if (by) { g.font = `800 25px ${TEXT}`; badge(g, by, colour(v, by), x + 42, y + h - 30, 20); g.textAlign = 'left'; g.fillStyle = C.ink; g.fillText(by.name, x + 70, y + h - 22, 300); }
       who.forEach((id, z) => { const p = v.players.find(q => q.rid === id)!; badge(g, p, colour(v, p), x + 44 + z * 46, y + h - 32, 19); });
       g.fillStyle = late ? C.dark : C.ink; rr(g, x + SW - 96, y + h / 2 - 36, 78, 72, 14); g.fill(); g.fillStyle = late ? C.dim : C.gold; g.textAlign = 'center'; g.font = `38px ${DISP}`; g.fillText(String(s!.p), x + SW - 57, y + h / 2 + 14);
     });
@@ -263,7 +263,7 @@ export class ChampionsTv implements TvGame<View> {
     g.fillStyle = C.panel; rr(g, P, 24, PW, 1000, 26); g.fill();
     if (i.joinUrl) {
       g.drawImage(qrCanvas(i.joinUrl), P + 32, 56, 260, 260); g.textAlign = 'left'; g.fillStyle = C.dim; g.font = `800 27px ${TEXT}`; g.fillText('Scan to join, or type', P + 322, 96); g.fillStyle = C.gold; g.font = `90px ${DISP}`; g.fillText(i.code, P + 318, 204, 320);
-      g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 322, 256, 316); g.fillText(`${v.players.length} of 8 players`, P + 322, 296);
+      g.fillStyle = C.dim; g.font = `700 21px ${TEXT}`; g.fillText(i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P + 322, 256, 316); g.font = `800 26px ${TEXT}`; g.fillText(`${v.players.length} of 8 players`, P + 322, 296);
     } else { g.textAlign = 'center'; g.fillStyle = C.dim; g.font = `800 30px ${TEXT}`; g.fillText('Opening a room…', mid, 190); }
   }
   list(g: G2, v: View, head: string, c: string, l: PubPlayer[], x: number, w: number, cols: number, now: number) {
@@ -273,7 +273,7 @@ export class ChampionsTv implements TvGame<View> {
     const room = 960 - 426 - Math.min(8 / cols, l.length) * 100, show = l.slice(0, cols === 1 ? 4 : 8), gap = Math.min(150, (w - 190) / Math.max(1, show.length - 1));
     if (room > 120) { g.save(); rr(g, x, 310, w, 650, 26); g.clip(); show.forEach((p, k) => act(g, p.icon, colour(v, p), now % 9000 < 1800 ? 'happy' : 'idle', x + w / 2 + (k - (show.length - 1) / 2) * gap, 975, Math.min(240, room + 40), now, k)); g.restore(); }
     const rows = Math.ceil(8 / cols), rh = Math.min(100, 530 / (cols === 1 ? Math.max(5, l.length) : rows));
-    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 426 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - 230); if (p.bot) { g.fillStyle = C.dim; g.font = `700 22px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
+    l.forEach((p, k) => { const px = x + 24 + Math.floor(k / rows) * (w / cols), y = 426 + (k % rows) * rh, R = Math.min(38, rh / 2 - 4); badge(g, p, colour(v, p), px + R, y + rh / 2, R); g.textAlign = 'left'; g.fillStyle = C.snow; g.font = `800 34px ${TEXT}`; g.fillText(p.name, px + R * 2 + 18, y + rh / 2 + 11, w / cols - (p.bot ? 268 : 160)); if (p.bot) { g.fillStyle = C.dim; g.font = `700 25px ${TEXT}`; g.textAlign = 'right'; g.fillText('computer', px + w / cols - 46, y + rh / 2 + 9); } });
   }
   over(g: G2, v: View, now: number, dt: number) {
     const at = 'at' in v.phase ? v.phase.at : 0, t = now - at, sum = (p: PubPlayer) => p.total || 0, l = v.players.slice().sort((a, b) => sum(b) - sum(a)), stars = l.filter(p => sum(p) === sum(l[0])).map(p => p.name).join(' and ');

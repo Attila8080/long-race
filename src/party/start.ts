@@ -31,6 +31,12 @@ export function sceneUrl(s: StartScene, scale = 1): string {
 /** the picture across the top of a phone page, fading into it */
 export function phoneHero(s?: StartScene) { return s ? `<div class="phero" style="background-image:url('${sceneUrl(s, 0.6)}')"></div>` : ''; }
 
+/** however long the rules are, their heading and Back button stay on the screen */
+function fitHow(body: HTMLElement) {
+  const ol = body.querySelector('ol') as HTMLElement, tall = () => body.lastElementChild!.getBoundingClientRect().bottom - body.firstElementChild!.getBoundingClientRect().top > innerHeight * 0.93 - parseFloat(getComputedStyle(body).paddingTop);
+  if (tall()) ol.classList.add('wide'); for (let k = 0.96; k > 0.7 && tall(); k -= 0.04) (ol.style as any).zoom = String(k);
+}
+
 /** the start screen on show, if there is one */
 export let showing: StartScene | null = null;
 
@@ -47,7 +53,7 @@ export function showStart(s: StartScene, title: string, tagline: string, before:
     const b = (e.target as HTMLElement).closest('button'); if (!b) return;
     if (b.dataset.s === 'play') { on = false; showing = null; el.parentNode!.removeChild(el); before.style.display = ''; play(); }
     else if (b.dataset.s === 'back') front('[data-s=how]');
-    else { body.innerHTML = `<h2>How to play</h2><ol>${s.how.map(h => `<li><b>${h[0]}</b>${h[1]}</li>`).join('')}</ol><button data-s="back">Back</button>`; (body.querySelector('button') as HTMLElement).focus(); }
+    else { body.innerHTML = `<h2>How to play</h2><ol>${s.how.map(h => `<li><b>${h[0]}</b>${h[1]}</li>`).join('')}</ol><button data-s="back">Back</button>`; (body.querySelector('button') as HTMLElement).focus(); fitHow(body); }
   });
   let on = true; showing = s; front();
   if (!s.snow || matchMedia('(prefers-reduced-motion:reduce)').matches) return;

@@ -235,7 +235,7 @@ export class Renderer {
     if (v.joinUrl) {
       const q = this.qrFor(v.joinUrl); g.imageSmoothingEnabled = false; g.fillStyle = '#fff'; rr(g, bx + 70, by + 90, 280, 280, 16); g.fill();
       g.drawImage(q, bx + 82, by + 102, 256, 256); g.imageSmoothingEnabled = true;
-      g.fillStyle = C.dim; g.font = `600 24px ${TEXT}`; g.fillText('Scan, or go to the game and type', bx + 210, by + 420);
+      g.fillStyle = C.dim; g.font = `600 26px ${TEXT}`; g.fillText('Scan, or go to the game and type', bx + 210, by + 420);
       g.fillStyle = C.gold; g.font = `700 92px ${DISP}`; g.fillText(v.code, bx + 210, by + 520);
     } else { g.fillStyle = C.dim; g.font = `600 26px ${TEXT}`; g.fillText('Opening the theatre…', bx + 210, by + 260); }
     // players
@@ -306,7 +306,7 @@ export class Renderer {
     // rung chip
     g.fillStyle = C.gold; rr(g, 720, 120, 800, 80, 40); g.fill();
     g.fillStyle = C.ink; g.font = `700 44px ${DISP}`; g.fillText(r.rung === 1 ? 'Only 1 in 1,000 gets this right' : `Only ${r.rung.toLocaleString('en-GB')} in 1,000 get this right`, 1120, 176);
-    g.fillStyle = C.dim; g.font = `600 24px ${TEXT}`; g.fillText(`${STAGES[stageOf(r.rung)]} · worth about ${plural(s.worth[r.n] ?? 1, 'point')} · ${p.cat}`, 1120, 232);
+    g.fillStyle = C.dim; g.font = `600 28px ${TEXT}`; g.fillText(`${STAGES[stageOf(r.rung)]} · worth about ${plural(s.worth[r.n] ?? 1, 'point')} · ${p.cat}`, 1120, 232);
     // the panel
     const top = 260, hasRebus = !!p.rebus, hasChoices = how === 'choice';
     g.fillStyle = C.panel; rr(g, 400, top, 1440, 640, 34); g.fill(); g.strokeStyle = C.gold; g.lineWidth = 4; rr(g, 400, top, 1440, 640, 34); g.stroke();
@@ -361,14 +361,14 @@ export class Renderer {
       g.fillStyle = i === 0 ? C.gold : C.cream; g.font = `700 40px ${DISP}`; g.fillText(String(i + 1), 300, y);
       dot(g, 370, y - 13, 20, COLORS[p.color]);
       g.font = `700 36px ${TEXT}`; g.fillStyle = C.cream; fit(g, p.name, 404, y, 330);
-      g.fillStyle = C.dim; g.font = `600 22px ${TEXT}`; g.fillText(p.status === 'out' ? `out at ${p.endedAt} (score halved)` : p.best === 1 ? 'cleared all the way to 1!' : `saved at ${p.endedAt}`, 404, y + 26);
+      g.fillStyle = C.dim; g.font = `600 25px ${TEXT}`; g.fillText(p.status === 'out' ? `out at ${p.endedAt} (score halved)` : p.best === 1 ? 'cleared all the way to 1!' : `saved at ${p.endedAt}`, 404, y + 26);
       g.textAlign = 'right'; g.fillStyle = C.gold; g.font = `700 40px ${TEXT}`; g.fillText(String(p.score), 1080, y);
       g.textAlign = 'center';
     });
     const top = v.board.top(10);
     g.fillStyle = C.panel; rr(g, 1160, 230, 600, 680, 30); g.fill(); g.strokeStyle = C.gold2; g.lineWidth = 2; rr(g, 1160, 230, 600, 680, 30); g.stroke();
     g.fillStyle = C.gold; g.font = `700 40px ${DISP}`; g.fillText('Hall of Fame', 1460, 290);
-    g.fillStyle = C.dim; g.font = `600 22px ${TEXT}`; g.fillText(v.board.group, 1460, 320);
+    g.fillStyle = C.dim; g.font = `600 26px ${TEXT}`; g.fillText(v.board.group, 1460, 320);
     top.forEach((e, i) => {
       const y = 375 + i * 52; g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `700 30px ${TEXT}`; fit(g, `${i + 1}. ${e.name}`, 1200, y, 330);
       g.textAlign = 'right'; g.fillStyle = C.gold; g.fillText(String(e.score), 1720, y); g.textAlign = 'center';
@@ -435,7 +435,7 @@ export class Renderer {
       g.textAlign = 'left'; g.font = `700 ${Math.round(h * 0.62)}px ${DISP}`;
       g.fillStyle = isCur ? C.ink : past ? 'rgba(246,235,217,.35)' : stageOf(rung) === 2 ? '#ffd27a' : C.cream;
       g.fillText(rung.toLocaleString('en-GB'), 100, y);
-      g.textAlign = 'right'; g.font = `600 ${Math.round(h * 0.5)}px ${TEXT}`; const done = s.history[i] || (s.cur && s.cur.n === i && s.phase.k === 'reveal' ? s.cur : null), pts = done?.pts ?? s.worth[i] ?? 1;
+      g.textAlign = 'right'; g.font = `600 ${Math.round(h * 0.6)}px ${TEXT}`; const done = s.history[i] || (s.cur && s.cur.n === i && s.phase.k === 'reveal' ? s.cur : null), pts = done?.pts ?? s.worth[i] ?? 1;
       g.fillText(pts + ' pt' + (pts > 1 ? 's' : ''), 345, y);
       if (rung === SUDDEN_FROM) { g.strokeStyle = '#ff5a6e'; g.lineWidth = 3; g.beginPath(); g.moveTo(84, y + h * 0.28 - 1); g.lineTo(356, y + h * 0.28 - 1); g.stroke(); }
       if (rung === SAVE_FROM) { g.strokeStyle = C.teal; g.lineWidth = 2; g.beginPath(); g.moveTo(84, y + h * 0.28 - 1); g.lineTo(356, y + h * 0.28 - 1); g.stroke(); }
@@ -456,12 +456,12 @@ export class Renderer {
       g.strokeStyle = m === 'right' || m === 'crowd-right' ? C.teal : m === 'wrong' || m === 'none' ? C.red : m === 'in' ? C.gold : 'rgba(246,235,217,.2)'; g.lineWidth = 4;
       rr(g, left, top, w - 12, h, 20); g.stroke();
       dot(g, left + 24, top + 28, 13, COLORS[p.color]);
-      g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `700 24px ${TEXT}`; fit(g, p.name, left + 44, top + 36, w - 64);
+      g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `800 27px ${TEXT}`; fit(g, p.name, left + 44, top + 37, w - 64);
       // line 2: score, and what they did this rung
       const did = scores ? '' : m === 'in' ? ' · answered' : m === 'pass' ? ' · passed' : p.status === 'in' ? ' · thinking…' : '';
-      g.font = `700 20px ${TEXT}`; g.fillStyle = C.gold; fit(g, plural(p.score, 'pt') + did, left + 14, top + 64, w - 36);
+      g.font = `700 24px ${TEXT}`; g.fillStyle = C.gold; fit(g, plural(p.score, 'pt') + did, left + 14, top + 66, w - 36);
       // line 3: lives as hearts (always shown while playing), or how their game ended
-      g.font = `600 20px ${TEXT}`;
+      g.font = `700 23px ${TEXT}`;
       if (p.status === 'in') {
         const hx = left + 14;
         for (let k = 0; k < maxLives; k++) { g.fillStyle = k < p.lives ? '#ff5a6e' : 'rgba(246,235,217,.22)'; g.fillText('\u2665', hx + k * 24, top + 92); }

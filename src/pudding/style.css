@@ -31,7 +31,7 @@ body.party-phone{background:#0b1c2b;font-size:18px}
 .next{color:var(--gold)!important;font-weight:800;text-align:center}.laid{color:var(--good,#7de0a0)}
 .btricks button{display:flex;align-items:center;width:100%;text-align:left;background:var(--panel);color:var(--snow);border-radius:14px;padding:10px 14px;margin-top:8px;font:800 19px/1.15 Nunito,sans-serif}.btricks i{font-style:normal;font-size:32px;margin-right:14px}.btricks small,.bbar small{display:block;font:700 14px Nunito,sans-serif;color:var(--dim)}
 .bwho{display:flex;flex-wrap:wrap}.bwho button{padding:0;background:none;margin:0 8px 10px 0}.bwho span{display:block;background:var(--c);color:var(--ink);border-radius:999px;padding:11px 18px 11px 13px;font:800 19px Nunito,sans-serif}
-.bbar{display:flex;flex-wrap:wrap;margin:0 -4px}.bbar button{flex:1 0 29%;margin:4px;background:var(--panel);color:var(--snow);border-radius:14px;padding:10px 4px;font:800 15px/1.15 Nunito,sans-serif;border:2px solid transparent}.bbar button.strong{border-color:#a8323c}.bbar i{display:block;font-style:normal;font-size:34px;line-height:1.2}.bbar small{font-size:12px;margin-top:3px}
+.bbar{display:flex;flex-wrap:wrap;margin:0 -4px}.bbar button{flex:1 0 29%;margin:4px;background:var(--panel);color:var(--snow);border-radius:14px;padding:10px 4px;font:800 16px/1.15 Nunito,sans-serif;border:2px solid transparent}.bbar button.strong{border-color:#a8323c}.bbar i{display:block;font-style:normal;font-size:34px;line-height:1.2}.bbar small{font-size:14px;margin-top:3px}
 /* bowling: nothing here scrolls or selects under a thumb */
 .btop{display:flex;justify-content:space-between;align-items:center;font:800 18px Nunito,sans-serif}.btop i{font-style:normal}.btop b{color:var(--gold)}
 #blane{display:block;margin:0 auto;border-radius:16px;touch-action:none}
@@ -52,3 +52,5 @@ body.party-phone{background:#0b1c2b;font-size:18px}
 #start .sshade{background:linear-gradient(90deg,rgba(3,12,28,.7) 0%,rgba(3,12,28,.4) 28%,rgba(3,12,28,0) 50%)}
 .hostcard .seg{flex-wrap:wrap}.hostcard .seg button{flex:1 0 27%}
 #start .stag{font-size:1.45vw}
+.bcard .todo i{color:#5f8aa3}
+.bsteps{margin:4px 0 0;padding:14px 16px 14px 44px;background:#12303f;border-radius:14px;font-size:19px;font-weight:700}.bsteps li{margin:5px 0;padding-left:4px}.bsteps li::marker{color:var(--gold);font-weight:800}

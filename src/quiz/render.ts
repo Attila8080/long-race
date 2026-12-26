@@ -255,11 +255,11 @@ export class QuizRenderer {
     this.panel(g, 1090, 40, 590, 520);
     g.textAlign = 'center'; g.fillStyle = C.snow; g.font = `600 36px ${DISP}`; g.fillText('Scan to join', 1385, 100);
     if (v.joinUrl) {
-      const q = this.qrFor(v.joinUrl); const sz = 300;
+      const q = this.qrFor(v.joinUrl); const sz = 276;
       g.fillStyle = '#fff'; roundRect(g, 1385 - sz / 2 - 16, 124, sz + 32, sz + 32, 18); g.fill();
       g.imageSmoothingEnabled = false; g.drawImage(q, 1385 - sz / 2, 140, sz, sz); g.imageSmoothingEnabled = true;
-      g.fillStyle = C.dim; g.font = `600 26px ${TEXT}`; g.fillText('or type the room code', 1385, 505);
-      g.fillStyle = C.gold; g.font = `700 64px ${DISP}`; g.fillText(v.code.split('').join(' '), 1385, 555 - 4);
+      g.fillStyle = C.dim; g.font = `600 26px ${TEXT}`; g.fillText('or type the room code', 1385, 480);
+      g.fillStyle = C.gold; g.font = `700 64px ${DISP}`; g.fillText(v.code.split('').join(' '), 1385, 542);
     } else {
       g.fillStyle = C.dim; g.font = `600 30px ${TEXT}`; g.fillText(v.netError ? 'Phones can\'t join yet' : 'Opening a room…', 1385, 300);
     }

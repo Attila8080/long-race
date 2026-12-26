@@ -47,7 +47,7 @@ button.mcard:active{transform:translateY(-4px)}
 .mbook td button,.mbook td b{display:block;width:100%;height:46px;line-height:46px;background:none;text-align:center;font-size:22px;font-weight:800;color:#a3243a;padding:0}
 .mbook tr.done .n,.mbook tr.mine .n{text-decoration:line-through;color:#8d7b80;font-weight:600}.mbook tr.done b{color:#8d7b80}
 .mbook.grid{table-layout:fixed}.mbook.grid tr.h th{padding:10px 0 4px;text-align:center}.mbook.grid tr.h th:first-child{text-align:left;padding-left:8px;width:34%}
-.mbook.grid th span{display:inline-block;background:var(--c);color:var(--i);border-radius:6px;font:800 13px/22px Nunito,sans-serif;width:25px}
+.mbook.grid th span{display:inline-block;background:var(--c);color:var(--i);border-radius:6px;font:800 14px/22px Nunito,sans-serif;width:25px}
 .mbook.grid .n{font-size:14px;padding-left:8px}.mbook.grid td{border-left:1px solid #e2d5b6}.mbook.grid td button,.mbook.grid td b{font-size:17px}.mbook.grid .m{width:auto;background:#eadcba}
 .mlog div{background:#26172e;border-radius:12px;border-left:6px solid var(--c);padding:10px 12px;margin-bottom:8px}.mlog small{display:block;color:var(--dim);font-size:15px}
 /* the TV lobby's buttons sit in the right-hand panel */
@@ -82,7 +82,7 @@ button.mcard:active{transform:translateY(-4px)}
 @keyframes mring{from{transform:scale(.8);opacity:1}to{transform:scale(1.5);opacity:0}}
 .mwpn{width:4.8%;padding-top:4.8%;box-shadow:0 0 0 1px var(--gold)}
 .mgo{background:rgba(12,5,16,.45);border-radius:0;padding:0;border:0;display:block}
-.mgo span{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);white-space:nowrap;background:rgba(12,5,16,.85);color:var(--snow);border-radius:7px;padding:2px 6px;font:800 11px/1.3 Nunito,sans-serif;z-index:5}
+.mgo span{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);white-space:nowrap;background:rgba(12,5,16,.85);color:var(--snow);border-radius:7px;padding:2px 6px;font:800 13px/1.3 Nunito,sans-serif;z-index:5}
 .mgo.ok{background:rgba(224,178,92,.18);box-shadow:inset 0 0 0 3px var(--gold);animation:mglow 1.3s ease-in-out infinite alternate}.mgo.ok span{background:var(--gold);color:var(--ink);font-size:13px}
 @keyframes mglow{from{box-shadow:inset 0 0 0 2px var(--gold)}to{box-shadow:inset 0 0 0 4px #ffe2a0,0 0 16px rgba(255,200,100,.8)}}
 .mwin.wide .mgo span{font-size:16px}
@@ -103,7 +103,9 @@ button.mcard:active{transform:translateY(-4px)}
 .pic.mini{width:32px;height:32px;border-radius:7px;flex:none}
 .mbook .n div{display:flex;align-items:center}.mbook .n .mini{margin-right:10px}.mbook tr.done .mini,.mbook tr.mine .mini{opacity:.4;filter:grayscale(1)}
 .mbook.grid .mini{width:24px;height:24px;margin-right:6px}
-.mleft{margin:0;text-align:center;color:var(--dim);font-size:17px}.mleft b{color:var(--gold);font-size:21px}
+/* what is still in question, for each of the three */
+.mleft{display:flex;margin:0 -4px}.mleft div{flex:1;min-width:0;background:#26172e;border:2px solid var(--line);border-radius:12px;margin:0 4px;padding:8px 4px;text-align:center}.mleft small{display:block;color:var(--dim);font-size:15px}.mleft b{display:block;color:var(--gold);font-size:18px;line-height:1.15}.mleft .found{background:var(--gold);border-color:var(--gold)}.mleft .found small,.mleft .found b{color:var(--ink)}
+.mroom b small{display:block;font:700 14px Nunito,sans-serif;color:var(--dim)}.mroom.ok.shut{border-color:#4a3552;background:none}
 .mghost{text-align:center;background:#16203c!important;border-color:rgba(169,208,255,.5)!important}.mghost>b{font:400 25px 'Abril Fatface',Georgia,serif;color:#dcebff}.mghost p{margin:4px 0 10px;color:#a9bfe0}
 .mghost .mpick{background:#24345e;color:#eef5ff;justify-content:center;text-align:center}.mghost .mpick[disabled]{opacity:.45}.mghost .timer{margin:10px 0 0!important}
 .mflip .mcard{animation:mturn .9s cubic-bezier(.3,.8,.3,1) both}@keyframes mturn{from{transform:perspective(700px) translateY(-60px) rotateY(92deg) scale(.8);filter:brightness(.3)}to{transform:none}}
