@@ -65,23 +65,24 @@ function stretch(id, from, len, tempo, semi, beats, bpm) {
   const g = 0.115 / Math.sqrt(sum / n / 2 + 1e-9); for (const o of out) for (let i = 0; i < n; i++) o[i] *= g; return out;
 }
 
-// ---------- drums, bells and records ----------
+// ---------- drums and bells. No record scratches, no hiss that swells, and nothing sharp: every drum with noise in it is rounded off ----------
 class Mix {
   constructor(bpm, beats) { this.spb = 60 / bpm; this.n = Math.ceil(beats * this.spb * SR); this.c = [new Float32Array(this.n), new Float32Array(this.n)]; }
   add(beat, len, vol, pan, voice) { const at = Math.round(beat * this.spb * SR), n = Math.round(len * SR), l = Math.cos((pan + 1) * Math.PI / 4) * vol, r = Math.sin((pan + 1) * Math.PI / 4) * vol; for (let i = 0; i < n; i++) { const k = at + i; if (k < 0 || k >= this.n) continue; const s = voice(i / SR, i) * Math.min(1, (n - i) / 300); this.c[0][k] += s * l; this.c[1][k] += s * r; } }
   kick(b, v = 1, note = 31) { let p = 0; const f = hz(note); this.add(b, 0.42, 0.62 * v, 0, t => { p += (f + 150 * Math.exp(-t * 42) + 40 * Math.exp(-t * 9)) / SR; return Math.tanh(1.7 * Math.sin(TAU * p)) * Math.exp(-t * 7.5) + 0.25 * noise() * Math.exp(-t * 400); }); }
-  snare(b, v = 1) { let l = 0; this.add(b, 0.26, 0.36 * v, 0.05, t => { const x = noise(); l += (x - l) * 0.55; return (x - l) * 0.8 * Math.exp(-t * 17) + 0.7 * Math.sin(TAU * (188 + 60 * Math.exp(-t * 50)) * t) * Math.exp(-t * 26); }); }
+  snare(b, v = 1) { let l = 0, s = 0; this.add(b, 0.24, 0.38 * v, 0.05, t => { const x = noise(); l += (x - l) * 0.4; s += (l - s) * 0.12; return (l - s) * 0.75 * Math.exp(-t * 21) + 0.75 * Math.sin(TAU * (188 + 60 * Math.exp(-t * 50)) * t) * Math.exp(-t * 22); }); }
   clap(b, v = 1) { let l = 0, h = 0; this.add(b, 0.3, 0.55 * v, -0.1, t => { l += (noise() - l) * 0.34; h += (l - h) * 0.12; const e = t < 0.033 ? Math.exp(-(t % 0.011) * 260) : Math.exp(-(t - 0.033) * 20); return (l - h) * e; }); }
-  hat(b, v = 1, open = false) { let h = 0, q = 0; this.add(b, open ? 0.2 : 0.06, 0.1 * v, 0.3, t => { const x = noise(), y = x - h; h = x; const z = y - q; q = y; return z * Math.exp(-t * (open ? 14 : 75)); }); }
+  hat(b, v = 1, open = false) { let l = 0, h = 0; this.add(b, open ? 0.12 : 0.045, 0.17 * v, 0.3, t => { l += (noise() - l) * 0.55; h += (l - h) * 0.45; return (l - h) * Math.min(1, t * 1500) * Math.exp(-t * (open ? 32 : 95)); }); }
   sleigh(b, v = 1) { const f = [3920, 4870, 5710, 6630]; this.add(b, 0.2, 0.022 * v, -0.45, t => { let s = 0; for (const q of f) s += Math.sin(TAU * q * t); return s * Math.min(1, t * 250) * Math.exp(-t * 20); }); }
   bell(b, m, v = 1, pan = 0.35) { const f = hz(m); this.add(b, 1.4, 0.12 * v, pan, t => Math.min(1, t * 900) * (Math.sin(TAU * f * t) * Math.exp(-t * 3.4) + 0.4 * Math.sin(TAU * f * 2.756 * t) * Math.exp(-t * 7) + 0.16 * Math.sin(TAU * f * 5.4 * t) * Math.exp(-t * 14))); }
   brass(b, m, len, v = 1) { const hold = len * this.spb; for (const d of [-0.09, 0, 0.08]) { const f = hz(m + d); let p = 0, lp = 0; this.add(b, hold + 0.08, 0.085 * v, d * 5, t => { p = (p + f / SR) % 1; const cut = 0.06 + 0.3 * Math.min(1, t * 28) * Math.exp(-t * 3); lp += (p * 2 - 1 - lp) * cut; return lp * Math.min(1, t * 90) * (t > hold ? Math.exp(-(t - hold) * 45) : 1); }); } }
   sub(b, m, len, v = 1) { const f = hz(m), hold = len * this.spb; this.add(b, hold, 0.34 * v, 0, t => Math.tanh(1.5 * Math.sin(TAU * f * t)) * Math.min(1, t * 120) * Math.min(1, (hold - t) * 60)); }
-  /** a record pushed and pulled. up: which way it goes */
-  scratch(b, len, v = 1, up = true) { const n = len * this.spb; let p = 0, l = 0, r = 0; this.add(b, n, 0.4 * v, up ? 0.35 : -0.35, t => { const u = t / n, sp = Math.sin(Math.PI * u) * (up ? 1 + u : 2 - u); p += (260 + 1500 * sp) / SR; const x = (p % 1) * 2 - 1; l += (x + noise() * 0.5 - l) * (0.12 + 0.3 * sp); r += (l - r) * 0.05; return (l - r) * Math.sin(Math.PI * u); }); }
-  rise(b, beats, v = 1) { let l = 0; const n = beats * this.spb; this.add(b, n, 0.16 * v, 0, t => { const u = t / n; l += (noise() - l) * (0.02 + 0.5 * u * u); return l * u * u * 2; }); }
-  crash(b, v = 1) { let h = 0; this.add(b, 1.6, 0.13 * v, 0.1, t => { const x = noise(), y = x - h; h = x; return y * Math.exp(-t * 2.8); }); }
-  put(beat, st, vol = 1, back = false) { const at = Math.round(beat * this.spb * SR), n = st[0].length, f = TAIL * SR; for (let i = 0; i < n; i++) { const k = at + i; if (k < 0 || k >= this.n) continue; const e = Math.min(1, i / (f / 4), (n - i) / f) * vol, j = back ? n - 1 - i : i; this.c[0][k] += st[0][j] * e; this.c[1][k] += st[1][j] * e; } }
+  /** a hand drum, m: how high */
+  tom(b, m, v = 1, pan = 0) { let p = 0; const f = hz(m); this.add(b, 0.22, 0.34 * v, pan, t => { p += f * (1 + 0.5 * Math.exp(-t * 60)) / SR; return Math.sin(TAU * p) * Math.min(1, t * 900) * Math.exp(-t * 17); }); }
+  /** a cork out of a bottle: a round note that jumps up */
+  pop(b, v = 1, from = 330, to = 880, len = 0.13) { let p = 0; this.add(b, len, 0.42 * v, 0, t => { const u = t / len; p += (from + (to - from) * u * u) / SR; return (Math.sin(TAU * p) + 0.22 * Math.sin(TAU * 2 * p)) * Math.min(1, t * 700) * Math.pow(1 - u, 0.7); }); }
+  crash(b, v = 1) { let l = 0, h = 0; this.add(b, 1, 0.13 * v, 0.1, t => { l += (noise() - l) * 0.45; h += (l - h) * 0.3; return (l - h) * Math.min(1, t * 400) * Math.exp(-t * 5); }); }
+  put(beat, st, vol = 1) { const at = Math.round(beat * this.spb * SR), n = st[0].length, f = TAIL * SR; for (let i = 0; i < n; i++) { const k = at + i; if (k < 0 || k >= this.n) continue; const e = Math.min(1, i / (f / 4), (n - i) / f) * vol; this.c[0][k] += st[0][i] * e; this.c[1][k] += st[1][i] * e; } }
   /** everything so far breathes with the kick drum */
   duck(beats, deep = 0.45) { const hits = beats.map(b => b * this.spb).sort((a, b) => a - b); let j = 0; for (let i = 0; i < this.n; i++) { const t = i / SR; while (j + 1 < hits.length && hits[j + 1] <= t) j++; const d = t - hits[j]; if (d >= 0 && d < 0.24) { const g = 1 - deep * (1 - d / 0.24) * Math.min(1, d * 300); this.c[0][i] *= g; this.c[1][i] *= g; } } }
   /** take the rumble out from under a tune, so that the kick drum has the bottom to itself */
@@ -90,13 +91,13 @@ class Mix {
   over(m, vol = 1) { for (let k = 0; k < 2; k++) for (let i = 0; i < this.n; i++) this.c[k][i] += m.c[k][i] * vol; }
   save(id, gain, rate = '128k') { const pcm = Buffer.alloc(this.n * 4); for (let i = 0; i < this.n; i++) for (let k = 0; k < 2; k++) pcm.writeInt16LE(Math.round(Math.tanh(this.c[k][i] * gain) * 32000), i * 4 + k * 2); ff(['-y', '-f', 's16le', '-ar', String(SR), '-ac', '2', '-i', '-', '-c:a', 'aac', '-b:a', rate, '-movflags', '+faststart', join(OUT, id + '.m4a')], pcm); console.log(id, (this.n / SR).toFixed(2) + 's'); }
 }
-const FEEL = { // over two bars, in beats: kick, snare and clap together, quiet snares between, the hats' step and how loud the ones between are, swing
-  bap: { k: [0, 0.75, 2.5, 4, 4.75, 5.75, 6.5], s: [1, 3, 5, 7], g: [2.75, 5.25, 7.75], h: 0.5, off: 0.8, swing: 0.1 },
-  march: { k: [0, 0.75, 1.5, 2.5, 4, 4.75, 5.5, 6.5], s: [1, 3, 5, 7], g: [1.75, 3.5, 3.75, 5.75, 7.25, 7.5, 7.75], h: 0.25, off: 0.6, swing: 0 },
-  break: { k: [0, 0.5, 2.5, 2.75, 4, 4.5, 6.25, 6.5], s: [1, 3, 5, 7], g: [1.75, 2.25, 3.75, 5.75, 6.75, 7.75], h: 0.25, off: 0.6, swing: 0 },
-  creep: { k: [0, 1.5, 2, 2.75, 4, 5.5, 6, 6.75], s: [1, 3, 5, 7], g: [3.75, 7.5], h: 0.25, off: 0.55, swing: 0 },
-  step: { k: [0, 1.5, 2.5, 4, 5.75, 6.5], s: [1, 3, 5, 7], g: [0.75, 2.75, 3.75, 6.25, 7.75], h: 0.25, off: 0.7, swing: 0.04 },
-  floor: { k: [0, 1, 2, 3, 4, 5, 6, 7], s: [1, 3, 5, 7], g: [3.75, 6.75, 7.75], h: 0.25, off: 0.6, swing: 0 },
+const FEEL = { // over two bars, in beats: kick, snare and clap together, hand drums between, swing
+  bap: { k: [0, 0.75, 2.5, 4, 4.75, 5.75, 6.5], s: [1, 3, 5, 7], g: [2.75, 5.25, 7.75], swing: 0.1 },
+  march: { k: [0, 0.75, 1.5, 2.5, 4, 4.75, 5.5, 6.5], s: [1, 3, 5, 7], g: [1.75, 3.5, 3.75, 5.75, 7.25, 7.5, 7.75], swing: 0 },
+  break: { k: [0, 0.5, 2.5, 2.75, 4, 4.5, 6.25, 6.5], s: [1, 3, 5, 7], g: [1.75, 2.25, 3.75, 5.75, 6.75, 7.75], swing: 0 },
+  creep: { k: [0, 1.5, 2, 2.75, 4, 5.5, 6, 6.75], s: [1, 3, 5, 7], g: [3.75, 7.5], swing: 0 },
+  step: { k: [0, 1.5, 2.5, 4, 5.75, 6.5], s: [1, 3, 5, 7], g: [0.75, 2.75, 3.75, 6.25, 7.75], swing: 0.04 },
+  floor: { k: [0, 1, 2, 3, 4, 5, 6, 7], s: [1, 3, 5, 7], g: [3.75, 6.75, 7.75], swing: 0 },
   soft: { k: [0, 1.75, 2.5, 4, 5.5, 6.5], s: [1, 3, 5, 7] },
 };
 
@@ -114,7 +115,7 @@ function vowel(s) { const h = 441; let best = 0, prev = 0, top = 0; const e = []
 /** a two-pole band filter */
 const band = (f, q) => { const w = TAU * f / SR, a = Math.sin(w) / (2 * q), n = 1 + a, b0 = a / n, a1 = -2 * Math.cos(w) / n, a2 = (1 - a) / n; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return x => { const y = b0 * (x - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }; };
 function talkbox(s, notes) {
-  const n = s.length + 2000, out = new Float32Array(n), ph = notes.map((_, i) => i * 0.37), car = new Float32Array(n); for (let i = 0; i < n; i++) { let c = 0; notes.forEach((m, k) => { ph[k] = (ph[k] + hz(m) / SR) % 1; c += ph[k] * 2 - 1; }); car[i] = c / notes.length + noise() * 0.12; }
+  const n = s.length + 2000, out = new Float32Array(n), ph = notes.map((_, i) => i * 0.37), car = new Float32Array(n); for (let i = 0; i < n; i++) { let c = 0; notes.forEach((m, k) => { ph[k] = (ph[k] + hz(m) / SR) % 1; c += ph[k] * 2 - 1; }); car[i] = c / notes.length + noise() * 0.03; }
   for (let b = 0; b < 20; b++) { const f = 130 * Math.pow(60, b / 19), A = band(f, 5), A2 = band(f, 5), B = band(f, 5), B2 = band(f, 5); let e = 0; for (let i = 0; i < n; i++) { const x = Math.abs(A2(A(s[i] || 0))); e += (x - e) * (x > e ? 0.02 : 0.004); out[i] += B2(B(car[i])) * e * (1 + b * 0.16); } }
   let top = 0; for (const x of out) top = Math.max(top, Math.abs(x)); for (let i = 0; i < n; i++) out[i] /= top || 1; return out;
 }
@@ -128,21 +129,21 @@ function say(m, who, w, beat, room, plan, step = 0, vol = 1) {
 function round(r, no, pick) {
   const plan = PLANS[r.id][pick || PICK[r.id]], name = pick ? '_' + pick : '', f = FEEL[plan.feel], song = new Mix(r.bpm, BEATS), hype = new Mix(r.bpm, BEATS), drums = new Mix(r.bpm, BEATS), voice = new Mix(r.bpm, BEATS), kicks = [], root = plan.key % 12 + 24 + (plan.key % 12 < 4 ? 12 : 0), tonic = plan.key + (plan.key < 56 ? 24 : 12), show = shown(r);
   // the tune: full in the dance break, and stepping back while the rapper talks over it
-  plan.bars.forEach((k, i) => { const dance = i === 7 || i === 8, talk = !dance && i > 0 && i < 15 && (!show || (i < 7 ? i % 2 === 1 : i % 2 === 1)); song.put(i * 8, bars(plan, k, r.bpm), dance ? 1.3 : talk ? 0.8 : 1.05, r.id === 'rewind' && i === 0); });
+  plan.bars.forEach((k, i) => { const dance = i === 7 || i === 8, talk = !dance && i > 0 && i < 15 && (!show || (i < 7 ? i % 2 === 1 : i % 2 === 1)); song.put(i * 8, bars(plan, k, r.bpm), dance ? 1.3 : talk ? 0.8 : 1.05); });
   const sw = b => { const w = Math.floor(b), q = b - w; return q === 0.5 || q === 0.25 || q === 0.75 ? b + f.swing * (q === 0.5 ? 1 : 0.6) : b; }, hit = (b, v) => { drums.kick(b, v, root); kicks.push(b); }, back = (b, v = 1) => { drums.snare(b, 1.05 * v); drums.clap(b, 0.75 * v); };
   for (let i = 0; i < 16; i++) {
     const b = i * 8, dance = i === 7 || i === 8, fill = i === 6 || i === 8 || i === 14;
-    if (i === 0) { [0, 1, 2, 3].forEach(k => { drums.hat(k, 1.4); drums.hat(k + 0.5, 0.8); }); [4, 5, 6, 7].forEach(k => { drums.clap(k, 0.9); hit(k, 0.9); drums.hat(k + 0.5, 1); }); drums.rise(4, 4); ['one', 'two', 'three', 'yo'].forEach((w, k) => say(voice, r.id, w, 4 + k, 1, plan, k, 0.9)); continue; }
+    if (i === 0) { [0, 1, 2, 3].forEach(k => { drums.hat(k, 1.4); drums.hat(k + 0.5, 0.8); }); [4, 5, 6, 7].forEach(k => { drums.clap(k, 0.9); hit(k, 0.9); drums.hat(k + 0.5, 1); }); ['one', 'two', 'three', 'yo'].forEach((w, k) => say(voice, r.id, w, 4 + k, 1, plan, k, 0.9)); continue; }
     if (i === 15) { drums.crash(b); for (const k of [0, 1, 2, 3]) hit(b + k, 1); back(b + 1); back(b + 3); drums.snare(b + 4, 1.2); hit(b + 4, 1.2); drums.crash(b + 4, 1.2); [0, 4, 7, 12].forEach((s, k) => song.bell(b + 4 + k * 0.25, tonic + (plan.minor && s === 4 ? 3 : s), 1)); continue; }
     for (const k of f.k) if (!(fill && k >= 6)) hit(b + sw(k), k % 1 ? 0.85 : 1.1);
-    for (const k of f.s) if (!(fill && k >= 6)) back(b + k); for (const k of f.g) if (!(fill && k >= 6)) drums.snare(b + sw(k), 0.28);
-    for (let k = 0; k < 8; k += f.h) { const q = k % 1; drums.hat(b + sw(k), q === 0 ? 0.8 : q === 0.5 ? 1.15 : f.off, (dance || plan.feel === 'floor') && q === 0.5); }
-    if (fill) { [6, 6.5, 7, 7.25, 7.5, 7.75].forEach((k, j) => drums.snare(b + k, 0.5 + j * 0.12)); drums.rise(b + 4, 4); }
+    for (const k of f.s) if (!(fill && k >= 6)) back(b + k); for (const k of f.g) if (!(fill && k >= 6)) drums.tom(b + sw(k), tonic - (k % 2 > 1 ? 12 : 5), 0.5, k % 2 > 1 ? 0.4 : -0.4);
+    for (let k = 0; k < 8; k += 0.5) { const q = k % 1; drums.hat(b + sw(k), q ? 1.1 : 0.6, (dance || plan.feel === 'floor') && q === 0.5); }
+    if (fill) { [6, 6.5, 7, 7.25, 7.5, 7.75].forEach((k, j) => drums.tom(b + k, tonic - 12 - [0, 0, 3, 5, 7, 12][j], 1 + j * 0.1, 0.5 - j * 0.2)); }
     if (i === 1 || i === 7 || i === 9) drums.crash(b, 1.1);
-    if (dance) for (const [k, l, up] of [[3.5, 0.25, 1], [3.75, 0.25, 0], [7, 0.33, 1]]) if (!fill) drums.scratch(b + k, l, 0.8, !!up);
+    if (dance && !fill) for (const [k, n] of [[3.5, 7], [3.75, 12], [7, 7], [7.25, 0]]) drums.tom(b + k, tonic - 12 + n, 0.9, n ? 0.3 : -0.3);
   }
-  // the rapper; and, where the line is tapped back, a scratch that hands over
-  r.lines.forEach((l, i) => { const at = lineAt(r, i); l.notes.forEach((n, k) => { const next = k + 1 < l.notes.length ? l.notes[k + 1].t : Math.min(8, n.t + 1.4); say(voice, r.id, n.w, at + n.t, Math.min(1.5, next - n.t), plan, [0, 2, 3, 1][n.p] + (k % 3 === 2 ? 1 : 0), 0.9); }); if (show) { drums.scratch(at + 7.5, 0.25, 0.7, true); drums.scratch(at + 7.75, 0.25, 0.7, false); } else if (l.free) { drums.scratch(at - 0.5, 0.25, 0.6, true); drums.scratch(at - 0.25, 0.25, 0.6, false); } });
+  // the rapper; and, where the line is tapped back, two bells that hand over
+  r.lines.forEach((l, i) => { const at = lineAt(r, i); l.notes.forEach((n, k) => { const next = k + 1 < l.notes.length ? l.notes[k + 1].t : Math.min(8, n.t + 1.4); say(voice, r.id, n.w, at + n.t, Math.min(1.5, next - n.t), plan, [0, 2, 3, 1][n.p] + (k % 3 === 2 ? 1 : 0), 0.9); }); if (show) { drums.bell(at + 7.5, tonic + 7, 0.8); drums.bell(at + 7.75, tonic + 12, 0.8); } else if (l.free) { drums.bell(at - 0.5, tonic + 7, 0.7); drums.bell(at - 0.25, tonic + 12, 0.7); } });
   // what a room on form adds: a crowd's claps, sleigh bells, a low end and, in the break, brass and a bell tune
   const sc = plan.minor ? [0, 3, 5, 7, 10, 12] : [0, 2, 4, 7, 9, 12];
   for (let i = 1; i < 15; i++) { const b = i * 8, dance = i === 7 || i === 8; for (let k = 0; k < 8; k++) { hype.sleigh(b + k + 0.5, 1.3); if (k % 2) hype.clap(b + k, 0.8); }
@@ -158,13 +159,13 @@ function check() {
 /** the start screen, the lobby and the end: a loop of the best bits of every round, no rapping */
 function theme() {
   const bpm = 104, l = [cut('G1_menu', 16, 5), cut('G1_menu', 18, 5), cut('Q1_lobby', 0, 0, true), cut('Q1_lobby', 4, 0, true), cut('V9_champions_play', 16), cut('V9_champions_play', 18), cut('T1_tree_theme', 8), cut('T1_tree_theme', 10), cut('R2_pudding_play', 8, -5), cut('R2_pudding_play', 10, -5), cut('U1_ice_theme', 8), cut('U1_ice_theme', 10), cut('J1_musicbox', 8, 5), cut('J1_musicbox', 10, 5), cut('Q1_lobby', 16, 0, true), cut('Q1_lobby', 20, 0, true)];
-  const m = new Mix(bpm, 128), d = new Mix(bpm, 128), kicks = []; l.forEach((c, i) => { m.put(i * 8, piece(c, bpm, 8), 1); for (const k of FEEL.soft.k) { d.kick(i * 8 + k, 0.8, 31); kicks.push(i * 8 + k); } for (const k of FEEL.soft.s) d.snare(i * 8 + k, 0.8); for (let k = 0; k < 8; k += 0.5) { d.hat(i * 8 + k + (k % 1 ? 0.1 : 0), 0.7); if (k % 1) d.sleigh(i * 8 + k, 0.8); } if (i % 4 === 3) [[7, 1], [7.25, 0], [7.5, 1], [7.75, 0]].forEach(([k, u]) => d.scratch(i * 8 + k, 0.25, 0.7, !!u)); if (i % 4 === 0) d.crash(i * 8, 0.8); });
+  const m = new Mix(bpm, 128), d = new Mix(bpm, 128), kicks = []; l.forEach((c, i) => { m.put(i * 8, piece(c, bpm, 8), 1); for (const k of FEEL.soft.k) { d.kick(i * 8 + k, 0.8, 31); kicks.push(i * 8 + k); } for (const k of FEEL.soft.s) d.snare(i * 8 + k, 0.8); for (let k = 0; k < 8; k += 0.5) { d.hat(i * 8 + k + (k % 1 ? 0.1 : 0), 0.7); if (k % 1) d.sleigh(i * 8 + k, 0.8); } if (i % 4 === 3) [[7, 67], [7.25, 64], [7.5, 60], [7.75, 55]].forEach(([k, n]) => d.tom(i * 8 + k, n - 12, 0.9)); if (i % 4 === 0) d.crash(i * 8, 0.8); });
   m.duck(kicks, 0.35); m.over(d, 0.8); m.save('E7_wrap_theme', 1.0);
 }
 /** the four pads, and paper */
 function pads() {
   const one = (id, len, f) => { const m = new Mix(60, len); f(m); m.save(id, 1.2, '96k'); };
-  one('I1_wrap_bell', 0.7, m => { m.bell(0, 79, 5, 0); m.bell(0, 91, 2, 0); }); one('I2_wrap_ho', 0.4, m => { const s = word('red', 'ho'), v = vowel(s); m.add(0, 0.38, 1, 0, (_, i) => s[i + Math.max(0, v - 700)] || 0); m.kick(0, 0.7, 36); }); one('I3_wrap_clap', 0.35, m => { m.clap(0, 2); m.snare(0, 0.5); }); one('I4_wrap_rip', 0.3, m => { m.scratch(0, 0.12, 1.8, true); m.scratch(0.12, 0.14, 1.6, false); });
+  one('I1_wrap_bell', 0.7, m => { m.bell(0, 79, 5, 0); m.bell(0, 91, 2, 0); }); one('I2_wrap_ho', 0.4, m => { const s = word('red', 'ho'), v = vowel(s); m.add(0, 0.38, 1, 0, (_, i) => s[i + Math.max(0, v - 700)] || 0); m.kick(0, 0.7, 36); }); one('I3_wrap_clap', 0.35, m => { m.clap(0, 2); m.snare(0, 0.5); }); one('I4_wrap_pop', 0.25, m => { m.pop(0, 1.9); }); one('I5_wrap_slide', 0.3, m => { m.pop(0, 1.5, 300, 560, 0.24); });
 }
 const only = process.argv.slice(2), want = k => !only.length || only.includes(k);
 if (want('pads')) pads(); if (want('check')) check(); if (want('theme')) theme(); ROUNDS.forEach((r, i) => { if (want(r.id)) round(r, i + 1); only.filter(k => k.startsWith(r.id + ':')).forEach(k => round(r, i + 1, k.split(':')[1])); });

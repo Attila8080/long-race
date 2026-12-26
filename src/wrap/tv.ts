@@ -55,7 +55,7 @@ export class WrapTv implements TvGame<View> {
   /** the pads as the rapper plays them: the very sounds the phones make, and just as clear. When the line is tapped back, the phones have it to themselves */
   private cues(v: View, at: number) {
     if (this.made.at === at) return this.made; const r = which(v), R = ROUNDS[r], ms = beatMs(r, v.tempo), swipe = R.twist === 'scratch', l: Cue[] = [], beats: { b: number; p: number }[] = [];
-    R.lines.forEach((_, i) => taps(R, i, depthOf(v, i)).forEach(n => { const b = lineAt(R, i) + n.t; beats.push({ b, p: n.p }); l.push({ t: (b * ms) / 1000, id: PAD_SOUNDS[swipe ? 3 : n.p], vol: shown(R) ? 0.8 : 0.65, rate: swipe ? SWIPE[n.p] : 1 }); })); return (this.made = Object.assign(l, { at, beats }));
+    R.lines.forEach((_, i) => taps(R, i, depthOf(v, i)).forEach(n => { const b = lineAt(R, i) + n.t; beats.push({ b, p: n.p }); l.push({ t: (b * ms) / 1000, id: PAD_SOUNDS[swipe ? 4 : n.p], vol: shown(R) ? 0.8 : 0.65, rate: swipe ? SWIPE[n.p] : 1 }); })); return (this.made = Object.assign(l, { at, beats }));
   }
   private made: Cue[] & { at: number; beats: { b: number; p: number }[] } = Object.assign([], { at: 0, beats: [] });
   private notice(v: View, was: View) {

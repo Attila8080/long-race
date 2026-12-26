@@ -1,4 +1,4 @@
-// Wrap Stars on a player's phone: four pads, or a record to scratch, and a strip showing the line as this player hears it.
+// Wrap Stars on a player's phone: four pads, or a record to spin, and a strip showing the line as this player hears it.
 // Nothing that is tapped waits for the TV: the pad sounds at once, the phone works out for itself how good the tap was, and the times go to the host in small bundles.
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
@@ -19,7 +19,7 @@ const btn = (a: string, text: string, cls = 'big', data = '') => `<button class=
 export class WrapPhone implements PhoneGame<View> {
   start = SCENE; private told = false; private v: View | null = null; private c: PhoneCtx | null = null; private clock = new Clock(); private queue: Tap[] = []; private sentAt = 0; private y: Tally = blank(0); private before: number[] = []; private line = -1; private said = { t: 0, s: '', q: 0 }; private lit = [0, 0, 0, 0]; private count = 0;
   rules = `<p><b>Tap along.</b> The rapper's words are on four pads. Each line is on show before it starts: tap it on the beat, as the marker crosses it.</p><p><b>Two rounds are different.</b> In the first and the dark one, listen first, then tap it back.</p>
-    <p><b>Six rounds.</b> Copy it, share it out, scratch it, remember it, say it backwards, and make up your own.</p><p><b>Points.</b> Near the beat is 5, perfect is 10, and they grow as the game gets harder. A line with every tap perfect counts double, and folds a paper bird. A stray tap costs as much as a near one earns.</p>
+    <p><b>Six rounds.</b> Copy it, share it out, spin it, remember it, say it backwards, and make up your own.</p><p><b>Points.</b> Near the beat is 5, perfect is 10, and they grow as the game gets harder. A line with every tap perfect counts double, and folds a paper bird. A stray tap costs as much as a near one earns.</p>
     <p><b>Finding four pads hard?</b> Choose "Any pad" and only the timing counts. Lines don't double.</p>`;
 
   private pads(me: PubPlayer) { return `<div class="wany"><label class="fld">Your pads</label><div class="seg">${btn('any', 'Right pad<small>Lines can double</small>', me.any ? '' : 'on')}${btn('any', 'Any pad<small>Just the beat</small>', me.any ? 'on' : '', 'data-on="1"')}</div></div>`; }
@@ -58,7 +58,7 @@ export class WrapPhone implements PhoneGame<View> {
   private say(s: string, q: number) { this.said = { t: performance.now(), s, q }; }
   private hit(p: number, stamp: number) {
     const v = this.v, c = this.c; if (!v || !c || !v.you || (v.phase.k !== 'song' && v.phase.k !== 'check')) return; const now = performance.now(), t = this.pos(Math.abs(now - stamp) < 400 ? stamp : now);
-    const r = which(v), check = v.phase.k === 'check'; play(PAD_SOUNDS[check ? 2 : ROUNDS[r].twist === 'scratch' ? 3 : p], check ? 0.45 : 0.8, 0, 0, ROUNDS[r].twist === 'scratch' && !check ? SWIPE[p] : 1); this.lit[p] = now; this.queue.push([Math.round(t), p]);
+    const r = which(v), check = v.phase.k === 'check'; play(PAD_SOUNDS[check ? 2 : ROUNDS[r].twist === 'scratch' ? 4 : p], check ? 0.45 : 0.8, 0, 0, ROUNDS[r].twist === 'scratch' && !check ? SWIPE[p] : 1); this.lit[p] = now; this.queue.push([Math.round(t), p]);
     if (check) { this.count++; return; }
     // the same sums as the host does, so that nobody has to wait to be told
     const ms = beatMs(r, v.tempo), R = ROUNDS[r], li = lineFor(R, (t - v.you.lag) / ms); if (li < 0) return; const x = t - v.you.lag - (lineAt(R, li) + wait(R)) * ms; if (x < -ms) return; // still listening

@@ -8,7 +8,7 @@ import { ROUNDS } from './rounds';
 export { C, DISP, TEXT, doll, COLOURS, SIDE, DW, DH, headUrl, dollUrl, scissors, head, type Mood } from '../paper/scene';
 export const W = 1920, H = 1080;
 /** the four pads: a colour, and a shape that can be told apart without it */
-export const PADS = [{ c: '#f2ae1c', name: 'Bell' }, { c: '#e4412f', name: 'Ho' }, { c: '#1c8a54', name: 'Clap' }, { c: '#2b6fc9', name: 'Scratch' }];
+export const PADS = [{ c: '#f2ae1c', name: 'Bell' }, { c: '#e4412f', name: 'Ho' }, { c: '#1c8a54', name: 'Clap' }, { c: '#2b6fc9', name: 'Pop' }];
 /** jaws: the pieces of the rapper's picture that drop to open a mouth: left, right, top, bottom, as parts of the whole */
 export const LOOK: Record<string, { c: string; dark: string; tint: string; jaws: number[][]; doll: number }> = {
   nana: { c: '#e4412f', dark: '#6b1a2c', tint: '', jaws: [[0.42, 0.59, 0.375, 0.45]], doll: 8 }, captain: { c: '#d8352a', dark: '#5a1418', tint: '#e08a1e', jaws: [[0.446, 0.562, 0.402, 0.456]], doll: 7 }, drift: { c: '#2b6fc9', dark: '#17305e', tint: '#2f7fe0', jaws: [[0.42, 0.57, 0.335, 0.385]], doll: 3 },
@@ -66,14 +66,14 @@ export function note(g: G2, x: number, y: number, s: number, c: string, open: nu
   for (let i = 0; i < 4; i++) { g.save(); g.rotate((i * Math.PI) / 2); g.beginPath(); g.moveTo(-h, -h); g.lineTo(h, -h); g.lineTo(0, -h + (tip > 0 ? tip : tip * 0.62)); g.closePath(); g.fillStyle = tip > 0 ? shade(c, [0.18, 0, -0.16, 0.06][i]) : shade(c, 0.45); g.fill(); g.restore(); }
   if (o < 0.35 && icon !== null) glyph(g, icon, 0, 0, s * 0.3, '#fffaf0', scratch); g.restore();
 }
-/** a pad's sign: bell, ho (a big round shout), clap (a burst), scratch (a zigzag); or which way to swipe */
+/** a pad's sign: bell, ho (a big round shout), clap (a burst), pop (a cork flying up); or which way to swipe */
 export function glyph(g: G2, i: number, x: number, y: number, r: number, c: string, scratch = false) {
   g.save(); g.translate(x, y); g.fillStyle = c; g.strokeStyle = c; g.lineWidth = r * 0.34; g.lineCap = g.lineJoin = 'round'; g.beginPath();
   if (scratch) { g.rotate([0, -Math.PI / 2, Math.PI / 2, Math.PI][i]); g.moveTo(0, r * 0.85); g.lineTo(0, -r * 0.7); g.moveTo(-r * 0.7, -r * 0.1); g.lineTo(0, -r * 0.8); g.lineTo(r * 0.7, -r * 0.1); g.stroke(); }
   else if (i === 0) { g.moveTo(-r * 0.85, r * 0.55); g.quadraticCurveTo(-r * 0.55, r * 0.3, -r * 0.55, -r * 0.2); g.quadraticCurveTo(-r * 0.5, -r * 0.9, 0, -r * 0.9); g.quadraticCurveTo(r * 0.5, -r * 0.9, r * 0.55, -r * 0.2); g.quadraticCurveTo(r * 0.55, r * 0.3, r * 0.85, r * 0.55); g.closePath(); g.fill(); g.beginPath(); g.arc(0, r * 0.74, r * 0.22, 0, 7); g.fill(); }
   else if (i === 1) { g.arc(0, 0, r * 0.68, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, r * 0.2, 0, 7); g.fill(); }
   else if (i === 2) { for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, q = k % 2 ? r * 0.45 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill(); }
-  else { g.moveTo(-r * 0.85, r * 0.4); g.lineTo(-r * 0.35, -r * 0.5); g.lineTo(r * 0.1, r * 0.4); g.lineTo(r * 0.55, -r * 0.5); g.lineTo(r * 0.9, r * 0.1); g.stroke(); }
+  else { g.arc(0, -r * 0.3, r * 0.42, 0, 7); g.fill(); for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(k * r * 0.4, r * 0.45); g.lineTo(k * r * 0.62, r * 0.88); g.stroke(); } }
   g.restore();
 }
 /** a folded bird, flapping. t: seconds */
@@ -92,4 +92,4 @@ export function puppet(g: G2, r: number, x: number, y: number, h: number, nod: n
 }
 /** the picture and words the game opens with */
 export const SCENE: StartScene = { art: 'S6_wrap', paint: g => { g.drawImage(dawn(), 0, 0); [[1380, 0], [1560, 4], [1200, 9]].forEach(([x, i], n) => g.drawImage(doll(i, ['#e4412f', '#12868a', '#e59a0c'][n], 'happy', 2), x - 200, 330)); }, music: TUNES.theme, snow: false, how: [
-  ['Tap along.', 'A rapper raps on four pads, and your phone has the same four. See each line coming, and tap it on the beat.'], ['Score.', 'Near is 5, perfect is 10, and a line with every tap perfect counts double. It all grows as it gets harder.'], ['Six rounds.', 'Copy it, share it out, scratch it, remember it, say it backwards, and make up your own.'], ['Get the room going.', 'The better you all do, the bigger the music gets.']] };
+  ['Tap along.', 'A rapper raps on four pads, and your phone has the same four. See each line coming, and tap it on the beat.'], ['Score.', 'Near is 5, perfect is 10, and a line with every tap perfect counts double. It all grows as it gets harder.'], ['Six rounds.', 'Copy it, share it out, spin it, remember it, say it backwards, and make up your own.'], ['Get the room going.', 'The better you all do, the bigger the music gets.']] };

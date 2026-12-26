@@ -3,9 +3,10 @@ import { play, preload, tone } from '../party/audio';
 import type { View } from './engine';
 import { ROUNDS, shown } from './rounds';
 export const TUNES = { theme: ['E7_wrap_theme', 'V9_champions_play', 'J2_lofi'] };
-/** the one record sound, a little higher or lower for each way it is swiped */
+/** the one sliding note of the record round, a little higher or lower for each way it is swiped */
 export const SWIPE = [1.15, 0.9, 1, 0.8];
-export const PAD_SOUNDS = ['I1_wrap_bell', 'I2_wrap_ho', 'I3_wrap_clap', 'I4_wrap_rip'];
+/** the four pads, and the slide */
+export const PAD_SOUNDS = ['I1_wrap_bell', 'I2_wrap_ho', 'I3_wrap_clap', 'I4_wrap_pop', 'I5_wrap_slide'];
 /** nothing under a song: the deck plays that */
 export function tune(v: View): string[] { return v.phase.k === 'song' || v.phase.k === 'check' ? [] : TUNES.theme; }
 export function air(v: View): Record<string, number> { const k = v.phase.k; return { B2_party: k === 'lobby' || k === 'over' ? 0.12 : k === 'marks' ? 0.16 : 0 }; }
