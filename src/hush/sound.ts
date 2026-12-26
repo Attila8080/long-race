@@ -15,13 +15,26 @@ export function tune(v: View): string[] {
   const k = v.phase.k; if (k === 'lobby' || k === 'intro' || k === 'over') return TUNES.theme;
   return v.now === 'fly' || v.now === 'climb' ? TUNES.fly : v.now === 'shush' ? TUNES.lullaby : TUNES.tiptoe;
 }
+/** is any phone's microphone on? */
+export const listening = (v: View) => { const r = v.r; return v.phase.k === 'play' && !!r && (r.g === 'creep' || r.g === 'shush') && r.mics > 0; };
+/** the TV has just made a noise of its own in a quiet round: for how long the microphones shouldn't count it, in milliseconds */
+export function loudTv(v: View, was: View): number {
+  const r = v.r, q = was.r; if (!r || !q || v.phase.k !== 'play' || was.phase.k !== 'play') return v.phase.k !== was.phase.k ? 1800 : 0;
+  if (r.g === 'creep' && q.g === 'creep') return more(r.caught, q.caught) ? 1500 : r.extra.length > q.extra.length ? 1400 : more(r.placed, q.placed) ? 700 : 0;
+  if (r.g === 'shush' && q.g === 'shush') return r.end && !q.end ? 4000 : r.last && (!q.last || r.last.t !== q.last.t) ? (r.last.k === 'ok' ? 1100 : 2200) : r.n > q.n ? 1100 : 0; return 0;
+}
 /** what is behind it all: wind outdoors, the fire indoors */
-export function air(v: View): Record<string, number> { const k = v.phase.k, out = v.now === 'fly' || v.now === 'roof'; return { Y4_wind: k === 'play' && out ? (v.now === 'roof' ? 0.26 : 0.14) : 0.03, Z1_fire: k !== 'lobby' && k !== 'intro' && k !== 'over' && (v.now === 'creep' || v.now === 'elf' || v.now === 'sort') ? 0.12 : 0 }; }
+export function air(v: View): Record<string, number> { const k = v.phase.k, out = v.now === 'fly' || v.now === 'roof'; return { Y4_wind: k === 'play' && out ? (v.now === 'roof' ? 0.26 : 0.14) : 0.03, Z1_fire: k !== 'lobby' && k !== 'intro' && k !== 'over' && (v.now === 'creep' || v.now === 'elf' || v.now === 'sort') ? (listening(v) ? 0.04 : 0.12) : 0 }; }
 const NEED = ['Z1_sleighbells', 'Z2_hohoho', 'Z3_cheer', 'Z4_bigcheer', 'Z6_aww', 'Z6_gasp', 'Z5_snowball', 'R7_knock', 'X5_creak', 'U4_creak', 'N4_laugh', 'S5_snore', 'S6_dogsnore', 'S7_sob', 'S8_wail', 'S9_shh', 'Y4_wind', 'Z1_fire'];
 
 /** whoever is asleep: one breath, or stirring, or caught somebody */
-export function nap(who: string, what: 'breath' | 'stir') { if (what === 'breath') play(who === 'dog' ? 'S6_dogsnore' : 'S5_snore', 0.42, 0, 0, who === 'gran' ? 1.35 : who === 'dog' ? 0.8 : 0.9); else { play('U4_creak', 0.5); tone(196, 0.05, 0.5, 'triangle', 0.13, 262); tone(988, 0, 0.09, 'square', 0.035); tone(988, 0.14, 0.09, 'square', 0.035); } }
+/** soft: phones are listening, so the TV keeps its voice down */
+export function nap(who: string, what: 'breath' | 'stir', soft = false) { if (what === 'breath') play(who === 'dog' ? 'S6_dogsnore' : 'S5_snore', soft ? 0.13 : 0.42, 0, 0, who === 'gran' ? 1.35 : who === 'dog' ? 0.8 : 0.9); else { play('U4_creak', 0.5); tone(196, 0.05, 0.5, 'triangle', 0.13, 262); tone(988, 0, 0.09, 'square', 0.035); tone(988, 0.14, 0.09, 'square', 0.035); } }
 
+/** a grade landing, and the shine on a good one */
+export function slam(s: string) { thud(0, 0.55); noise(0, 0.22, 0.12, 900); if (s[0] === 'S') bells([1047, 1319, 1568, 2093], 0.05, 0.08, 0.07); else if (s[0] === 'A') bells([1047, 1568], 0.06, 0.08, 0.06); else if (s[0] === 'E') tone(150, 0.05, 0.4, 'triangle', 0.1, 95); }
+/** the last ten seconds */
+export function tick(last: boolean) { tone(last ? 1245 : 932, 0, 0.07, 'square', 0.03); if (last) tone(1245, 0.25, 0.07, 'square', 0.03); }
 const more = (a: number[], b: number[]) => a.some((x, i) => x > (b[i] || 0)), sum = (l: number[]) => l.reduce((a, x) => a + x, 0);
 export function sounds(v: View, was: View, me: string) {
   const a = v.phase, b = was.phase, same = a.k === b.k && (!('at' in a) || !('at' in b) || a.at === b.at), r = v.r, q = was.r;
