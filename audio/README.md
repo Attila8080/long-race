@@ -37,3 +37,5 @@ Champions' rounds play `V9_champions_play`, composed in code by Claude: `node sr
 Pudding Bowl (`/pudding/`): `R1_pudding_theme` (start screen, lobby and ending), `R2_pudding_play` and `R3_pudding_last` (the last frame) were composed in code by Claude: `node src/pudding/compose.mjs` writes them again. `R4_roll`, `R5_strike`, `R6_pins` and `R7_knock` are Creative Commons 0 recordings of real bowling from freesound.org, trimmed and levelled from the previews: roll 128969, strike 514385, pins 792203, knock 441856.
 
 Buzz the Table (`/buzz/`): `O1_buzz_theme` (start screen, lobby and ending), `O2_buzz_race` and `O3_buzz_drones` (the hum of the drones) were composed in code by Claude: `node src/buzz/compose.mjs` writes them again.
+
+Ho Ho Hush! (`/hush/`): `S1_hush_theme` (start screen, lobby and ending), `S2_hush_fly`, `S3_hush_tiptoe` and `S4_hush_lullaby` were composed in code by Claude: `node src/hush/compose.mjs` writes them again. `S5_snore`, `S6_dogsnore`, `S7_sob`, `S8_wail` and `S9_shh` are Creative Commons 0 recordings from freesound.org, cut and levelled from the previews: snore 472190, dog 346319, sob and wail 457611, shh 412673.
