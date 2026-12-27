@@ -3,7 +3,7 @@
 import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { faceImg } from '../party/cast';
-import { FEW, MANY, landsAt, worth, type PubPlayer, type View } from './engine';
+import { EXTRA, FEW, MANY, landsAt, worth, type PubPlayer, type View } from './engine';
 import { BONUS, HOSTS, NAME, type Host } from './hosts';
 import { hostUrl } from './presenters';
 import { colour, num, THING } from './tv';
@@ -16,7 +16,7 @@ const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? on
 
 export class MoonPhone implements PhoneGame<View> {
   start = SCENE; n = 0; at = 0; sure = false; fresh = true;
-  rules = `<p><b>The dash.</b> Thirty seconds of quick questions. Every right one is two more lives.</p><p><b>Climb.</b> Every answer is a number, and your guess is how many rungs you climb. Too low costs a life for each rung you are short. Too high and you fall.</p>
+  rules = `<p><b>The dash.</b> Thirty seconds of quick questions. Every right one is two more lives.</p><p><b>Climb.</b> Every answer is a number, and your guess is how many rungs you climb. Too low costs a life for each rung you are short. Too high and you fall.</p><p><b>Extra life.</b> Under 1,000 points? Your first fall of each climb is caught, and you carry on from the same rung. Look for the gold +1 by your lives.</p>
     <p><b>Lamps.</b> Every tenth rung is worth more. Step off when you like and keep the last lamp you passed. A spot-on guess makes that lamp safe and wins five lives.</p><p><b>Cass, Panda and Logi.</b> Find their presents on the ladder: ${HOSTS.map(h => `${BONUS[h].name}, ${BONUS[h].short.toLowerCase().replace(/\?$/, '')}`).join('; ')}.</p><p><b>Panda-monium.</b> Panda puts the panda suit on and throws things about. Count the right ones for more lives.</p><p>On sides, you share a ladder and take turns to decide. Off the ladder, a close guess still scores.</p>`;
 
   lobby(v: View, c: PhoneCtx) {
@@ -57,12 +57,12 @@ export class MoonPhone implements PhoneGame<View> {
       case 'tally': return `<div class="mq">How many ${THING[v.pandas!.what]}?</div><div class="mgrid">${Array.from({ length: MANY - FEW + 1 }, (_, i) => btn('count', String(FEW + i), 'mkey' + (y.guess === FEW + i ? ' on' : ''), `data-n="${FEW + i}"`)).join('')}</div><p class="sub lg">${y.guess ? 'Got it. You can change it until everyone is in.' : 'Spot on wins five lives. Close wins a few.'}</p>${this.clock(v)}`;
       case 'paws': { const z = v.pandas!, d = y.guess ? Math.abs(y.guess - z.n!) : 99, w = z.lives![y.ladder] || 0, got = z.got![me.rid] || 0; return !landed ? this.wait(y.guess ? `You said ${y.guess}` : 'No answer from you', 'Counting them up…') : `<div class="mnum ans">${z.n}</div>${this.wait(!d ? 'Spot on!' : d < 3 ? `Only ${d} out` : y.guess ? 'Not even close!' : 'Were you asleep?', l.st === 'on' ? (w ? `${side ? side.name + ' win' : 'You win'} ${count(w, 'life', 'lives')}.` : 'No lives this time.') : '')}${got ? `<div class="mpay">+${got}<small>points for your counting</small></div>` : ''}`; }
       case 'down': { const won = l.won, n = v.climb + 1; return `${this.wait(won ? `${num(won)} ${side ? `for ${side.name}` : 'for you'}` : 'Down with a bump', won ? (v.double ? 'Doubled, because it was the last climb.' : '') : 'You fell with no safe lamp. A spot-on guess would have saved it.')}${this.table(v, me.rid)}${n < v.climbs ? `<p class="sub lg">Climb ${n + 1} is next${n + 1 === v.climbs ? ', for double points' : ''}.</p>` : ''}`; }
-      case 'over': { const l2 = v.players.slice().sort((p, q) => q.pts - p.pts), star = me.pts === l2[0].pts, top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top); return `${this.wait(v.solo ? (star ? 'You win!' : `${esc(l2[0].name)} wins`) : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`, v.sides.length ? v.sides.map(s => `${s.name} ${num(s.score)}`).join(', ') : '')}<div class="mgrade ${me.grade[0]}">${me.grade}<small>how sharp your guesses were</small></div>${this.table(v, me.rid)}`; }
+      case 'over': { const l2 = v.players.slice().sort((p, q) => q.pts - p.pts), star = me.pts === l2[0].pts, top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top); return `${this.wait(v.solo ? (star ? 'You win!' : `${esc(l2[0].name)} wins`) : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`, v.sides.length ? v.sides.map(s => `${s.name} ${num(s.score)}`).join(', ') : '')}<div class="mgrade ${me.grade[0]}">${me.grade}<small>for your points</small></div>${this.table(v, me.rid)}`; }
     }
     return '';
   }
   /** lives, rung and lamp in one line */
-  stand(v: View) { const l = v.ladders.find(x => x.id === v.you!.ladder)!, w = Math.max(l.safe, worth(l.pos)); return `<div class="mstand"><span><i>♥</i>${l.lives}</span><span>Rung ${l.pos}</span><span class="mgold">${w ? `${num(w)}${l.safe >= w ? ' safe' : ''}` : 'No lamp'}</span></div>`; }
+  stand(v: View) { const l = v.ladders.find(x => x.id === v.you!.ladder)!, w = Math.max(l.safe, worth(l.pos)); return `<div class="mstand"><span><i>♥</i>${l.lives}${l.extra ? '<small class="mgold">+1</small>' : ''}</span><span>Rung ${l.pos}</span><span class="mgold">${w ? `${num(w)}${l.safe >= w ? ' safe' : ''}` : 'No lamp'}</span></div>`; }
   ask(v: View, me: PubPlayer): string {
     const y = v.you!, a = v.ask!, l = v.ladders.find(x => x.id === y.ladder)!, watch = y.role === 'watch', mate = y.role === 'mate', boss = this.nm(v, a.calls[l.id] || '', me.rid), w = Math.max(l.safe, worth(l.pos)), n = y.locked ? y.guess : this.n, h = y.help;
     const q = `<div class="mq">${esc(a.text)}</div>`, clue = a.clue ? `<div class="mclue">${face(a.by)}<span>${esc(a.clue)}</span></div>` : '';
@@ -81,6 +81,7 @@ export class MoonPhone implements PhoneGame<View> {
     if (!r) { const g = y.guess; big = !g ? 'No guess' : g === ans ? 'Spot on!' : g > ans ? 'Too high' : `${ans - g} short`; small = g ? `You said ${g}.` : ''; }
     else if (r.how === 'exact') { big = 'Spot on!'; small = `${who} ${team ? 'win' : 'win'} five lives, and ${r.safe ? num(r.safe) + ' is safe.' : 'the next lamps are calling.'}`; }
     else if (r.how === 'climb') { big = `Up ${count(r.guess, 'rung')}`; small = `${count(r.short, 'rung')} short, so ${count(r.short, 'life', 'lives')} lost. ${who} ${cap} on rung ${r.to}.`; }
+    else if (r.saved) { big = 'Extra life!'; small = `${r.how === 'over' ? `${r.guess} was too high` : `${r.guess} was ${r.short} short, more lives than ${who === 'You' ? 'you' : who} had`}. But ${who === 'You' ? 'you' : who} had under ${num(EXTRA.under)} points, so ${who === 'You' ? 'you' : 'they'} are back on rung ${r.to} with ${count(r.after, 'life', 'lives')}.`; }
     else if (r.how === 'over') { big = 'Too high!'; small = `${who} said ${r.guess} and fell. ${l.won ? `The safe lamp keeps ${num(l.won)}.` : 'Nothing was safe.'}`; }
     else if (r.how === 'spent') { big = 'Out of lives!'; small = `${r.guess} was ${r.short} short, and ${who.toLowerCase() === 'you' ? 'you' : who} only had ${r.lives}. ${l.won ? `The safe lamp keeps ${num(l.won)}.` : ''}`; }
     else if (r.how === 'off') { big = 'Safely down'; small = `${who} stepped off with ${num(l.won)}.`; } else { big = 'Hanging on'; small = `No guess, so ${count(r.lives - r.after, 'life', 'lives')} lost.`; }

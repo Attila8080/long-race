@@ -8,7 +8,7 @@ import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { flung, boxAt, countAt, landsAt, lamp, worth, type Ladder, type PubPlayer, type Row, type View } from './engine';
 import { BONUS, HOSTS, LINES, NAME, type Host } from './hosts';
 import { present, ready } from './presenters';
-import { sounds, tune, air, rung, pop, stay, fall, lampOn, spot, gift, tick, slam, cheer, aww, speak, chuck, whee } from './sound';
+import { sounds, tune, air, rung, pop, stay, fall, lampOn, spot, gift, tick, slam, cheer, aww, speak, soon, chuck, whee } from './sound';
 import { SCENE, C, backdrop, cloud, ladder, heart, shot, thing } from './scene';
 
 export const COLOURS = ['#ff8a7a', '#7cb8ff', '#ffd166', '#ff9ecb', '#a5e075', '#c9adff', '#ffb067', '#83e2d6'];
@@ -23,12 +23,12 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const L0 = 190, L1 = 1490, PLATE = 884;
 interface Bit { x: number; y: number; vx: number; vy: number; r: number; s: number; c: string; life: number; flake: boolean }
 /** where one ladder has got to at this moment of the reveal */
-interface Now { pos: number; lives: number; safe: number; mood: 'idle' | 'happy' | 'sad' | 'think'; /** 0 to 1 down into the snow */ drop: number; done: boolean; row: Row | null }
+interface Now { pos: number; lives: number; safe: number; mood: 'idle' | 'happy' | 'sad' | 'think'; /** 0 to 1 down into the snow */ drop: number; done: boolean; row: Row | null; /** climbing back after a fall, on an extra life */ back?: boolean }
 
 export class MoonTv implements TvGame<View> {
   start = SCENE; music = tune; air = air; before: View | null = null; fired = new Set<string>(); bits: Bit[] = []; at = 0;
   /** the camera: which rung is in the middle, and how far apart rungs are */
-  alt = 26; px = 11; spoke = { n: 0, i: -1, at: 0 }; seats: Record<Host, [number, number, number]> | null = null; clock = 0;
+  /** the last line fetched */ fetched = 0; alt = 26; px = 11; spoke = { n: 0, i: -1, at: 0 }; seats: Record<Host, [number, number, number]> | null = null; clock = 0;
   flakes = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * W, y: Math.random() * H, r: 1.6 + (i % 5) * 0.8, w: Math.random() * 7 }));
   once(key: string, f: () => void) { key = this.at + '/' + key; if (this.fired.has(key)) return; if (this.fired.size > 900) this.fired.clear(); this.fired.add(key); f(); }
   burst(x: number, y: number, n: number, power = 1, flake = false) { if (calm) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, q = (160 + Math.random() * 420) * power; this.bits.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q - 240 * power, r: a, s: 8 + Math.random() * 11, c: flake ? '#ffffff' : COLOURS[i % 8], life: 1 + Math.random(), flake }); } if (this.bits.length > 200) this.bits.splice(0, this.bits.length - 200); }
@@ -43,9 +43,10 @@ export class MoonTv implements TvGame<View> {
   draw(g: G2, v: View, i: TvInfo) {
     if (this.before !== v) { if (this.before) sounds(v, this.before, ''); else if (v.say && 'at' in v.phase && i.now - v.phase.at > (v.say.after + 4) * v.sec) this.spoke.n = v.say.n; this.before = v; }
     const ph = v.phase, now = i.now; this.at = 'at' in ph ? ph.at : 0; const t = 'at' in ph ? (now - ph.at) / v.sec : 0; this.clock += i.dt;
-    if (v.say && v.say.n !== this.spoke.n && t >= v.say.after) { this.spoke = { n: v.say.n, i: v.say.i, at: this.clock }; speak(v.say.i); }
+    if (v.say && v.say.n !== this.spoke.n && this.fetched !== v.say.n) { this.fetched = v.say.n; soon(v.say.i); }
+    if (v.say && v.say.n !== this.spoke.n && t >= v.say.after) { this.spoke = { n: v.say.n, i: v.say.i, at: this.clock }; if (!i.quiet) speak(v.say.i, !!i.fx); }
     if (ph.k === 'lobby') { this.still(g); this.snow(g, i.dt); this.lobby(g, v, i); this.confetti(g, i.dt); return; }
-    if (ph.k === 'over') { this.still(g); this.snow(g, i.dt); this.over(g, v, t); this.hosts(g, i.dt, 'side'); this.confetti(g, i.dt); return; }
+    if (ph.k === 'over') { this.still(g); this.snow(g, i.dt); this.over(g, v, t); g.save(); g.translate(0, -84); this.hosts(g, i.dt, 'side'); g.restore(); /* clear of the Settings button */ this.confetti(g, i.dt); return; }
     if (v.pandas) { this.pandas(g, v, i, now, t); this.confetti(g, i.dt); return; }
     const flat = ph.k === 'intro' || ph.k === 'down', st = v.ladders.map(l => this.now(v, l, t)); this.camera(v, st, i.dt);
     backdrop(g, this.alt, this.y(0), this.clock * 1000, calm); this.snow(g, i.dt);
@@ -68,8 +69,10 @@ export class MoonTv implements TvGame<View> {
     if (v.phase.k !== 'show' || !r || a!.answer === undefined) return out; const ans = a!.answer, n = this.count(ans, t), end = countAt(ans, ans), over = t > end + 0.25; out.row = r; out.pos = r.from; out.lives = r.lives; out.safe = r.safe && !over ? Math.min(r.safe, l.safe) : r.safe; out.drop = 0; out.done = over; out.mood = 'think';
     if (r.how === 'off') { out.mood = 'happy'; return out; } if (r.how === 'idle') { out.lives = over ? r.after : r.lives; out.mood = over ? 'sad' : 'think'; return out; }
     out.pos = r.from + Math.min(n, r.guess); const lost = Math.max(0, Math.floor(n) - r.guess);
+    const at = r.how === 'spent' ? countAt(r.guess + r.lives + 1, ans) : end + 0.25, back = Math.max(at + 1.1, end + 0.25) + 0.7;
+    if (r.saved && t > back) { out.pos = r.to; out.lives = r.after; out.drop = 1 - clamp((t - back) / 0.9); out.mood = 'happy'; out.back = true; return out; }
     if (r.how === 'over') { out.pos = r.from + n; if (over) { out.drop = clamp((t - end - 0.25) / 1.1); out.mood = 'sad'; } return out; }
-    if (r.how === 'spent') { out.lives = Math.max(0, r.lives - lost); const at = countAt(r.guess + r.lives + 1, ans); if (t > at) { out.drop = clamp((t - at) / 1.1); out.mood = 'sad'; } return out; }
+    if (r.how === 'spent') { out.lives = Math.max(0, r.lives - lost); if (t > at) { out.drop = clamp((t - at) / 1.1); out.mood = 'sad'; } return out; }
     out.lives = over ? r.after : r.lives - lost; if (n >= r.guess) out.mood = over ? (r.short <= 5 ? 'happy' : 'idle') : r.how === 'exact' ? 'think' : 'idle'; return out;
   }
   count(ans: number, t: number) { return clamp((t - countAt(0, ans)) / Math.max(0.01, countAt(ans, ans) - countAt(0, ans))) * ans; }
@@ -92,11 +95,12 @@ export class MoonTv implements TvGame<View> {
     if (out && s.drop) return; if (out) return;
     if (s.row && s.row.how !== 'off' && !s.done && s.drop === 0) { const c = Math.floor(this.count(v.ask!.answer!, t)), stopped = c > s.row.guess && s.row.how !== 'over'; if (stopped) this.once(`stay${n}`, () => stay()); }
     const p = this.on(v, l); if (!p) return; let yy = this.y(s.pos) + fig * 0.3, turn = 0;
-    if (s.row && s.drop > 0) { const from = yy; this.once('fall' + n, () => { fall(); aww(); }); yy = from + s.drop * s.drop * (PLATE + 260 - from); turn = s.drop * 7; if (s.drop >= 1) { this.once('thud' + n, () => this.burst(x, PLATE - 4, 34, 0.9, true)); return; } }
+    if (s.row && s.drop > 0) { const from = yy; this.once('fall' + n, () => { fall(); aww(); }); yy = from + s.drop * s.drop * (PLATE + 260 - from); turn = s.back ? 0 : s.drop * 7; if (s.drop >= 1) { this.once('thud' + n, () => this.burst(x, PLATE - 4, 34, 0.9, true)); return; } }
     if (yy - fig > PLATE + 20) return; g.save(); if (turn) { g.translate(x, yy - fig / 2); g.rotate(turn); g.translate(-x, -(yy - fig / 2)); } act(g, p.icon, colour(v, p), s.mood, x, yy, fig, calm ? 0 : this.clock * 1000, n); g.restore();
     if (!s.row) return; const r = s.row, up = yy - fig - 6;
     if (Math.floor(s.pos / 10) > Math.floor(r.from / 10) && worth(s.pos) > worth(r.from) && s.drop === 0) this.once('lamp' + n + Math.floor(s.pos / 10), () => { if (n < 3) lampOn(Math.floor(s.pos / 10) % 5); });
     if (s.done && r.how === 'exact') { this.once('exact' + n, () => { spot(); this.burst(x, yy - fig / 2, 60, 1.1); }); this.tag(g, 'Spot on! +5', x, up, C.good, '#fff'); }
+    else if (s.back) { this.once('back' + n, () => { gift(); this.burst(x, yy - fig / 2, 40, 1); }); this.tag(g, 'Extra life!', x, up, C.good, '#fff'); }
     else if (r.how === 'off') this.tag(g, 'Stepped off', x, up, C.gold); else if (s.done && r.how === 'climb' && r.short <= 3) this.once('near', cheer);
     if (r.logi && t > countAt(0, 1)) this.tag(g, "Logi's guess!", x, up - (s.done && r.how === 'exact' ? 48 : 0), HOSTC.logi);
     if (end && t > end) this.once('landed', () => rung(12));
@@ -111,7 +115,7 @@ export class MoonTv implements TvGame<View> {
     if (fell || off) { g.fillStyle = fell ? '#ffb3b8' : C.gold; g.font = `900 ${slim ? 27 : 34}px ${TEXT}`; g.fillText(fell ? 'In the snow' : 'Stepped off', x, PLATE + 88, W0 - 14); g.fillStyle = C.cream; g.font = `400 ${slim ? 34 : 42}px ${DISP}`; g.fillText(num(l.won), x, PLATE + 130, W0 - 14); }
     else if (ph === 'dash' || ph === 'ready') { const sum = v.dash ? crew.reduce((m, q) => m + (v.dash!.right[q.rid] || 0), 0) : 0; g.fillStyle = C.gold; g.font = `400 58px ${DISP}`; g.fillText(String(sum), x, PLATE + 112); g.fillStyle = C.dim; g.font = `800 26px ${TEXT}`; g.fillText('right', x, PLATE + 146); }
     else {
-      const lw = slim ? 32 : 40; heart(g, x - (slim ? 34 : 46), PLATE + 86, slim ? 17 : 22); g.fillStyle = s.lives <= 5 ? '#ff9aa4' : C.cream; g.font = `400 ${lw + 8}px ${DISP}`; g.textAlign = 'left'; g.fillText(String(s.lives), x - (slim ? 8 : 12), PLATE + 102); g.textAlign = 'center';
+      const lw = slim ? 32 : 40; heart(g, x - (slim ? 34 : 46), PLATE + 86, slim ? 17 : 22); g.fillStyle = s.lives <= 5 ? '#ff9aa4' : C.cream; g.font = `400 ${lw + 8}px ${DISP}`; g.textAlign = 'left'; g.fillText(String(s.lives), x - (slim ? 8 : 12), PLATE + 102); if (l.extra || (s.row && s.row.saved && !s.back)) { const lx = x - 2 + g.measureText(String(s.lives)).width; g.fillStyle = C.gold; g.font = `900 ${slim ? 22 : 26}px ${TEXT}`; g.fillText('+1', lx, PLATE + 98); } g.textAlign = 'center';
       const val = Math.max(s.safe, worth(s.pos)); g.fillStyle = val ? C.gold : C.dim; g.font = `900 ${slim ? 26 : 30}px ${TEXT}`; g.fillText(val ? (s.safe >= val ? `${num(val)} safe` : slim ? num(val) : `Lamp ${num(val)}`) : 'No lamp yet', x, PLATE + 142, W0 - 12);
       if (s.row) { const lost = s.row.lives - s.lives; if (lost > 0) this.once('pop' + n + '/' + lost, () => { if (n === 0 || lost % 2) pop(lost); }); }
     }
@@ -180,16 +184,16 @@ export class MoonTv implements TvGame<View> {
   word(g: G2, s: string, x: number, y: number, size: number, w: number) { g.font = `400 ${size}px ${DISP}`; const m = g.measureText(s).width; if (m > w) g.font = `400 ${Math.floor((size * w) / m)}px ${DISP}`; g.lineJoin = 'round'; g.strokeStyle = '#141a5c'; g.lineWidth = size * 0.17; g.strokeText(s, x, y + size * 0.04); const q = g.createLinearGradient(0, y - size * 0.8, 0, y); q.addColorStop(0, '#fffbe6'); q.addColorStop(1, '#ffc94a'); g.fillStyle = q; g.fillText(s, x, y); }
   down(g: G2, v: View, t: number) { g.textAlign = 'center'; const last = v.climb + 1 >= v.climbs; this.word(g, last ? 'Everybody down!' : `That's climb ${v.climb + 1}`, 760, 130, 100, 1300); g.fillStyle = C.cream; g.font = `800 36px ${TEXT}`; g.fillText(v.sides.length ? v.ladders.map((l, i) => `${v.sides[i].name} ${l.won ? 'brought down ' + num(l.won) : 'came down with nothing'}`).join('. ') : last ? 'Let\'s see who climbed the best' : 'The next one is worth more if it is the last', 760, 190, 1360); this.table(g, v, t, 230, false); }
   table(g: G2, v: View, t: number, top: number, grades: boolean) {
-    const l = v.players.slice().sort((a, b) => b.pts - a.pts), rh = Math.min(100, 820 / l.length), most = Math.max(1, l[0].pts); l.forEach((p, i) => {
+    const l = v.players.slice().sort((a, b) => b.pts - a.pts), rh = Math.min(grades ? 124 : 100, 820 / l.length), most = Math.max(1, l[0].pts); l.forEach((p, i) => {
       const a = ease(t / 0.5 - (l.length - i) * 0.12), y = top + i * rh, c = colour(v, p), lad = v.ladders.find(q => q.id === p.side); g.globalAlpha = a; g.fillStyle = 'rgba(14,20,72,.9)'; rr(g, 60, y, 1400, rh - 10, 20); g.fill(); g.save(); rr(g, 60, y, 1400, rh - 10, 20); g.clip(); g.fillStyle = c; g.globalAlpha = a * 0.34; g.fillRect(60, y, 1400 * (p.pts / most) * ease((t - 0.6) / 1.4), rh - 10); g.restore(); g.globalAlpha = a;
       g.textAlign = 'center'; g.fillStyle = C.gold; g.font = `400 44px ${DISP}`; g.fillText(String(i + 1), 108, y + rh / 2 + 10); badge(g, p.icon, c, 184, y + rh / 2 - 4, Math.min(38, rh * 0.38)); g.textAlign = 'left'; g.fillStyle = C.cream; g.font = `900 38px ${TEXT}`; g.fillText(p.name, 244, y + rh / 2 + 8, 480); g.textAlign = 'right'; g.font = `400 46px ${DISP}`; g.fillText(num(Math.round(p.pts * ease((t - 0.6) / 1.4))), grades ? 1210 : 1420, y + rh / 2 + 11, 300);
       if (!grades && v.solo && lad) { g.font = `800 28px ${TEXT}`; g.fillStyle = lad.won ? C.gold : '#ffb3b8'; g.fillText(lad.won ? `+${num(lad.won)} this climb` : 'Fell off', 1130, y + rh / 2 + 6, 330); } g.globalAlpha = 1;
     });
-    if (grades) l.forEach((p, i) => { const at = lands(i, l.length, 2.2); if (t > at) this.once('g' + i, () => slam(p.grade)); stamp(g, p.grade, 1335, top + i * rh + rh / 2 - 6, Math.min(92, rh * 0.95), t - at, i); });
+    if (grades) l.forEach((p, i) => { const at = lands(i, l.length, 2.2); if (t > at) this.once('g' + i, () => slam(p.grade)); const y = top + i * rh, put = (part: 'light' | 'letter') => stamp(g, p.grade, 1335, y + rh / 2 - 5, rh * 0.72, t - at, i, part); g.save(); rr(g, 60, y, 1400, rh - 10, 20); g.clip(); put('light'); g.restore(); put('letter'); }); // the light stays in its own row
   }
   over(g: G2, v: View, t: number) {
     fetchLetters(); const l = v.players.slice().sort((a, b) => b.pts - a.pts), stars = l.filter(p => p.pts === l[0].pts).map(p => p.name), top = Math.max(0, ...v.sides.map(s => s.score)), win = v.sides.filter(s => s.score === top); g.textAlign = 'center';
-    this.word(g, v.solo ? `${stars.join(' and ')} ${stars.length > 1 ? 'win' : 'wins'}!` : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`, 760, 125, 104, 1360); g.fillStyle = C.cream; g.font = `900 38px ${TEXT}`; g.fillText(v.solo ? 'Over the moon, and the letter shows how sharp your guesses were' : `${v.sides[0].name} ${num(v.sides[0].score)}, ${v.sides[1].name} ${num(v.sides[1].score)}. Best climber: ${stars.join(' and ')}`, 760, 186, 1360); this.table(g, v, t, 222, true);
+    this.word(g, v.solo ? `${stars.join(' and ')} ${stars.length > 1 ? 'win' : 'wins'}!` : win.length > 1 ? "It's a draw!" : `${win[0].name} win!`, 760, 125, 104, 1360); g.fillStyle = C.cream; g.font = `900 38px ${TEXT}`; g.fillText(v.solo ? 'Over the moon! The higher the score, the better the letter' : `${v.sides[0].name} ${num(v.sides[0].score)}, ${v.sides[1].name} ${num(v.sides[1].score)}. Best climber: ${stars.join(' and ')}`, 760, 186, 1360); this.table(g, v, t, 222, true);
     for (let k = 0; k < 10; k++) if (t > 1 + k * 0.7) this.once('fw' + k, () => this.burst(150 + Math.random() * 1250, 160 + Math.random() * 260, 30, 1.1));
   }
   lobby(g: G2, v: View, i: TvInfo) {
