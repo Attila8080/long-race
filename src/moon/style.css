@@ -1,0 +1,47 @@
+/* Over the Moon: a snowy night by the river. Deep blue, moon yellow, fat friendly letters. */
+:root{--disp:'Titan One',Sniglet,system-ui,sans-serif;--bg:#0d1440;--panel:#26327c;--gold:#ffd257;--snow:#fff6df;--cream:#fff6df;--dim:#bcc8f2;--line:rgba(255,210,87,.34);--ink:#141a3c;--red:#e2484a}
+body.party-phone{background:#0d1440;font-size:18px}
+.ptitle{font:400 40px/1.05 'Titan One',Sniglet,sans-serif!important;color:var(--gold)!important}
+.party-phone .card{background:#17205c;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a87a1a;font:900 21px/1.15 Nunito,sans-serif;border-radius:14px;padding:15px 10px}
+.party-phone .big[disabled]{opacity:.45}.party-phone .big.on{background:#2f9e62;color:#fff;box-shadow:0 5px 0 #17603a}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #0a1030}.party-phone .big.sure{background:#2f9e62;color:#fff}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--gold);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#0a1030}
+.party-phone .prompt{font:900 24px/1.2 Nunito,sans-serif}.party-phone .prompt.huge{font:400 34px/1.12 'Titan One',Sniglet,sans-serif;margin-top:6px;color:var(--gold)}
+.party-phone .sub{margin:0}.party-phone .timer{font:900 21px Nunito,sans-serif;margin:0;text-align:center}.party-phone .timer.low{color:#ffa79c}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b,.mgold{color:var(--gold)}
+.mme{display:flex;align-items:center}.mme b{display:block;font-size:26px;font-weight:800;line-height:1.1}.mme small{color:var(--dim)}
+.mbadge{width:96px;height:96px;border-radius:50%;background:none;line-height:1;margin-right:14px;flex:none;padding:0}
+.msides{display:flex}.mside{flex:1;border-radius:16px;padding:24px 6px;font:900 22px Nunito,sans-serif;color:var(--ink);border:5px solid transparent;opacity:.75}.mside.s0{background:#ff8a7a;margin-right:10px}.mside.s1{background:#7cb8ff}.mside.on{border-color:var(--snow);opacity:1}
+.mwho{display:flex;flex-wrap:wrap;margin-bottom:6px}.mwho em{color:var(--dim);font-style:normal}.mwho span{background:var(--c);color:var(--ink);border-radius:999px;padding:5px 14px 5px 9px;font-weight:800;margin:0 8px 8px 0}
+.mbar{display:flex;align-items:center;background:var(--c);color:var(--ink);border-radius:14px;padding:5px 14px 5px 10px}.mbar i{font-style:normal;font-size:26px;line-height:1;margin-right:10px}.mbar div{flex:1;min-width:0}.mbar b{display:block;font-weight:900;font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbar small{display:block;font-weight:800;font-size:14px;line-height:1.15}.mbar span{text-align:right;flex:none;margin-left:10px}.mbar span b{font-size:21px}
+.mstand{display:flex;justify-content:space-between;background:#17205c;border-radius:12px;padding:6px 14px;font-weight:900;font-size:18px}.mstand i{font-style:normal;color:#ff5d73;margin-right:5px}
+.mq{background:var(--cream);color:var(--ink);border-radius:16px;padding:11px 14px;text-align:center;font-weight:900;font-size:21px;line-height:1.2}.mq.dash{font-size:27px;padding:22px 14px}
+.mscore{text-align:center;font-weight:900;font-size:20px;color:var(--dim)}.mscore b{color:var(--gold);font:400 34px 'Titan One',Sniglet,sans-serif}
+.mtwo,.mchoices{display:grid;grid-template-columns:1fr 1fr;grid-gap:12px}.mans{background:var(--gold);color:var(--ink);border-radius:18px;font:900 26px/1.1 Nunito,sans-serif;min-height:130px;padding:8px;box-shadow:0 6px 0 #a87a1a;touch-action:manipulation}.mans+.mans{background:#7cd3ff;box-shadow:0 6px 0 #2b78a5}.mans:active{transform:translateY(4px)}.mtwo.stun .mans{opacity:.35}
+.mchoices .mans{min-height:62px;background:var(--panel);color:var(--snow);box-shadow:0 5px 0 #0a1030}.mchoices .mans.on{background:var(--gold);color:var(--ink)}
+.mrow{display:flex;align-items:stretch}.mrow .mkey{flex:0 0 58px}.mrow .mkey+.mkey{margin-left:7px}
+.mnum{flex:1;text-align:center;font:400 50px/62px 'Titan One',Sniglet,sans-serif;color:var(--gold);background:#0a1030;border-radius:14px;margin:0 7px}.mnum.set,.mnum.ans{flex:none;margin:0;line-height:84px;font-size:62px}.mnum.ans{background:var(--gold);color:var(--ink)}
+.party-phone .mline{text-align:center;font-weight:800;font-size:17px;color:var(--snow)}
+.mpad{display:grid;grid-template-columns:repeat(5,1fr);grid-gap:7px}.mkey{background:var(--panel);border-radius:12px;font:900 26px Nunito,sans-serif;min-height:54px;padding:0;touch-action:manipulation}.mkey:active{background:var(--gold);color:var(--ink)}.mkey.dim{color:var(--dim)}
+.mhost{background:#b48cf0;width:44px;height:44px;border-radius:50%;flex:none;margin-right:10px;vertical-align:middle}.mtrio{text-align:center}.mtrio .mhost{background:#b48cf0;width:104px;height:104px;margin:0 5px}
+.mclue{display:flex;align-items:center;background:#ffe6b8;color:var(--ink);border-radius:14px;padding:6px 12px;font-weight:800;font-size:17px;line-height:1.2}.mclue.help{background:#bdf3cf}
+.mhelps{display:flex}.mhelp{flex:1;min-width:0;background:#17205c;border:2px solid var(--gold);border-radius:14px;padding:6px 4px;text-align:center;line-height:1.1}.mhelp+.mhelp{margin-left:7px}.mhelp .mhost{background:#b48cf0;display:block;margin:0 auto 3px;width:38px;height:38px}.mhelp b{display:block;font-size:15px;font-weight:900;color:var(--gold)}.mhelp small{font-size:14px;color:var(--snow)}.mhelp[disabled]{opacity:.55}
+.mmates{display:flex;flex-wrap:wrap}.mmates span{background:var(--panel);border-radius:10px;padding:5px 11px;margin:0 7px 6px 0;font-weight:800;font-size:16px}.mmates b{color:var(--gold);font-weight:900;font-size:19px}
+.mlink{background:none;color:var(--dim);text-decoration:underline;padding:10px;font-size:18px;font-weight:800;width:100%}
+.mhearts{text-align:center;font-size:27px;line-height:1.1;color:#ff5d73}.mhearts i{display:inline-block;font-style:normal;margin:0 3px}
+.mpay{text-align:center;font:400 46px/1.1 'Titan One',Sniglet,sans-serif;color:#8df0b4}.mpay small{display:block;font:700 17px Nunito,sans-serif;color:var(--dim)}
+.mgrade{text-align:center;font:400 74px/1 Bangers,'Titan One',sans-serif;color:#c39bff}.mgrade small{display:block;font:700 16px Nunito,sans-serif;color:var(--dim);margin-top:4px}.mgrade.S{color:#ffd23e}.mgrade.A{color:#5dffa0}.mgrade.B{color:#6cc8ff}.mgrade.D{color:#ff9d55}.mgrade.E{color:#ff8a80}
+.mtable>div{display:flex;align-items:center;padding:5px 6px;border-radius:10px}.mtable .me{background:var(--panel)}.mtable em{font-style:normal;font-weight:900;color:var(--gold);width:26px}.mtable i{font-style:normal;margin-right:8px}.mtable b{flex:1;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mtable u{text-decoration:none;font-weight:900;color:var(--gold);margin-right:14px}.mtable span{font-weight:900}
+.phero{background-size:auto 150%;background-position:58% 20%}
+.mhost[data-h=panda],.mhost[data-h=suit]{background:#ff7a66}.mhost[data-h=logi]{background:#5fcf8a}
+.mthing{text-align:center}.mthing img{width:120px;height:120px}.mgrid{display:grid;grid-template-columns:repeat(4,1fr);grid-gap:9px}.mgrid .mkey{min-height:70px;font-size:28px}.mgrid .mkey.on{background:var(--gold);color:var(--ink)}
+/* the TV's own buttons */
+#hostui .lobbyctl.party{left:81%;bottom:6vh;flex-direction:column;flex-wrap:nowrap;gap:1vh;width:31.5vw;max-width:31.5vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.2vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+/* short phones: the button that finishes the go stays on the screen */
+@media (max-height:720px){.mq{font-size:18px;padding:8px 12px}.mkey{min-height:46px}.mnum:not(.set):not(.ans){font-size:42px;line-height:50px}.party-phone .big{padding:12px 8px;font-size:19px}.mans{min-height:104px}.mchoices .mans{min-height:52px}.mclue{font-size:15px;padding:4px 10px}.mclue .mhost{background:#b48cf0;width:36px;height:36px}}
