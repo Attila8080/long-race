@@ -14,6 +14,6 @@ A number quiz for 2 to 8, solo or on two sides, in the spirit of the TV show wit
 - **Off the ladder** you keep guessing: the nearest guess earns 50, or 150 spot on, so nobody sits out.
 - **Grades**, `E-` to `S+`, go by points for the length of the game, so a higher score never gets a worse letter.
 
-`questions.ts` has the questions (level, question, answer, and a line to show with it) and the dash. `hosts.ts` has every spoken line; put new ones at the end, because the recordings are numbered, then run `node src/moon/voices.mjs`, which records whatever is missing. `figures.py` makes the presenters: change one there, run it, and the pictures in `art/` are replaced. `engine.ts` has the rules, `scene.ts` the ladders and sky, `compose.mjs` the music.
+`questions.ts` has the questions (level, question, answer, and a line to show with it) and the dash. `hosts.ts` has every spoken line; put new ones at the end, because the recordings are numbered, then run `node src/moon/voices.mjs`, which records whatever is missing. `kit.py` makes the ladder, presents, clock, lanterns and clouds in Blender (`pip install bpy`), and the game draws in code whatever picture is missing. `figures.py` makes the presenters: change one there, run it, and the pictures in `art/` are replaced. `engine.ts` has the rules, `scene.ts` the ladders and sky, `compose.mjs` the music.
 
 Tests: `npm run gametest -- moon` and `npm run gamee2e -- moon`.
