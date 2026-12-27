@@ -46,6 +46,10 @@ house. Stars for the team, points for each player. More in `src/hush/README.md`.
 two rounds are shown first and tapped back, the other four are live. Every level starts slow and easy and climbs. A sound check first makes the timing fair wherever people sit.
 How it works, and how to change the words or the music, is in `src/wrap/README.md`.
 
+**Over the Moon (a number quiz up a ladder with no top, its own page `/moon/`):** solo or teams. Every answer is a number, and your guess is how many rungs you climb: too low
+costs lives, too high and you fall. Step off when you like with the last lamp you passed. Cass, Panda and Logi present it, give clues, and are the bonuses; once a climb
+Panda puts on a panda suit. More in `src/moon/README.md`.
+
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
