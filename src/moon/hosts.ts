@@ -12,16 +12,16 @@ export const BONUS: Record<Host, { name: string; line: string; short: string }> 
 export type When = 'hello' | 'dash' | 'dashed' | 'ask' | 'clue' | 'last' | 'exact' | 'near' | 'far' | 'fell' | 'spent' | 'off' | 'moon' | 'found' | 'used' | 'end' | 'double' | 'over' | 'suit' | 'paws' | 'saved';
 export interface Line { who: Host; on: When; t: string }
 export const LINES: Line[] = ([
-  ['cass', 'hello', "Howay, get in! It's canny cold up here, so let's gan climbing!"], ['panda', 'hello', "Why aye! One ladder, nee top. What could possibly go wrong?"], ['logi', 'hello', "I've been halfway up this ladder. Me mam made us come doon for me tea."],
+  ['cass', 'hello', "Howay, get in! It's canny cold up here, so let's gan climbing!"], ['panda', 'hello', "Howay, let's get up that ladder! Last one to the moon buys the stotties."], ['logi', 'hello', "I've been halfway up this ladder. Me mam made us come doon for me tea."],
   ['cass', 'dash', "Quick as you like! Every one you get right is more lives for the ladder."], ['panda', 'dash', "Fingers ready, bairns. Divvent think, just tap!"], ['logi', 'dash', "Hadaway and tap, man! Fast as your little thumbs can go!"],
   ['cass', 'dashed', "Not bad that. I've seen faster snails, mind."], ['panda', 'dashed', "That's your lives. Look after them, they're not cheap."], ['logi', 'dashed', "Is that it? Me nana's got more lives than that, and she's a cat."],
   ['cass', 'ask', "Gan low and you're safe. Gan high and you're in the snow."], ['panda', 'ask', "Take your time, pet. Well, not all of it."], ['logi', 'ask', "Easy, this one. I haven't a clue, like, but it looks easy."], ['cass', 'ask', "Trust your gut. Unless it's full of mince pies."], ['panda', 'ask', "Be brave, but divvent be daft."], ['logi', 'ask', "Howay man, a chimpanzee could get this. A clever one."],
   ['cass', 'clue', "Psst! I'm not meant to tell yous this."], ['panda', 'clue', "Gan on then, here's a little clue."], ['logi', 'clue', "Clue time! Divvent say I never give you nowt."],
   ['cass', 'last', "Tick tock, man! Get a number in!"], ['panda', 'last', "Hurry up, me tea's gannin cold!"], ['logi', 'last', "Any day now, bonny lads and lasses!"],
-  ['cass', 'exact', "Spot on! Oh, you absolute belter!"], ['panda', 'exact', "Bang on the nose! Did you look at me card?"], ['logi', 'exact', "Get in! Right on the button! I'm buzzing, me!"],
+  ['cass', 'exact', "Spot on! Oh, you absolute belter!"], ['panda', 'exact', "Get in! Spot on! You absolute legend!"], ['logi', 'exact', "Get in! Right on the button! I'm buzzing, me!"],
   ['cass', 'near', "Ooh, canny close, that. Proper job."], ['panda', 'near', "Champion! Just a whisker off."], ['logi', 'near', "That's nearly clever, that."],
   ['cass', 'far', "Well, you're still on the ladder. Just about."], ['panda', 'far', "You were a bit shy there, pet. Get stuck in!"], ['logi', 'far', "Me granda guesses better than that, and he's asleep."],
-  ['cass', 'fell', "Ooh, too high! Mind the snow!"], ['panda', 'fell', "And doon they gan! Bye bye!"], ['logi', 'fell', "Haha! That's a long way to fall on your bum!"],
+  ['cass', 'fell', "Ooh, too high! Mind the snow!"], ['panda', 'fell', "Oh no! Way too high, man! Mind your head on the way down!"], ['logi', 'fell', "Haha! That's a long way to fall on your bum!"],
   ['cass', 'spent', "Oh pet, you've run clean out of lives."], ['panda', 'spent', "That's all your lives gone. Come and have a cuddle."],
   ['cass', 'off', "Smart move, that. Take the money and run!"], ['panda', 'off', "Safe on the ground. Get yourself a hot chocolate."], ['logi', 'off', "Booo! Only joking. That was dead sensible. Booo."],
   ['cass', 'moon', "We're over the moon! Actually over it! Look doon there!"], ['panda', 'moon', "I can see our house from here! I can see everybody's house!"], ['logi', 'moon', "Is the moon made of cheese? Gan on, lick it."],
@@ -31,7 +31,7 @@ export const LINES: Line[] = ([
   ['cass', 'double', "Last climb, and everything counts double. Double, man!"], ['panda', 'double', "This is it. Double points, so nee pressure."],
   ['cass', 'over', "What a night! I'm over the moon for you!"], ['panda', 'over', "Give yourselves a clap. You've been purely champion!"], ['logi', 'over', "I'd have won that easy. Same time tomorrow, aye?"],
   // new lines go at the end, because the recordings are numbered
-  ['panda', 'suit', "Right, I'm in the panda suit. Nobody laugh. Just count!"], ['panda', 'suit', "Panda by name, panda by nature! Watch what I'm chucking!"],
+  ['panda', 'suit', "It's Panda-monium!"], ['panda', 'suit', "Panda by name, panda by nature! Watch what I'm chucking!"],
   ['panda', 'paws', "I lost count meself. I was busy being a panda."], ['cass', 'paws', "Lovely throwing, that. Shame about the counting."], ['logi', 'paws', "It's boiling in that suit, you know. That's a very warm panda."],
   ['panda', 'saved', "Gotcha! That's your extra life. You've only got the one, mind."], ['logi', 'saved', "Extra life! Up you get, man. We'll say nowt about it."],
 ] as [Host, When, string][]).map(([who, on, t]) => ({ who, on, t }));
