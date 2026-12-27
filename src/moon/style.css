@@ -45,3 +45,18 @@ body.party-phone{background:#0d1440;font-size:18px}
 #hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
 /* short phones: the button that finishes the go stays on the screen */
 @media (max-height:720px){.mq{font-size:18px;padding:8px 12px}.mkey{min-height:46px}.mnum:not(.set):not(.ans){font-size:42px;line-height:50px}.party-phone .big{padding:12px 8px;font-size:19px}.mans{min-height:104px}.mchoices .mans{min-height:52px}.mclue{font-size:15px;padding:4px 10px}.mclue .mhost{background:#b48cf0;width:36px;height:36px}}
+/* the 3D look: a moonlit sky behind, enamel signs with gold edges, and keys that stand up from the page. The pictures are the ones the TV uses */
+html{background:#0d1440}body.party-phone{background:none}
+body.party-phone::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;background:linear-gradient(rgba(11,17,62,.45),rgba(11,17,62,.82) 45%),url(../art/S6_moon_clouds.jpg) 74% 0/cover no-repeat}
+.party-phone .card,.mstand{background:linear-gradient(#2436a0,#17206b);border:2px solid #e0a02c;box-shadow:0 0 0 3px #a50f22,0 0 0 4px #f4c14a,0 6px 14px rgba(4,8,40,.5)}
+.mstand{border-radius:14px;margin:4px;padding:5px 14px;align-items:center}
+.mbar{background:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,0) 55%),var(--c);box-shadow:0 0 0 2px #f4c14a,0 5px 12px rgba(4,8,40,.5)}
+.mq{background:linear-gradient(#fffdf4,#ffeec6);box-shadow:0 0 0 3px #f4c14a,0 0 0 7px #b8142a,0 0 0 8px #f4c14a,0 8px 16px rgba(4,8,40,.5);margin:8px}
+.mkey{background:linear-gradient(#4a5fdc,#2a3aa6 55%,#223092);border:1px solid #6f83f2;box-shadow:0 4px 0 #111a5e,0 6px 10px rgba(4,8,40,.45);text-shadow:0 2px 0 rgba(8,12,60,.6)}
+.mkey:active,.mgrid .mkey.on,.mchoices .mans.on{background:linear-gradient(#ffe88f,#ffc637);color:var(--ink);text-shadow:none;transform:translateY(3px);box-shadow:0 1px 0 #111a5e}
+.party-phone .big:not(.alt):not(.on):not(.sure){background:linear-gradient(#ffec9e,#ffc637 55%,#f0a81e);border:1px solid #fff0b8;box-shadow:0 5px 0 #9a5c08,0 8px 14px rgba(4,8,40,.5)}
+.party-phone .big.alt:not(.sure){background:linear-gradient(#e8374a,#b30f25);border:1px solid #ff8d8d;box-shadow:0 5px 0 #64081a,0 8px 14px rgba(4,8,40,.5)}
+.mans{background:linear-gradient(#ffec9e,#ffc637 60%,#f0a81e);border:1px solid #fff0b8}.mans+.mans{background:linear-gradient(#c0ecff,#6cc8ff 60%,#45a8ea)}.mchoices .mans{background:linear-gradient(#4a5fdc,#2a3aa6 60%);border-color:#6f83f2}
+.mnum{background:linear-gradient(#060b2c,#131c5e);box-shadow:inset 0 3px 8px rgba(0,0,0,.6),0 0 0 2px #e0a02c}.mnum.ans{background:#fff6df;box-shadow:0 0 0 4px #f4c14a,0 0 0 9px #b8142a,0 0 0 10px #f4c14a;margin:10px 10px 12px;border-radius:16px}
+.mstand i,.mhearts i{display:inline-block;width:25px;height:23px;font-size:0;background:url(../art/C8_moon_heart.webp) center/contain no-repeat;vertical-align:middle}.mhearts i{width:30px;height:28px;margin:1px 3px}
+.mhelp{background:linear-gradient(#2436a0,#17206b)}.mclue{box-shadow:0 5px 12px rgba(4,8,40,.45)}
