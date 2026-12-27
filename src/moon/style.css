@@ -47,7 +47,7 @@ body.party-phone{background:#0d1440;font-size:18px}
 @media (max-height:720px){.mq{font-size:18px;padding:8px 12px}.mkey{min-height:46px}.mnum:not(.set):not(.ans){font-size:42px;line-height:50px}.party-phone .big{padding:12px 8px;font-size:19px}.mans{min-height:104px}.mchoices .mans{min-height:52px}.mclue{font-size:15px;padding:4px 10px}.mclue .mhost{background:#b48cf0;width:36px;height:36px}}
 /* the 3D look: a moonlit sky behind, enamel signs with gold edges, and keys that stand up from the page. The pictures are the ones the TV uses */
 html{background:#0d1440}body.party-phone{background:none}
-body.party-phone::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;background:linear-gradient(rgba(11,17,62,.45),rgba(11,17,62,.82) 45%),url(../art/S6_moon_clouds.jpg) 74% 0/cover no-repeat}
+body.party-phone::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;background:linear-gradient(rgba(11,17,62,.45),rgba(11,17,62,.82) 45%),url(../art/S6_moon_night.webp) 50% 0/cover no-repeat}
 .party-phone .card,.mstand{background:linear-gradient(#2436a0,#17206b);border:2px solid #e0a02c;box-shadow:0 0 0 3px #a50f22,0 0 0 4px #f4c14a,0 6px 14px rgba(4,8,40,.5)}
 .mstand{border-radius:14px;margin:4px;padding:5px 14px;align-items:center}
 .mbar{background:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,0) 55%),var(--c);box-shadow:0 0 0 2px #f4c14a,0 5px 12px rgba(4,8,40,.5)}

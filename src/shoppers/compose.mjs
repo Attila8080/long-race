@@ -35,10 +35,10 @@ export class Tune {
   sleigh(b, v = 1) { const f = [3920, 4870, 5710, 6630]; this.put(b, 0.22, 0.014 * v, 0.5, 0.3, t => { let s = 0; for (const q of f) s += Math.sin(TAU * q * t); return s * Math.min(1, t * 200) * Math.exp(-t * 19); }); }
   /** a small room, run twice round the loop so that it is already ringing when the loop starts */
   room() { [[1557, 1617, 1491, 1422], [1580, 1640, 1514, 1445]].forEach((d, c) => { const w = this.wet[c], o = this.dry[c], comb = d.map(x => ({ b: new Float32Array(x), i: 0, l: 0 })), ap = [225, 556].map(x => ({ b: new Float32Array(x + c * 23), i: 0 })); for (let i = 0; i < this.n * 2; i++) { const x = w[i % this.n]; let s = 0; for (const q of comb) { const y = q.b[q.i]; q.l = y * 0.72 + q.l * 0.28; q.b[q.i] = x + q.l * 0.8; q.i = (q.i + 1) % q.b.length; s += y; } for (const q of ap) { const y = q.b[q.i], z = s + y * 0.5; q.b[q.i] = z; q.i = (q.i + 1) % q.b.length; s = y - z * 0.5; } if (i >= this.n) o[i - this.n] += s * 0.19; } }); }
-  save(name) {
+  save(name, rate = '128k', hz = SR) {
     this.room(); let top = 0, sum = 0; for (const c of this.dry) for (const x of c) { top = Math.max(top, Math.abs(x)); sum += x * x; } const rms = Math.sqrt(sum / this.n / 2), g = Math.min(0.13 / rms, 1.5 / top), pcm = Buffer.alloc(this.n * 4);
     for (let i = 0; i < this.n; i++) for (let c = 0; c < 2; c++) pcm.writeInt16LE(Math.round(Math.tanh(this.dry[c][i] * g) * 32000), i * 4 + c * 2);
-    const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', String(SR), '-ac', '2', '-i', '-', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', join(OUT, name + '.m4a')], { input: pcm }); if (r.status) throw new Error(String(r.stderr)); console.log(name, (this.n / SR).toFixed(1) + 's');
+    const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', String(SR), '-ac', '2', '-i', '-', '-ar', String(hz), '-c:a', 'aac', '-b:a', rate, '-movflags', '+faststart', join(OUT, name + '.m4a')], { input: pcm }); if (r.status) throw new Error(String(r.stderr)); console.log(name, (this.n / SR).toFixed(1) + 's');
   }
 }
 /** play a line written as 'beat:note:length' */

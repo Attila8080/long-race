@@ -28,8 +28,8 @@ export function sceneUrl(s: StartScene, scale = 1): string {
   if (!u) { const c = document.createElement('canvas'); c.width = 1920 * scale; c.height = 1080 * scale; const g = c.getContext('2d')!; g.scale(scale, scale); s.paint(g); u = c.toDataURL('image/jpeg', 0.92); made.set(k, u); }
   return u;
 }
-/** the picture across the top of a phone page, fading into it */
-export function phoneHero(s?: StartScene) { return s ? `<div class="phero" style="background-image:url('${sceneUrl(s, 0.6)}')"></div>` : ''; }
+/** the picture across the top of a phone page, fading into it. art/<id>_phone, when there is one, is a smaller copy for this */
+export function phoneHero(s?: StartScene) { if (!s) return ''; const small = ART.find(a => a.split('.')[0] === s.art + '_phone'); return `<div class="phero" style="background-image:url('${small ? '../art/' + small : sceneUrl(s, 0.6)}')"></div>`; }
 
 /** however long the rules are, their heading and Back button stay on the screen */
 function fitHow(body: HTMLElement) {

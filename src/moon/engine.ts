@@ -39,9 +39,9 @@ export interface View {
 }
 
 /** all in ms, and all divided by ?speed= */
-export const T = { sec: 1000, intro: 8000, ready: 5000, dash: 30000, dashed: 7000, ask: 45000, show: 5200, suit: 7500, throw: 12000, tally: 14000, paws: 8000, down: 10000, stun: 1300, bot: 1000 };
+export const T = { sec: 1000, intro: 6000, ready: 3500, dash: 30000, dashed: 5000, ask: 45000, show: 4500, suit: 5500, throw: 12000, tally: 14000, paws: 7000, down: 8000, stun: 1300, bot: 1000 };
 /** on the TV, in seconds: the count starts, each rung of it, and how long it lasts at most */
-export const COUNT = { from: 1.6, rung: 0.16, most: 5.6 };
+export const COUNT = { from: 1.2, rung: 0.14, most: 5 };
 /** when the count gets to this rung */
 export const countAt = (rung: number, answer: number) => COUNT.from + Math.min(COUNT.rung, COUNT.most / Math.max(1, answer)) * rung;
 /** when everybody knows, in seconds from the start of the reveal */

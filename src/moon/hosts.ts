@@ -5,9 +5,9 @@ export const HOSTS: Host[] = ['cass', 'panda', 'logi'];
 export const NAME: Record<Host, string> = { cass: 'Cass', panda: 'Panda', logi: 'Logi' };
 /** each one's bonus, found on the ladder */
 export const BONUS: Record<Host, { name: string; line: string; short: string }> = {
-  cass: { name: "Cass's Telescope", line: 'Put a number in, and Cass looks up and tells you if the answer is higher.', short: 'Is it higher than my number?' },
+  cass: { name: "Cass's Telescope", line: 'Cass tells you if the answer is higher than your number.', short: 'Is it higher than my number?' },
   panda: { name: "Panda's Ten", line: 'Panda tells you which ten numbers the answer is hiding in.', short: 'Narrow it down to ten' },
-  logi: { name: "Logi's Go", line: 'Logi has a guess as well, and never goes too high. The better of the two counts, so you can be brave.', short: 'Have a second go for me' },
+  logi: { name: "Logi's Go", line: 'Logi guesses too, and never goes too high. The better guess counts.', short: 'Have a second go for me' },
 };
 export type When = 'hello' | 'dash' | 'dashed' | 'ask' | 'clue' | 'last' | 'exact' | 'near' | 'far' | 'fell' | 'spent' | 'off' | 'moon' | 'found' | 'used' | 'end' | 'double' | 'over' | 'suit' | 'paws' | 'saved';
 export interface Line { who: Host; on: When; t: string }
