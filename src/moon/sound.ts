@@ -1,6 +1,6 @@
 // What happened between two views, as a sound. Soft bells, wood and wind, nothing scratchy; the crowd and the snow are the site's own recordings,
 // and the presenters are recorded (voices.mjs). me = this phone's player, or '' for the TV. The tunes are in compose.mjs.
-import { tone, play, preload, duck } from '../party/audio';
+import { tone, play, preload, readyVoice, speakClip } from '../party/audio';
 import { prefs } from '../soundprefs';
 import type { View } from './engine';
 import { LINES, clipOf } from './hosts';
@@ -23,10 +23,10 @@ export const chuck = (n: number) => { tone(300 + (n % 4) * 45, 0, 0.16, 'sine', 
 export const whee = () => { bells([392, 523, 659, 523, 659, 784], 0.1); play('Z3_cheer', 0.25, 0.3, 1.6); };
 export const tick = (last: boolean) => tone(last ? 1047 : 784, 0, 0.07, 'sine', 0.1);
 export const slam = (s: string) => { play('R7_knock', 0.5, 0, 0, 0.6); if (s[0] === 'S' || s[0] === 'A') bells([1047, 1319, 1568], 0.05, 0.08, 0.06); };
-/** one of the presenters says something. Gone if voices are switched off; the words are on the screen anyway */
-export function speak(i: number) { if (!prefs.voice) return; const t = LINES[i].t; play(clipOf(i), 0.95); duck(0.35, 0.8 + t.length / 13); }
-/** have the next few ready, so that they come out on time */
-export const warm = (on: string[]) => { if (prefs.voice) preload(LINES.map((l, i) => (on.includes(l.on) ? clipOf(i) : '')).filter(Boolean)); };
+/** one of the presenters says something. Gone if voices are switched off; the words are on the screen anyway. always: see speakClip */
+export function speak(i: number, always: boolean) { if (prefs.voice) speakClip(clipOf(i), always); }
+/** the line is known a moment before it is spoken, which is long enough to fetch it */
+export const soon = (i: number) => { if (prefs.voice) readyVoice(clipOf(i)); };
 
 export const TUNES = { theme: ['M1_moon_theme', 'J4_folk'], play: ['M2_moon_climb', 'J2_lofi'], last: ['M3_moon_last', 'M2_moon_climb', 'J2_lofi'] };
 export function tune(v: View): string[] { const k = v.phase.k; return k === 'lobby' || k === 'intro' || k === 'over' ? TUNES.theme : k === 'ready' || k === 'dash' || v.double || k === 'throw' ? TUNES.last : TUNES.play; }
@@ -42,20 +42,19 @@ export function sounds(v: View, was: View, me: string) {
     if (y && z && y.help && !z.help) gift(); return;
   }
   if (same) {
-    if (a.k === 'lobby') { preload(NEED); warm(['hello', 'dash']); if (v.players.length > was.players.length) bells([659, 988]); }
+    if (a.k === 'lobby') { preload(NEED); if (v.players.length > was.players.length) bells([659, 988]); }
     if (a.k === 'dash' && v.dash && was.dash) { const n = Object.keys(v.dash.right).reduce((s, r) => s + v.dash!.right[r], 0), m = Object.keys(was.dash.right).reduce((s, r) => s + was.dash!.right[r], 0); if (n > m) bell(note(5 + (n % 10)), 0, 0.045, 0.25); }
     if (a.k === 'ask') { if (v.done.length > was.done.length) tone(520 + v.done.length * 40, 0, 0.09, 'triangle', 0.08); if (Object.keys(v.ask!.whisper).length > Object.keys(was.ask!.whisper).length) gift(); } return;
   }
   switch (a.k) {
-    case 'intro': play('Z1_sleighbells', 0.4); bells([392, 523, 659, 784, 1047], 0.12, 0.1); warm(['dash', 'dashed', 'double']); break;
-    case 'ready': bells([523, 659, 784], 0.12); warm(['dashed', 'ask']); break;
+    case 'intro': play('Z1_sleighbells', 0.4); bells([392, 523, 659, 784, 1047], 0.12, 0.1); break;
+    case 'ready': bells([523, 659, 784], 0.12); break;
     case 'dash': bells([1047, 1568], 0.09); break;
-    case 'dashed': bells([784, 988, 1175, 1568], 0.09); cheer(); warm(['ask', 'clue', 'last']); break;
-    case 'ask': bells([392, 587, 784], 0.11, 0, 0.07); warm(['near', 'far', 'fell', 'exact', 'spent', 'off', 'used', 'found', 'moon', 'end', 'suit']); break;
+    case 'dashed': bells([784, 988, 1175, 1568], 0.09); cheer(); break;
+    case 'ask': bells([392, 587, 784], 0.11, 0, 0.07); break;
     case 'show': tone(131, 0, 1.4, 'triangle', 0.1, 196); break;
-    case 'suit': warm(['paws']); break;
     case 'tally': bells([784, 1047], 0.12); break;
-    case 'down': bells([392, 494, 587, 784, 988], 0.12); cheer(); warm(['over', 'double', 'dashed']); break;
+    case 'down': bells([392, 494, 587, 784, 988], 0.12); cheer(); break;
     case 'over': play('Z1_sleighbells', 0.4); play('Z4_bigcheer', 0.42, 0.2, 4); bells([523, 659, 784, 1047, 784, 1047, 1319, 1568], 0.13, 0.2); break;
   }
 }

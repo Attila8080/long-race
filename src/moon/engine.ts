@@ -10,11 +10,11 @@ import { grade } from '../party/grade';
 import { ASK, DASH } from './questions';
 import { HOSTS, LINES, NAME, clue, type Host, type When } from './hosts';
 
-export interface Player extends Seat { icon: number; picks: Record<string, string>; help: boolean; side: string; pts: number; /** how good their guesses have been, out of 100 each */ sharp: number; tries: number }
+export interface Player extends Seat { icon: number; picks: Record<string, string>; help: boolean; side: string; pts: number }
 /** a ladder, and whoever is on it. In solo its id is the player's */
-export interface Ladder { id: string; pos: number; lives: number; safe: number; st: 'on' | 'off' | 'fell'; bonus: Host[]; /** what it was worth in the end */ won: number }
+export interface Ladder { id: string; pos: number; lives: number; safe: number; st: 'on' | 'off' | 'fell'; bonus: Host[]; /** an extra life in hand: the next fall is caught. used: already had it this climb */ extra: boolean; used: boolean; /** what it was worth in the end */ won: number }
 export interface Help { who: Host; /** Cass: higher than this? */ at?: number; yes?: boolean; /** Panda: this and the nine above it */ lo?: number; /** Logi's own guess */ n?: number }
-export interface Row { how: 'climb' | 'exact' | 'over' | 'spent' | 'off' | 'idle'; guess: number; /** Logi's guess was the better one */ logi: boolean; /** rungs short */ short: number; from: number; to: number; lives: number; after: number; safe: number; found: Host | ''; /** a bonus they already had: lives instead */ spare: boolean }
+export interface Row { how: 'climb' | 'exact' | 'over' | 'spent' | 'off' | 'idle'; guess: number; /** Logi's guess was the better one */ logi: boolean; /** rungs short */ short: number; from: number; to: number; lives: number; after: number; safe: number; found: Host | ''; /** a bonus they already had: lives instead */ spare: boolean; /** fell, but on an extra life, so they are back where they were */ saved: boolean }
 export interface Ask { i: number; n: number; guess: Record<string, number>; lock: Record<string, boolean>; off: Record<string, boolean>; help: Record<string, Help>; order: string[]; clue: string; by: Host; rows: Record<string, Row>; got: Record<string, number>; late: boolean }
 export interface Dash { list: number[]; flip: boolean[]; at: Record<string, number>; right: Record<string, number>; stun: Record<string, number>; last: Record<string, boolean> }
 /** Panda in the panda suit: everybody counts one of the three things being thrown about */
@@ -52,11 +52,14 @@ export const TEAMS: Record<string, [string, string]> = { gb: ['Girls', 'Boys'], 
 const LAMPS = [0, 100, 200, 400, 700, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000];
 /** what the lamp on this tenth rung is worth: 1 is rung 10. There is always another */
 export const lamp = (n: number) => (n < LAMPS.length ? LAMPS[Math.max(0, n)] : 10000 + (n - 12) * 2500);
+/** the grade at the end goes by points, so that more points can never get a worse letter. Points for each climb (the last of several counts as
+ *  two, being double): about 100 is an E+, 1,000 a C+, 3,000 a B+, 10,000 an S- and 17,500 an S+ */
+export const mark = (pts: number, climbs: number) => grade((100 * Math.log10(1 + pts / (climbs > 1 ? climbs + 1 : 1) / 50)) / 2.6);
 /** the best lamp passed by someone on this rung */
 export const worth = (pos: number) => lamp(Math.floor(pos / 10));
 /** the rungs with a presenter's bonus on, on every ladder, for ever */
 export const boxAt = (n: number) => (n < 3 ? [14, 38, 66][n] : 66 + (n - 2) * 35);
-export const EXACT = 5, IDLE = 5, SHY = 5, PRIZE = { near: 50, exact: 150 }, LIVES = { least: 10, each: 2, most: 40 }, MOST = 60, LAST = 14, /** after which question, counted from 0, Panda puts the suit on */ PANDA_AT = 1;
+export const EXACT = 5, IDLE = 5, SHY = 5, PRIZE = { near: 50, exact: 150 }, LIVES = { least: 10, each: 2, most: 40 }, /** an extra life for whoever has fewer points than this, and the least hearts it brings them back with */ EXTRA = { under: 1000, lives: 5 }, MOST = 60, LAST = 14, /** after which question, counted from 0, Panda puts the suit on */ PANDA_AT = 1;
 /** what gets thrown, and how many of the counted sort there can be */
 export const THINGS = ['bamboo', 'snowballs', 'stotties'], FEW = 5, MANY = 16;
 /** the whole routine from one number, so that every screen shows the same: what flies when (0 to 1), from which side, and how high */
@@ -92,7 +95,7 @@ export function caller(s: State, id: string): string {
 }
 
 // ---------- the lobby ----------
-const fresh = () => ({ side: '', pts: 0, sharp: 0, tries: 0 });
+const fresh = () => ({ side: '', pts: 0 });
 function newGame(prev?: State): State {
   const s: State = { game: 'moon', v: 1, players: {}, settings: { teams: 'solo', climbs: 2, hard: 'mix', time: 1 }, phase: { k: 'lobby' }, order: [], used: prev ? prev.used : memory.load(), climb: 0, lad: {}, boxes: [], dash: null, ask: null, pandas: null, say: null, said: prev ? prev.said : [] };
   if (prev) { s.settings = { ...prev.settings }; everyone(prev).filter(here).forEach(p => { s.players[p.rid] = { ...p, ...fresh() }; }); }
@@ -125,7 +128,7 @@ function start(s: State, now: number) {
 
 // ---------- the dash ----------
 function openClimb(s: State, n: number, now: number) {
-  s.climb = n; s.ask = null; s.pandas = null; s.boxes = shuffle(HOSTS.slice()); s.lad = {}; (solo(s) ? s.order : ['A', 'B']).forEach(id => { s.lad[id] = { id, pos: 0, lives: 0, safe: 0, st: 'on', bonus: [], won: 0 }; });
+  s.climb = n; s.ask = null; s.pandas = null; s.boxes = shuffle(HOSTS.slice()); s.lad = {}; (solo(s) ? s.order : ['A', 'B']).forEach(id => { s.lad[id] = { id, pos: 0, lives: 0, safe: 0, st: 'on', bonus: [], extra: false, used: false, won: 0 }; });
   const list = shuffle(DASH.map((_, i) => i)); s.dash = { list, flip: list.map(() => Math.random() < 0.5), at: {}, right: {}, stun: {}, last: {} }; s.order.forEach(r => { s.dash!.at[r] = 0; s.dash!.right[r] = 0; });
   to(s, 'ready', now); say(s, mult(s) > 1 ? 'double' : 'dash', 0.3);
 }
@@ -140,8 +143,14 @@ const STEEP: Record<string, number[]> = { easy: [1, 1, 1, 1, 1, 2, 2, 2], mix: [
 function nextAsk(s: State, now: number) {
   const n = s.ask ? s.ask.n + 1 : 0, st = STEEP[String(s.settings.hard)] || STEEP.mix, lvl = st[Math.min(n, st.length - 1)], pool = ASK.map((_, i) => i).filter(i => ASK[i][0] === lvl); let left = pool.filter(i => !s.used.includes(ASK[i][1]));
   if (!left.length) { s.used = s.used.filter(u => !pool.some(i => ASK[i][1] === u)); left = pool; }
+  ladders(s).forEach(l => { l.extra = l.st === 'on' && !l.used && crew(s, l.id).reduce((m, p) => m + p.pts, 0) + Math.max(l.safe, worth(l.pos)) < EXTRA.under; });
   const i = pickOne(left); s.used.push(ASK[i][1]); memory.save(s.used);
   s.ask = { i, n, guess: {}, lock: {}, off: {}, help: {}, order: [], clue: '', by: 'cass', rows: {}, got: {}, late: false }; to(s, 'ask', now); say(s, 'ask', 0.8);
+}
+/** off they come, unless they have an extra life: then it is back to the rung they were on */
+function tumble(l: Ladder, row: Row) {
+  if (!l.extra) { l.st = 'fell'; l.won = l.safe; row.after = l.lives; return; }
+  l.extra = false; l.used = true; row.saved = true; row.to = l.pos; row.after = l.lives = Math.max(EXTRA.lives, l.lives);
 }
 /** is this player's number the one that counts, a suggestion, or for points of their own? */
 export function role(s: State, r: string): 'climb' | 'mate' | 'watch' { const l = s.lad[s.players[r].side]; return !l || l.st !== 'on' ? 'watch' : caller(s, l.id) === r ? 'climb' : 'mate'; }
@@ -151,14 +160,14 @@ function settle(s: State, now: number) {
   const a = s.ask!, ans = answer(s); a.rows = {}; a.got = {};
   for (const l of ladders(s)) {
     if (l.st !== 'on') continue; const c = caller(s, l.id), h = a.help[l.id], mine = a.guess[c] || (solo(s) ? 0 : stand(s, l.id)), all = [mine, h && h.who === 'logi' ? h.n! : 0].filter(n => n > 0), ok = all.filter(n => n <= ans);
-    const row: Row = { how: 'climb', guess: mine, logi: false, short: 0, from: l.pos, to: l.pos, lives: l.lives, after: l.lives, safe: l.safe, found: '', spare: false }; a.rows[l.id] = row;
+    const row: Row = { how: 'climb', guess: mine, logi: false, short: 0, from: l.pos, to: l.pos, lives: l.lives, after: l.lives, safe: l.safe, found: '', spare: false, saved: false }; a.rows[l.id] = row;
     if (a.off[c]) { row.how = 'off'; l.st = 'off'; l.won = Math.max(l.safe, worth(l.pos)); continue; }
     if (!all.length) { // nobody dialled anything: hold on tight. It can't knock anyone off, but it can't go on for ever either
       row.how = 'idle'; if (!l.lives) { row.how = 'off'; l.st = 'off'; l.won = Math.max(l.safe, worth(l.pos)); } row.after = l.lives = Math.max(0, l.lives - IDLE); continue;
     }
-    if (!ok.length) { row.how = 'over'; row.guess = Math.min(...all); row.to = l.pos + row.guess; l.st = 'fell'; l.won = l.safe; continue; }
+    if (!ok.length) { row.how = 'over'; row.guess = Math.min(...all); row.to = l.pos + row.guess; tumble(l, row); continue; }
     const g = Math.max(...ok); row.logi = g !== mine; row.guess = g; row.short = ans - g; row.to = l.pos + g;
-    if (row.short > l.lives) { row.how = 'spent'; row.after = l.lives = 0; l.st = 'fell'; l.won = l.safe; continue; }
+    if (row.short > l.lives) { row.how = 'spent'; l.lives = 0; tumble(l, row); continue; }
     const was = l.pos; l.pos = row.to; l.lives -= row.short;
     if (!row.short) { row.how = 'exact'; l.lives += EXACT; l.safe = Math.max(l.safe, worth(l.pos)); }
     for (let n = 0; boxAt(n) <= l.pos; n++) if (boxAt(n) > was) { const b = s.boxes[n % 3]; if (l.bonus.includes(b)) { row.spare = true; l.lives += 3; } else { l.bonus.push(b); row.found = b; } }
@@ -167,11 +176,11 @@ function settle(s: State, now: number) {
   // the nearest number on each side, or among those off their ladders, earns a little for whoever sent it first
   const pools = solo(s) ? [s.order.filter(r => !a.rows[r])] : ['A', 'B'].map(id => crew(s, id).map(p => p.rid));
   for (const p of pools) { const ok = a.order.filter(r => p.includes(r) && a.guess[r] > 0 && a.guess[r] <= ans && !a.off[r]), best = Math.max(0, ...ok.map(r => a.guess[r])), r = ok.find(x => a.guess[x] === best); if (r && ans - best <= SHY) a.got[r] = best === ans ? PRIZE.exact : PRIZE.near; }
-  s.order.forEach(r => { const g = a.guess[r]; if (!g || a.off[r]) return; const p = s.players[r]; p.tries++; p.sharp += g > ans ? Math.max(0, 35 - (g - ans) * 5) : 100 * Math.max(0.1, 1 - (ans - g) / Math.max(8, ans * 0.9)); });
   to(s, 'show', now); comment(s, ans);
 }
 function comment(s: State, ans: number) {
   const rows = Object.keys(s.ask!.rows).map(k => s.ask!.rows[k]), any = (h: Row['how']) => rows.some(r => r.how === h), at = landsAt(ans) + 0.3, found = rows.find(r => r.found);
+  const down = rows.filter(r => r.how === 'over' || r.how === 'spent'); if (down.length && down.every(r => r.saved)) { say(s, 'saved', at + 1.7); return; }
   if (rows.some(r => r.from < 100 && r.to >= 100 && (r.how === 'climb' || r.how === 'exact'))) say(s, 'moon', at); else if (any('exact')) say(s, 'exact', at); else if (any('over')) say(s, 'fell', at); else if (any('spent')) say(s, 'spent', at);
   else if (found) say(s, 'found', at, found.found as Host); else if (any('off')) say(s, 'off', at); else if (rows.some(r => r.how === 'climb' && r.short <= 3)) say(s, 'near', at); else if (rows.some(r => r.how === 'climb')) say(s, 'far', at); else s.say = null;
 }
@@ -286,7 +295,7 @@ export function viewFor(s: State, rid: string | null): View {
   const out: View = {
     game: 'moon', v: s.v, settings: s.settings, phase: ph, until: deadline(s), sec: T.sec, solo: alone,
     sides: alone ? [] : ['A', 'B'].map((id, i) => ({ id, name: names[i], score: lob ? 0 : table(s).reduce((n, p) => n + (p.side === id ? p.pts : 0), 0) })),
-    players: table(s).map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, help: p.help, pts: p.pts, grade: k === 'over' ? (p.tries ? grade(p.sharp / p.tries) : 'E-') : '' })),
+    players: table(s).map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, side: now ? now[p.rid] : p.side, help: p.help, pts: p.pts, grade: k === 'over' ? mark(p.pts, Number(s.settings.climbs)) : '' })),
     done: k === 'ask' ? s.order.filter(r => q!.lock[r]) : k === 'tally' ? s.order.filter(r => s.pandas!.guess[r]) : [], climb: s.climb, climbs: Number(s.settings.climbs), double: mult(s) > 1, ladders: lob ? [] : ladders(s), boxes: s.boxes, dash: null, ask: null, pandas: null, say: s.say,
   };
   if (s.dash && ['ready', 'dash', 'dashed'].includes(k)) out.dash = { right: s.dash.right };

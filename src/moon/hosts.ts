@@ -9,7 +9,7 @@ export const BONUS: Record<Host, { name: string; line: string; short: string }> 
   panda: { name: "Panda's Ten", line: 'Panda tells you which ten numbers the answer is hiding in.', short: 'Narrow it down to ten' },
   logi: { name: "Logi's Go", line: 'Logi has a guess as well, and never goes too high. The better of the two counts, so you can be brave.', short: 'Have a second go for me' },
 };
-export type When = 'hello' | 'dash' | 'dashed' | 'ask' | 'clue' | 'last' | 'exact' | 'near' | 'far' | 'fell' | 'spent' | 'off' | 'moon' | 'found' | 'used' | 'end' | 'double' | 'over' | 'suit' | 'paws';
+export type When = 'hello' | 'dash' | 'dashed' | 'ask' | 'clue' | 'last' | 'exact' | 'near' | 'far' | 'fell' | 'spent' | 'off' | 'moon' | 'found' | 'used' | 'end' | 'double' | 'over' | 'suit' | 'paws' | 'saved';
 export interface Line { who: Host; on: When; t: string }
 export const LINES: Line[] = ([
   ['cass', 'hello', "Howay, get in! It's canny cold up here, so let's gan climbing!"], ['panda', 'hello', "Why aye! One ladder, nee top. What could possibly go wrong?"], ['logi', 'hello', "I've been halfway up this ladder. Me mam made us come doon for me tea."],
@@ -33,6 +33,7 @@ export const LINES: Line[] = ([
   // new lines go at the end, because the recordings are numbered
   ['panda', 'suit', "Right, I'm in the panda suit. Nobody laugh. Just count!"], ['panda', 'suit', "Panda by name, panda by nature! Watch what I'm chucking!"],
   ['panda', 'paws', "I lost count meself. I was busy being a panda."], ['cass', 'paws', "Lovely throwing, that. Shame about the counting."], ['logi', 'paws', "It's boiling in that suit, you know. That's a very warm panda."],
+  ['panda', 'saved', "Gotcha! That's your extra life. You've only got the one, mind."], ['logi', 'saved', "Extra life! Up you get, man. We'll say nowt about it."],
 ] as [Host, When, string][]).map(([who, on, t]) => ({ who, on, t }));
 /** the recording of a line */
 export const clipOf = (i: number) => { const l = LINES[i], n = LINES.slice(0, i + 1).filter(x => x.who === l.who).length; return `M${4 + HOSTS.indexOf(l.who)}_moon_${l.who}_${n}`; };

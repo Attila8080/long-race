@@ -8,9 +8,11 @@ const FILES: string[] = typeof __AUDIO__ !== 'undefined' ? __AUDIO__ : [];
 let ac: AudioContext | null = null, master: GainNode | null = null, music: GainNode | null = null, dim: GainNode | null = null;
 // every effect goes through fx, which also feeds the echo; the music does not
 let fx: GainNode | null = null, send: GainNode | null = null, wet = 0;
+// recorded voices have a way out of their own, past everything that squeezes and mixes the rest, so a busy moment can't bury them
+let mouth: GainNode | null = null; const MOUTH = 0.85;
 export const sound = prefs, saveSound = savePrefs;
 onPrefs(volumes);
-function volumes() { if (master) master.gain.value = sound.on ? 1 : 0; if (music) music.gain.value = sound.music ? 0.22 : 0; }
+function volumes() { if (master) master.gain.value = sound.on ? 1 : 0; if (music) music.gain.value = sound.music ? 0.22 : 0; if (mouth) mouth.gain.value = sound.on ? MOUTH : 0; }
 
 let hushed = false;
 /** run something that would make sounds, without the sounds: the TV's picture on a phone that isn't the one playing them */
@@ -33,7 +35,7 @@ export function unlock() {
       const squeeze = ac.createDynamicsCompressor(), after = ac.createGain(); squeeze.threshold.value = -14; squeeze.knee.value = 10; squeeze.ratio.value = 5;
       after.gain.value = 0.5; squeeze.connect(after); after.connect(ac.destination); // it adds about 6 dB of its own, taken off again here
       master = ac.createGain(); master.connect(squeeze); fx = ac.createGain(); fx.connect(master);
-      dim = ac.createGain(); dim.connect(master); music = ac.createGain(); music.connect(dim); volumes(); if (wet) echo(wet);
+      mouth = ac.createGain(); mouth.connect(ac.destination); dim = ac.createGain(); dim.connect(master); music = ac.createGain(); music.connect(dim); volumes(); if (wet) echo(wet);
       const w = want; want = []; if (w.length) playMusic(w);
     }
     if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
@@ -47,7 +49,7 @@ function check() {
   stuck = ac.currentTime === clock ? stuck + 1 : 0; clock = ac.currentTime; if (stuck < 2 || again >= 3) return;
   again++; stuck = 0; notes = 0; clock = -1; const was = playing;
   try { ac.close().catch(() => {}); } catch { /* */ }
-  ac = null; master = music = dim = fx = send = null; song = null; pipes = null; playing = ''; clips.clear(); beds.clear(); jobs.length = 0; if (was) want = [was]; unlock();
+  ac = null; master = music = dim = fx = send = mouth = null; song = null; pipes = null; playing = ''; clips.clear(); said.clear(); talk = null; beds.clear(); jobs.length = 0; if (was) want = [was]; unlock();
 }
 /** how the sound is doing: seconds it has fallen behind real time, which is what stuttering is, since the last time it started */
 let ticks: { t: number; c: number } | null = null, behind = 0;
@@ -157,6 +159,26 @@ export function echo(amount: number) {
 export function duck(to: number, secs: number) { if (!ac || !dim || hushed) return; const g = dim.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.25); g.setTargetAtTime(1, t + secs, 1.2); }
 /** music down while the browser's voice reads this out */
 export function hearVoice(text: string, rate = 1) { duck(0.3, 0.5 + text.length / (14 * rate)); }
+// ---------- recorded voices ----------
+// A voice doesn't wait in the queue with the tunes and effects: on a slow TV that made most lines too late to be played at all.
+const said = new Map<string, Promise<AudioBuffer | null>>(); let talk: { src: AudioBufferSourceNode; g: GainNode } | null = null, turn = 0;
+/** fetch a line as soon as it is known, well before it is spoken */
+export function readyVoice(id: string): Promise<AudioBuffer | null> {
+  let c = said.get(id); const f = FILES.find(x => x.split('.')[0] === id); if (c) return c; if (!f || !ac) return Promise.resolve(null);
+  const once = () => fetch('../audio/' + f).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then(unpack);
+  c = once().catch(once).catch(() => { said.delete(id); return null; }); said.set(id, c); if (said.size > 6) said.delete(said.keys().next().value!); return c;
+}
+/** say it, over quiet music and quieter effects for exactly as long as it lasts. A new line cuts the last one short. always: even on a TV that
+ *  leaves its effects to the phones, because a voice from a pocket is lost under the TV's music */
+export function speakClip(id: string, always = false) {
+  if (!ac || !mouth || (hushed && !always)) return; const due = ac.currentTime, n = ++turn;
+  readyVoice(id).then(b => {
+    if (!b || !ac || !mouth || n !== turn || ac.currentTime > due + 5) return; const t = ac.currentTime;
+    if (talk) { talk.g.gain.setTargetAtTime(0, t, 0.05); try { talk.src.stop(t + 0.3); } catch { /* already over */ } }
+    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; src.connect(g); g.connect(mouth); src.start(t + 0.12); talk = { src, g };
+    for (const [d, to] of [[dim, 0.15], [fx, 0.4]] as [GainNode | null, number][]) if (d) { d.gain.cancelScheduledValues(t); d.gain.setTargetAtTime(to, t, 0.08); d.gain.setTargetAtTime(1, t + b.duration + 0.2, 0.5); }
+  });
+}
 /** recordings that loop quietly behind everything. Say what should be heard now and how loud; the rest fade away. Call it as often as you like */
 const beds = new Map<string, { vol: number; g: GainNode }>();
 export function bed(want: Record<string, number>) {
