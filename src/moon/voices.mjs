@@ -10,6 +10,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..'), MODEL = pro
 const js = (await build({ entryPoints: [join(ROOT, 'src/moon/hosts.ts')], bundle: true, write: false, format: 'esm' })).outputFiles[0].text;
 const { LINES, clipOf } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 const VOICE = { cass: ['Sulafat', 'warm, relaxed and cheerful, at an easy, unhurried conversational pace, keeping the voice low and natural even when excited'], panda: ['Charon', 'deep and relaxed, dry, friendly and mischievous, at a brisk natural pace'], logi: ['Fenrir', 'young, loud, daft and giggling, at a lively pace'] };
+const ACCENT = { logi: 'an ordinary, neutral English accent, not a regional one' };
 const only = process.argv.slice(2);
 const todo = LINES.map((l, i) => ({ ...l, f: clipOf(i) })).filter(l => (only.length ? only.some(o => l.f.endsWith(o)) : !existsSync(join(ROOT, 'audio', l.f + '.m4a'))));
 const post = body => new Promise(ok => { const p = spawn('curl', ['-s', '-m', '60', '-H', 'content-type: application/json', '-H', 'x-goog-api-key: ' + (process.env.GEMINI_API_KEY || 'none'), '-d', '@-', `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`]); let o = ''; p.stdout.on('data', d => { o += d; }); p.on('close', () => { try { ok(JSON.parse(o)); } catch { ok({}); } }); p.stdin.end(JSON.stringify(body)); });
@@ -17,7 +18,7 @@ let bad = 0;
 async function one(l) {
   const [voiceName, how] = VOICE[l.who];
   for (let n = 0; n < 3; n++) {
-    const j = await post({ contents: [{ parts: [{ text: `Read this aloud as a cheeky TV presenter with a strong, natural Geordie accent from Newcastle upon Tyne, ${how}: ${l.t}` }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } } });
+    const j = await post({ contents: [{ parts: [{ text: `Read this aloud as a cheeky TV presenter with ${ACCENT[l.who] || 'a strong, natural Geordie accent from Newcastle upon Tyne'}, ${how}: ${l.t}` }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } } });
     const p = j.candidates?.[0]?.content?.parts?.find(x => x.inlineData);
     if (p) {
       // no silence at either end, and every line as loud as the next
