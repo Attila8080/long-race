@@ -20,6 +20,9 @@ export const cheer = () => play('Z3_cheer', 0.3, 0, 1.8);
 export const aww = () => play('Z6_aww', 0.32);
 /** something soft leaves a paw */
 export const chuck = (n: number) => { tone(300 + (n % 4) * 45, 0, 0.16, 'sine', 0.09, 620 + (n % 4) * 60); };
+/** the real Panda, being a panda */
+export const bleat = (at = 0) => play('M7_panda_bleat', 0.8, at);
+export const growl = () => play('M7_panda_growl', 0.7);
 export const whee = () => { bells([392, 523, 659, 523, 659, 784], 0.1); play('Z3_cheer', 0.25, 0.3, 1.6); };
 export const tick = (last: boolean) => tone(last ? 1047 : 784, 0, 0.07, 'sine', 0.1);
 export const slam = (s: string) => { play('R7_knock', 0.5, 0, 0, 0.6); if (s[0] === 'S' || s[0] === 'A') bells([1047, 1319, 1568], 0.05, 0.08, 0.06); };
@@ -32,7 +35,7 @@ export const TUNES = { theme: ['M1_moon_theme', 'J4_folk'], play: ['M2_moon_clim
 export function tune(v: View): string[] { const k = v.phase.k; return k === 'lobby' || k === 'intro' || k === 'over' ? TUNES.theme : k === 'ready' || k === 'dash' || v.double || k === 'throw' ? TUNES.last : TUNES.play; }
 /** wind, more of it the higher anybody is */
 export function air(v: View): Record<string, number> { const top = Math.max(0, ...v.ladders.filter(l => l.st === 'on').map(l => l.pos)), on = v.phase.k === 'ask' || v.phase.k === 'show'; return { Y4_wind: on ? 0.04 + Math.round(Math.min(1, top / 120) * 4) * 0.02 : 0.03 }; }
-const NEED = ['Z1_sleighbells', 'Z3_cheer', 'Z4_bigcheer', 'Z6_aww', 'Z5_snowball', 'R7_knock'];
+const NEED = ['Z1_sleighbells', 'Z3_cheer', 'Z4_bigcheer', 'Z6_aww', 'Z5_snowball', 'R7_knock', 'M7_panda_bleat', 'M7_panda_growl'];
 
 export function sounds(v: View, was: View, me: string) {
   const a = v.phase, b = was.phase, same = a.k === b.k && (!('at' in a) || !('at' in b) || a.at === b.at), y = v.you, z = was.you;

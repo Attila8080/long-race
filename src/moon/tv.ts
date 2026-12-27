@@ -8,7 +8,7 @@ import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { flung, boxAt, countAt, landsAt, lamp, worth, type Ladder, type PubPlayer, type Row, type View } from './engine';
 import { BONUS, HOSTS, LINES, NAME, type Host } from './hosts';
 import { present, ready } from './presenters';
-import { sounds, tune, air, rung, pop, stay, fall, lampOn, spot, gift, tick, slam, cheer, aww, speak, soon, chuck, whee } from './sound';
+import { sounds, tune, air, rung, pop, stay, fall, lampOn, spot, gift, tick, slam, cheer, aww, speak, soon, chuck, whee, bleat, growl } from './sound';
 import { SCENE, C, backdrop, cloud, ladder, heart, shot, thing } from './scene';
 
 export const COLOURS = ['#ff8a7a', '#7cb8ff', '#ffd166', '#ff9ecb', '#a5e075', '#c9adff', '#ffb067', '#83e2d6'];
@@ -147,7 +147,9 @@ export class MoonTv implements TvGame<View> {
   // ---------- Panda's special activity ----------
   pandas(g: G2, v: View, i: TvInfo, now: number, t: number) {
     const z = v.pandas!, k = v.phase.k, name = THING[z.what], ms = this.clock * 1000; ready(['suit']); this.alt += (70 - this.alt) * Math.min(1, i.dt * 2); this.px = 11; backdrop(g, 70, 2000, ms, calm); this.snow(g, i.dt); const s = this.spoke, l = s.i >= 0 ? LINES[s.i] : null, age = this.clock - s.at, talk = !!l && age < l.t.length / 13, secs = (v.until - this.at) / v.sec - 2.4;
+    if (k === 'suit' && t > 3.4) this.once('bleat', bleat);
     if (k === 'throw') {
+      this.once('growl', growl); if (t > 6.5) this.once('bleat2', bleat);
       const f = flung(z.seed), busy = f.l.some(o => { const a = t - o.at * secs; return a > -0.15 && a < 0.25; }); present(g, 'suit', 960, 1096, 660, ms, false, busy); g.drawImage(cloud(0), 260, 985, 1400, 190);
       f.l.forEach((o, n) => { const a = t - o.at * secs, u = a / 2.1; if (a < 0 || u > 1.05) return; this.once('fling' + n, () => chuck(n)); const d = o.left ? -1 : 1, x = 960 + d * (225 + (120 + 320 * o.x) * u), y = 590 - (1300 + 460 * o.up) * u + (1960 + 380 * o.up) * u * u, r = 62; g.save(); g.translate(x, y); g.rotate(calm ? 0 : d * a * 3.4); g.drawImage(thing(o.k), -r, -r, r * 2, r * 2); g.restore(); });
     } else if (k !== 'paws') { const c = k === 'suit'; if (c) this.once('whee', whee); present(g, 'suit', c ? 660 : 960, 1096, (c ? 720 : 600) * (c ? 0.6 + 0.4 * ease(t / 0.6) : 1), ms, talk, c && t < 1.5); g.drawImage(cloud(0), 260, 985, 1400, 190); }
