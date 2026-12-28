@@ -27,10 +27,11 @@ function count(n: AudioScheduledSourceNode) { notes++; n.onended = () => { notes
 /** browsers only allow sound after a tap */
 export function unlock() {
   try {
+    if (dead) rebuild();
     if (!ac) {
       const C = (window as any).AudioContext || (window as any).webkitAudioContext; if (!C) return;
-      ac = make(C);
       try { const as = (navigator as any).audioSession; if (as) as.type = 'playback'; } catch { /* older Safari */ } // iPhone: play on silent too
+      ac = make(C); ran = false; const mine = ac; mine.addEventListener('statechange', () => { if (mine === ac && mine.state === 'running') { ran = true; dead = false; } });
       // the squeeze keeps loud moments, when a lot plays at once, from crackling
       const squeeze = ac.createDynamicsCompressor(), after = ac.createGain(); squeeze.threshold.value = -14; squeeze.knee.value = 10; squeeze.ratio.value = 5;
       after.gain.value = 0.5; squeeze.connect(after); after.connect(ac.destination); // it adds about 6 dB of its own, taken off again here
@@ -38,19 +39,29 @@ export function unlock() {
       mouth = ac.createGain(); mouth.connect(ac.destination); dim = ac.createGain(); dim.connect(master); music = ac.createGain(); music.connect(dim); volumes(); if (wet) echo(wet);
       const w = want; want = []; if (w.length) playMusic(w);
     }
-    if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
+    if (ac.state !== 'running' && ac.state !== 'closed') {
+      const mine = ac; mine.resume().catch(() => {});
+      // An iPhone that has been locked, or has taken a call, can leave the sound system asleep for good: if a press doesn't wake it, the next starts a new one
+      setTimeout(() => { if (mine === ac && ran && mine.state !== 'running' && !document.hidden) dead = true; }, 800);
+    }
     if (!guard) guard = setInterval(check, 2000);
   } catch { /* no audio */ }
 }
 // Some TVs hand out a sound system that says it is running and never plays. Its clock stands still, so it can be told apart: start again.
-let guard: any = null, clock = -1, stuck = 0, again = 0;
+let guard: any = null, clock = -1, stuck = 0, again = 0, /** this sound system has played */ ran = false, /** and won't any more */ dead = false;
 function check() {
   if (!ac || document.hidden || ac.state !== 'running') { stuck = 0; clock = -1; return; }
   stuck = ac.currentTime === clock ? stuck + 1 : 0; clock = ac.currentTime; if (stuck < 2 || again >= 3) return;
-  again++; stuck = 0; notes = 0; clock = -1; const was = playing;
-  try { ac.close().catch(() => {}); } catch { /* */ }
-  ac = null; master = music = dim = fx = send = mouth = null; song = null; pipes = null; playing = ''; clips.clear(); said.clear(); talk = null; beds.clear(); jobs.length = 0; if (was) want = [was]; unlock();
+  again++; rebuild(); unlock();
 }
+/** let go of the sound system, ready for a new one that picks the tune up again */
+function rebuild() {
+  if (!ac) return; dead = false; stuck = 0; notes = 0; clock = -1; const was = playing;
+  try { ac.close().catch(() => {}); } catch { /* */ }
+  ac = null; master = music = dim = fx = send = mouth = null; song = null; pipes = null; playing = ''; clips.clear(); said.clear(); talk = null; beds.clear(); jobs.length = 0; if (was) want = [was];
+}
+// back from another app or a locked screen
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ran && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); });
 /** how the sound is doing: seconds it has fallen behind real time, which is what stuttering is, since the last time it started */
 let ticks: { t: number; c: number } | null = null, behind = 0;
 setInterval(() => {
