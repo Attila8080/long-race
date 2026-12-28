@@ -9,7 +9,7 @@ import { flung, boxAt, countAt, landsAt, lamp, worth, type Ladder, type PubPlaye
 import { BONUS, HOSTS, LINES, NAME, type Host } from './hosts';
 import { present, ready } from './presenters';
 import { sounds, tune, air, rung, pop, stay, fall, lampOn, spot, gift, tick, slam, cheer, aww, speak, soon, chuck, whee, bleat, growl } from './sound';
-import { SCENE, C, backdrop, board, cloud, fetchKit, heart, kitAt, ladder, lights, shot, thing } from './scene';
+import { SCENE, C, backdrop, board, cloud, fetchKit, heart, kitAt, arrived, glints, ladder, lights, shot, thing } from './scene';
 
 export const COLOURS = ['#ff8a7a', '#7cb8ff', '#ffd166', '#ff9ecb', '#a5e075', '#c9adff', '#ffb067', '#83e2d6'];
 /** a player's colour: their side's, or their own when it's everyone for themselves */
@@ -49,12 +49,25 @@ export class MoonTv implements TvGame<View> {
     if (ph.k === 'over') { this.still(g); this.snow(g, i.dt); this.over(g, v, t); g.save(); g.translate(0, -84); this.hosts(g, i.dt, 'side'); g.restore(); /* clear of the Settings button */ this.confetti(g, i.dt); return; }
     if (v.pandas) { this.pandas(g, v, i, now, t); this.confetti(g, i.dt); return; }
     const flat = ph.k === 'intro' || ph.k === 'down', st = v.ladders.map(l => this.now(v, l, t)); this.camera(v, st, i.dt);
-    backdrop(g, this.alt, this.y(0), this.clock * 1000, calm); this.snow(g, i.dt);
-    if (ph.k === 'intro') this.title(g, v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, 'Over the Moon', 'Every answer is a number. Your guess is how far you climb. Just don\'t go over.', t);
+    const climb = !flat; this.scenery(g, v, st, climb); this.snow(g, i.dt);
+    if (ph.k === 'intro') this.title(g, v.solo ? 'Everyone for themselves' : `${v.sides[0].name} v ${v.sides[1].name}`, 'Over the Moon', 'Your guess is how far you climb. Just don\'t go over.', t);
     else if (ph.k === 'down') this.down(g, v, t);
-    else { this.lamps(g); v.ladders.forEach((l, n) => this.climber(g, v, l, st[n], n, t)); v.ladders.forEach((l, n) => this.plate(g, v, l, st[n], n, t)); this.panel(g, v, now, t); }
+    else { v.ladders.forEach((l, n) => this.climber(g, v, l, st[n], n, t)); v.ladders.forEach((l, n) => this.plate(g, v, l, st[n], n, t)); this.panel(g, v, now, t); }
     this.hosts(g, i.dt, ph.k === 'intro' ? 'row' : 'side'); if (i.rid && !flat) this.held(g, v, i.rid, now, t);
     this.confetti(g, i.dt); const left = Math.ceil((v.until - now) / v.sec); if ((ph.k === 'ask' || ph.k === 'dash') && left > 0 && left <= 5) this.once('tick' + left, () => tick(left < 2));
+  }
+  /** the sky, the lamps and the ladders. While nothing in them moves, which is most of the time people are thinking, they are painted once and kept */
+  layer: HTMLCanvasElement | null = null; kept = ''; last = '';
+  scenery(g: G2, v: View, st: Now[], climb: boolean) {
+    const paint = (g: G2) => { backdrop(g, this.alt, this.y(0), this.clock * 1000, calm); if (climb) { this.lamps(g); v.ladders.forEach((l, n) => this.rungs(g, v, l, st[n], n)); } };
+    const m = g.getTransform ? g.getTransform() : null; if (!m) { paint(g); return; }
+    const key = [arrived(), climb, this.alt, this.px, m.a, m.d, m.e, m.f, g.canvas.width, g.canvas.height, ...st.map((s, n) => `${s.pos}/${s.drop > 0 && !s.back}/${v.ladders[n].st !== 'on' && !s.row}`)].join();
+    if (key !== this.kept) {
+      if (key !== this.last) { this.last = key; paint(g); return; }
+      const c = this.layer = this.layer || document.createElement('canvas'); if (c.width !== g.canvas.width || c.height !== g.canvas.height) { c.width = g.canvas.width; c.height = g.canvas.height; }
+      const q = c.getContext('2d')!; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, c.width, c.height); q.setTransform(m); paint(q); this.kept = key;
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.layer!, 0, 0); g.restore();
   }
   snow(g: G2, dt: number) { const l = low() ? 30 : 70; g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); this.flakes.slice(0, l).forEach(f => { if (!calm) { f.y += (24 + f.r * 15) * dt; f.x += Math.sin(this.clock / 1.5 + f.w) * 14 * dt; if (f.y > H + 8) { f.y = -8; f.x = Math.random() * W; } } g.moveTo(f.x + f.r, f.y); g.arc(f.x, f.y, f.r, 0, 7); }); g.fill(); }
   confetti(g: G2, dt: number) { for (const b of this.bits = this.bits.filter(b => (b.life -= dt) > 0)) { b.vy += 760 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += 5 * dt; g.save(); g.globalAlpha = Math.min(1, b.life * 2); g.fillStyle = b.c; if (b.flake) { g.beginPath(); g.arc(b.x, b.y, b.s * 0.5, 0, 7); g.fill(); } else { g.translate(b.x, b.y); g.rotate(b.r); g.fillRect(-b.s / 2, -b.s / 3, b.s, b.s / 1.5); } g.restore(); } }
@@ -79,7 +92,8 @@ export class MoonTv implements TvGame<View> {
   /** follow whoever is climbing, near enough to see and far enough to fit them all in */
   camera(v: View, st: Now[], dt: number) {
     const on = v.ladders.map((l, i) => ({ l, s: st[i] })).filter(x => (x.s.row ? x.s.row.how !== 'off' && x.s.drop < 0.6 : x.l.st === 'on')), pos = on.length ? on.map(x => x.s.pos) : [0], hi = Math.max(...pos), lo = Math.min(...pos);
-    const px = Math.max(3.4, Math.min(19, 430 / (hi - lo + 10))), alt = Math.max((PLATE - 10 - 545) / px, (hi + lo) / 2 + 55 / px), e = calm ? 1 : Math.min(1, dt * 3.2); this.px += (px - this.px) * e; this.alt += (alt - this.alt) * e;
+    // near enough is there: once it stops, the scene can be painted once
+    const px = Math.max(3.4, Math.min(19, 430 / (hi - lo + 10))), alt = Math.max((PLATE - 10 - 545) / px, (hi + lo) / 2 + 55 / px), e = calm ? 1 : Math.min(1, dt * 3.2); this.px = Math.abs(px - this.px) < 0.004 ? px : this.px + (px - this.px) * e; this.alt = Math.abs(alt - this.alt) * this.px < 0.3 ? alt : this.alt + (alt - this.alt) * e;
   }
   /** the lamps' values down the left, a faint line across at each */
   lamps(g: G2) {
@@ -88,9 +102,11 @@ export class MoonTv implements TvGame<View> {
   }
   col(v: View, n: number): [number, number] { const w = (L1 - L0) / v.ladders.length; return [L0 + (n + 0.5) * w, w]; }
   on(v: View, l: Ladder) { const r = v.ask && v.ask.calls[l.id]; return v.players.find(p => p.rid === (v.solo ? l.id : r || '')) || v.players.find(p => p.side === l.id)!; }
+  private span(): [number, number] { return [Math.max(0, Math.floor(this.alt - 350 / this.px)), Math.ceil(this.alt + 350 / this.px)]; }
+  rungs(g: G2, v: View, l: Ladder, s: Now, n: number) { const [x, w] = this.col(v, n); ladder(g, x, Math.min(124, w * 0.44), 206, Math.min(PLATE + 10, this.y(0)), ...this.span(), q => this.y(q), 0, l.st !== 'on' && !s.row, s.drop > 0 && !s.back ? 0 : s.pos); }
   climber(g: G2, v: View, l: Ladder, s: Now, n: number, t: number) {
     const [x, w] = this.col(v, n), lw = Math.min(124, w * 0.44), foot = Math.min(PLATE + 10, this.y(0)), fig = Math.min(178, w * 1.02), out = l.st !== 'on' && !s.row, end = v.ask && v.ask.answer !== undefined ? countAt(v.ask.answer, v.ask.answer) : 0;
-    ladder(g, x, lw, 206, foot, Math.max(0, Math.floor(this.alt - 350 / this.px)), Math.ceil(this.alt + 350 / this.px), q => this.y(q), calm ? 0 : this.clock * 1000, out, s.drop > 0 && !s.back ? 0 : s.pos, calm || low());
+    if (!out && !calm && !low()) glints(g, x, lw, 206, foot, ...this.span(), q => this.y(q), this.clock * 1000);
     for (let q = 0; q < 40; q++) { const b = boxAt(q), y = this.y(b); if (y < 215) break; if (y > PLATE + 20) continue; const who = v.boxes[q % 3]; if (s.pos < b && !out) { const z = Math.min(84, lw * 0.95), bob = calm ? 0 : Math.sin(this.clock * 2.4 + q + n) * 3; g.drawImage(parcel(who), x - z / 2, y - z + 4 + bob, z, z); } else if (s.row && s.row.from < b) this.once('box' + n + q, () => { gift(); this.burst(x, y, 14, 0.6); }); }
     if (out && s.drop) return; if (out) return;
     if (s.row && s.row.how !== 'off' && !s.done && s.drop === 0) { const c = Math.floor(this.count(v.ask!.answer!, t)), stopped = c > s.row.guess && s.row.how !== 'over'; if (stopped) this.once(`stay${n}`, () => stay()); }
@@ -130,7 +146,7 @@ export class MoonTv implements TvGame<View> {
   panel(g: G2, v: View, now: number, t: number) {
     const a = v.ask, ph = v.phase.k; g.drawImage(board(1860, 178), 0, -8); lights(g, 30, 22, 1860, 178, calm ? 0 : this.clock * 1000);
     const head = ph === 'ready' || ph === 'dash' || ph === 'dashed' ? `Climb ${v.climb + 1} of ${v.climbs}${v.double ? '. Everything counts double!' : ''}` : `Question ${a!.n + 1}${v.double ? '. Double points' : ''}`, open = a && a.answer !== undefined && t > landsAt(a.answer);
-    const text = ph === 'ready' ? 'Get your phones ready for the dash!' : ph === 'dash' ? 'Tap the right answer on your phone. Every one is worth two lives!' : ph === 'dashed' ? 'Those are your lives. Now climb!' : a!.text; g.textAlign = 'left'; g.fillStyle = C.gold; g.font = `900 30px ${TEXT}`; g.fillText(head, 78, 76, 1400);
+    const text = ph === 'ready' ? 'Phones ready for the dash!' : ph === 'dash' ? 'Tap the right answers. Each one is two lives!' : ph === 'dashed' ? 'Those are your lives. Now climb!' : a!.text; g.textAlign = 'left'; g.fillStyle = C.gold; g.font = `900 30px ${TEXT}`; g.fillText(head, 78, 76, 1400);
     g.fillStyle = C.cream; let s = 56; g.font = `400 ${s}px ${DISP}`; while (s > 38 && g.measureText(text).width > (open && a!.why ? 1480 : 2850)) { s -= 2; g.font = `400 ${s}px ${DISP}`; } let long = g.measureText(text).width > 1530; if (long && s > 46) { s = 46; g.font = `400 ${s}px ${DISP}`; long = g.measureText(text).width > 1530; if (long && g.measureText(text).width < 1740) { s = 40; g.font = `400 ${s}px ${DISP}`; long = false; } } wrap(g, text, 78, long ? 120 : open && a!.why ? 126 : 142, 1530, s * 1.12, 2);
     if (open && a!.why && !long) { g.fillStyle = C.dim; g.font = `800 32px ${TEXT}`; g.fillText(a!.why, 78, 170, 1530); }
     this.medal(g, v, now, t, 1770, 111, 74);

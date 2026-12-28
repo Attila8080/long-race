@@ -1,5 +1,5 @@
 // Over the Moon's pictures: the quayside in the snow with its green arch bridge, the clouds, the moon and what is past it, all painted in code and
-// once each. Attila's Leonardo pictures take over when they are in art/: S6_moon (start screen), S6_moon_clouds and S6_moon_space (behind the ladders).
+// once each. Attila's Leonardo pictures take over when they are in art/: S6_moon (start screen), and the STAGES below (behind the ladders).
 import { line as L, glow, round as B, oval as E, path as P, shade, type G2 } from '../party/brush';
 import { ART, type StartScene } from '../party/start';
 import { TUNES } from './sound';
@@ -53,13 +53,21 @@ const mix = (a: string, b: string, k: number) => { const p = parseInt(a.slice(1)
 function sky(alt: number): [string, string] { let i = 0; while (i < SKY.length - 2 && SKY[i + 1][0] < alt) i++; const [a, b] = [SKY[i], SKY[i + 1]], k = Math.max(0, Math.min(1, (alt - a[0]) / (b[0] - a[0]))); return [mix(a[1], b[1], k), mix(a[2], b[2], k)]; }
 const shots = new Map<string, HTMLImageElement | null>();
 export function shot(id: string) { if (!shots.has(id)) { const f = ART.find(a => a.split('.')[0] === id); if (!f) shots.set(id, null); else { const im = new Image(); im.src = '../art/' + f; shots.set(id, im); } } const im = shots.get(id); return im && im.complete && im.naturalWidth ? im : null; }
+/** how many pictures have arrived */
+export const arrived = () => { let n = 0; shots.forEach(im => { if (im && im.complete) n++; }); return n; };
+/** the pictures behind the climb, and the rung in the middle of the screen when each starts to show */
+const STAGES: [string, number][] = [['quay', -1e9], ['lights', 28], ['clouds', 74], ['top', 118], ['space', 170]];
+const named = (id: string) => ART.some(a => a.split('.')[0] === id), clamp1 = (n: number) => Math.max(0, Math.min(1, n));
 /** everything behind the ladders. alt: the rung in the middle of the picture. ground: where rung 0 is, for the town to stand on */
 export function backdrop(g: G2, alt: number, ground: number, now: number, calm: boolean) {
-  const [a, b] = sky(alt), PX = 9, y = (at: number, far = 1) => 540 - (at - alt) * PX * far, t = calm ? 0 : now / 1000; g.fillStyle = L(g, 0, 0, 0, 1080, a, b); g.fillRect(0, 0, 1920, 1080);
-  const pic = (id: string, from: number, till: number) => { const im = shot(id); if (!im) return false; const k = alt > till ? 0 : Math.max(0, Math.min(1, (alt - from) / 18)); if (k > 0) { g.globalAlpha = k; g.drawImage(im, 0, 0, 1920, 1080); g.globalAlpha = 1; } return true; };
-  const s = stars(), sy = (alt * 1.6) % 1080; g.globalAlpha = Math.min(1, 0.35 + alt / 120); g.drawImage(s, 0, sy); g.drawImage(s, 0, sy - 1080); g.globalAlpha = 1;
-  // each picture fades in over the one below it, which stops being drawn once it is covered
-  const quay = pic('S6_moon_quay', -1e9, 46), lights = pic('S6_moon_lights', 28, 92), clouds = pic('S6_moon_clouds', 74, 140) || lights, top = pic('S6_moon_top', 118, 190), space = pic('S6_moon_space', 170, 1e9) || top;
+  const [a, b] = sky(alt), PX = 9, y = (at: number, far = 1) => 540 - (at - alt) * PX * far, t = calm ? 0 : now / 1000;
+  // Attila's pictures, from the ground up. Each fades in over the one below it, so only the last to be fully in and the one after it are drawn, and
+  // nothing behind them. A picture is fetched a little before it is needed. true: this part of the climb has its picture
+  const have = STAGES.filter(p => named('S6_moon_' + p[0])), at = have.map(p => clamp1((alt - p[1]) / 18)); let base = -1;
+  have.forEach((p, n) => { const id = 'S6_moon_' + p[0]; if (alt > p[1] - 24 && (at[n + 1] !== 1 || shots.has(id)) && shot(id) && at[n] === 1) base = n; });
+  if (base < 0) { g.fillStyle = L(g, 0, 0, 0, 1080, a, b); g.fillRect(0, 0, 1920, 1080); const s = stars(), sy = (alt * 1.6) % 1080; g.globalAlpha = Math.min(1, 0.35 + alt / 120); g.drawImage(s, 0, sy); g.drawImage(s, 0, sy - 1080); g.globalAlpha = 1; }
+  for (let n = Math.max(0, base); n < have.length && at[n] > 0; n++) { if (at[n + 1] === 1 && n !== base) continue; const im = shot('S6_moon_' + have[n][0]); if (im) { g.globalAlpha = at[n]; g.drawImage(im, 0, 0, 1920, 1080); g.globalAlpha = 1; } }
+  const got = (id: string) => have.some(p => p[0] === id), quay = got('quay'), clouds = got('clouds') || got('lights'), space = got('space') || got('top');
   if (!space) { const gy = y(190, 0.5); if (gy > -560 && gy < 1100) g.drawImage(galaxy(), 700, gy - 270); for (let n = Math.max(0, Math.floor((alt - 230) / 45)), end = n + 11; n < end; n++) { const py = y(155 + n * 45, 0.8), z = 0.6 + ((n * 7) % 5) * 0.16; if (py > -200 && py < 1280) g.drawImage(planet(n), n % 2 ? 150 + ((n * 131) % 200) : 1120 + ((n * 97) % 260), py - 150 * z, 360 * z, 300 * z); } }
   if (!clouds) { const my = y(100, 0.75); if (my > -380 && my < 1460) g.drawImage(moon(), 1040, my - 360); for (let n = 0; n < 9; n++) { const cy = y(34 + n * 7.5, 1.15), x = ((n * 517 + t * (7 + (n % 3) * 5)) % 2800) - 880; if (cy > -260 && cy < 1200) { g.globalAlpha = 0.72; g.drawImage(cloud(n % 3), x, cy - 130, 900, 260); } } g.globalAlpha = 1; }
   if (!quay && ground < 1700) g.drawImage(town(), 0, ground - 540);
@@ -70,7 +78,7 @@ const STEPS = [1, 2, 5, 10];
 /** the ladder: glossy red poles with a gold ribbon round them, chunky gold rungs with snow on, and a lantern-hung platform every tenth rung. The camera
  *  moves in and out, so there is a gold rung for every one, two or five you climb, whichever fits, but always one light on each pole for every rung.
  *  The lights and the platforms are lit as far as somebody has got (pos). y(n): the height of rung n on the screen */
-export function ladder(g: G2, x: number, w: number, top: number, bottom: number, from: number, till: number, y: (n: number) => number, now: number, dim: boolean, pos: number, plain: boolean) {
+export function ladder(g: G2, x: number, w: number, top: number, bottom: number, from: number, till: number, y: (n: number) => number, now: number, dim: boolean, pos: number) {
   const px = y(0) - y(1), step = STEPS.find(q => q * px >= Math.max(23, w * 0.25)) || 10, rw = w * 0.21, rail = kitAt('rail', rw), rungs = kitAt('rung', w * 1.12), t = now / 1000; g.save(); g.globalAlpha = dim ? 0.42 : 1; g.beginPath(); g.rect(x - w * 1.2, top, w * 2.4, bottom - top + 60); g.clip();
   const foot = y(0); if (foot < 1000) { const f = kitAt('foot', w * 3); if (f) g.drawImage(f, x - f.width / 2, foot - f.height * 0.62); }
   // the poles: one turn of the ribbon after another, fixed to the rungs so that it all moves together
@@ -84,8 +92,11 @@ export function ladder(g: G2, x: number, w: number, top: number, bottom: number,
     const q = y(n); if (q < top - 60 || q > bottom + 40) continue; const lit = n <= pos + 0.01, p = kitAt(lit ? 'steplit' : 'step', w * 1.46); if (!p) { g.fillStyle = lit ? C.gold : '#b98a3a'; g.fillRect(x - w * 0.6, q - 7, w * 1.2, 14); continue; }
     if (lit && !dim) { const m = w * 0.62 * (1 + 0.06 * Math.sin(t * 3 + n)); for (const s of [-1, 1]) g.drawImage(spark(), x + s * w * 0.65 - m / 2, q + p.height * 0.16 - m / 2, m, m); } g.drawImage(p, Math.round(x - p.width / 2), Math.round(q - p.height / 2));
   }
-  // now and then a glint runs over the gold
-  if (!plain && !dim) for (let n = Math.ceil(from / step) * step; n <= till; n += step) { const u = Math.sin(t * (1.3 + (n % 5) * 0.4) + n * 2.4), q = y(n); if (u < 0.86 || q < top || q > bottom) continue; const r = (u - 0.8) * w * 0.75, p = x + (((n * 37) % 80) / 100 - 0.4) * w; g.globalAlpha = (u - 0.86) * 7; g.fillStyle = '#fffbe0'; g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, m = k % 2 ? r * 0.16 : r; k ? g.lineTo(p + Math.cos(a) * m, q + Math.sin(a) * m) : g.moveTo(p + m, q); } g.fill(); }
+  g.restore();
+}
+/** now and then a glint runs over the gold. Apart from the ladder, which can then be painted once while the camera is still */
+export function glints(g: G2, x: number, w: number, top: number, bottom: number, from: number, till: number, y: (n: number) => number, now: number) {
+  const px = y(0) - y(1), step = STEPS.find(q => q * px >= Math.max(23, w * 0.25)) || 10, t = now / 1000; g.save(); for (let n = Math.ceil(from / step) * step; n <= till; n += step) { const u = Math.sin(t * (1.3 + (n % 5) * 0.4) + n * 2.4), q = y(n); if (u < 0.86 || q < top || q > bottom) continue; const r = (u - 0.8) * w * 0.75, p = x + (((n * 37) % 80) / 100 - 0.4) * w; g.globalAlpha = (u - 0.86) * 7; g.fillStyle = '#fffbe0'; g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, m = k % 2 ? r * 0.16 : r; k ? g.lineTo(p + Math.cos(a) * m, q + Math.sin(a) * m) : g.moveTo(p + m, q); } g.fill(); }
   g.restore();
 }
 /** a big sign in the ladder's own colours: glossy blue in a red and gold frame, with room for a string of lights and snow on the top edge. Painted once for
@@ -114,7 +125,7 @@ export function heart(g: G2, x: number, y: number, r: number, c = C.heart) { con
 
 function paint(g: G2) {
   g.fillStyle = L(g, 0, 0, 0, 1080, '#0b1244', '#27398c', '#6d7fd0'); g.fillRect(0, 0, 1920, 1080); g.drawImage(stars(), 0, 0); g.drawImage(moon(), 1240, -30, 640, 640); g.globalAlpha = 0.8; g.drawImage(cloud(0), 1050, 470, 900, 230); g.drawImage(cloud(1), 640, 580, 760, 190); g.globalAlpha = 1; g.drawImage(town(), 0, 520);
-  g.save(); g.translate(1130, 1080); g.rotate(0.19); ladder(g, 0, 150, -1300, 0, 0, 60, n => -n * 21 - 14, 0, false, 60, true); g.restore();
+  g.save(); g.translate(1130, 1080); g.rotate(0.19); ladder(g, 0, 150, -1300, 0, 0, 60, n => -n * 21 - 14, 0, false, 60); g.restore();
 }
 export const SCENE: StartScene = {
   art: 'S6_moon', paint, music: TUNES.theme, snow: true,
