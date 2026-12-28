@@ -2,6 +2,7 @@
 // that it can be read at arm's length. A tap shows the whole stage, turned sideways to fill the phone.
 import { W, H } from './stage';
 import { playMusic, quietly, bed } from './audio';
+import { prefs, setPref } from '../soundprefs';
 import type { PartyView, Rect, TvGame, TvInfo } from './types';
 
 const ALL: Rect = [0, 0, W, H];
@@ -21,10 +22,13 @@ export class Board {
   constructor(public tv: TvGame, public info: () => Omit<TvInfo, 'dt'>, loud: boolean, private busy: (() => boolean) | null) {
     this.g = this.cv.getContext('2d')!; this.el.id = 'pboard'; this.el.hidden = true; this.hint.textContent = '⤢'; this.el.appendChild(this.cv); this.el.appendChild(this.hint);
     this.el.setAttribute('role', 'button'); this.el.setAttribute('aria-label', 'The game board. Tap to fill the screen'); this.el.onclick = () => { this.full = !this.full; };
-    const kept = localStorage.getItem(KEY); this.speaker = kept ? kept === '1' : loud;
+    // The hosting phone is the only thing in the room with any sound, so it starts with it on, whatever was switched off on another day or beside a TV.
+    // Switched off here, it stays off for this sitting (a reload, the next game), and the Settings button says so
+    let kept: string | null = null; try { kept = sessionStorage.getItem(KEY); localStorage.removeItem(KEY); } catch { /* private mode */ }
+    this.speaker = kept ? kept === '1' : loud; if (loud && this.speaker && !prefs.on) setPref('on', true);
     const loop = () => { const t = performance.now(); if (t - this.drawn >= (this.el.hidden ? 90 : 30)) { this.drawn = t; this.frame(t); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
-  setSpeaker(on: boolean) { this.speaker = on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* */ } if (!on) this.hush(); }
+  setSpeaker(on: boolean) { this.speaker = on; try { sessionStorage.setItem(KEY, on ? '1' : '0'); } catch { /* */ } if (!on) this.hush(); }
   setFx(on: boolean) { this.fxOn = on; if (!on) this.hush(); }
   private hush() { this.tv.hush?.(); playMusic([]); bed({}); try { speechSynthesis.cancel(); } catch { /* no speech here */ } }
   /** the newest view. What only this player may know is taken out first, so the picture is the one a TV would show */

@@ -34,7 +34,7 @@ export class PhoneSheet {
   page(v: { key: string; body: string }): { key: string; body: string } {
     const g = this.g, ph = g.phase(), h = g.host; if (!ph) { this.panel = ''; return v; }
     if (this.panel && ph !== this.at) this.panel = ''; // the game moved on, and may be asking for something
-    if (!this.panel) return { key: v.key + '|' + g.code() + (g.board.on ? 'b' + this.loud() : ''), body: v.body + `<p class="gearfoot"><button data-a="settings" ${g.board.on ? `data-sound="${this.loud() ? 'on' : 'off'}"` : ''}>⚙ Settings · Room ${esc(g.code())}</button></p>` };
+    if (!this.panel) return { key: v.key + '|' + g.code() + (g.board.on ? 'b' + this.loud() : ''), body: v.body + `<p class="gearfoot"><button data-a="settings" ${g.board.on ? `data-sound="${this.loud() ? 'on' : 'off'}"` : ''}>⚙ Settings · Room ${esc(g.code())}${h && g.board.on && !this.loud() ? ' · 🔇 Sound off' : ''}</button></p>` };
     const body = this.body(ph !== 'lobby' && ph !== 'over');
     return { key: ['sheet', this.panel, h ? JSON.stringify([h.rows(''), h.seats()]) : '', body].join('|'), body };
   }

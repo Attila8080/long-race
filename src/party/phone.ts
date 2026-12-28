@@ -126,6 +126,8 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   setInterval(() => render(), 250);
 
   // ---------- buttons ----------
+  // any press at all lets the sound out, on the picture too. iPhones count a finger lifting, not one landing
+  for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => unlock(), { passive: true });
   app.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (!b || b.disabled) return;
     if (stale(b)) { render(true); return; }
