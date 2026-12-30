@@ -71,8 +71,8 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   check(await tv.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-i') === '1'), 'arrow keys move between tiles');
   for (let i = 0; i < readGames().length; i++) await tv.keyboard.press('ArrowDown');
   await tv.waitForTimeout(900);
-  const last = await tv.evaluate(() => { const t = document.activeElement; return { i: +t.getAttribute('data-i'), name: t.querySelector('b').textContent, big: document.querySelector('.hubname h2').textContent }; });
-  check(last.i >= readGames().length - 3 && await inView('.tile:focus') && last.name === last.big, 'pressing down reaches the last row, with its name written large: ' + last.name);
+  const last = await tv.evaluate(() => { const t = document.activeElement; const all = [...document.querySelectorAll('.tile')]; return { row: Math.abs(t.getBoundingClientRect().top - all[all.length - 1].getBoundingClientRect().top) < 20, name: t.querySelector('b').textContent, big: document.querySelector('.hubname h2').textContent }; });
+  check(last.row && await inView('.tile:focus') && last.name === last.big, 'pressing down reaches the last row, with its name written large: ' + last.name);
   for (let i = 0; i < 4 && await tv.evaluate(() => document.activeElement.className === 'tile'); i++) await tv.keyboard.press('ArrowLeft');
   check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');
   for (let i = 0; i < 3 && await tv.evaluate(() => document.activeElement.className !== 'tile'); i++) await tv.keyboard.press('ArrowRight'); // along the buttons first
