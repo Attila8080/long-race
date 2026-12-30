@@ -10,7 +10,7 @@ import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
 
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
-const ALL = ['mystery', 'champions', 'mince', 'snap', 'thinice', 'tree', 'shoppers', 'stocking', 'getaway', 'paper', 'robin', 'tinsel', 'hush', 'wrap', 'moon', 'quiz', 'race', 'snakes', 'thousand'];
+const ALL = ['mystery', 'champions', 'mince', 'snap', 'thinice', 'tree', 'shoppers', 'stocking', 'getaway', 'paper', 'robin', 'tinsel', 'hush', 'wrap', 'moon', 'cold', 'quiz', 'race', 'snakes', 'thousand'];
 /** the games from before the party layer: their addresses, and the buttons their phones answer with */
 const OLD = { quiz: '', race: 'race/', snakes: 'snakes/', thousand: '1000/' };
 const only = process.argv.slice(2), games = only.length ? only : ALL, WEB = 8920, RELAY = 8921;

@@ -1,0 +1,65 @@
+// Cold Hearts: whole games of every size played by computers and by people pressing at random, that the sums add up, that junk does no harm,
+// and above all that no view gives a secret away.
+import { RULES as G, viewFor, coldsFor, mates, talkTime, BEDS, BOXES, FIRE, FULL, LEAST, ROOMS, T, type State, type View } from '../src/cold/engine';
+import { reasons, suspicion } from '../src/cold/brain';
+import { LINES, cue } from '../src/cold/lines';
+import { addBot, sit, setOnline, cycleLevel } from '../src/party/seats';
+let fails = 0; const ok = (c: unknown, m: string) => { if (!c) { fails++; if (fails < 30) console.log('FAIL', m); } };
+
+ok(Object.values(LINES).every(l => l.length && l.every(t => t.length < 150)), 'lines fit two rows'); for (const n in BEDS) ok(BEDS[n].reduce((a, b) => a + b, 0) === +n && BEDS[n].length <= ROOMS.length && BEDS[n].includes(1), `beds for ${n}`);
+
+let now = 1e6; const make = (people: number, guests: number, more: Record<string, any> = {}) => { const s = G.newGame() as State; s.settings = { ...s.settings, guests, ...more }; for (let i = 0; i < people; i++) sit(G, s, 'p' + i, 'P' + i); return s; };
+const pick = <X>(l: X[]) => l[Math.floor(Math.random() * l.length)];
+
+/** everything nobody else may learn from what they are sent */
+function safe(s: State) {
+  const k = s.phase.k, n = s.nights[s.nights.length - 1], dark = ['bed', 'night', 'whisper'].includes(k), over = k === 'over';
+  for (const rid of [null, ...s.order]) {
+    const v = viewFor(s, rid), pub = { ...v, you: undefined } as View, flat = JSON.stringify(pub), me = rid ? s.players[rid] : null, y = v.you;
+    ok(over || !/"(cold|pocket|hunches|plan|picks|beams|offers|votes_|boxes_|qs|reply|used|hunted|tempted|jobs|turned)":/.test(flat.replace(/"game":"cold"/, '')), 'no private words in the open part: ' + k); ok(!('votes' in v) && !('fire' in v), 'no votes');
+    ok(k === 'intro' || k === 'lobby' ? !y : rid ? y && y.rid === rid : !y, 'the private part goes to its owner'); if (!over) ok(!v.truth.length && !Object.keys(v.hearts).length && !v.winner && !v.facts.length && !Object.keys(v.gains).length, 'the truth waits for the end');
+    v.players.forEach(p => { const q = s.players[p.rid], b = s.bans.find(x => x.who === p.rid); if (over) ok(p.heart === (q.cold ? 'cold' : 'warm'), 'hearts at the end'); else if (p.heart) ok(p.out && (p.out === 'frozen' ? p.heart === 'warm' : b && b.heart === p.heart), 'a heart is shown only once out'); });
+    if (s.final && !over) ok(s.bans.filter(b => b.day === s.day && !b.heart).every(b => !v.players.find(p => p.rid === b.who)!.heart), 'hearts stay hidden at the fire');
+    if (dark) ok(!v.nights[v.nights.length - 1].frozen && !v.nights[v.nights.length - 1].heard && !v.nights[v.nights.length - 1].says.length, 'the night gives nothing away'); if (k === 'dawn' || k === 'say') ok(!v.nights[v.nights.length - 1].says.length, 'stories come out together');
+    if (k === 'vote') ok(!v.cards.length, 'votes are secret'); if (k === 'votes') ok(v.cards.length === s.shown, 'one card at a time'); if (k === 'fire') ok(!v.fires, 'the fire is secret'); if (k === 'job' || k === 'share') ok(!v.job!.found && !v.job!.kept && !v.job!.lantern && !v.job!.bottle, 'nobody knows what was found yet');
+    if (!y || !me) continue; ok(y.cold === me.cold, 'your own heart'); if (!me.cold) ok(!y.mates.length && !y.plan && !y.tempt, 'the warm are told nothing'); else ok(y.mates.every(r => s.players[r].cold), 'mates are cold');
+    if (dark) ok(!y.saw.some(x => x.n === n.n) && !y.beams.some(b => b.n === n.n) && !y.saved.includes(n.n), 'not until morning');
+    y.saw.forEach(x => { const t = s.truth[x.n - 1]; ok(x.empty === (t.by === x.r && t.left) && mates(s.nights[x.n - 1], rid!).includes(x.r), 'you only see your own room, and see it truly'); });
+    if (y.hunch) ok(k === 'vote' && s.hunted.some(h => h.by === rid && h.r === y.hunch), 'only your own hunch'); ok(y.asked === '' || s.offers[s.offers.length - 1].to === rid, 'only the one asked knows'); if (y.job && y.job.q) ok(!('ok' in y.job.q), 'no answers'); if (y.job) Object.keys(y.job.box).forEach(i => ok(s.job!.opened[+i].by === rid, 'only your own boxes'));
+    ok(JSON.stringify(v).length < 30000, 'small enough to send');
+  }
+}
+/** a person who presses something sensible, or not */
+function press(s: State, r: string) {
+  const v = viewFor(s, r), y = v.you, k = s.phase.k, up = s.order.filter(q => !s.players[q].out && q !== r); if (!y) return; const any = () => pick([...s.order, 'nobody', '__proto__', '']);
+  const a = pick<any>([{ k: 'ok' }, { k: 'open', n: Math.floor(Math.random() * BOXES) }, { k: 'share', n: pick([0, 1, 2, 9]) }, { k: 'answer', n: pick([0, 1, 2]), t: y.job && y.job.q ? y.job.q.t : 'x' }, { k: 'pull', i: y.job ? y.job.n : 0, n: pick([0, 5, 10, 11, -3, 2.5]) }, { k: 'pick', r: any() }, { k: 'listen', n: pick([0, 1, 2, 3, 4, 5, 8]) }, { k: 'plan', r: any(), by: any(), offer: Math.random() < 0.5 }, { k: 'agree' }, { k: 'reply', y: pick(['yes', 'no', 3]) }, { k: 'say', r: pick(y.can.length ? y.can : [any()]), empty: Math.random() < 0.3 }, { k: 'accuse', r: any(), why: pick([0, 1, 9, 'x']) }, { k: 'ask', r: pick(up) }, { k: 'claim', r: any(), kind: pick(['lantern', 'offer', 'x']), out: true }, { k: 'vote', r: any() }, { k: 'fire', end: Math.random() < 0.7 }, { k: 'junk' }, { k: 'icon' }, {}]); void k; G.act(s, r, a, now);
+}
+interface Tally { why: Record<string, number>; warm: number; games: number; offers: number; yes: number; saved: number; claims: number }
+const sum: Tally = { why: {}, warm: 0, games: 0, offers: 0, yes: 0, saved: 0, claims: 0 }, seen = new Set<string>(), heads = new Set<string>();
+function game(people: number, guests: number, more: Record<string, any> = {}, away = false) {
+  const s = make(people, guests, more), tag = `${people} people of ${Math.max(people, guests)}`; if (guests) for (let i = 0; i < 3 && people + i < guests; i++) { addBot(G, s); for (let k = 0; k < i; k++) cycleLevel(G, s, 'bot' + (i + 1)); }
+  ok(!G.canStart(s), tag + ' can start: ' + G.canStart(s)); G.start(s, now); const t0 = now, n = s.order.length; ok(n === Math.max(people, guests) && s.order.filter(r => s.players[r].cold).length === coldsFor(n), 'the right number are cold'); let was = -1, step = 0, gone = false;
+  while (s.phase.k !== 'over' && now - t0 < 60 * 60e3) {
+    now += 200; step++; if (people && step % 6 === 0) for (let i = 0; i < people; i++) if (s.players['p' + i].online && Math.random() < 0.7) press(s, 'p' + i); G.advance(s, now); if (away && !gone && s.nights.length === 1) { gone = true; setOnline(s, 'p0', false, now); }
+    if (s.v !== was) { was = s.v; if (step % 3 === 0 || s.phase.k !== 'talk') safe(s); seen.add(s.phase.k); cue(viewFor(s, null)); const up = s.order.filter(r => !s.players[r].out); ok(up.length >= 2 || s.phase.k === 'out', 'somebody is left'); ok(new Set(s.nights.map(x => x.frozen).filter(Boolean)).size === s.nights.filter(x => x.frozen).length, 'nobody freezes twice'); s.truth.forEach(t => ok(!t.by || t.by !== t.to, 'nobody freezes themselves')); }
+  }
+  ok(s.phase.k === 'over', `${tag} reaches the end, stuck at ${s.phase.k}`); if (s.phase.k !== 'over') return s; safe(s);
+  const cold = s.order.filter(r => s.players[r].cold && !s.players[r].out).length; ok((s.winner === 'cold') === cold > 0, 'the right side won'); const paid = s.order.reduce((a, r) => a + s.gains[r].share, 0); ok(Math.abs(paid - s.pot) <= 5 * n, `the pot is paid out: ${paid} of ${s.pot}`); s.order.forEach(r => { if (s.players[r].cold !== (s.winner === 'cold')) ok(!s.gains[r].share, 'losers get none of the pot'); });
+  ok(s.facts.length <= 3 && s.facts.every(f => f.t.length < 110), 'facts fit'); s.facts.forEach(f => heads.add(f.h)); sum.games++; sum.why[s.why] = (sum.why[s.why] || 0) + 1; if (s.winner === 'warm') sum.warm++; sum.offers += s.offers.length; sum.yes += s.offers.filter(o => o.yes).length; sum.saved += s.truth.filter(t => t.saved).length; sum.claims += s.nights.reduce((a, x) => a + x.claims.length, 0); return s;
+}
+for (let g = LEAST; g <= FULL; g++) for (let i = 0; i < 3; i++) game(0, g, { tempt: i !== 1, talk: pick(['short', 'normal']) }); for (const [p, g] of [[2, 6], [2, 8], [2, 10], [3, 8], [5, 6], [6, 0], [7, 0], [8, 8], [10, 0], [9, 10], [1, 6]]) for (let i = 0; i < 2; i++) game(p, g, {}, i === 1 && p > 1);
+ok(sum.why.caught && sum.why.fire && sum.why.outnumbered, 'games end in every way ' + JSON.stringify(sum.why)); ok(sum.offers && sum.saved && sum.claims, 'temptation, the bottle and claims all happen'); ok(heads.size === 5 || heads.size === 4, 'every kind of fact turns up: ' + [...heads]); ok(seen.size === 21, `every moment was seen: ${[...seen].length}`);
+
+// ---- two people: either, both or neither may be cold ----
+const two = [0, 0, 0]; for (let i = 0; i < 400; i++) { const s = make(2, 8); G.start(s, now); two[+s.players.p0.cold + +s.players.p1.cold]++; } ok(two.every(n => n > 15), 'two people can be on either side: ' + two);
+// ---- starting ----
+{ let s = make(5, 0); ok(/1 more/.test(G.canStart(s)), 'five alone is too few'); s = make(2, 6); ok(!G.canStart(s), 'two with computers can start'); s = make(10, 6); G.start(s, now); ok(s.order.length === 10, 'ten people may outnumber the setting'); }
+// ---- a lantern, a hot water bottle, and a story ----
+{
+  const s = make(2, 6), run = (k: string) => { for (let i = 0; i < 3000 && s.phase.k !== k; i++) { now += 200; G.advance(s, now); } ok(s.phase.k === k, 'gets to ' + k); }; G.start(s, now); s.order.forEach(r => { s.players[r].cold = false; }); const [a, b] = s.order.filter(r => s.players[r].bot); s.players[a].cold = s.players[b].cold = true; run('night');
+  const n = s.nights[0], room = (r: string) => n.rooms.find(x => x.who.includes(r))!; n.rooms = [{ room: 0, who: [a, 'p0'] }, { room: 1, who: ['p1', b] }, { room: 2, who: s.order.filter(r => ![a, b, 'p0', 'p1'].includes(r)) }]; s.bottle = 'p1'; s.lantern = 'p1'; G.act(s, 'p1', { k: 'pick', r: a }, now); G.act(s, a, { k: 'plan', r: 'p1', by: a }, now);
+  run('say'); ok(!n.frozen && !s.players.p1.out, 'the bottle saves its owner'); let v = viewFor(s, 'p1').you!; ok(v.beams.length === 1 && v.beams[0].out && v.saved.includes(1), 'the lantern shows them out of bed'); v = viewFor(s, 'p0').you!; ok(v.saw.length === 1 && v.saw[0].r === a && v.saw[0].empty, 'and so does the empty bed'); ok(room('p0').room === 0, 'rooms stand');
+  G.act(s, 'p0', { k: 'say', r: a, empty: true }, now); run('talk'); ok(reasons(viewFor(s, 'p0'), 'p0', a)[0].startsWith('I woke up'), 'the best reason is what you saw'); const o = suspicion(viewFor(s, 'p0'), 'p0', 2); ok(Object.keys(o).every(r => o[r] <= o[a]), 'a computer who saw it would know'); ok(talkTime(s) === T.talk, 'talking time');
+  G.act(s, 'p0', { k: 'accuse', r: a, why: 0 }, now); ok(s.chat.some(c => c.by === 'p0' && c.t.includes('empty')), 'pointing with a reason'); const len = s.chat.length; G.act(s, 'p0', { k: 'accuse', r: b, why: 0 }, now); ok(s.chat.length === len, 'one thing at a time');
+}
+console.log(`cold: ${sum.games} games, ${sum.warm} won by the warm`, JSON.stringify(sum.why)); if (fails) { console.log(fails + ' FAILED'); process.exit(1); } console.log('cold: all good');
