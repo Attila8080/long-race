@@ -50,6 +50,10 @@ How it works, and how to change the words or the music, is in `src/wrap/README.m
 costs lives, too high and you fall. Step off when you like with the last lamp you passed. Cass, Panda and Logi present it, give clues, and are the bonuses; once a climb
 Panda puts on a panda suit. More in `src/moon/README.md`.
 
+**Cold Hearts (a game of hidden traitors, its own page `/cold/`):** a snowed-in castle, a pot of gold, and two or three guests with hearts of ice. By day everybody earns gold; at
+night a Cold Heart creeps out and freezes somebody, and whoever shared their room knows the bed was empty; then the round table votes one guest out into the snow. The frozen
+become snowmen who still listen and vote. Works from 2 people, with computers in the other chairs, up to 10 with none. More in `src/cold/README.md`.
+
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
