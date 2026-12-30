@@ -20,7 +20,7 @@ const exe = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 let fails = 0; const errors = [], shots = new Set();
 const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fails++; };
-const R = 'relay=ws://localhost:8837', URL0 = 'http://localhost:8838/cold/', SPEED = +(process.env.SPEED || 5);
+const R = 'relay=ws://localhost:8837', URL0 = 'http://localhost:8838/cold/', SPEED = +(process.env.SPEED || 4);
 const shot = async (p, n) => { if (!shots.has(n)) { shots.add(n); await p.screenshot({ path: `${SHOTS}/c-${n}.png` }).catch(() => {}); } };
 async function open(url, name, phone = true) {
   const p = await (await browser.newContext(phone ? { viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true } : { viewport: { width: 1920, height: 1080 } })).newPage();
@@ -50,7 +50,7 @@ async function play(p, st, i, tag) {
 /** nobody hears another's heart, a vote before it is turned over, or what happened in the night */
 const clean = (p, rid) => p.heard.every(v => { const k = v.phase.k, n = v.nights[v.nights.length - 1], over = k === 'over', open = JSON.stringify({ ...v, you: 0, game: 0, settings: 0 });
   return (over || (!v.truth.length && !Object.keys(v.hearts).length && !v.winner && !/"(cold|pocket|plan|picks|qs)":/.test(open) && v.players.every(q => !q.heart || q.out))) && (k !== 'vote' || !v.cards.length) && !('votes' in v) && (!['bed', 'night', 'whisper'].includes(k) || (!n.frozen && !n.heard && !n.says.length)) && (rid ? (k === 'lobby' || k === 'intro' ? !v.you : v.you && v.you.rid === rid && (v.you.cold || (!v.you.mates.length && !v.you.plan))) : !v.you); });
-const wait = { told: 2000, dawn: 800, jobshow: 1000, out: 1500, job: 900, night: 1200, talk: 1600, bed: 500, votes: 350, fireshow: 700, over: 2300 };
+const wait = { told: 2000, dawn: 800, jobshow: 1000, out: 1800, job: 900, night: 1200, talk: 1600, bed: 500, votes: 350, fireshow: 700, over: 2300 };
 const run = async (host, ps, until, look, tag, limit = 300000) => {
   const t0 = Date.now(); let st, was = '';
   while (Date.now() - t0 < limit) {
@@ -70,13 +70,13 @@ async function first() {
   const code = await tv.evaluate(() => window.__k.code), phones = [await enter(code, 'Grandma'), await enter(code, 'Leo')]; await phones[0].click('[data-a=g-icon]'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await shot(phones[1], 'phone-lobby');
   await tv.click('[data-a=start]'); await run(tv, phones, s => s.n === 1 && s.k === 'talk', tv, ''); check(await tv.evaluate(() => window.__k.s.order.length === 8), 'eight guests, six of them computers');
   await tv.reload(); await phones[1].reload(); await phones[1].waitForSelector('.cbar', { timeout: 15000 }).then(() => check(true, 'a reloaded TV and phone carry on'), () => check(false, 'a reloaded TV and phone carry on'));
-  await run(tv, phones, s => s.k === 'over', tv, ''); await finish(tv, phones, 'two people'); await tv.waitForTimeout(12500 / SPEED + 1500); await shot(tv, 'tv-over'); await shot(phones[0], 'phone-over');
+  await run(tv, phones, s => s.k === 'over', tv, ''); await finish(tv, phones, 'two people'); await tv.waitForTimeout(9500); await shot(tv, 'tv-over'); await shot(phones[0], 'phone-over');
   check(await phones[0].evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways on the phone'); await tv.click('[data-a=again]'); await phones[0].waitForSelector('.cme', { timeout: 5000 }).then(() => check(true, 'play again'), () => check(false, 'play again'));
 }
 async function second() {
   const h = await open(`${URL0}?host&speed=${SPEED}&${R}`, 'Anna'); await h.fill('#name', 'Anna'); await h.waitForTimeout(700); await h.click('[data-a=join]'); await h.waitForSelector('.hostcard', { timeout: 8000 }); const code = await h.evaluate(() => window.__k.code);
   const ps = [h]; for (const n of ['Ben', 'Carys', 'Dev', 'Eleri', 'Finn']) ps.push(await enter(code, n)); await press(h, 'h:set:guests', 3); const w = await open(`${URL0}?watch=${code}&${R}`, 'watcher', false); await w.waitForTimeout(600); await shot(h, 'six-phone-host'); await h.click('[data-a="h:start"]');
-  await run(h, ps, s => s.k === 'over', w, 'six-'); check(await h.evaluate(() => window.__k.s.order.length === 6 && !Object.values(window.__k.s.players).some(p => p.bot)), 'six people and no computers'); await finish(h, ps, 'six people'); await w.waitForTimeout(12500 / SPEED + 1500); await shot(w, 'six-tv-over'); check(w.heard.length > 10 && clean(w, ''), 'the watching TV hears no secrets');
+  await run(h, ps, s => s.k === 'over', w, 'six-'); check(await h.evaluate(() => window.__k.s.order.length === 6 && !Object.values(window.__k.s.players).some(p => p.bot)), 'six people and no computers'); await finish(h, ps, 'six people'); await w.waitForTimeout(9500); await shot(w, 'six-tv-over'); check(w.heard.length > 10 && clean(w, ''), 'the watching TV hears no secrets');
 }
 const only = process.env.ONLY; await Promise.all([only === 'six' ? 0 : first(), only === 'two' ? 0 : second()].map(p => p && p.catch(e => { check(false, String(e).slice(0, 400)); })));
 check(!errors.length, 'no page errors ' + errors.slice(0, 4).join(' | ')); console.log(fails ? `${fails} FAILED` : 'cold e2e: all good'); await browser.close(); web.close(); relay.close?.(); process.exit(fails ? 1 : 0);
