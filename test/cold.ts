@@ -48,7 +48,10 @@ function game(people: number, guests: number, more: Record<string, any> = {}, aw
   ok(s.facts.length <= 3 && s.facts.every(f => f.t.length < 110), 'facts fit'); s.facts.forEach(f => heads.add(f.h)); sum.games++; sum.why[s.why] = (sum.why[s.why] || 0) + 1; if (s.winner === 'warm') sum.warm++; sum.offers += s.offers.length; sum.yes += s.offers.filter(o => o.yes).length; sum.saved += s.truth.filter(t => t.saved).length; sum.claims += s.nights.reduce((a, x) => a + x.claims.length, 0); return s;
 }
 for (let g = LEAST; g <= FULL; g++) for (let i = 0; i < 3; i++) game(0, g, { tempt: i !== 1, talk: pick(['short', 'normal']) }); for (const [p, g] of [[2, 6], [2, 8], [2, 10], [3, 8], [5, 6], [6, 0], [7, 0], [8, 8], [10, 0], [9, 10], [1, 6]]) for (let i = 0; i < 2; i++) game(p, g, {}, i === 1 && p > 1);
-ok(sum.why.caught && sum.why.fire && sum.why.outnumbered, 'games end in every way ' + JSON.stringify(sum.why)); ok(sum.offers && sum.saved && sum.claims, 'temptation, the bottle and claims all happen'); ok(heads.size === 5 || heads.size === 4, 'every kind of fact turns up: ' + [...heads]); ok(seen.size === 21, `every moment was seen: ${[...seen].length}`);
+// some endings and the temptation are rare by design, so play on until each has turned up. Only one that never comes is a fault
+const all = () => sum.why.caught && sum.why.fire && sum.why.outnumbered && sum.offers && sum.saved && sum.claims && heads.size === 5 && seen.size === 21;
+for (let i = 0; i < 400 && !all(); i++) game(0, 8);
+ok(sum.why.caught && sum.why.fire && sum.why.outnumbered, 'games end in every way ' + JSON.stringify(sum.why)); ok(sum.offers && sum.saved && sum.claims, 'temptation, the bottle and claims all happen'); ok(heads.size === 5, 'every kind of fact turns up: ' + [...heads]); ok(seen.size === 21, `every moment was seen: ${[...seen].length}`);
 
 // ---- two people: either, both or neither may be cold ----
 const two = [0, 0, 0]; for (let i = 0; i < 400; i++) { const s = make(2, 8); G.start(s, now); two[+s.players.p0.cold + +s.players.p1.cold]++; } ok(two.every(n => n > 15), 'two people can be on either side: ' + two);
@@ -61,5 +64,13 @@ const two = [0, 0, 0]; for (let i = 0; i < 400; i++) { const s = make(2, 8); G.s
   run('say'); ok(!n.frozen && !s.players.p1.out, 'the bottle saves its owner'); let v = viewFor(s, 'p1').you!; ok(v.beams.length === 1 && v.beams[0].out && v.saved.includes(1), 'the lantern shows them out of bed'); v = viewFor(s, 'p0').you!; ok(v.saw.length === 1 && v.saw[0].r === a && v.saw[0].empty, 'and so does the empty bed'); ok(room('p0').room === 0, 'rooms stand');
   G.act(s, 'p0', { k: 'say', r: a, empty: true }, now); run('talk'); ok(reasons(viewFor(s, 'p0'), 'p0', a)[0].startsWith('I woke up'), 'the best reason is what you saw'); const o = suspicion(viewFor(s, 'p0'), 'p0', 2); ok(Object.keys(o).every(r => o[r] <= o[a]), 'a computer who saw it would know'); ok(talkTime(s) === T.talk, 'talking time');
   G.act(s, 'p0', { k: 'accuse', r: a, why: 0 }, now); ok(s.chat.some(c => c.by === 'p0' && c.t.includes('empty')), 'pointing with a reason'); const len = s.chat.length; G.act(s, 'p0', { k: 'accuse', r: b, why: 0 }, now); ok(s.chat.length === len, 'one thing at a time');
+}
+// ---- the last Cold Heart tempts somebody, who says yes, or no ----
+for (const yes of [true, false]) {
+  const s = make(2, 8), run = (k: string) => { for (let i = 0; i < 3000 && s.phase.k !== k; i++) { now += 200; G.advance(s, now); } ok(s.phase.k === k, 'gets to ' + k); }; G.start(s, now); s.order.forEach(r => { s.players[r].cold = false; }); const b = s.order.find(r => s.players[r].bot)!; s.players.p0.cold = s.players[b].cold = true; run('night');
+  G.act(s, 'p0', { k: 'plan', r: 'p1', by: 'p0', offer: true }, now); ok(s.plan && !s.plan.offer, 'no tempting while there are two'); s.players[b].out = 'banished'; s.bans.push({ who: b, day: 0, votes: [], heart: 'cold' }); ok(viewFor(s, 'p0').you!.tempt, 'the last one may tempt'); G.act(s, 'p0', { k: 'plan', r: 'p1', by: 'p0', offer: true }, now); G.act(s, 'p0', { k: 'agree' }, now);
+  run('whisper'); ok(viewFor(s, 'p1').you!.asked === 'p0' && s.order.every(r => r === 'p1' || !viewFor(s, r).you!.asked), 'only the one asked is told'); safe(s); G.act(s, 'p0', { k: 'reply', y: yes ? 'no' : 'yes' }, now); G.act(s, 'p1', { k: 'reply', y: yes ? 'yes' : 'no' }, now); run('dawn'); safe(s);
+  ok(s.players.p1.cold === yes && !s.nights[0].frozen, 'the answer counts, and nobody froze'); const v = viewFor(s, 'p1').you!; ok(yes ? v.cold && v.mates.includes('p0') : !v.cold && v.offers.length === 1 && v.offers[0].by === 'p0', 'and they know what they know'); ok(!viewFor(s, 'p0').you!.tempt, 'once a game');
+  run('talk'); G.act(s, 'p1', { k: 'claim', r: 'p0', kind: 'offer' }, now); ok(s.nights[0].claims.some(c => c.by === 'p1' && c.about === 'p0' && c.kind === 'offer'), 'it can be told at the table');
 }
 console.log(`cold: ${sum.games} games, ${sum.warm} won by the warm`, JSON.stringify(sum.why)); if (fails) { console.log(fails + ' FAILED'); process.exit(1); } console.log('cold: all good');
