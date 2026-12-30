@@ -28,7 +28,7 @@ sent twice does no harm. Leaving is judged by the phone's own clock, up to half 
 
 **How frightening.** Scares in the settings: gentle (nobody is standing in the dark), spooky, or terrifying (one face a room may jump out of a phone).
 
-**Pictures.** All painted in code (`scene.ts`). A picture put in `art/` with the right name takes over: `S1_lastout` (start screen), `S1_lastout_hall`, `_cellar`, `_nursery`, `_pantry`,
+**Pictures.** The start screen is Attila's, from Leonardo; the rest is painted in code (`scene.ts`). A picture put in `art/` with the right name takes over: `S1_lastout` (start screen), `S1_lastout_hall`, `_cellar`, `_nursery`, `_pantry`,
 `_lift`, `_gallery` and `_vault`. The dolls, jars and treasures are drawn on top.
 
 | File | What |
