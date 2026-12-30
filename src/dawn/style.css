@@ -1,0 +1,37 @@
+/* Hide Till Dawn: night blue, snow, torchlight, and a typewriter for the hunters' notes. */
+:root{--disp:'Special Elite','Courier New',monospace;--bg:#060b18;--panel:#1b2a55;--gold:#ffd76a;--snow:#eaf3ff;--dim:#a9bfe6;--line:rgba(127,155,203,.45);--ink:#060b18;--good:#8fe6a4;--bad:#ff8a7a}
+body.party-phone{background:#0a1330;font-size:18px}
+.ptitle{font:400 42px/1.05 var(--disp)!important;color:var(--gold)!important}
+.party-phone .card{background:#101c42;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a3791c;font:800 24px Nunito,sans-serif;border-radius:18px;padding:18px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:none;font-size:20px;padding:13px}
+.party-phone .big small{display:block;font:700 15px/1.2 Nunito,sans-serif;color:var(--dim);margin-top:3px}
+.party-phone .big:disabled{opacity:.75}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--gold);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#060b18}
+.party-phone .prompt{font:400 26px/1.15 var(--disp);overflow-wrap:break-word;text-align:center}.party-phone .prompt.huge{font-size:38px;margin-top:4px;color:var(--gold)}.party-phone .prompt.bad,.party-phone .sub.bad{color:var(--bad)!important}.party-phone .prompt.good{color:var(--good)}
+.party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--snow)}.party-phone .sub.mid{text-align:center;font-weight:700;color:var(--dim)}
+.party-phone .timer{display:inline-block;font:800 24px Nunito,sans-serif;margin:0;color:var(--gold)}.party-phone .timer.low{color:var(--bad)}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--gold)}
+.ime{display:flex;align-items:center}.ime b{display:block;font-size:26px;font-weight:800;line-height:1.1}.ime small{color:var(--dim)}
+.ibadge{width:96px;height:96px;border-radius:50%;background:none;line-height:1;margin-right:14px;flex:none;padding:0}
+.dtown{display:flex;flex-wrap:wrap}.dtown span{background:var(--c);color:var(--ink);border-radius:999px;padding:6px 14px 6px 9px;font-weight:800;margin:0 8px 8px 0}.dtown small{font-size:14px;opacity:.75}
+.dtop{display:flex;align-items:center;background:var(--panel);color:var(--snow);border-radius:14px;padding:6px 14px;font-weight:800;font-size:19px}.dtop.hunt{background:#8a1f2a}.dtop .pface{margin-right:8px}.dtop b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dtop span{flex:none;font:400 21px var(--disp);color:var(--gold)}
+.dhead{display:flex;align-items:center;justify-content:space-between}.dhead b{font:400 25px/1.1 var(--disp);color:var(--snow)}
+.dmap{position:relative;border-radius:18px;overflow:hidden}.dmap canvas{display:block}.dmap button{position:absolute;width:19%;height:18%;transform:translate(-50%,-50%);background:none;border-radius:50%;padding:0;border:0}.dmap button:focus-visible{outline:3px solid #fff}
+.dspots{display:flex;flex-wrap:wrap;margin:0 -5px}.dspots button{position:relative;flex:1 0 44%;margin:5px;padding:8px 6px 12px;border-radius:20px;background:var(--panel);border:3px solid var(--line);color:var(--snow);font:800 20px/1.15 Nunito,sans-serif}.dspots button.on{background:#1f8a4d;border-color:#a5f5c1}.dspots img{display:block;height:17vh;margin:0 auto 6px}.dspots em{position:absolute;right:8px;top:8px;background:var(--gold);color:var(--ink);border-radius:999px;padding:3px 10px;font:800 18px Nunito,sans-serif}
+.dhid{display:flex;align-items:center;justify-content:center;background:var(--panel);border-radius:20px;padding:12px}.dhid img{height:96px;margin-right:16px}.dhid b{font-size:26px}.dhid .timer{margin-left:18px}
+.dhow{display:flex;align-items:center;background:var(--panel);border-radius:18px;padding:10px 16px;font:800 18px/1.25 Nunito,sans-serif;margin-top:8px}.dhow i{font-style:normal;font-size:34px;line-height:1.15;margin-right:14px;flex:none}
+/* the dark: nothing scrolls or selects under a thumb */
+#dhide,#dtorch{display:block;margin:0 auto;border-radius:20px;touch-action:none;outline:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#dfound{display:block;margin:0 auto;border-radius:20px}
+.party-phone .dopen{background:var(--panel);color:var(--dim);box-shadow:none;touch-action:none;min-height:66px}.party-phone .dopen.yes{background:#c3272b;color:#fff;box-shadow:0 5px 0 #6a1014}
+.dbig{text-align:center;background:var(--panel);border-radius:22px;padding:18px;font:400 60px/1.05 var(--disp);color:var(--gold)}.dbig.award{font-size:32px}.dbig small{display:block;font:700 18px/1.25 Nunito,sans-serif;color:var(--snow);margin-top:4px}
+.llist div{display:flex;align-items:center;background:#101c42;border-radius:14px;padding:7px 14px;margin-top:6px;font-weight:800}.llist div.me{background:var(--panel);outline:3px solid var(--gold)}.llist b{flex:1;margin-left:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.llist span{color:var(--gold);font-size:22px}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.2vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#start h1{font:400 7vw/1 var(--disp);max-width:40vw;color:var(--gold);text-shadow:0 .5vw 1.6vw rgba(0,0,0,.9)}
+#start .stag{font-size:1.45vw}
+/* with no TV, its picture takes the top of the phone, so everything below is a size smaller */
+.party-phone .dtight .prompt.huge{font-size:28px;margin:0 0 6px}.dtight .big{margin-top:8px}.party-phone .dtight .big{padding:12px}.dtight .dbig{font-size:34px;padding:6px}.party-phone .dtight .sub.lg{font-size:17px}.dtight .sub{margin-top:8px}.dtight .dhow{padding:5px 14px;font-size:16px;margin-top:6px}.dtight .dhow i{font-size:25px}.dtight .dhid{padding:6px}.dtight .dhid img{height:60px}
