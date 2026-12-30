@@ -45,3 +45,5 @@ Wrap Stars (`/wrap/`): everything is mixed by `node src/wrap/mix.mjs` from the o
 Over the Moon (`/moon/`): `M1_moon_theme`, `M2_moon_climb` and `M3_moon_last` are composed by `node src/moon/compose.mjs`. The presenters' lines, `M4_moon_cass_…`, `M5_moon_panda_…` and `M6_moon_logi_…`, are computer voices recorded by `node src/moon/voices.mjs` from the words in `src/moon/hosts.ts`, except Panda's 1, 8, 11 and 20, Cass's 1, 8 and 11 and all of Logi's, which are real voices, used with permission, as are `M7_panda_bleat` and `M7_panda_growl`: don't record over those.
 
 Cold Hearts (`/cold/`): `C1_cold_theme`, `C2_cold_table` and `C3_cold_night` are composed by `node src/cold/compose.mjs`. Sir Antlers' lines, `C4_cold_…`, are a computer voice recorded by `node src/cold/voices.mjs` from the words in `src/cold/lines.ts`.
+
+Last One Out (`/lastout/`): `Y5_lastout_theme` (start screen, lobby and ending), `Y6_lastout_room` and `Y7_lastout_vault` were composed in code by Claude: `node src/lastout/compose.mjs` writes them again. Its scares are the recordings Mistletoe Manor already uses.
