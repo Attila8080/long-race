@@ -54,6 +54,9 @@ Panda puts on a panda suit. More in `src/moon/README.md`.
 night a Cold Heart creeps out and freezes somebody, and whoever shared their room knows the bed was empty; then the round table votes one guest out into the snow. The frozen
 become snowmen who still listen and vote. Works from 2 people, with computers in the other chairs, up to 10 with none. More in `src/cold/README.md`.
 
+**Last One Out (greed and fear in a dark house, its own page `/lastout/`):** solo or teams, 1 to 8 people. Each phone is a torch and the TV shows the room. Fill your pockets, get out before
+the door slams, then frighten whoever is still inside. Five rooms and a vault. More in `src/lastout/README.md`.
+
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.

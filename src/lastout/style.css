@@ -1,0 +1,38 @@
+/* Last One Out: near-black plum, candle amber, bone and a little blood. */
+:root{--disp:'Creepster',Georgia,serif;--bg:#0b0910;--panel:#2a2032;--gold:#f0b04a;--bone:#f0e8d8;--dim:#b8a8b4;--line:rgba(240,176,74,.3);--ink:#0b0910;--good:#8fdc9c;--bad:#ff6a5a}
+body.party-phone{background:#0b0910;font-size:18px}
+.ptitle{font:400 48px/1.05 var(--disp)!important;color:var(--gold)!important}
+.party-phone .card{background:#1a1420;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #8a5c1c;font:800 24px Nunito,sans-serif;border-radius:18px;padding:19px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--bone);border:2px solid var(--line);box-shadow:none}
+.party-phone .big:disabled{opacity:.75}
+.party-phone .inp{background:var(--bone);color:var(--ink);border:3px solid var(--gold);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#050408}
+.party-phone .prompt{font:400 26px/1.15 var(--disp);overflow-wrap:break-word;text-align:center}.party-phone .prompt.huge{font-size:44px;margin-top:4px;color:var(--gold)}.party-phone .prompt.bad,.party-phone .lbig.bad{color:var(--bad)}.party-phone .prompt.good{color:var(--good)}
+.party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--bone)}.party-phone .sub.mid{text-align:center;font-weight:700}
+.party-phone .timer{display:inline-block;font:800 20px Nunito,sans-serif;margin:0}.party-phone .timer.low{color:var(--bad)}.party-phone .timer.in{font-size:18px}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--gold)}
+.ime{display:flex;align-items:center}.ime b{display:block;font-size:26px;font-weight:800;line-height:1.1}.ime small{color:var(--dim)}
+.ibadge{width:96px;height:96px;border-radius:50%;background:none;line-height:1;margin-right:14px;flex:none;padding:0}
+.lguests{display:flex;flex-wrap:wrap}.lguests span{background:var(--c);color:var(--ink);border-radius:999px;padding:6px 14px 6px 9px;font-weight:800;margin:0 8px 8px 0}.lguests small{font-size:14px;opacity:.75}
+.ltop{display:flex;align-items:center;background:var(--c);color:var(--ink);border-radius:16px;padding:7px 14px;font-weight:800;font-size:19px}.ltop .pface{margin-right:8px}.ltop b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ltop span{flex:none;font-size:23px}
+/* the dark: nothing scrolls or selects under a thumb */
+#lcv{display:block;margin:0 auto;border-radius:20px;touch-action:none;outline:none;-webkit-touch-callout:none}#lboo{display:block;margin:0 auto;border-radius:20px}
+.party-phone .lout{background:#c3272b;color:#fff;box-shadow:0 5px 0 #6a1014;font:400 38px/1 var(--disp);padding:18px 14px;touch-action:none}
+.lhow{display:flex;align-items:center;background:var(--panel);border-radius:18px;padding:10px 16px;font:800 18px/1.25 Nunito,sans-serif;margin-top:8px}.lhow i{font-style:normal;font-size:36px;line-height:1.15;margin-right:14px;flex:none}
+.lowed{margin:0;text-align:center;color:var(--good);font-weight:800}
+.lbig{text-align:center;background:var(--panel);border-radius:22px;padding:18px;font:400 68px/1.05 var(--disp);color:var(--gold)}.lbig.award{font-size:38px}.lbig small{display:block;font:700 18px/1.25 Nunito,sans-serif;color:var(--bone);margin-top:4px}
+.lgrid,.lboxes{display:flex;flex-wrap:wrap;margin:0 -5px}.lgrid button{flex:1 0 44%;margin:5px;min-height:112px;border-radius:22px;background:var(--panel);color:var(--bone);font:800 21px Nunito,sans-serif;border:3px solid var(--line)}.lgrid i{display:block;font-style:normal;font-size:42px;line-height:1.25}.lgrid button:disabled{opacity:.4}
+.lbets button{display:block;width:100%;margin-top:10px;border-radius:22px;background:var(--panel);color:var(--bone);border:3px solid var(--line);padding:14px;font:800 27px/1.15 Nunito,sans-serif}.lbets small{display:block;font-size:17px;color:var(--gold)}
+.lboxes button{flex:1 0 17%;margin:5px;height:92px;border-radius:14px;background:#7c8894;color:#14181e;font:400 42px var(--disp);padding:0;min-width:0}.lboxes button:disabled{opacity:.25}
+.llist div{display:flex;align-items:center;background:#1a1420;border-radius:14px;padding:7px 14px;margin-top:6px;font-weight:800}.llist div.me{background:var(--panel);outline:3px solid var(--gold)}.llist b{flex:1;margin-left:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.llist span{color:var(--gold);font-size:22px}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.2vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#start h1{font:400 8.4vw/1 var(--disp);max-width:40vw;color:var(--gold);text-shadow:0 .35vw 0 #5a0c10,0 .5vw 1.6vw rgba(0,0,0,.8)}
+#start .stag{font-size:1.45vw}
+/* with no TV, its picture takes the top of the phone, so everything below is a size smaller */
+.lbig.slim{font-size:34px;padding:6px}.party-phone .lbig.slim small{font-size:16px;margin-top:0}
+.lgrid.slim button{flex:1 0 20%;min-height:92px;margin:3px;font-size:15px;padding:2px;min-width:0}.lgrid.slim i{font-size:34px}
+.party-phone .ltight .prompt.huge{font-size:32px;margin:0 0 8px}.ltight .big{margin-top:8px}.party-phone .ltight .big{padding:14px}.party-phone .ltight .sub.lg{font-size:17px}.ltight .sub{margin-top:8px}
