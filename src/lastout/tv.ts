@@ -7,14 +7,13 @@ import { AWARDS, BOXES, FEE, PAYS, TRAPS, type PubRound, type View } from './eng
 import { die, look, prize, squeeze } from './house';
 import { COL, FRIGHT, INFO, NOISE, TREASURE, money } from './info';
 import { air, boxNote, sounds, tune, turning } from './sound';
-import { DOLL_H, DOLL_W, FIG_H, FIG_W, SCENE, doll, edge, figure, fog, fright, place, rnd, torch, treasure } from './scene';
+import { FIG_H, FIG_W, SCENE, dolls, edge, figure, fog, fright, glare, place, rnd, torch, treasure } from './scene';
 
 const C = { panel: 'rgba(14,10,18,.88)', gold: '#f0b04a', bone: '#f0e8d8', dim: '#b8a8b4', red: '#ff5a4a', good: '#8fdc9c', ink: '#0b0910' };
 const DISP = "'Creepster', Georgia, serif", TEXT = 'Nunito, system-ui, sans-serif', EMO = "'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif", MID = 960, FOOT = 948;
 const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
 /** where a spot in the room is on the stage. sq: how much of it the lift's walls have taken */
 const X = (x: number, sq = 0) => MID + (x - 0.5) * 1700 * (1 - sq), Y = (y: number) => 170 + y * 690;
-const DOLLS: [number, number][] = [[150, 182], [310, 182], [470, 182], [630, 182], [230, 452], [400, 452], [570, 452]];
 
 export class LastOutTv implements TvGame<View> {
   start = SCENE; music = tune; air = air; phoneFx = true;
@@ -55,11 +54,11 @@ export class LastOutTv implements TvGame<View> {
     // the music box, and the dolls turning
     if (r.room === 'nursery') { const n = Math.floor(t * v.sec / 380); if (!eyes && n !== this.note) { this.note = n; boxNote(n); } const s = eyes ? (stare ? 2 : 1) : 0; if (s !== this.stare) { this.stare = s; if (s) turning(s === 2); } }
     g.save(); g.beginPath(); g.rect(0, 0, W, FOOT); g.clip(); g.translate(jolt, 0); g.fillStyle = C.ink; g.fillRect(-20, 0, W + 40, FOOT); g.globalAlpha = dimmed; g.drawImage(place(r.room, 0.83), -10, 0, W + 20, H); g.globalAlpha = 1;
-    const turn = eyes ? (stare ? 2 : 1) : 0, dolls = (q: G2) => DOLLS.forEach(([x, y], i) => q.drawImage(doll(i, turn as 0 | 1 | 2), x, y, DOLL_W, DOLL_H));
+    const turn = eyes ? (stare ? 2 : 1) : 0;
     // whoever lives here stands somewhere else every few seconds, and nearer each time. Only a torch shows them
     const beat = Math.floor(t / 8), hx = 0.12 + die(r.seed, 90, beat) * 0.76, hs = 0.55 + Math.min(1, t / 60) * 0.75, them = scares > 0 && t > 9 && die(r.seed, 91, beat) < 0.75;
-    const scene = (q: G2) => { q.drawImage(lit, 0, 0, W, H); if (r.room === 'nursery') dolls(q); if (them) q.drawImage(figure(), X(hx, sq) - (FIG_W * hs) / 2, 930 - FIG_H * hs, FIG_W * hs, FIG_H * hs); };
-    if (r.room === 'nursery') { g.globalAlpha = stare ? 0.4 : 0.13; dolls(g); g.globalAlpha = 1; if (stare) DOLLS.forEach(([x, y]) => { g.fillStyle = '#ff2a2a'; for (const d of [68, 102]) { g.beginPath(); g.arc(x + d, y + 82, 5 + Math.sin(now / 90) * 1.5, 0, 7); g.fill(); } }); }
+    const scene = (q: G2) => { q.drawImage(lit, 0, 0, W, H); if (r.room === 'nursery') dolls(q, turn); if (them) q.drawImage(figure(), X(hx, sq) - (FIG_W * hs) / 2, 930 - FIG_H * hs, FIG_W * hs, FIG_H * hs); };
+    if (r.room === 'nursery') { g.globalAlpha = stare ? 0.4 : 0.13; dolls(g, turn); g.globalAlpha = 1; if (stare) glare(g, now); }
     // treasure catches what light there is, so anyone watching the TV can say where to look
     r.prizes.forEach((by, k) => { if (by >= 0) return; const p = prize(r.seed, k), x = X(p.x, sq), y = Y(p.y), s = Math.pow(Math.max(0, Math.sin(now / 700 + k * 2.1)), 6) * 26 + 5; g.fillStyle = '#ffe6a0'; g.globalAlpha = dimmed * 0.9; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 0.16, y - s * 0.16); g.lineTo(x + s, y); g.lineTo(x + s * 0.16, y + s * 0.16); g.lineTo(x, y + s); g.lineTo(x - s * 0.16, y + s * 0.16); g.lineTo(x - s, y); g.lineTo(x - s * 0.16, y - s * 0.16); g.fill(); g.globalAlpha = 1; });
     const spots = inside.map(i => ({ i, x: X(this.glide('x' + i, r.x[i], dt), sq), y: Y(this.glide('y' + i, r.y[i], dt)), a: this.glide('a' + i, r.on[i] && !(stare && v.players[i].bot) ? 1 : 0, dt, 10) }));

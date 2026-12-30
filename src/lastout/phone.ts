@@ -6,7 +6,7 @@ import { faceImg } from '../party/cast';
 import { AWARDS, BOXES, FEE, FRIGHTS, LEVELS, TRAPS, type View } from './engine';
 import { HISS, PRIZES, SLOTS, bite, die, item, jar, look, prize, squeeze } from './house';
 import { COL, FRIGHT, INFO, NOISE, TREASURE, money } from './info';
-import { SCENE, doll, edge, fog, fright, jarPic, place, thing, treasure } from './scene';
+import { SCENE, dolls, edge, fog, fright, glare, jarPic, place, thing, treasure } from './scene';
 import { bitten, boo, hiss, prizeWon, taken } from './sound';
 
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`;
@@ -125,8 +125,8 @@ export class LastOutPhone implements PhoneGame<View> {
       } this.tell(now);
       // ---- drawing ----
       g.globalAlpha = 1; g.fillStyle = '#07060a'; g.fillRect(0, 0, w, h); g.globalAlpha = 0.09; g.drawImage(lit, ox, oy, 1280 * S, 720 * S); g.globalAlpha = 1;
-      const turn = (eyes ? (stare ? 2 : 1) : 0) as 0 | 1 | 2, dw = w / 4.4, dh = dw * 1.47, dolls = (q: CanvasRenderingContext2D) => { for (let i = 0; i < 7; i++) q.drawImage(doll(i, turn), i < 4 ? (i + 0.2) * (w / 4) : (i - 4 + 0.55) * (w / 3.4), h * (i < 4 ? 0.1 : 0.52), dw, dh); }; if (rm === 'nursery') { g.globalAlpha = stare ? 0.55 : eyes ? 0.3 : 0.08; dolls(g); g.globalAlpha = 1; }
-      if (this.on) { const f = 1 + Math.sin(now / 90) * 0.008 + (this.power < 0.3 && rm === 'cellar' ? Math.sin(now / 31) * 0.08 : 0); gg.setTransform(D, 0, 0, D, 0, 0); gg.globalCompositeOperation = 'source-over'; gg.clearRect(0, 0, R * 2, R * 2); gg.save(); gg.translate(R - cx, R - cy); gg.drawImage(lit, ox, oy, 1280 * S, 720 * S); if (rm === 'nursery') dolls(gg); for (const s of spots) if (Math.abs(s.x - cx) < R + 40 && Math.abs(s.y - cy) < R + 40) gg.drawImage(s.pic, s.x - s.pw / 2, s.y - s.ph / 2, s.pw, s.ph); gg.restore(); gg.globalCompositeOperation = 'destination-in'; gg.fillStyle = halo; gg.fillRect(0, 0, R * 2, R * 2); g.globalAlpha = 0.35 + 0.65 * (rm === 'cellar' ? clamp(this.power * 3) : 1); g.drawImage(glowed, cx - R * f, cy - R * f, R * 2 * f, R * 2 * f); g.globalAlpha = 1; }
+      const turn = (eyes ? (stare ? 2 : 1) : 0) as 0 | 1 | 2, them = (q: CanvasRenderingContext2D) => { q.save(); q.translate(ox, oy); q.scale((1280 * S) / 1920, (720 * S) / 1080); dolls(q, turn); if (stare) glare(q, now); q.restore(); }; if (rm === 'nursery') { g.globalAlpha = stare ? 0.55 : eyes ? 0.3 : 0.08; them(g); g.globalAlpha = 1; }
+      if (this.on) { const f = 1 + Math.sin(now / 90) * 0.008 + (this.power < 0.3 && rm === 'cellar' ? Math.sin(now / 31) * 0.08 : 0); gg.setTransform(D, 0, 0, D, 0, 0); gg.globalCompositeOperation = 'source-over'; gg.clearRect(0, 0, R * 2, R * 2); gg.save(); gg.translate(R - cx, R - cy); gg.drawImage(lit, ox, oy, 1280 * S, 720 * S); if (rm === 'nursery') them(gg); for (const s of spots) if (Math.abs(s.x - cx) < R + 40 && Math.abs(s.y - cy) < R + 40) gg.drawImage(s.pic, s.x - s.pw / 2, s.y - s.ph / 2, s.pw, s.ph); gg.restore(); gg.globalCompositeOperation = 'destination-in'; gg.fillStyle = halo; gg.fillRect(0, 0, R * 2, R * 2); g.globalAlpha = 0.35 + 0.65 * (rm === 'cellar' ? clamp(this.power * 3) : 1); g.drawImage(glowed, cx - R * f, cy - R * f, R * 2 * f, R * 2 * f); g.globalAlpha = 1; }
       // treasure glints where there is no TV to show it. With one, somebody in the room has to say
       if (this.c!.alone) PRIZES.forEach((_, i) => { if (r.prizes[i] >= 0) return; const p = prize(seed, i), a = Math.pow(Math.max(0, Math.sin(now / 700 + i * 2.1)), 8); g.fillStyle = '#ffe6a0'; g.globalAlpha = a; g.beginPath(); g.arc(X(p.x), Y(p.y), 4, 0, 7); g.fill(); g.globalAlpha = 1; });
       if (sq > 1) for (const d of [0, 1]) { g.fillStyle = '#2a1e14'; g.fillRect(d ? w - sq : 0, 0, sq, h); g.fillStyle = '#7a5834'; g.fillRect(d ? w - sq : sq - 5, 0, 5, h); }
