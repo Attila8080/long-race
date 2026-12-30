@@ -57,6 +57,9 @@ become snowmen who still listen and vote. Works from 2 people, with computers in
 **Last One Out (greed and fear in a dark house, its own page `/lastout/`):** solo or teams, 1 to 8 people. Each phone is a torch and the TV shows the room. Fill your pockets, get out before
 the door slams, then frighten whoever is still inside. Five rooms and a vault. More in `src/lastout/README.md`.
 
+**Hide Till Dawn (hide and seek in a snowy town, its own page `/dawn/`):** 1 to 8 people. Pick your hiding place in secret on your phone and hold your thumb down to hold your breath when a hunter's
+torch stops on you. Whoever is found joins the hunt. More in `src/dawn/README.md`.
+
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
