@@ -7,14 +7,13 @@ import { AWARDS, BOXES, FEE, PAYS, TRAPS, type PubRound, type View } from './eng
 import { die, look, prize, squeeze } from './house';
 import { COL, FRIGHT, INFO, NOISE, TREASURE, money } from './info';
 import { air, boxNote, sounds, tune, turning } from './sound';
-import { DOLL_H, DOLL_W, FIG_H, FIG_W, SCENE, doll, edge, figure, fog, fright, place, rnd, torch, treasure } from './scene';
+import { FIG_H, FIG_W, SCENE, dolls, edge, figure, fog, fright, glare, place, rnd, torch, treasure } from './scene';
 
 const C = { panel: 'rgba(14,10,18,.88)', gold: '#f0b04a', bone: '#f0e8d8', dim: '#b8a8b4', red: '#ff5a4a', good: '#8fdc9c', ink: '#0b0910' };
 const DISP = "'Creepster', Georgia, serif", TEXT = 'Nunito, system-ui, sans-serif', EMO = "'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif", MID = 960, FOOT = 948;
 const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
 /** where a spot in the room is on the stage. sq: how much of it the lift's walls have taken */
 const X = (x: number, sq = 0) => MID + (x - 0.5) * 1700 * (1 - sq), Y = (y: number) => 170 + y * 690;
-const DOLLS: [number, number][] = [[150, 182], [310, 182], [470, 182], [630, 182], [230, 452], [400, 452], [570, 452]];
 
 export class LastOutTv implements TvGame<View> {
   start = SCENE; music = tune; air = air; phoneFx = true;
@@ -55,11 +54,11 @@ export class LastOutTv implements TvGame<View> {
     // the music box, and the dolls turning
     if (r.room === 'nursery') { const n = Math.floor(t * v.sec / 380); if (!eyes && n !== this.note) { this.note = n; boxNote(n); } const s = eyes ? (stare ? 2 : 1) : 0; if (s !== this.stare) { this.stare = s; if (s) turning(s === 2); } }
     g.save(); g.beginPath(); g.rect(0, 0, W, FOOT); g.clip(); g.translate(jolt, 0); g.fillStyle = C.ink; g.fillRect(-20, 0, W + 40, FOOT); g.globalAlpha = dimmed; g.drawImage(place(r.room, 0.83), -10, 0, W + 20, H); g.globalAlpha = 1;
-    const turn = eyes ? (stare ? 2 : 1) : 0, dolls = (q: G2) => DOLLS.forEach(([x, y], i) => q.drawImage(doll(i, turn as 0 | 1 | 2), x, y, DOLL_W, DOLL_H));
+    const turn = eyes ? (stare ? 2 : 1) : 0;
     // whoever lives here stands somewhere else every few seconds, and nearer each time. Only a torch shows them
     const beat = Math.floor(t / 8), hx = 0.12 + die(r.seed, 90, beat) * 0.76, hs = 0.55 + Math.min(1, t / 60) * 0.75, them = scares > 0 && t > 9 && die(r.seed, 91, beat) < 0.75;
-    const scene = (q: G2) => { q.drawImage(lit, 0, 0, W, H); if (r.room === 'nursery') dolls(q); if (them) q.drawImage(figure(), X(hx, sq) - (FIG_W * hs) / 2, 930 - FIG_H * hs, FIG_W * hs, FIG_H * hs); };
-    if (r.room === 'nursery') { g.globalAlpha = stare ? 0.4 : 0.13; dolls(g); g.globalAlpha = 1; if (stare) DOLLS.forEach(([x, y]) => { g.fillStyle = '#ff2a2a'; for (const d of [68, 102]) { g.beginPath(); g.arc(x + d, y + 82, 5 + Math.sin(now / 90) * 1.5, 0, 7); g.fill(); } }); }
+    const scene = (q: G2) => { q.drawImage(lit, 0, 0, W, H); if (r.room === 'nursery') dolls(q, turn); if (them) q.drawImage(figure(), X(hx, sq) - (FIG_W * hs) / 2, 930 - FIG_H * hs, FIG_W * hs, FIG_H * hs); };
+    if (r.room === 'nursery') { g.globalAlpha = stare ? 0.4 : 0.13; dolls(g, turn); g.globalAlpha = 1; if (stare) glare(g, now); }
     // treasure catches what light there is, so anyone watching the TV can say where to look
     r.prizes.forEach((by, k) => { if (by >= 0) return; const p = prize(r.seed, k), x = X(p.x, sq), y = Y(p.y), s = Math.pow(Math.max(0, Math.sin(now / 700 + k * 2.1)), 6) * 26 + 5; g.fillStyle = '#ffe6a0'; g.globalAlpha = dimmed * 0.9; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 0.16, y - s * 0.16); g.lineTo(x + s, y); g.lineTo(x + s * 0.16, y + s * 0.16); g.lineTo(x, y + s); g.lineTo(x - s * 0.16, y + s * 0.16); g.lineTo(x - s, y); g.lineTo(x - s * 0.16, y - s * 0.16); g.fill(); g.globalAlpha = 1; });
     const spots = inside.map(i => ({ i, x: X(this.glide('x' + i, r.x[i], dt), sq), y: Y(this.glide('y' + i, r.y[i], dt)), a: this.glide('a' + i, r.on[i] && !(stare && v.players[i].bot) ? 1 : 0, dt, 10) }));
@@ -114,12 +113,12 @@ export class LastOutTv implements TvGame<View> {
 
   // ---------- the vault ----------
   private vault(g: G2, v: View, t: number, now: number) {
-    const q = v.vault!, k = v.phase.k, last = k === 'open' && q.boxes[q.box] !== 0, bad = last && q.boxes[q.box] === 2, u = last ? (now - this.opened) / 1000 : 0; g.drawImage(place('vault', bad ? 0.7 : 0.45), 0, 0, W, H); if (bad) { g.globalAlpha = 0.9; g.drawImage(edge('#a00818'), 0, 0, W, H); g.globalAlpha = 1; }
+    const q = v.vault!, k = v.phase.k, last = k === 'open' && q.boxes[q.box] !== 0, bad = last && q.boxes[q.box] === 2, u = last ? (now - this.opened) / 1000 : 0; g.drawImage(place('vault', bad ? 0.6 : 0.2), 0, 0, W, H); if (bad) { g.globalAlpha = 0.9; g.drawImage(edge('#a00818'), 0, 0, W, H); g.globalAlpha = 1; }
     const inn = q.in.map((x, i) => (x ? i : -1)).filter(i => i >= 0), who = q.who >= 0 ? v.players[q.who] : null; this.title(g, 'The Vault', MID, 108, 100, C.gold);
     const line = k === 'stake' ? `Ten boxes. ${TRAPS} are traps. Bet what you dare: each safe box pays ${PAYS * 100}% of your bet.` : k === 'pick' ? `${who!.name}, choose a box on your phone` : k === 'open' ? (bad ? `A trap! ${inn.length > 1 ? 'Everybody still in loses their bet.' : 'The bet is gone.'}` : last ? `Safe! ${inn.length > 1 ? 'Everybody still in wins' : 'That wins'} half as much again.` : 'Opening it…') : `Stay in, or walk away with what you have? ${TRAPS} traps in ${BOXES - q.opened} boxes.`;
     this.say(g, line, MID, 176, 44, bad ? C.red : last ? C.good : C.bone, 1760);
     for (let i = 0; i < BOXES; i++) {
-      const w = 300, h = 290, x = MID + ((i % 5) - 2) * 330 - w / 2, y = 226 + (i > 4 ? 320 : 0), s = q.boxes[i], on = q.box === i && k === 'open', wob = on && !last ? Math.sin(t * 40) * (2 + t * 3) : 0; g.save(); g.translate(x + w / 2 + wob, y + h / 2); if (on && !last) { const z = 1 + t * 0.03; g.scale(z, z); } g.translate(-w / 2, -h / 2);
+      const w = 238, h = 290, x = MID + ((i % 5) - 2) * 264 - w / 2, y = 226 + (i > 4 ? 320 : 0), s = q.boxes[i], on = q.box === i && k === 'open', wob = on && !last ? Math.sin(t * 40) * (2 + t * 3) : 0; g.save(); g.translate(x + w / 2 + wob, y + h / 2); if (on && !last) { const z = 1 + t * 0.03; g.scale(z, z); } g.translate(-w / 2, -h / 2);
       g.fillStyle = on ? '#f0b04a' : '#12161c'; rr(g, -8, -8, w + 16, h + 16, 20); g.fill(); g.fillStyle = s ? '#07080b' : i % 2 ? '#7c8894' : '#74808c'; rr(g, 0, 0, w, h, 14); g.fill(); if (!s) { g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 4; rr(g, 14, 14, w - 28, h - 28, 10); g.stroke(); g.fillStyle = '#2a323a'; g.beginPath(); g.arc(w / 2, h * 0.7, 22, 0, 7); g.fill(); g.fillStyle = '#c8a050'; g.fillRect(w / 2 - 4, h * 0.7 - 34, 8, 68); g.fillRect(w / 2 - 34, h * 0.7 - 4, 68, 8); this.say(g, String(i + 1), w / 2, h * 0.42, 92, '#14181e'); } else if (s === 2) { const z = on ? 1 + ease(u / 0.35) * 0.9 : 1; g.drawImage(fright(), w / 2 - 150 * z, h / 2 - 150 * z, 300 * z, 300 * z); } else { g.drawImage(treasure(i % 3), w / 2 - 80, 28, 160, 160); this.say(g, 'Safe', w / 2, 252, 48, C.good); } g.restore();
     }
     if (bad && u < 1.2 && Number(v.settings.scares)) { const z = 700 + ease(u / 0.5) * 700; g.globalAlpha = clamp((1.2 - u) * 2); g.drawImage(fright(), MID - z / 2, 540 - z / 2, z, z); g.globalAlpha = 1; }

@@ -25,6 +25,11 @@ export const doll = (i: number, turn: 0 | 1 | 2) => make(`doll${i}/${turn}`, DOL
   const o = turn === 1 ? 20 : 0; B(g, 85 + o * 0.5, 82, 44, 47, '#f0e4d6'); P(g, `M${43 + o * 0.4} 66 Q${85 + o} 22 127 66 Q${85 + o} 50 ${43 + o * 0.4} 66Z`, hair); E(g, 62 + o, 100, 9, 6, 'rgba(210,90,90,.55)'); E(g, 108 + o, 100, 9, 6, 'rgba(210,90,90,.55)');
   for (const x of [68 + o, 102 + o]) { E(g, x, 82, 11, 12, '#141018'); if (turn === 2) { E(g, x, 82, 9, 10, '#f8f4ea'); E(g, x, 82, 4, 5, '#a01820'); } P(g, `M${x - 11} 70 q11 -8 22 0`, '', hair, 3); } P(g, `M${79 + o} 112 q6 -7 12 0 q-6 7 -12 0Z`, '#a01820'); if (i % 2) P(g, `M${96 + o} 60 l8 12 -7 9 9 14`, '', '#5a4a44', 2.4);
 });
+/** where the dolls sit in the nursery, in the stage's coordinates: the middle of each, where its feet are, and its size. Four are in the part a phone shows */
+export const DOLLS: [number, number, number][] = [[194, 386, 0.5], [194, 652, 0.52], [632, 728, 0.66], [934, 616, 0.56], [1086, 722, 0.62], [1712, 636, 0.72], [880, 936, 1.15]];
+export const dolls = (g: G2, turn: 0 | 1 | 2) => DOLLS.forEach(([x, y, s], i) => g.drawImage(doll(i, turn), x - (DOLL_W * s) / 2, y - DOLL_H * s, DOLL_W * s, DOLL_H * s));
+/** their eyes, once they can see you */
+export const glare = (g: G2, now: number) => { g.fillStyle = '#ff2a2a'; DOLLS.forEach(([x, y, s]) => { for (const d of [-17, 17]) { g.beginPath(); g.arc(x + d * s, y - (DOLL_H - 82) * s, (5 + Math.sin(now / 90) * 1.5) * Math.max(0.8, s), 0, 7); g.fill(); } }); };
 export const FIG_W = 260, FIG_H = 720;
 /** whoever it is that lives here: tall, thin, pale and very polite */
 export const figure = () => make('figure', FIG_W, FIG_H, g => {
@@ -123,11 +128,12 @@ export const SCENE: StartScene = {
   how: [['Search in the dark', 'Your phone is your torch. Rest the light on something and keep still, and it is yours.'], ['Get out in time', 'Leave whenever you like. The door slams without warning, and anyone still inside loses what they found.'], ["Don't be the poorest", 'Whoever gets out with the least loses half. Running at once is not safe either.'], ['Then frighten the rest', 'Once you are out, make noises. You are paid when somebody runs.'], ['The vault', 'At the end, bet what you have, or keep it.']],
 };
 export type Place = Room | 'hall' | 'vault';
-const kept = new Map<string, HTMLCanvasElement>();
+const kept = new Map<string, HTMLCanvasElement>(), photos = new Map<Place, HTMLImageElement>();
 /** a room at 1280 x 720. dark: how much of the light is gone, from 0 to 1 */
 export function place(k: Place, dark = 0): HTMLCanvasElement {
   const key = k + '/' + dark; let c = kept.get(key); if (c) return c; if (kept.size > 8) kept.clear(); c = document.createElement('canvas'); c.width = 1280; c.height = 720; kept.set(key, c); const g = c.getContext('2d')!, art = 'S1_lastout_' + k, dim = () => { if (dark) { g.fillStyle = `rgba(6,5,14,${dark})`; g.fillRect(0, 0, 1280, 720); } };
-  g.save(); g.scale(1280 / W, 720 / H); PAINT[k](g); g.restore(); dim(); if (ART.some(a => a.split('.')[0] === art)) { const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, 1280, 720); dim(); }; im.src = sceneUrl({ ...SCENE, art }); } return c;
+  let im = photos.get(k); if (!im && ART.some(a => a.split('.')[0] === art)) { im = new Image(); im.src = sceneUrl({ ...SCENE, art }); photos.set(k, im); } const put = () => { g.drawImage(im!, 0, 0, 1280, 720); dim(); }; if (im && im.complete && im.naturalWidth) { put(); return c; }
+  g.save(); g.scale(1280 / W, 720 / H); PAINT[k](g); g.restore(); dim(); if (im) im.addEventListener('load', put); return c;
 }
 const MASK = 300; let work: HTMLCanvasElement | null = null;
 const mask = () => make('mask', MASK, MASK, g => { const q = g.createRadialGradient(MASK / 2, MASK / 2, 10, MASK / 2, MASK / 2, MASK / 2); q.addColorStop(0, '#000'); q.addColorStop(0.55, 'rgba(0,0,0,.92)'); q.addColorStop(0.8, 'rgba(0,0,0,.4)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, MASK, MASK); });
