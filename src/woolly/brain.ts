@@ -25,7 +25,8 @@ export function think(L: World, V: Live, b: Body, m: Mind, t: number, level: num
     let top = -1e9, pick = PLANS[0]; const busy = !b.g && m.plan.hold > 0 && t - m.since < m.plan.at + m.plan.hold;
     if (busy) { top = dreamOf(L, V, b, m.plan, t - m.since, t, goal) + 0.6; pick = m.plan; }
     for (const p of PLANS) { if (!b.g && !(b.pw === 'deer' && b.air) && p.hold && p.at < 0.2) { if (b.pw !== 'robin') continue; } let k = dreamOf(L, V, b, p, 0, t, goal); if (t < m.back) k -= p.dir * 6; k += (dice() - 0.5) * [5, 1.6, 0.2][level]; if (k > top) { top = k; pick = p; } }
-    if (pick !== m.plan) { m.plan = pick; m.since = t; } m.next = t + [0.3, 0.2, 0.13][level] + dice() * 0.05;
+    if (pick !== m.plan || (pick.hold && !busy && t - m.since >= pick.at + pick.hold)) { // the same jump may be wanted again
+      m.plan = pick; m.since = t; } m.next = t + [0.3, 0.2, 0.13][level] + dice() * 0.05;
     if (b.pw === 'snow') { let near = false; for (const f of L.foes) if (Math.abs(f.x - b.x) < 8 && f.x > b.x && Math.abs(f.y - b.y) < 2) near = true; if (near && dice() < 0.35) m.an++; } else if (b.pw === 'pud' && !b.g && dice() < 0.02) m.an++;
     if (b.bub >= 0 && t - b.bub > 1.2 + dice()) m.jn++;
   }
