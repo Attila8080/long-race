@@ -10,7 +10,8 @@ import { prizes, rate } from './tv';
 
 const btn = (a: string, t: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${t}</button>`;
 const HELPS: [string, string][] = [['None', 'Dead straight'], ['A little', 'Near is enough'], ['Lots', 'Pulls to targets']], WAYS: [string, string][] = [['Thumb', 'Slide and tap'], ['Point', 'Aim the phone at the TV']];
-const buzz = (n: number | number[]) => { try { navigator.vibrate?.(n); } catch { /* */ } };
+/** a phone just reloaded may not buzz until its player touches it */
+const buzz = (n: number | number[]) => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(n); } catch { /* */ } };
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)), nth = (n: number) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'), WAY = 'mercy.way';
 type Asks = { requestPermission?: () => Promise<string> };
 /** where the RELOAD button is when the range fills the phone, on the stage */
