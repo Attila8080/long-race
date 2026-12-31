@@ -15,7 +15,7 @@ export function readPad(a: any, buttons: number): PadMsg | null {
 /** how many presses there have been since */
 export const pressed = (now: number, was: number) => (now - was + 100) % 100;
 
-export interface PadOpts { buttons: PadButton[]; /** how many places the stick has each way: 1 is still or full, 2 adds half way. 4 unless told */ notches?: number; /** four ways only, like an old arcade stick: whichever way it leans most, all the way */ four?: boolean; /** the ☰ button was pressed; without this there is none */ menu?: () => void }
+export interface PadOpts { buttons: PadButton[]; /** how many places the stick has each way: 1 is still or full, 2 adds half way. 4 unless told */ notches?: number; /** four ways only, like an old arcade stick: whichever way it leans most, all the way */ four?: boolean; /** only presses matter, for games of quick taps: no stick, nothing is sent when a button is let go, and three buttons stand as go, left thumb, right thumb */ taps?: boolean; /** the ☰ button was pressed; without this there is none */ menu?: () => void }
 
 const /** ms between places of the stick */ STICK = 80, /** and between any two messages */ LEAST = 34, R = 54;
 const CSS = `#pad{position:fixed;left:0;top:0;width:100%;height:100%;z-index:8;background:var(--bg,#111);display:none;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#pad.on{display:block}
@@ -33,19 +33,20 @@ export class Pad {
   private ring = document.createElement('div'); private knob = document.createElement('div'); private btns: HTMLElement[] = [];
   private s = { x: 0, y: 0, id: -1, x0: 0, y0: 0 }; private on = new Map<number, number>(); private keys: Record<string, boolean> = {};
   private n: number[]; private was = ''; private at = 0; private timer: any = null; private shown = false;
-  readonly buttons: PadButton[]; private step: number; private four: boolean;
+  readonly buttons: PadButton[]; private step: number; private four: boolean; private taps: boolean; private spots: () => [number, number][];
   /** send: called with each change. into: an element of the game's own to live in, see-through, so that its picture shows behind; else it covers the page */
   constructor(o: PadOpts, private send: (m: PadMsg) => void, into?: HTMLElement) {
-    const buttons = (this.buttons = o.buttons), menu = o.menu; this.step = o.notches || 4; this.four = !!o.four;
+    const buttons = (this.buttons = o.buttons), menu = o.menu; this.step = o.notches || 4; this.four = !!o.four; this.taps = !!o.taps;
     this.n = buttons.map(() => 0); if (!document.getElementById('padcss')) { const c = document.createElement('style'); c.id = 'padcss'; c.textContent = CSS; document.head.appendChild(c); }
     const e = this.el, zone = document.createElement('div'), box = document.createElement('div'); e.id = 'pad'; this.view.className = 'pview'; zone.className = 'pzone'; box.className = 'pbtns'; this.ring.className = 'pring'; this.knob.className = 'pknob'; this.ring.appendChild(this.knob);
-    [this.view, this.ring, zone, box].forEach(x => e.appendChild(x)); const at = SPOTS[buttons.length];
+    [this.view, this.ring, zone, box].forEach(x => e.appendChild(x)); if (o.taps) { this.ring.style.display = zone.style.display = 'none'; box.style.width = 'auto'; box.style.left = 'calc(10px + var(--sal,0px))'; }
+    this.spots = () => { if (!o.taps) return SPOTS[buttons.length]; const w = box.clientWidth || innerWidth - 20; return innerWidth > innerHeight ? [[w - 172, 90], [70, 150], [w - 66, 150]] : [[w / 2, 66], [66, 150], [w - 66, 150]]; }; const at = this.spots();
     buttons.forEach((b, i) => { const k = document.createElement('div'), z = b.main ? 100 : 88; k.className = 'pb'; k.textContent = b.label; k.dataset.b = b.id; k.style.setProperty('--c', b.colour); k.style.left = at[i][0] - z / 2 + 'px'; k.style.top = at[i][1] - z / 2 + 'px'; k.style.width = k.style.height = z + 'px'; box.appendChild(k); this.btns.push(k); });
     if (menu) { const m = document.createElement('button'); m.className = 'pmenu'; m.textContent = '☰'; m.setAttribute('aria-label', 'Menu'); m.onclick = menu; e.appendChild(m); }
     const s = this.s; zone.addEventListener('pointerdown', q => { if (s.id >= 0) return; s.id = q.pointerId; s.x0 = q.clientX; s.y0 = q.clientY; s.x = s.y = 0; try { zone.setPointerCapture(q.pointerId); } catch { /* */ } this.paint(); });
     zone.addEventListener('pointermove', q => { if (q.pointerId !== s.id) return; let x = (q.clientX - s.x0) / R, y = (q.clientY - s.y0) / R; const l = Math.hypot(x, y); if (l > 1.2) { s.x0 += (x - (x / l) * 1.2) * R; s.y0 += (y - (y / l) * 1.2) * R; } if (l > 1) { x /= l; y /= l; } s.x = x; s.y = -y; this.change(); });
     // a finger may slide from one button to the next, and rest between two to press both of neither: the nearest counts
-    const near = (q: PointerEvent) => { const r = box.getBoundingClientRect(), x = q.clientX - r.left, y = q.clientY - r.top; let b = -1, d = 78; at.forEach((p, i) => { const k = Math.hypot(x - p[0], y - p[1]); if (k < d) { d = k; b = i; } }); return b; };
+    const near = (q: PointerEvent) => { const r = box.getBoundingClientRect(), x = q.clientX - r.left, y = q.clientY - r.top; let b = -1, d = 78; this.spots().forEach((p, i) => { const k = Math.hypot(x - p[0], y - p[1]); if (k < d) { d = k; b = i; } }); return b; };
     const touch = (q: PointerEvent, first: boolean) => { if (!first && !this.on.has(q.pointerId)) return; const b = near(q), old = this.on.get(q.pointerId); if (b < 0 || b === old) return; const held = [...this.on.values()].includes(b); this.on.set(q.pointerId, b); if (!held) this.n[b] = (this.n[b] + 1) % 100; this.change(); };
     box.addEventListener('pointerdown', q => { q.preventDefault(); try { box.setPointerCapture(q.pointerId); } catch { /* */ } touch(q, true); }); box.addEventListener('pointermove', q => touch(q, false));
     for (const k of ['pointerup', 'pointercancel']) addEventListener(k, q => { const id = (q as PointerEvent).pointerId; if (id === s.id) { s.id = -1; s.x = s.y = 0; this.change(); } if (this.on.delete(id)) this.change(); });
@@ -57,7 +58,7 @@ export class Pad {
   }
   /** everything goes back to rest */
   private let() { this.s.id = -1; this.s.x = this.s.y = 0; this.on.clear(); this.keys = {}; this.change(); }
-  show(on: boolean) { if (on === this.shown) return; if (!on) this.let(); this.shown = on; this.el.className = on ? 'on' : ''; if (on) { this.was = ''; this.change(); } }
+  show(on: boolean) { if (on === this.shown) return; if (!on) this.let(); this.shown = on; this.el.className = on ? 'on' : ''; if (on) this.paint(); if (on) { this.was = ''; this.change(); } }
   hide() { this.show(false); }
   get showing() { return this.shown; }
   /** write something else on a button */
@@ -70,7 +71,7 @@ export class Pad {
     return { k: 'pad', x, y, b, n: this.n.slice() };
   }
   private change() {
-    this.paint(); if (!this.shown) return; const m = this.now(), k = JSON.stringify(m); if (k === this.was) return;
+    this.paint(); if (!this.shown) return; const m = this.now(); if (this.taps) m.x = m.y = m.b = 0; const k = JSON.stringify(m); if (k === this.was) return;
     const t = performance.now(), press = m.b + '|' + m.n, still = !m.x && !m.y, wait = this.at + (press !== this.lastPress || still ? LEAST : STICK) - t;
     if (wait > 0) { clearTimeout(this.timer); this.timer = setTimeout(() => { this.timer = null; this.change(); }, wait); return; }
     clearTimeout(this.timer); this.timer = null; this.at = t; this.was = k; this.lastPress = press; this.send(m);
@@ -78,6 +79,6 @@ export class Pad {
   private lastPress = '';
   private paint() {
     const s = this.s, h = innerHeight, w = innerWidth, x = s.id >= 0 ? s.x0 : Math.min(100, w * 0.24), y = s.id >= 0 ? s.y0 : h - 128; this.ring.style.left = x + 'px'; this.ring.style.top = y + 'px'; this.knob.style.transform = `translate(${s.x * R}px,${-s.y * R}px)`;
-    const held = this.now().b; this.btns.forEach((b, i) => b.classList.toggle('down', !!(held & (1 << i))));
+    const held = this.now().b, at = this.taps ? this.spots() : null; this.btns.forEach((b, i) => { b.classList.toggle('down', !!(held & (1 << i))); if (at) { const r = this.buttons[i].main ? 50 : 44; b.style.left = at[i][0] - r + 'px'; b.style.top = at[i][1] - r + 'px'; } });
   }
 }
