@@ -23,7 +23,7 @@ export class Told {
     if (v.phase.k === 'lobby') { this.stop = -1; return; } this.order = v.players.map(p => p.rid);
     if (v.stop !== this.stop || v.phase.k === 'intro') { if (v.stop !== this.stop) { this.evs = []; this.n = 0; } this.stop = v.stop; this.V = live(); this.snaps = []; this.cam = -1; this.mine = {}; }
     if (v.w) { const b = this.V.balls, t = clockAt(v.begin, Date.now()), old = this.V; this.V = { ...v.w, taken: { ...v.w.taken }, open: { ...v.w.open }, item: { ...v.w.item }, dead: { ...v.w.dead }, balls: b }; void t;
-      const q = performance.now(); for (const k of Object.keys(this.mine)) { if (q - this.mine[k] > 1500) { delete this.mine[k]; continue; } const i = +k.slice(1); if (k[0] === 't') this.V.taken[i] = 1; else if (k[0] === 'o' && this.V.open[i] === undefined) this.V.open[i] = old.open[i]; else if (k[0] === 'd' && this.V.dead[i] === undefined) this.V.dead[i] = old.dead[i]; else if (k[0] === 'i') delete this.V.item[i]; } }
+      const q = performance.now(); for (const k of Object.keys(this.mine)) { if (q - this.mine[k] > 3000) { delete this.mine[k]; continue; } const i = +k.slice(1); if (k[0] === 't') this.V.taken[i] = 1; else if (k[0] === 'o' && this.V.open[i] === undefined) this.V.open[i] = old.open[i]; else if (k[0] === 'd' && this.V.dead[i] === undefined) this.V.dead[i] = old.dead[i]; else if (k[0] === 'i') delete this.V.item[i]; } }
     if (v.b && !this.snaps.length) this.snaps = [{ t: -1, p: this.order.map(r => v.b![r]) }];
   }
   snap(d: Snap) {

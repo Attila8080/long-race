@@ -71,9 +71,9 @@ export const shared = (s: State) => !runners(s).some(p => p.own && !p.bot && !p.
 const OUT: Out = {
   take(i, c) { if (S.w.taken[i]) return; S.w.taken[i] = 1; if (c === 'P') P.got.gold++; else P.got.wool++; give(S, P, c === 'P' ? PTS.gold : PTS.wool); at('take', i); },
   bump(i, c) { if (c === 'X') { S.w.open[i] = t; at('open', i); return; } S.w.open[i] = t; if (c === 'B') { P.got.wool += 5; give(S, P, PTS.wool * 5); } else S.w.item[i] = 1; at('open', i); },
-  item(i, p: Power) { delete S.w.item[i]; S.w.open[i] = t; P.b.pw = p; P.b.air = 0; S.v++; at('got', i); },
+  item(i, p: Power) { delete S.w.item[i]; S.w.open[i] = t; P.b.pw = p; P.b.air = 0; soon(); at('got', i); },
   stomp(i) { if (S.w.dead[i] !== undefined) return; S.w.dead[i] = t; P.got.bops++; give(S, P, PTS.bop); at('bop', i); },
-  boss() { const b = S.w.boss; if (!b || b.hp <= 0) return; b.hp--; b.hit = b.t = t; give(S, P, PTS.boss); at('boss', b.hp); S.v++; },
+  boss() { const b = S.w.boss; if (!b || b.hp <= 0) return; b.hp--; b.hit = b.t = t; give(S, P, PTS.boss); at('boss', b.hp); soon(); },
   hurt(how) { if (!P.own || P.bot || P.elf) harm(how); },
   throwIt() { throwOne(); }, fin() { S.mark = 2; at('home', 0); },
   lamp(x) { if (x > S.lamp) { S.lamp = x; ev(S, 'lamp', P.rid, x, x + 0.5, P.b.y); } },
@@ -81,11 +81,13 @@ const OUT: Out = {
 };
 const at = (k: Ev['k'], i: number) => ev(S, k, P.rid, i, P.b.x, P.b.y);
 function throwOne() { S.w.balls.push({ n: S.ev + 1, x: P.b.x + P.b.f * 0.4, y: P.b.y - 0.65, d: P.b.f, t, by: P.rid }); if (S.w.balls.length > 24) S.w.balls.shift(); at('throw', S.ev + 1); }
+/** tell the phones: at once when there is a TV, since each hears only of itself. With no TV the live picture has said it already, and the scores can wait */
+function soon() { if (shared(S)) S.v++; else if (!S.mark) S.mark = 1; }
 function harm(how: 'foe' | 'pit') {
-  const b = P.b; if (how === 'foe' && (b.pw || gentle())) { if (b.pw) { b.pw = ''; S.v++; } b.inv = t + 2.2; at('lost', 0); return; }
+  const b = P.b; if (how === 'foe' && (b.pw || gentle())) { if (b.pw) { b.pw = ''; soon(); } b.inv = t + 2.2; at('lost', 0); return; }
   bubble(); if (!gentle()) give(S, P, -PTS.bubble);
 }
-function bubble() { const b = P.b; b.pw = ''; b.bub = t; b.vx = b.vy = 0; b.slam = false; b.lift = -1; b.y = Math.min(b.y, 14); P.got.pops++; at('bubble', 0); S.v++; }
+function bubble() { const b = P.b; b.pw = ''; b.bub = t; b.vx = b.vy = 0; b.slam = false; b.lift = -1; b.y = Math.min(b.y, 14); P.got.pops++; at('bubble', 0); soon(); }
 
 // ---------- playing ----------
 const DT = 1 / 60, WIDE = 1920 / 72;
@@ -96,7 +98,7 @@ function tick(s: State) {
   l.forEach((p, i) => { P = p; const was = p.b.bub, auto = p.bot || p.elf; if (auto) { const lv = p.bot ? p.level : 1; if (!p.b.fin) p.i = think(L, s.w, p.b, p.m, t, lv, Math.random); }
     // people whose friends are next to them in a bubble let them out
     step(L, s.w, p.b, p.i, t, DT, OUT, spots.filter((_, k) => k !== i), gentle(), all ? s.cam : -1);
-    if (was >= 0 && p.b.bub < 0) { S.v++; const near = l.filter((q, k) => k !== i && spots[k].ok && Math.abs(q.b.x - p.b.x) < 1 && Math.abs(q.b.y - p.b.y) < 1.4)[0]; if (near) { near.got.saves++; give(s, near, PTS.save); } }
+    if (was >= 0 && p.b.bub < 0) { soon(); const near = l.filter((q, k) => k !== i && spots[k].ok && Math.abs(q.b.x - p.b.x) < 1 && Math.abs(q.b.y - p.b.y) < 1.4)[0]; if (near) { near.got.saves++; give(s, near, PTS.save); } }
     if (p.b.fin && !p.home) arrive(s, p); });
   for (let k = s.w.balls.length - 1; k >= 0; k--) { const b = s.w.balls[k], h = ballHits(L, s.w, b, t); if (h === null) continue; s.w.balls.splice(k, 1); const p = s.players[b.by] || l[0]; P = p; const [x, y] = ballAt(b, t); if (h === 'boss') OUT.boss(); else if (typeof h === 'number') OUT.stomp(h); ev(s, 'splat', p.rid, b.n, x, y); }
   for (const k of Object.keys(s.w.open)) { const i = +k, c = cell(L, i % L.w, Math.floor(i / L.w)); if (c !== 'B' && present(c) && !s.w.item[i] && t - s.w.open[i] > 7) { delete s.w.open[i]; ev(s, 'full', '', i, 0, 0); } }
@@ -128,16 +130,16 @@ const num = (x: unknown, a: number, b: number): x is number => typeof x === 'num
 function act(s: State, rid: string, a: any, now: number) {
   if (!own(s.players, rid)) return; const p = s.players[rid]; cur = s;
   if (s.phase.k === 'lobby') { if (a.k === 'icon') { p.icon = freeIcon(s, p.icon + 1, rid); s.v++; } else if (a.k === 'team' && sides(s)) { p.team = 1 - p.team; s.v++; } else if (a.k === 'pad') { const m = readPad(a, 2); if (m) p.pad = m; } return; }
-  if (s.order.indexOf(rid) < 0) return; const m = readPad(a.k === 'me' ? a.i : a, 2); if (!m) return; catchUp(s, now); const o = p.pad; p.pad = m; p.heard = now; if (p.elf) { p.elf = false; p.i = { ...p.i }; }
+  if (s.order.indexOf(rid) < 0) return; const m = readPad(a.k === 'me' ? a.i : a, 2); if (!m) return; catchUp(s, now); const o = p.pad, gap = Math.max(0, now - p.heard); p.pad = m; p.heard = now; if (p.elf) { p.elf = false; p.i = { ...p.i }; }
   p.i = { x: m.x, j: !!(m.b & 1), a: !!(m.b & 2), jn: p.i.jn + (o ? pressed(m.n[0], o.n[0]) : m.b & 1 ? 1 : 0), an: p.i.an + (o ? pressed(m.n[1], o.n[1]) : m.b & 2 ? 1 : 0) };
   if (a.k !== 'me') { if (p.own) { p.own = false; s.v++; } return; } if (!p.own) { p.own = true; s.v++; }
   // a phone's own jumper: where it is, and what it has done that only it can know
   const ph = s.phase, q = a.b, L = worldOf(s); if (ph.k !== 'play' || a.at !== s.stop || p.b.fin || !Array.isArray(q) || q.length !== 5 || !num(q[0], 0, L.w) || !num(q[1], -14, 20) || !num(q[2], -30, 30) || !num(q[3], -40, 40) || !num(q[4], -1, 1)) return;
-  S = s; P = p; t = s.done / 1000; const b = p.b; if (Math.abs(q[0] - b.x) < 12 + Math.max(0, now - p.heard) * 0.02) { b.x = q[0]; b.y = q[1]; b.vx = q[2]; b.vy = q[3]; b.f = q[4] < 0 ? -1 : 1; if (b.vy) b.g = false; }
+  S = s; P = p; t = s.done / 1000; const b = p.b; if (q[0] - b.x < 12 + gap * 0.012) { b.x = q[0]; b.y = q[1]; b.vx = q[2]; b.vy = q[3]; b.f = q[4] < 0 ? -1 : 1; if (b.vy) b.g = false; }
   b.jn = p.i.jn; b.an = p.i.an; b.up = p.i.j && b.vy < 0;
   if (Array.isArray(a.e)) for (const e of a.e.slice(0, 8)) { if (!Array.isArray(e)) continue; const i = e[1]; switch (e[0]) {
     case 'hurt': if (b.bub < 0 && (t > b.inv - 1.2 || i === 'pit')) harm(i === 'pit' ? 'pit' : 'foe'); break;
-    case 'pop': if (b.bub >= 0) { b.bub = -1; b.inv = t + 2; s.v++; } break;
+    case 'pop': if (b.bub >= 0) { b.bub = -1; b.inv = t + 2; soon(); } break;
     case 'take': if (num(i, 0, L.w * 15) && i % 1 === 0) { const c = cell(L, i % L.w, Math.floor(i / L.w)); if ((c === 'o' || c === 'P') && near(b, L, i)) OUT.take(i, c); } break;
     case 'bump': if (num(i, 0, L.w * 15) && i % 1 === 0 && s.w.open[i] === undefined) { const c = cell(L, i % L.w, Math.floor(i / L.w)); if ((c === 'X' || present(c)) && near(b, L, i)) OUT.bump(i, c); } break;
     case 'item': if (num(i, 0, L.w * 15) && s.w.item[i] && near(b, L, i)) { const c = cell(L, i % L.w, Math.floor(i / L.w)); OUT.item(i, ({ 1: 'deer', 2: 'robin', 3: 'snow', 4: 'pud' } as Record<string, Power>)[c]); } break;
@@ -156,8 +158,8 @@ function advance(s: State, now: number): boolean {
   if (s.phase.k === 'play') {
     for (const p of runners(s)) if (!p.bot && !p.online && !p.elf && now - p.offAt > 3000) { p.elf = true; p.m = mind(); p.m.jn = p.i.jn; p.m.an = p.i.an; if (p.b.bub < 0 && p.b.y > 14) { p.b.bub = s.done / 1000; } s.v++; } else if (p.elf && p.online) { p.elf = false; s.v++; }
     catchUp(s, now);
-    // points change all the time; the phones hear once a second
-    if (s.mark && (s.mark > 1 || now - markAt > 1000)) { s.mark = 0; markAt = now; s.v++; }
+    // points change all the time; the phones hear once a second, and with no TV, where each is sent the whole world, every other second
+    if (s.mark && (s.mark > 1 || now - markAt > (shared(s) ? 1000 : 2000))) { s.mark = 0; markAt = now; s.v++; }
     if (now >= deadline(s) || runners(s).every(p => p.b.fin)) { if (now < deadline(s) && runners(s).some(p => p.b.fin > s.done / 1000 - 1.2)) return s.v !== was; finish(s, now); }
   } else if (now >= due) { if (s.phase.k === 'intro') { to(s, { k: 'play', at: due }); s.done = 0; } else if (s.phase.k === 'result') { if (s.stop + 1 < tour(s).length) { s.stop++; line(s, now); } else to(s, { k: 'over', at: now }); } }
   return s.v !== was;
@@ -169,7 +171,12 @@ function finish(s: State, now: number) {
 const r2 = (x: number) => Math.round(x * 100) / 100;
 /** a jumper in a few numbers */
 export const pack = (b: Body): number[] => [r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), b.f, (b.g ? 1 : 0) | (b.bub >= 0 ? 2 : 0) | (b.fin ? 4 : 0) | (b.slam ? 8 : 0) | (['', 'deer', 'robin', 'snow', 'pud'].indexOf(b.pw) << 4), r2(b.inv), r2(b.tw)];
+/** with no TV, a view has the whole world in it, which is never the same twice. So one is made each time there is news (s.v), and stands until the next */
+let kept: { s: State; v: number; k: string; to: Record<string, View> } | null = null;
 export function viewFor(s: State, rid: string | null): View {
+  if (s.phase.k !== 'play' || shared(s)) return look(s, rid); const k = s.phase.at + '|' + s.stop; if (!kept || kept.s !== s || kept.v !== s.v || kept.k !== k) kept = { s, v: s.v, k, to: Object.create(null) }; const to = kept.to, r = rid === null ? '*' : rid; if (!to[r]) to[r] = JSON.parse(JSON.stringify(look(s, rid))); return to[r];
+}
+function look(s: State, rid: string | null): View {
   const st = tour(s), lob = s.phase.k === 'lobby', play = s.phase.k === 'play' || s.phase.k === 'intro', L = worldOf(s), alone = !lob && (runners(s).some(p => p.own) || (Date.now() - tvAt > 3000 && rid === null)), list = lob ? everyone(s) : runners(s);
   // while the TV has the scores, a phone is told its own, so that it isn't sent something every time anybody picks up some wool
   const quiet = play && rid !== null && !alone;

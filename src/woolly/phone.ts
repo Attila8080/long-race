@@ -60,10 +60,11 @@ export class WoollyPhone implements PhoneGame<View> {
 
   // ---------- the gamepad ----------
   build() {
-    if (this.el) return; const e = document.createElement('div'); e.id = 'wool'; e.innerHTML = '<canvas></canvas><div class="wtop"></div>'; document.body.appendChild(e); this.el = e; this.cv = e.querySelector('canvas')!; this.top = e.querySelector('.wtop')!;
+    if (this.el) return; const e = document.createElement('div'); e.id = 'wool'; e.innerHTML = '<div class="wtop"></div>'; document.body.appendChild(e); this.el = e; this.top = e.querySelector('.wtop')!;
     this.pad = new Pad({ buttons: [{ id: 'jump', label: 'Jump', colour: '#e0443a', main: true }, { id: 'act', label: 'Twirl', colour: '#3f7fd0' }], notches: 2, menu: () => { this.menu = true; this.cover(); this.c!.render(); } }, m => this.moved(m), e);
+    this.cv = document.createElement('canvas'); this.cv.className = 'kview'; this.pad.view.appendChild(this.cv);
   }
-  cover() { const on = this.playing() && !this.menu; if (!this.el) return; this.el.className = on ? 'on' + (this.c && this.c.alone ? ' alone' : '') : ''; this.pad!.show(on); }
+  cover() { const on = this.playing() && !this.menu; if (!this.el) return; this.el.className = on ? 'on' + (this.c && this.c.alone ? ' alone' : '') : ''; this.pad!.show(on); this.pad!.el.classList.toggle('alone', on && !!this.c && this.c.alone); }
   /** the gamepad has changed: tell the host, and with no TV, say where the jumper is too */
   moved(m: PadMsg) { if (!this.c || !this.playing()) return; if (this.c.alone) this.tell(true); else { this.count(m); this.c.send(m); } }
   count(m: PadMsg) { this.jn += pressed(m.n[0], this.n[0]); this.an += pressed(m.n[1], this.n[1]); this.n = m.n.slice(); }
@@ -93,7 +94,7 @@ export class WoollyPhone implements PhoneGame<View> {
       if (v.phase.k === 'play') { let n = 0; while (this.t + 1 / 60 <= goal && n++ < 30) { step(L, this.told.V, b, i, this.t, 1 / 60, this.world, others, v.settings.ease === 'gentle'); this.t += 1 / 60; } }
       if (performance.now() - this.sentAt > (Math.abs(b.vx) > 0.5 || this.out.length ? 1000 : 4000)) this.tell();
       // the host has the last word on what is being worn
-      if (v.you && v.b && v.b[c.rid]) { const a = unpack(v.b[c.rid]); if (a.pw !== b.pw && b.bub < 0) { this.wrong += dt; if (this.wrong > 2.5) { b.pw = a.pw; this.wrong = 0; } } else this.wrong = 0; }
+      if (v.you && v.b && v.b[c.rid]) { const a = unpack(v.b[c.rid]); if (a.pw !== b.pw && b.bub < 0) { this.wrong += dt; if (this.wrong > 4) { b.pw = a.pw; this.wrong = 0; } } else this.wrong = 0; }
     }
     this.picture(v, m, b, dt, L.w);
   }
