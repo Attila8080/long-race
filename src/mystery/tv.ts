@@ -1,6 +1,6 @@
 // Mistletoe Manor on the TV: the floor plan on the left, whose turn and the detectives on the right, and the theory being
 // put to the table laid over the plan. Draws only from the view everyone may see, so it cannot show a secret.
-import { low } from '../party/light';
+import { dots, light, low } from '../party/light';
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { SUSPECTS, ROOMS, MIDDLE, cardName, kindOf, KIND_NAMES, xy, R0, MOTIVES, HAUNTS, ways, trail, type Way, type Pt } from './board';
@@ -21,7 +21,7 @@ export class ManorTv implements TvGame<View> {
   // the start theme carries on through the lobby and comes back for the ending
   music(v: View) { return v.phase.k === 'lobby' || v.phase.k === 'over' ? SCENE.music! : ['V2_manor_play', 'J3_jazz']; }
   scares = new Scares();
-  plain = false; plan: HTMLCanvasElement | null = null; small: HTMLCanvasElement | null = null; before: View | null = null; confetti: { x: number; y: number; v: number; c: string; r: number }[] = [];
+  page: { id: string; cv: HTMLCanvasElement } | null = null; plain = false; plan: HTMLCanvasElement | null = null; small: HTMLCanvasElement | null = null; before: View | null = null; confetti: { x: number; y: number; v: number; c: string; r: number }[] = [];
   cam = { x: BX + BW / 2, y: BY + BH / 2, z: 1 };
   /** on a phone with no TV: the house. Whose turn it is and the theories are on the phone already */
   frame(_: View, me: Watcher): Rect | null { return me.busy ? null : [BX - 10, BY - 10, BW + 20, BH + 20]; }
@@ -190,7 +190,10 @@ export class ManorTv implements TvGame<View> {
     const w = 860, x = BX + (BW - w) / 2, y = BY + (BH - h) / 2 + (1 - a) * 30; g.globalAlpha = a;
     g.fillStyle = 'rgba(10,5,14,.55)'; g.fillRect(BX, BY, BW, BH);
     g.fillStyle = '#221329'; rr(g, x, y, w, h, 24); g.fill();
-    if (room >= 0 && this.plan) { const o = ROOMS[room], k = this.plan.width / W, rw = o.w * S, rh = o.h * S - 36, z = Math.max(w / rw, h / rh), sw = w / z, sh = h / z; g.save(); g.clip(); g.globalAlpha = a * 0.62; g.drawImage(this.plan, (BX + o.x * S + (rw - sw) / 2) * k, (BY + o.y * S + 34 + (rh - sh) / 2) * k, sw * k, sh * k, x, y, w, h); g.globalAlpha = a; const q = g.createRadialGradient(x + w / 2, y + h * 0.38, 60, x + w / 2, y + h * 0.45, w * 0.62); q.addColorStop(0, 'rgba(34,14,34,.35)'); q.addColorStop(1, 'rgba(16,6,22,.94)'); g.fillStyle = q; g.fillRect(x, y, w, h); g.restore(); rr(g, x, y, w, h, 24); }
+    if (room >= 0 && this.plan) { const plan = this.plan, o = ROOMS[room], k = plan.width / W, rw = o.w * S, rh = o.h * S - 36, z = Math.max(w / rw, h / rh), sw = w / z, sh = h / z, view = (g: G2, x: number, y: number, a: number) => { g.save(); rr(g, x, y, w, h, 24); g.clip(); g.globalAlpha = a * 0.62; g.drawImage(plan, (BX + o.x * S + (rw - sw) / 2) * k, (BY + o.y * S + 34 + (rh - sh) / 2) * k, sw * k, sh * k, x, y, w, h); g.globalAlpha = a; const q = g.createRadialGradient(x + w / 2, y + h * 0.38, 60, x + w / 2, y + h * 0.45, w * 0.62); q.addColorStop(0, 'rgba(34,14,34,.35)'); q.addColorStop(1, 'rgba(16,6,22,.94)'); g.fillStyle = q; g.fillRect(x, y, w, h); g.restore(); };
+      // a TV paints it once and keeps it for as long as this sheet is up
+      if (light.on) { const id = [room, h, plan.width, light.scale].join(); let c = this.page; if (!c || c.id !== id) { const cv = c ? c.cv : document.createElement('canvas'); cv.width = dots(w); cv.height = dots(h); const q = cv.getContext('2d')!; q.scale(cv.width / w, cv.height / h); q.fillStyle = '#221329'; rr(q, 0, 0, w, h, 24); q.fill(); view(q, 0, 0, 1); c = this.page = { id, cv }; } g.drawImage(c.cv, x, Math.round(y), w, h); } else view(g, x, y, a);
+      rr(g, x, y, w, h, 24); }
     g.strokeStyle = C.brass; g.lineWidth = 3; g.stroke(); g.textAlign = 'center';
     return { x, y, w, mid: x + w / 2 };
   }

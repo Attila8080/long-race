@@ -59,9 +59,9 @@ export function showStart(s: StartScene, title: string, tagline: string, before:
   if (!s.snow || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const c = el.querySelector('canvas')!, g = c.getContext('2d')!; c.width = 960; c.height = 540;
   const flakes = Array.from({ length: 110 }, (_, i) => ({ x: Math.random() * 960, y: Math.random() * 540, r: 0.6 + (i % 5) * 0.35, w: Math.random() * 7 }));
-  let last = performance.now(), bolt = last + 6000;
+  let last = performance.now(), bolt = last + 6000, due = 0; // thirty pictures a second is plenty for snow, and half the work for a TV
   const loop = (t: number) => {
-    if (!on) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; g.clearRect(0, 0, 960, 540); g.fillStyle = 'rgba(255,255,255,.8)';
+    if (!on) return; if (t < due - 4) { requestAnimationFrame(loop); return; } due = Math.max(due + 1000 / 30, t); const dt = Math.min(0.05, (t - last) / 1000); last = t; g.clearRect(0, 0, 960, 540); g.fillStyle = 'rgba(255,255,255,.8)';
     for (const f of flakes) { f.y += (14 + f.r * 16) * dt; f.x += Math.sin(t / 1400 + f.w) * 9 * dt; if (f.y > 545) { f.y = -5; f.x = Math.random() * 960; } g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill(); }
     // one soft flash, then the thunder
     if (s.storm && t > bolt) { const a = (t - bolt) / 900; if (a < 1) { g.fillStyle = `rgba(214,226,255,${0.45 * Math.min(1, a * 8) * (1 - a)})`; g.fillRect(0, 0, 960, 540); } else { playClip(s.storm, 0.5); bolt = t + 16000 + Math.random() * 14000; } }

@@ -1,4 +1,5 @@
 // Thin Ice on the TV: the lake from shore to shore, with whoever is crossing standing on it. Draws only from the view everyone may see.
+import { dots, light } from '../party/light';
 import { brief, rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import { badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
@@ -65,7 +66,16 @@ export class IceTv implements TvGame<View> {
   shape(seed: string, n: number, w: number, h: number) { let s = this.shapes.get(seed); if (!s) { if (this.shapes.size > 200) this.shapes.clear(); s = outline(n + 1, w, h); this.shapes.set(seed, s); } return s; }
   slab(g: G2, key: string, n: number, x: number, y: number, w: number, h: number, look: 'snow' | 'ice' | 'held' | 'lie', k = 1) {
     const o = this.shape(key + w, n, w, h), F = { snow: ['#2c5f7b', '#5d91ab', '#7eaec4'], ice: ['#2b7f9b', '#f7fdff', '#b4dced'], held: ['#138a6b', '#dcfff2', '#6ff0c2'], lie: ['#7c2d3a', '#ffd9d2', '#ff9a8a'] }[look];
-    trace(g, o, x, y + 13 * k, k); g.fillStyle = 'rgba(2,12,26,.55)'; g.fill(); trace(g, o, x, y + 7 * k, k); g.fillStyle = F[0]; g.fill(); trace(g, o, x, y, k); const q = g.createLinearGradient(0, y - (h / 2) * k, 0, y + (h / 2) * k); q.addColorStop(0, F[1]); q.addColorStop(1, F[2]); g.fillStyle = q; g.fill(); return o;
+    // on a TV every floe is painted once and then only moved
+    if (light.on && k === 1 && n >= 0 && !g.shadowBlur) {
+      const id = [key, w, h, look, light.scale].join(); let c = this.slabs.get(id); if (!c) { if (this.slabs.size > 48) this.slabs.clear(); c = document.createElement('canvas'); c.width = dots(w + 60); c.height = dots(h + 60); const q = c.getContext('2d')!; q.scale(c.width / (w + 60), c.height / (h + 60)); this.paint(q, o, w / 2 + 30, h / 2 + 24, h, 1, F); this.slabs.set(id, c); }
+      const s = light.scale; g.drawImage(c, Math.round((x - w / 2 - 30) * s) / s, Math.round((y - h / 2 - 24) * s) / s, c.width / s, c.height / s); return o;
+    }
+    this.paint(g, o, x, y, h, k, F); return o;
+  }
+  slabs = new Map<string, HTMLCanvasElement>();
+  paint(g: G2, o: [number, number][], x: number, y: number, h: number, k: number, F: string[]) {
+    trace(g, o, x, y + 13 * k, k); g.fillStyle = 'rgba(2,12,26,.55)'; g.fill(); trace(g, o, x, y + 7 * k, k); g.fillStyle = F[0]; g.fill(); trace(g, o, x, y, k); const q = g.createLinearGradient(0, y - (h / 2) * k, 0, y + (h / 2) * k); q.addColorStop(0, F[1]); q.addColorStop(1, F[2]); g.fillStyle = q; g.fill();
   }
   /** words as big as will fit on a floe */
   words(g: G2, t: string, x: number, y: number, w: number, h: number, max: number) {

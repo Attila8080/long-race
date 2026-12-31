@@ -1,5 +1,6 @@
 // Paper Chain on the TV: the chain across the top, the question on a card, and the players as paper dolls holding hands along the bottom.
 // Draws only from the view everyone may see.
+import { put } from '../party/light';
 import { rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FULL, LADDER, SHOTS, clockLeft, finalScore, type PubPlayer, type View } from './engine';
@@ -48,7 +49,7 @@ export class PaperTv implements TvGame<View> {
     if (!l.length) return; const w = Math.min((x1 - x0) / l.length, tall * (DW / DH)), k = w / DW, a = (x0 + x1) / 2 - (w * l.length) / 2;
     const one = (p: PubPlayer, n: number) => {
       const on = p.rid === star, m = mood(p), hop = calm ? 0 : m === 'happy' ? Math.abs(Math.sin(now / 190 + n)) * 14 : Math.sin(now / 700 + n * 0.9) * 4, s = on ? 1.16 : 1, x = a + w * (n + 0.5), h = DH * k * s, c = colour(v, p);
-             g.globalAlpha = p.online ? 1 : 0.45; g.save(); g.translate(x, y - hop); g.rotate(calm ? 0 : Math.sin(now / 900 + n * 0.9) * 0.012); g.drawImage(doll(p.doll, c, m, 2), (-DW / 2) * k * s, -h, DW * k * s, (DH + 10) * k * s); g.restore(); g.globalAlpha = 1;
+             g.globalAlpha = p.online ? 1 : 0.45; g.save(); g.translate(x, y - hop); g.rotate(calm ? 0 : Math.sin(now / 900 + n * 0.9) * 0.012); put(g, doll(p.doll, c, m, 2), (-DW / 2) * k * s, -h, DW * k * s, (DH + 10) * k * s); g.restore(); g.globalAlpha = 1;
       tag(g, p.online ? p.name : p.name + ' (away)', x, y + 12, Math.max(120, w * 0.98), c, '#fff', Math.max(22, Math.min(32, w * 0.17)));
     };
     // a burst of yellow paper goes behind everybody
@@ -60,7 +61,7 @@ export class PaperTv implements TvGame<View> {
     card(g, x, y, w, h, '#b9794a', 14); g.fillStyle = 'rgba(255,240,215,.16)'; g.fillRect(x + 12, y + 56, w - 24, h - 68); g.textAlign = 'center'; g.fillStyle = C.paper; fit(g, title, w - 30, 28, 16); g.fillText(title, x + w / 2, y + 40);
     if (!l.length) { font(g, 24, TEXT); g.fillStyle = '#f7dcc0'; g.fillText('Empty, so far', x + w / 2, y + h / 2 + 30); return; }
     const cols = l.length > 4 ? 4 : Math.min(l.length, l.length > 2 ? 2 : l.length) || 1, rows = Math.ceil(l.length / cols), cw = (w - 20) / cols, ch = (h - 64) / rows;
-    l.forEach((p, n) => { const cx = x + 10 + cw * ((n % cols) + 0.5), cy = y + 58 + ch * Math.floor(n / cols), s = Math.min(ch - 34, cw * 1.2); g.globalAlpha = p.online ? 1 : 0.45; g.drawImage(head(p.doll, colour(v, p), p.out ? 'think' : 'idle'), cx - (s * 130) / 340, cy, (s * 130) / 170, s); font(g, 22, TEXT); g.fillStyle = C.paper; g.textAlign = 'center'; g.fillText(p.name, cx, cy + s + 20, cw - 8); g.globalAlpha = 1; });
+    l.forEach((p, n) => { const cx = x + 10 + cw * ((n % cols) + 0.5), cy = y + 58 + ch * Math.floor(n / cols), s = Math.min(ch - 34, cw * 1.2); g.globalAlpha = p.online ? 1 : 0.45; put(g, head(p.doll, colour(v, p), p.out ? 'think' : 'idle'), cx - (s * 130) / 340, cy, (s * 130) / 170, s); font(g, 22, TEXT); g.fillStyle = C.paper; g.textAlign = 'center'; g.fillText(p.name, cx, cy + s + 20, cw - 8); g.globalAlpha = 1; });
   }
   side(v: View, id: string) { return v.sides.find(s => s.id === id)!; }
   /** the strip along the top */
@@ -125,7 +126,7 @@ export class PaperTv implements TvGame<View> {
     else {
       const n = o.of, cols = n > 4 ? 3 : 2, w = (1360 - (cols - 1) * 20) / cols, h = Math.min(124, 420 / Math.ceil(n / cols) - 16);
       o.cards.forEach((c, i) => { const x = 500 + (i % cols) * (w + 20), y = 226 + Math.floor(i / cols) * (h + 16), last = k === 'votes' && i === o.cards.length - 1, f = last ? pop(t / 380) : 1, to = this.p(v, c.to); g.save(); g.translate(x + w / 2, y + h / 2); g.scale(Math.max(0.03, f), 1); card(g, -w / 2, -h / 2, w, h, C.paper, 16); g.fillStyle = colour(v, to); rr(g, -w / 2, -h / 2, 14, h, 7); g.fill();
-        g.textAlign = 'left'; g.fillStyle = C.dim; font(g, 28, TEXT); g.fillText(c.by === 'scraps' ? 'The scraps say' : `${this.p(v, c.by).name} says`, -w / 2 + 34, -h * 0.13, w - 150); g.fillStyle = C.ink; fit(g, to.name, w - 160, 40, 20); g.fillText(to.name, -w / 2 + 34, h * 0.3); g.drawImage(head(to.doll, colour(v, to), 'sad'), w / 2 - h * 0.86, -h * 0.47, h * 0.72, h * 0.94); g.restore(); });
+        g.textAlign = 'left'; g.fillStyle = C.dim; font(g, 28, TEXT); g.fillText(c.by === 'scraps' ? 'The scraps say' : `${this.p(v, c.by).name} says`, -w / 2 + 34, -h * 0.13, w - 150); g.fillStyle = C.ink; fit(g, to.name, w - 160, 40, 20); g.fillText(to.name, -w / 2 + 34, h * 0.3); put(g, head(to.doll, colour(v, to), 'sad'), w / 2 - h * 0.86, -h * 0.47, h * 0.72, h * 0.94); g.restore(); });
     }
     const x0 = 520, x1 = 1870, tall = 290; this.row(g, v, inn, now, x0, x1, 996, p => { const n = o.cards.filter(c => c.to === p.rid).length; return o.tied.includes(p.rid) || n > 1 ? 'sad' : 'think'; }, k === 'tie' ? o.judge : '', tall);
     // a pair of scissors for every vote so far
@@ -135,9 +136,9 @@ export class PaperTv implements TvGame<View> {
   snip(g: G2, v: View, now: number, t: number) {
     const o = v.vote!, p = this.p(v, o.going), c = colour(v, p), inn = v.players.filter(q => (!q.out || q.rid === p.rid) && (!o.side || q.side === o.side)), i = inn.indexOf(p), n = inn.length, w = Math.min(230, 1240 / n), a = 1230 - (w * n) / 2, y = 610, k = w / DW, cut = t > 2300, f = Math.max(0, (t - 2350) / 2200), shut = t < 1700 ? 0.55 + (calm ? 0 : Math.sin(t / 130) * 0.3) : t < 2300 ? Math.abs(Math.cos(((t - 1700) / 300) * Math.PI)) : 0.1;
     card(g, 560, 40, 1300, 190); g.textAlign = 'center'; g.fillStyle = C.ink; fit(g, v.line, 1220, 42, 28, TEXT); if (t > 500) g.fillText(v.line, 1210, 149, 1240);
-    inn.forEach((q, m) => { if (q === p) return; const s = m < i ? -1 : 1, off = cut ? s * Math.min(26, f * 90) : 0; g.drawImage(doll(q.doll, colour(v, q), cut ? 'happy' : 'think', 2), a + w * m + off, y - DH * k, DW * k, (DH + 10) * k); tag(g, q.name, a + w * (m + 0.5) + off, y + 12, w, colour(v, q), '#fff', 26); });
+    inn.forEach((q, m) => { if (q === p) return; const s = m < i ? -1 : 1, off = cut ? s * Math.min(26, f * 90) : 0; put(g, doll(q.doll, colour(v, q), cut ? 'happy' : 'think', 2), a + w * m + off, y - DH * k, DW * k, (DH + 10) * k); tag(g, q.name, a + w * (m + 0.5) + off, y + 12, w, colour(v, q), '#fff', 26); });
     const px = a + w * (i + 0.5), g1 = Math.min(1, f), tx = px + (1560 - px) * g1 + (calm ? 0 : Math.sin(f * 9) * 90 * (1 - g1)), ty = y - (DH * k) / 2 + (862 - y + (DH * k) / 2) * g1 * g1; card(g, 1340, 756, 440, 250, '#94592f', 14);
-    g.save(); g.translate(tx, ty); g.rotate(cut ? Math.sin(f * 7) * 0.6 * (1 - g1) + g1 * 0.25 : 0); g.drawImage(doll(p.doll, c, 'sad', 2), (-DW * k) / 2, (-DH * k) / 2, DW * k, (DH + 10) * k); g.restore();
+    g.save(); g.translate(tx, ty); g.rotate(cut ? Math.sin(f * 7) * 0.6 * (1 - g1) + g1 * 0.25 : 0); put(g, doll(p.doll, c, 'sad', 2), (-DW * k) / 2, (-DH * k) / 2, DW * k, (DH + 10) * k); g.restore();
     card(g, 1330, 846, 460, 170, '#b9794a', 14); g.fillStyle = C.paper; g.textAlign = 'center'; font(g, 46); g.fillText('SCRAPS', 1560, 951); if (!cut) tag(g, p.name, px, y + 12, w * 1.2, c, '#fff', 30);
     const near = ease(t / 1500), sx = 330 + (px - w * 0.5 - 330) * near * (cut ? Math.max(0, 1 - f * 0.8) : 1); goose(g, 250, 1000, 700, t < 4200 ? -1 : 0.1, true); if (t < 4200) { g.save(); g.translate(sx - 40, y - DH * k * 0.42 + 130 * (1 - near)); g.rotate(-0.25 * near); scissors(g, shut, 1.25); g.restore(); }
     if (t > 4300) { const h = pop((t - 4300) / 400), w0 = o.weak ? this.p(v, o.weak).name : ''; g.save(); g.translate(890, 890); g.scale(h, h); card(g, -390, -100, 780, 190, C.paper); g.textAlign = 'center'; g.fillStyle = C.red; font(g, 32, TEXT); g.fillText('By the numbers, the flimsiest was', 0, -34); g.fillStyle = C.ink; const m = w0 || 'nobody. A clean round!'; fit(g, m, 700, 62, 30); g.fillText(m, 0, 42); if (w0) { font(g, 26, TEXT); g.fillStyle = C.dim; g.fillText(o.weak === p.rid ? 'So that was fair.' : `So ${w0} got away with it.`, 0, 76); } g.restore(); }
@@ -146,7 +147,7 @@ export class PaperTv implements TvGame<View> {
   // ---------- the tape ----------
   tape(g: G2, v: View, now: number, t: number) {
     const o = v.tape!, done = v.phase.k === 'tapeshow', l = o.racers, h = Math.min(130, 760 / l.length), shown = done && t > 1300; card(g, 60, 40, 1800, 150); g.textAlign = 'center'; g.fillStyle = C.ink; const m = shown ? v.line : done ? 'And the tape goes to…' : 'Race for the sticky tape!'; fit(g, m, done ? 1700 : 1300, 76, 34); g.fillText(m, MID, 142); if (!done) this.clock(g, Math.max(0, v.until - now), 1740, 114, 62, 45, true);
-    l.forEach((r, n) => { const p = this.p(v, r.rid), y = 226 + n * h, c = colour(v, p), back = shown && o.back.includes(r.rid), len = 1180; card(g, 60, y, 1800, h - 16, back ? C.gold : C.paper, 18); g.drawImage(head(p.doll, c, back ? 'happy' : shown ? 'sad' : 'think'), 86, y - 6, (h - 8) * 0.76, h - 8); g.textAlign = 'left'; g.fillStyle = C.ink; fit(g, p.name, 280, 36, 20); g.fillText(p.name, 200, y + h / 2 + 4);
+    l.forEach((r, n) => { const p = this.p(v, r.rid), y = 226 + n * h, c = colour(v, p), back = shown && o.back.includes(r.rid), len = 1180; card(g, 60, y, 1800, h - 16, back ? C.gold : C.paper, 18); put(g, head(p.doll, c, back ? 'happy' : shown ? 'sad' : 'think'), 86, y - 6, (h - 8) * 0.76, h - 8); g.textAlign = 'left'; g.fillStyle = C.ink; fit(g, p.name, 280, 36, 20); g.fillText(p.name, 200, y + h / 2 + 4);
       g.fillStyle = 'rgba(58,22,38,.12)'; rr(g, 500, y + h / 2 - 32, len, 48, 8); g.fill(); const f = (r.n / o.of) * len; if (f) { g.fillStyle = 'rgba(255,214,120,.95)'; g.fillRect(500, y + h / 2 - 32, f, 48); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(500, y + h / 2 - 28, f, 10); } g.fillStyle = c; g.beginPath(); g.arc(500 + f, y + h / 2 - 8, 34, 0, 7); g.fill(); g.fillStyle = C.paper; g.beginPath(); g.arc(500 + f, y + h / 2 - 8, 15, 0, 7); g.fill(); g.textAlign = 'right'; g.fillStyle = C.ink; font(g, 36); g.fillText(shown ? `${r.right} right` : `${r.n} of ${o.of}`, 1840, y + h / 2 + 6, 150); });
   }
 
@@ -166,7 +167,7 @@ export class PaperTv implements TvGame<View> {
     if (!this.bits.length) for (let i = 0; i < 90; i++) this.bits.push({ x: Math.random() * W, y: -Math.random() * H, v: 90 + Math.random() * 190, r: Math.random() * 7, c: LOOPS[i % 8] }); const w = v.solo ? this.p(v, v.winner) : null, s = w ? null : this.side(v, v.winner), n = w ? v.total : s!.total;
     card(g, 60, 40, 1800, 230); g.textAlign = 'center'; g.fillStyle = C.red; const h = w ? `${w.name} wins!` : `${s!.name} win!`; fit(g, h, 1700, 120, 60); g.fillText(h, MID, 160); g.fillStyle = C.ink; const m = `${n} m of paper chain${v.record ? ', the longest this screen has ever seen!' : v.best > n ? `. The record here is ${v.best} m` : ''}`; fit(g, m, 1700, 42, 26, TEXT); g.fillText(m, MID, 232);
     const stars = w ? [w] : v.players.filter(p => p.side === v.winner), aw = v.awards, x0 = 1010; this.row(g, v, stars, now, 60, 960, 900, () => 'happy', w ? w.rid : '', w ? 480 : 400);
-    aw.forEach((a, i) => { const k = pop((t - 1200 - i * 700) / 400); if (k <= 0) return; const p = this.p(v, a.who), y = 306 + i * 150; g.save(); g.translate(x0 + 425, y + 65); g.scale(k, k); card(g, -425, -65, 850, 132); g.drawImage(head(p.doll, colour(v, p), 'happy'), -405, -62, 96, 125); g.textAlign = 'left'; g.fillStyle = C.red; font(g, 28, TEXT); g.fillText(a.t, -290, -22); g.fillStyle = C.ink; fit(g, p.name, 420, 42, 22); g.fillText(p.name, -290, 32); g.fillStyle = C.dim; g.textAlign = 'right'; fit(g, a.n, 280, 28, 18, TEXT); g.fillText(a.n, 400, -22); g.restore(); });
+    aw.forEach((a, i) => { const k = pop((t - 1200 - i * 700) / 400); if (k <= 0) return; const p = this.p(v, a.who), y = 306 + i * 150; g.save(); g.translate(x0 + 425, y + 65); g.scale(k, k); card(g, -425, -65, 850, 132); put(g, head(p.doll, colour(v, p), 'happy'), -405, -62, 96, 125); g.textAlign = 'left'; g.fillStyle = C.red; font(g, 28, TEXT); g.fillText(a.t, -290, -22); g.fillStyle = C.ink; fit(g, p.name, 420, 42, 22); g.fillText(p.name, -290, 32); g.fillStyle = C.dim; g.textAlign = 'right'; fit(g, a.n, 280, 28, 18, TEXT); g.fillText(a.n, 400, -22); g.restore(); });
     for (const b of this.bits) { if (!calm) { b.y += b.v * dt; b.r += dt * 2; if (b.y > H + 30) b.y = -30; } g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.fillStyle = b.c; g.fillRect(-14, -6 * Math.cos(b.r * 1.7), 28, 12 * Math.cos(b.r * 1.7)); g.restore(); }
   }
 

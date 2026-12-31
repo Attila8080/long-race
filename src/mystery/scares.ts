@@ -88,7 +88,7 @@ export class Scares {
       case 'over': if (a.why === 'solved') triumph(); else if (a.why === 'escaped') { duck(0.1, 6); play('X8_laugh', 1.2); organ([26, 38, 44, 50, 56], 0, 4, 0.05, 1, 0.7); if (on) this.lightning(t, 0.9); } else { strike(0, 0.12); organ([38, 50, 57, 62, 66, 69], 0.6, 3, 0.05, 0.8); } break;
     }
   }
-  outTill = 0; shakeAt = -1e9;
+  red: HTMLCanvasElement | null = null; outTill = 0; shakeAt = -1e9;
   /** something a ghost asked for, from the phone of somebody who is out */
   spook(what: number, t: number) {
     if (what === 0) { knock(3, 1.1); knock(2, 1.3, 1.1); this.shakeAt = t; }
@@ -198,8 +198,10 @@ export class Scares {
   over(g: G2, v: View, w: number, h: number, now: number) {
     const ph = v.phase, f = this.flash();
     if (ph.k === 'accuse' || ph.k === 'wrong') {
-      const s = Math.max(0, (now - ph.at) / 1000), hush = ph.k === 'accuse' && s > T.drum / 1000 * HUSH, a = ph.k === 'accuse' ? (hush ? 0 : 0.12 + 0.62 * this.pulse(v, now)) : 0.6 * Math.max(0.2, 1 - s / 5), q = g.createRadialGradient(w / 2, h / 2, h * 0.42, w / 2, h / 2, w * 0.62);
-      q.addColorStop(0, 'rgba(150,0,20,0)'); q.addColorStop(1, `rgba(150,0,20,${a})`); g.fillStyle = q; g.fillRect(0, 0, w, h); if (hush) { g.fillStyle = 'rgba(3,0,8,.6)'; g.fillRect(0, 0, w, h); }
+      const s = Math.max(0, (now - ph.at) / 1000), hush = ph.k === 'accuse' && s > T.drum / 1000 * HUSH, a = ph.k === 'accuse' ? (hush ? 0 : 0.12 + 0.62 * this.pulse(v, now)) : 0.6 * Math.max(0.2, 1 - s / 5);
+      // the red is painted once, and only fades in and out
+      const cw = Math.round(w * light.scale), ch = Math.round(h * light.scale); if (!this.red || this.red.width !== cw) { this.red = document.createElement('canvas'); this.red.width = cw; this.red.height = ch; const m = this.red.getContext('2d')!, q = m.createRadialGradient(cw / 2, ch / 2, ch * 0.42, cw / 2, ch / 2, cw * 0.62); q.addColorStop(0, 'rgba(150,0,20,0)'); q.addColorStop(1, 'rgb(150,0,20)'); m.fillStyle = q; m.fillRect(0, 0, cw, ch); }
+      if (a > 0.004) { g.globalAlpha = a; g.drawImage(this.red, 0, 0, w, h); g.globalAlpha = 1; } if (hush) { g.fillStyle = 'rgba(3,0,8,.6)'; g.fillRect(0, 0, w, h); }
     }
     if (f > 0) { g.fillStyle = `rgba(214,226,255,${0.3 * f})`; g.fillRect(0, 0, w, h); }
   }

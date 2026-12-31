@@ -13,6 +13,14 @@ function rq(sep: string) { const r = new URLSearchParams(location.search).get('r
 
 const kidsWord = () => '🧒 Kids playing: ' + (kidsOn() ? 'On' : 'Off');
 
+/** the picture out of focus. A blur in the page's style is worked out again and again over the whole screen, which a TV feels; this is worked out once, from a tiny copy */
+function soften(el: HTMLElement, url: string) {
+  const im = new Image(); im.onload = () => {
+    let from: CanvasImageSource = im; for (const [w, h] of [[160, 90], [40, 23], [20, 12], [80, 45], [320, 180]]) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, w, h); from = c; }
+    el.appendChild(from as HTMLCanvasElement);
+  }; im.src = url;
+}
+
 export function tvMenu() {
   history.replaceState(null, '', '?menu' + rq('&'));
   document.body.className = 'hub';
@@ -34,7 +42,7 @@ export function tvMenu() {
     $('.hubcount').textContent = `${i + 1} of ${GAME_LIST.length}`;
     for (const s of ['.hubback', '.hubpic']) {
       const el = $(s), pic = document.createElement('i'), url = s === '.hubpic' ? g.big || g.pic : g.pic;
-      if (url) pic.style.backgroundImage = `url('${siteRoot() + url}')`; else pic.textContent = g.icon;
+      if (url && s === '.hubback') soften(pic, siteRoot() + url); else if (url) pic.style.backgroundImage = `url('${siteRoot() + url}')`; else pic.textContent = g.icon;
       el.appendChild(pic); while (el.children.length > 2) el.removeChild(el.firstChild!); // the last picture stays underneath while this one fades in
     }
   };

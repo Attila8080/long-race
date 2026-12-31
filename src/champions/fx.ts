@@ -1,6 +1,7 @@
 // The TV's Christmas trimmings: falling snow, fairy lights, bursts of presents, snowballs that splat, and Santa's sleigh.
 // All drawn on the stage's canvas from pictures painted once (props.ts), so that an old TV can keep up. A screen that can't
 // keep up anyway loses the spotlights first.
+import { light } from '../party/light';
 import { W, H, type G2 } from '../party/stage';
 import { treat, TREAT_N, team, snowball, splatPic } from './props';
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; life: number; r: number; spin: number; s: number; pic: number; c: string }
@@ -17,6 +18,7 @@ function beam(c: string) {
 }
 
 export class Fx {
+  sheet: HTMLCanvasElement | null = null;
   bits: Bit[] = []; flakes = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * W, y: Math.random() * H, r: 1.6 + (i % 5) * 0.9, w: Math.random() * 7 })); fired = new Set<string>(); round = 0; sleighAt = -1; loot = false; flash = 0; shake = 0; lite = false; slow = 0; aim: number[] = [];
   /** run something once for this moment of the game */
   once(key: string, f: () => void) { if (this.fired.has(key)) return; if (this.fired.size > 60) this.fired.clear(); this.fired.add(key); if (!calm) f(); }
@@ -34,13 +36,15 @@ export class Fx {
   /** moving spotlights. at: where they should all point, or nothing to let them roam. power: 0 to 1 */
   beams(g: G2, now: number, dt: number, power: number, at?: [number, number][]) {
     this.slow = this.slow * 0.98 + dt * 0.02; if (this.slow > 0.044 && now > 0) this.lite = true; if (this.lite) return;
+    // a TV gathers all six on one small sheet and puts that down once: they are soft, so nobody can tell
+    const out = g, small = light.on; if (small) { const c = this.sheet = this.sheet || document.createElement('canvas'); if (c.width !== 480) { c.width = 480; c.height = 270; } g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 480, 270); g.setTransform(0.25, 0, 0, 0.25, 0, 0); }
     g.save(); g.globalCompositeOperation = 'lighter';
     LAMPS.forEach(([x, c], i) => {
       const to = at && at.length ? at[i % at.length] : null, want = to ? Math.atan2(x - to[0], to[1] + 60) : calm ? (x - W / 2) / 2600 : Math.sin(now / (2300 + i * 370) + i * 2.1) * 0.46 + (x - W / 2) / 3200;
       const a = this.aim[i] === undefined ? want : this.aim[i] + (want - this.aim[i]) * Math.min(1, dt * (to ? 5 : 1.6)); this.aim[i] = a;
       g.save(); g.translate(x, -60); g.rotate(a); g.globalAlpha = power * (0.75 + 0.25 * Math.sin(now / 700 + i * 1.9)); g.drawImage(beam(c), -210, 0, 420, 1240); g.restore();
     });
-    g.restore();
+    g.restore(); if (small) { out.save(); out.globalCompositeOperation = 'lighter'; out.drawImage(this.sheet!, 0, 0, W, H); out.restore(); }
   }
   draw(g: G2, now: number, dt: number) {
     if (this.flash > 0) { g.fillStyle = `rgba(255,214,130,${this.flash * 0.3})`; g.fillRect(0, 0, W, H); this.flash = Math.max(0, this.flash - dt * 2.2); }

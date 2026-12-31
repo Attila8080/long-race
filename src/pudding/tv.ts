@@ -1,5 +1,6 @@
 // Pudding Bowl on the TV: the lane from behind the pudding, with a camera that runs down after it. Draws only from the view everyone may see.
 // Kept light for a TV's small chip: every picture is made once, and a few hundred plain shapes make up a frame.
+import { dots, light, put } from '../party/light';
 import { brief, rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import { act as figure, badge } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
@@ -43,23 +44,38 @@ export class BowlTv implements TvGame<View> {
   at(x: number, y: number, z = 0) { const d = Math.max(0.35, y - this.cam), k = F / d; return { x: MID + x * k, y: HZ + (UP - z) * k, k }; }
   strip(g: G2, l: number, r: number, y0: number, y1: number, fill: string | CanvasGradient, z = 0) { const a = this.at(l, y0, z), b = this.at(l, y1, z), c = this.at(r, y1, z), d = this.at(r, y0, z); g.fillStyle = fill; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.fill(); }
   /** everything but the words */
-  world(g: G2, v: View, now: number, dt: number, cam: number) {
+  world(g: G2, v: View, now: number, dt: number, cam: number, plain = true) {
     this.cam = cam; const c = v.go, ph = v.phase, near = cam + 0.75, far = PIT + 0.15;
+    const rails = c ? c.rails : false, black = c && c.trick === 'ice' && ph.k !== 'show' ? patch(c.way) : null, sky = backdrop('_lane', 0);
+    // while the camera stands still, so does the lane: a TV paints it once and puts the same picture down until it moves
+    const same = [cam.toFixed(4), rails, black ? c!.way : '', (sky as any).late].join(); if (light.on && plain && same === this.same) {
+      if (!this.lane || this.lane.width !== dots(W)) { this.lane = document.createElement('canvas'); this.lane.width = dots(W); this.lane.height = dots(H); this.laid = ''; }
+      if (this.laid !== same) { this.laid = same; const q = this.lane.getContext('2d')!; q.setTransform(dots(W) / W, 0, 0, dots(H) / H, 0, 0); q.fillStyle = '#0d0813'; q.fillRect(0, 0, W, H); this.ground(q, cam, near, far, rails, black, sky); } g.drawImage(this.lane, 0, 0, W, H);
+    } else this.ground(g, cam, near, far, rails, black, sky); this.same = plain ? same : '';
+    this.actors(g, v, now, dt, cam);
+  }
+  same = ''; laid = ''; lane: HTMLCanvasElement | null = null; field: HTMLCanvasElement | null = null;
+  /** the market, the snow and the lane, as seen from cam */
+  ground(g: G2, cam: number, near: number, far: number, rails: boolean, black: ReturnType<typeof patch> | null, sky: HTMLCanvasElement) {
     // the market comes nearer as the camera runs in, but slowly, being so far away
-    const z = 42 / (42 - (cam - BACK) * 0.9), sky = backdrop('_lane', 0); g.drawImage(sky, MID - MID * z, HZ - (HZ + 152) * z, W * z, 864 * z);
-    const snow = g.createLinearGradient(0, HZ + 60, 0, H); snow.addColorStop(0, 'rgba(44,74,92,0)'); snow.addColorStop(0.12, '#3b6076'); snow.addColorStop(0.5, '#6e97ab'); snow.addColorStop(1, '#8fb4c4'); g.fillStyle = snow; g.fillRect(0, HZ + 56, W, H - HZ - 56);
+    const z = 42 / (42 - (cam - BACK) * 0.9); g.drawImage(sky, MID - MID * z, HZ - (HZ + 152) * z, W * z, 864 * z);
+    const wash = (g: G2) => { const snow = g.createLinearGradient(0, HZ + 60, 0, H); snow.addColorStop(0, 'rgba(44,74,92,0)'); snow.addColorStop(0.12, '#3b6076'); snow.addColorStop(0.5, '#6e97ab'); snow.addColorStop(1, '#8fb4c4'); g.fillStyle = snow; g.fillRect(0, HZ + 56, W, H - HZ - 56); };
+    if (light.on) { const top = HZ + 56, w = dots(W), h = dots(H - top); if (!this.field || this.field.width !== w) { this.field = document.createElement('canvas'); this.field.width = w; this.field.height = h; const q = this.field.getContext('2d')!; q.scale(w / W, h / (H - top)); q.translate(0, -top); wash(q); } g.drawImage(this.field, 0, top, W, H - top); } else wash(g);
     for (let n = 6; n >= 0; n--) { const y = -1 + n * 2.6; if (y < cam + 1) continue; const p = this.at(1.45, y), h = p.k * 1.15, w = h * 0.545; for (const s of [-1, 1]) g.drawImage(lamp(), MID + s * (p.x - MID) - w / 2, p.y - h, w, h); }
-    const rails = c ? c.rails : false; this.strip(g, -HALF - 0.3, HALF + 0.3, near, far, '#d9ecf4'); this.strip(g, -HALF - 0.24, HALF + 0.24, near, far, '#081520');
+    this.strip(g, -HALF - 0.3, HALF + 0.3, near, far, '#d9ecf4'); this.strip(g, -HALF - 0.24, HALF + 0.24, near, far, '#081520');
     const ice = g.createLinearGradient(0, this.at(0, far).y, 0, H); ice.addColorStop(0, '#cfeaf6'); ice.addColorStop(0.35, '#a5d2e6'); ice.addColorStop(1, '#79b4cf'); this.strip(g, -HALF, HALF, near, far, ice);
     g.strokeStyle = 'rgba(255,255,255,.35)'; for (let n = -3; n <= 3; n++) { const a = this.at(n * 0.15, near), b = this.at(n * 0.15, far); g.lineWidth = 2; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
     for (let y = Math.ceil(near); y < HEAD - 1; y += 1) this.strip(g, -HALF, HALF, y, y + 0.05, 'rgba(255,255,255,.28)'); if (near < 0.05) this.strip(g, -HALF, HALF, 0, 0.09, C.red);
     for (let n = -2; n <= 2; n++) { const y = 3.4 - Math.abs(n) * 0.3; if (y < near) continue; const a = this.at(n * 0.17 - 0.035, y), b = this.at(n * 0.17, y + 0.5), d = this.at(n * 0.17 + 0.035, y); g.fillStyle = 'rgba(200,40,50,.75)'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(d.x, d.y); g.fill(); }
     // the lamps, in the ice
     g.fillStyle = 'rgba(255,214,130,.13)'; for (let n = 1; n < 6; n++) { const y = -1 + n * 2.6; if (y > near + 0.4) for (const s of [-1, 1]) this.strip(g, s * 0.36 - 0.06, s * 0.36 + 0.06, y - 0.4, y + 0.5, g.fillStyle as string); }
-    if (c && c.trick === 'ice' && ph.k !== 'show') { const q = patch(c.way), a = this.at(q.x, q.y), e = (this.at(0, q.y - q.b).y - this.at(0, q.y + q.b).y) / 2; if (q.y - q.b > near) { g.fillStyle = 'rgba(12,30,56,.75)'; g.beginPath(); g.ellipse(a.x, a.y, q.a * a.k, Math.min(200, e), 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.stroke(); } }
+    if (black) { const q = black, a = this.at(q.x, q.y), e = (this.at(0, q.y - q.b).y - this.at(0, q.y + q.b).y) / 2; if (q.y - q.b > near) { g.fillStyle = 'rgba(12,30,56,.75)'; g.beginPath(); g.ellipse(a.x, a.y, q.a * a.k, Math.min(200, e), 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.stroke(); } }
     { const p = this.at(0, PIT + 0.12), w = 1.75 * p.k; g.drawImage(wall(), p.x - w / 2, p.y - w * 0.38, w, w * 0.417); }
     if (rails) for (const s of [-1, 1]) for (let y = Math.max(-0.3, Math.floor(near / 0.5) * 0.5), n = Math.round(y * 2); y < HEAD - 0.2; y += 0.5, n++) { const a = Math.max(y, near); if (y + 0.5 <= near) continue; const p = this.at(s * HALF, a), q = this.at(s * HALF, y + 0.5), p2 = this.at(s * HALF, a, 0.13), q2 = this.at(s * HALF, y + 0.5, 0.13); g.fillStyle = n % 2 ? '#fff4ee' : C.red; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.lineTo(q2.x, q2.y); g.lineTo(p2.x, p2.y); g.fill(); }
-    // nutcrackers and pudding, furthest first
+  }
+  /** whatever moves on it: nutcrackers and pudding, furthest first */
+  actors(g: G2, v: View, now: number, dt: number, cam: number) {
+    const c = v.go, ph = v.phase;
     const r = this.roll, things: { y: number; f: () => void }[] = [], drop = ph.k === 'ready' ? now - ph.at : 9e9;
     if (r && c && (ph.k === 'roll' || ph.k === 'show')) for (const p of r.pins) { if (!p.gone) things.push({ y: p.y, f: () => this.soldier(g, p.i, p.x, p.y, p.fall, p.dx, p.dy, 0) }); }
     else (c ? c.pins : SPOTS.map((_, n) => n)).forEach(n => { const [x, y] = SPOTS[n], a = clamp((drop - n * 45) / 420); if (a > 0) things.push({ y, f: () => this.soldier(g, n, x, y, 0, 0, 1, a < 1 ? (1 - a * a) * 0.9 : 0) }); });
@@ -75,7 +91,7 @@ export class BowlTv implements TvGame<View> {
   soldier(g: G2, i: number, x: number, y: number, fall: number, dx: number, dy: number, up: number) {
     const a = fall * Math.PI / 2, s = Math.sin(a), lift = up + PR * s * 0.8, f = this.at(x, y, lift), h = this.at(x + dx * TALL * s, y + dy * TALL * s, lift + TALL * Math.cos(a)); if (y < this.cam + 0.45) return;
     const vx = h.x - f.x, vy = h.y - f.y, len = Math.max(0.42 * TALL * f.k, Math.hypot(vx, vy)), w = (TALL * f.k * PW) / PH; const g0 = this.at(x + dx * TALL * s * 0.5, y, 0); g.fillStyle = 'rgba(4,20,36,.3)'; g.beginPath(); g.ellipse(g0.x, g0.y, w * (0.5 + s * 0.6), w * 0.17, 0, 0, 7); g.fill();
-    g.save(); g.translate(f.x, f.y); g.rotate(Math.atan2(vx, -vy)); g.drawImage(pin(i), -w / 2, -len, w, len); g.restore();
+    g.save(); g.translate(f.x, f.y); g.rotate(Math.atan2(vx, -vy)); put(g, pin(i), -w / 2, -len, w, len); g.restore();
   }
   burst(x: number, y: number, z: number, n: number, cs: string[], v = 1.6) { for (let i = 0; i < n && this.bits.length < 90; i++) this.bits.push({ x, y, z, vx: (Math.random() - 0.5) * v * 1.6, vy: (Math.random() - 0.4) * v, vz: Math.random() * v * 1.3, t: 0.5 + Math.random() * 0.9, c: cs[i % cs.length], r: 0.012 + Math.random() * 0.02 }); }
 
@@ -93,7 +109,7 @@ export class BowlTv implements TvGame<View> {
     }
     // too much sherry: the lane is painted small and stretched, which blurs it and is less work, not more; then once again, beside itself
     const n = ph.k === 'show' ? 0 : c.tipsy; if (n) {
-      const k = 1 / (3 + n * 1.9), s = (this.small = this.small || document.createElement('canvas')), w = Math.round(W * k), h = Math.round(H * k); if (s.width !== w) { s.width = w; s.height = h; } const o = s.getContext('2d')!; o.setTransform(k, 0, 0, k, 0, 0); this.world(o, v, now, dt, cam);
+      const k = 1 / (3 + n * 1.9), s = (this.small = this.small || document.createElement('canvas')), w = Math.round(W * k), h = Math.round(H * k); if (s.width !== w) { s.width = w; s.height = h; } const o = s.getContext('2d')!; o.setTransform(k, 0, 0, k, 0, 0); this.world(o, v, now, dt, cam, false);
       const q = now / 1000, dx = Math.sin(q * 1.3) * 9 * n, dy = Math.cos(q * 0.9) * 4 * n, big = 1 + 0.012 * n; g.imageSmoothingEnabled = true; g.drawImage(s, MID - MID * big - dx, (H - H * big) / 2 - dy, W * big, H * big); g.globalAlpha = 0.45; g.drawImage(s, MID - MID * big + dx, (H - H * big) / 2 + dy, W * big, H * big); g.globalAlpha = 1;
     } else this.world(g, v, now, dt, cam);
     if (ph.k === 'aim' && c.aim) { // the way it is pointing

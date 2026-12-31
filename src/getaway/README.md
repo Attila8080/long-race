@@ -11,7 +11,7 @@ Test: `npm run gametest -- getaway` and `npm run gamee2e -- getaway`.
 
 Balance (computers playing computers): on Fair each side wins about half, on Gentle the runners nearly always do, on Fierce the chaser does.
 
-Picture: `art/S9_getaway.jpg` (start screen) and `tile.jpg` (menu) are Attila's, made in Leonardo. Tunes: `W1_getaway_theme` (start, lobby, end), `W2_getaway_run` (the run) and `W3_getaway_dash` (the rush and the last dash) were composed in code by Claude. Effects are made in the browser, plus recordings listed in `audio/README.md`.
+Picture: `art/S9_getaway.webp` (start screen) and `tile.webp` (menu) are Attila's, made in Leonardo. Tunes: `W1_getaway_theme` (start, lobby, end), `W2_getaway_run` (the run) and `W3_getaway_dash` (the rush and the last dash) were composed in code by Claude. Effects are made in the browser, plus recordings listed in `audio/README.md`.
 
 ## Where the answers were checked
 

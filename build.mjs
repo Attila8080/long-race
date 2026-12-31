@@ -31,7 +31,7 @@ for (const [dir, files] of [['art', art], ['audio', audio]]) {
   for (const f of files) copyFileSync(dir + '/' + f, 'dist/' + dir + '/' + f);
 }
 rmSync('dist/tiles', { recursive: true, force: true }); mkdirSync('dist/tiles');
-for (const g of games) if (g.tile) copyFileSync(g.tile, 'dist/tiles/' + g.folder + '.jpg');
+for (const g of games) if (g.tile) copyFileSync(g.tile, 'dist/tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')));
 // the site's front page: the games menu and Xmas Quiz
 const js = await bundle('src/main.ts');
 writeFileSync('dist/index.html', html.replace('/*BUNDLE*/', () => js));

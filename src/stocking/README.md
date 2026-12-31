@@ -12,6 +12,6 @@ A fill-in-the-blank party game for 3 to 8 (computer players count), in the spiri
 
 Tests: `npm run gametest -- stocking`, `npm run gamee2e -- stocking`.
 
-**Art:** `art/S7_stocking.jpg` is Attila's Leonardo picture, and `tile.jpg` is cut from it. Without it the start screen paints its own fireplace.
+**Art:** `art/S7_stocking.webp` is Attila's Leonardo picture, and `tile.webp` is cut from it. Without it the start screen paints its own fireplace.
 **Music:** `N1_stocking_theme`, `N2_stocking_play` and `N3_stocking_final` were composed in code by Claude and loop without a join.
 **Laughter:** `N4_laugh` and `N5_biglaugh` are cut from freesound.org sound 383207, Creative Commons 0. The cheers, party horn and "aww" are Champions'.

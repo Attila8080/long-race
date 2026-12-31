@@ -1,4 +1,5 @@
 // Round Robin on the TV: the board on the left, the wreath on the right, the sides along the bottom. Draws only from the view everyone may see.
+import { dots, light } from '../party/light';
 import { brief, rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { FIN_BASE, FIN_EXTRA, FIN_PICKS, T, type PubPlayer, type View } from './engine';
@@ -49,7 +50,15 @@ export class RobinTv implements TvGame<View> {
   side(v: View, id: string) { return v.sides.find(x => x.id === id); }
 
   // ---------- the board ----------
+  sheet: HTMLCanvasElement | null = null; painted = '';
+  /** a TV keeps the whole board as one picture, and paints it again when a letter turns */
   board(g: G2, v: View, now: number) {
+    const b = v.board!; if (!light.on || this.pop.some(at => at && now < at + 300)) { this.painted = ''; this.boardOn(g, v, now); return; }
+    const x = 0, y = 0, w = BX + BW + 70, h = 840, key = [b.m, b.cat, b.called, b.quick, b.dusk, !!b.answer, !!(b.won || v.phase.k === 'finalshow'), light.scale, document.fonts ? document.fonts.status : ''].join('|'); if (!this.sheet || this.sheet.width !== dots(w)) { this.sheet = document.createElement('canvas'); this.sheet.width = dots(w); this.sheet.height = dots(h); this.painted = ''; }
+    if (this.painted !== key) { this.painted = key; const q = this.sheet.getContext('2d')!; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, this.sheet.width, this.sheet.height); q.scale(this.sheet.width / w, this.sheet.height / h); this.boardOn(q, v, now); }
+    g.drawImage(this.sheet, x, y, w, h);
+  }
+  boardOn(g: G2, v: View, now: number) {
     const b = v.board!, rows = layout(b.m, 14, 4), top = Math.floor((4 - rows.length) / 2), X = BX + 10, Y = BY + 12, ph = v.phase, over = b.answer && !!(b.won || ph.k === 'finalshow');
     g.save(); g.shadowColor = 'rgba(20,40,30,.4)'; g.shadowBlur = 30; g.shadowOffsetY = 12; g.fillStyle = '#7a4d27'; rr(g, BX - 10, BY - 8, BW + 20, 4 * (CH + GAP) + 34, 26); g.fill(); g.restore();
     g.fillStyle = C.deep; rr(g, BX + 2, BY + 4, BW - 4, 4 * (CH + GAP) + 10, 16); g.fill();

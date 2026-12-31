@@ -18,7 +18,7 @@ out between its people, so its score is exactly what they earned. When sides are
 - **Rules** are in `engine.ts`. Answers leave the host only through `viewFor()`.
 - **Pictures** are in `public/pics/`, listed in `pics.ts`, which says how to add one. Photos are Creative Commons BY from Open Images and Flickr, credited in
   `credits.json` and on `public/credits.html`. Emoji art is Microsoft's Fluent Emoji (MIT), flags are flag-icons (MIT), country shapes are world-atlas (ISC).
-- **Art.** `art/S4_snap` is one of Attila's Leonardo pictures. Without it `paintScene()` in `art.ts` draws one. `tile.jpg` is the menu picture.
+- **Art.** `art/S4_snap` is one of Attila's Leonardo pictures. Without it `paintScene()` in `art.ts` draws one. `tile.webp` is the menu picture.
 - **Music.** `K1_snap_theme`, `K2_snap_play` and `K3_snap_final` in `audio/` are original tunes made by `compose.py` (needs numpy; turn its raw output into AAC with
   ffmpeg: `-f s16le -ar 44100 -ac 2`).
 - **Effects** are CC0 recordings from freesound.org: `L1_shutter` 538142, `L2_popper` 26349, `L3_ice` 262635, `L4_rip` 102422. The crowd and bells are Champions'.
