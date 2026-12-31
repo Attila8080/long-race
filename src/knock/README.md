@@ -25,6 +25,6 @@ snapshot 14 times a second (`live` in `engine.ts`) and each phone draws it about
 | `show.ts`, `tv.ts`, `phone.ts`, `sound.ts` | what people see and hear |
 | `compose.mjs` | writes the music |
 
-A picture called `art/S1_knock_mantel.webp` (or `_train`, `_tree`, `_scales`) replaces the painted room behind the fight. The ground is always painted by the game, because it moves.
+The rooms are Attila's Leonardo pictures, `art/S1_knock_<mantel|train|tree|scales>.webp`, 1920x1080, softened and dimmed a little so the fighters stand out. The mantelpiece picture is cropped so its fire burns right under the shelf in `arena.ts`. The painted room shows until the picture has loaded. The ground is always painted by the game, because it moves.
 
 Tests: `npm run gametest -- knock`, `npm run gamee2e -- knock`. For a quick look open `/knock/?tv&bots=8`.
