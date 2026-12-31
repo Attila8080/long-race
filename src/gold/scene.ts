@@ -20,7 +20,7 @@ export function room(dark: number, id = 'S2_gold_table'): HTMLCanvasElement {
   const i = pic(id); return once(store, ['room', id, dark, i ? 1 : 0].join(), 1920, 1080, g => { g.fillStyle = L(g, 0, 0, 0, 1080, '#0c0a1c', '#3a0d20'); g.fillRect(0, 0, 1920, 1080); if (i) g.drawImage(i, 0, 0, 1920, 1080); if (dark) { g.fillStyle = `rgba(8,4,16,${dark})`; g.fillRect(0, 0, 1920, 1080); } });
 }
 /** the front of the table, over the feet of whoever stands behind it */
-export function tableFront(g: G2, dark: number) { g.save(); g.beginPath(); g.moveTo(0, 900); g.quadraticCurveTo(960, 716, 1920, 900); g.lineTo(1920, 1080); g.lineTo(0, 1080); g.closePath(); g.clip(); g.drawImage(room(dark), 0, 0); g.restore(); }
+export function tableFront(g: G2, dark: number) { g.save(); g.beginPath(); g.moveTo(0, 888); g.quadraticCurveTo(960, 754, 1920, 888); g.lineTo(1920, 1080); g.lineTo(0, 1080); g.closePath(); g.clip(); g.drawImage(room(dark), 0, 0); g.restore(); }
 /** one of the photographs, its middle at x, y */
 export function thing(g: G2, t: Thing, x: number, y: number, s: number, rot = 0) {
   const i = pic('B1_gold_' + t); g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (i) g.drawImage(i, -s / 2, -s / 2, s, s); else if (t === 'coal') B(g, 0, 0, s * 0.36, s * 0.34, '#2a2630'); else if (t === 'claw') B(g, 0, 0, s * 0.36, s * 0.36, '#8a1024'); else B(g, 0, 0, s * 0.38, s * 0.38, '#f0a82c'); g.restore();
@@ -31,7 +31,7 @@ export function bauble(g: G2, x: number, y: number, s: number, word: string, rot
 }
 /** Madame Magpie */
 export function magpie(g: G2, x: number, y: number, h: number, now: number, talking: boolean) {
-  const f = talking && Math.floor(now / 150) % 3 ? 'talk' : now % 4700 < 140 ? 'blink' : 'shut', i = pic('B1_gold_pie_' + f) || pic('B1_gold_pie_shut'); if (!i) return; const w = (h * i.naturalWidth) / i.naturalHeight; g.save(); g.translate(x, y); g.rotate(Math.sin(now / 1500) * 0.025); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore();
+  const f = talking && Math.floor(now / 150) % 3 ? 'talk' : now % 4700 < 140 ? 'blink' : 'shut', i = pic('B1_gold_pie_' + f) || pic('B1_gold_pie_shut'); if (!i) return; const w = (h * i.naturalWidth) / i.naturalHeight; thing(g, 'bauble', x + h * 0.02, y + h * 0.63, h * 0.5); g.save(); g.translate(x, y + h * 0.45); g.rotate(Math.sin(now / 1500) * 0.025); g.translate(0, -h * 0.45); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore();
 }
 /** a soft light, painted once */
 export function shine(g: G2, x: number, y: number, r: number, c: string, a = 1) { const k = once(store, 'shine' + c, 200, 200, q => { q.fillStyle = glow(q, 100, 100, 2, 100, c, c + '00'); q.fillRect(0, 0, 200, 200); }); g.globalAlpha = a; g.drawImage(k, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; }
