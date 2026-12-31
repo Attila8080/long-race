@@ -1,4 +1,4 @@
-// Cold Hearts' pictures. The castle, the hall, the yard, the hearts and Sir Antlers are photographs of models (art.py); beds, snowmen, ice and fire
+// Cold Hearts' pictures. The castle, the hall, the yard, the hearts and Sir Antlers are pictures from art/ (the castle and the hall are Attila's, the rest are models: art.py); beds, snowmen and ice
 // are painted here, each once and kept.
 import { path as P, oval as E, round as B, line as L, glow, shade, once, type G2 } from '../party/brush';
 import { act, badge, figure, CW, CH, type Mood } from '../party/cast';
@@ -21,11 +21,11 @@ export function pic(id: string): HTMLImageElement | null {
 }
 export const HEART = { warm: 'C9_cold_ember', cold: 'C9_cold_ice' };
 export const heartUrl = (h: 'warm' | 'cold') => { const f = ART.find(a => a.split('.')[0] === HEART[h]); return f ? '../art/' + f : ''; };
-export const ready = () => ['S9_cold_hall', 'S9_cold_yard', 'S9_cold', HEART.warm, HEART.cold, 'C9_cold_stag_shut', 'C9_cold_stag_talk', 'C9_cold_stag_blink'].forEach(pic);
-/** a scene behind everything, darkened by dark (0 to 1) so that words can be read on it */
-export function backdrop(id: string, dark: number): HTMLCanvasElement {
-  const i = pic(id); return once(store, ['back', id, dark, i ? 1 : 0].join(), 1920, 1080, g => {
-    g.fillStyle = L(g, 0, 0, 0, 1080, '#0a0e2c', '#26306a'); g.fillRect(0, 0, 1920, 1080); if (i) g.drawImage(i, 0, 0, 1920, 1080); if (dark) { g.fillStyle = `rgba(9,12,38,${dark})`; g.fillRect(0, 0, 1920, 1080); }
+export const ready = () => ['S9_cold_hall', 'S9_cold_yard', 'S9_cold', FIRE, HEART.warm, HEART.cold, 'C9_cold_stag_shut', 'C9_cold_stag_talk', 'C9_cold_stag_blink'].forEach(pic);
+/** a scene behind everything, darkened by dark (0 to 1) so that words can be read on it. near: how much closer to stand, looking at the middle of the top */
+export function backdrop(id: string, dark: number, near = 1): HTMLCanvasElement {
+  const i = pic(id); return once(store, ['back', id, dark, near, i ? 1 : 0].join(), 1920, 1080, g => {
+    g.fillStyle = L(g, 0, 0, 0, 1080, '#0a0e2c', '#26306a'); g.fillRect(0, 0, 1920, 1080); if (i) g.drawImage(i, 960 - 960 * near, 0, 1920 * near, 1080 * near); if (dark) { g.fillStyle = `rgba(9,12,38,${dark})`; g.fillRect(0, 0, 1920, 1080); }
   });
 }
 export function heart(g: G2, h: 'warm' | 'cold', x: number, y: number, s: number) {
@@ -81,9 +81,12 @@ export function bed(g: G2, p: PubPlayer, x: number, y: number, w: number, h: num
 }
 
 // ---------- fire, the globe, gold ----------
-/** tongues of flame rising from y */
-export function flames(g: G2, x: number, y: number, w: number, h: number, now: number, cols: [string, string, string]) {
-  cols.forEach((c, n) => { const k = 1 - n * 0.27; g.fillStyle = c; g.beginPath(); g.moveTo(x - (w / 2) * k, y); const m = 7; for (let i = 0; i < m; i++) { const a = x - (w / 2) * k + ((i + 0.5) / m) * w * k, up = h * k * (0.55 + 0.45 * Math.sin((Math.PI * (i + 0.5)) / m)) * (0.8 + 0.2 * Math.sin(now / 130 + i * 2.1 + n * 1.3)); g.quadraticCurveTo(a - (w * k) / m / 2, y - up * 0.45, a + Math.sin(now / 210 + i + n) * 10, y - up); g.quadraticCurveTo(a + (w * k) / m / 3, y - up * 0.4, a + (w * k) / m / 2, y - h * 0.12 * k); } g.lineTo(x + (w / 2) * k, y); g.closePath(); g.fill(); });
+const FIRE = 'C9_cold_fire';
+/** the hall's own fire, cut out and in red as well */
+const blaze = (red: boolean) => { const i = pic(FIRE); return i && once(store, 'fire' + red, 360, 348, g => { g.drawImage(i, 0, 0, 360, 348); if (red) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(226,20,60,.62)'; g.fillRect(0, 0, 360, 348); } }); };
+/** a fire burning up from y, w wide and h high: the same flame three times, each flickering in its own time */
+export function flames(g: G2, x: number, y: number, w: number, h: number, now: number, red: boolean) {
+  const f = blaze(red); if (!f) return; [[-0.27, 0.68, -1], [0.27, 0.74, 1], [0, 1, 1]].forEach(([dx, k, way], n) => { const up = h * k * (0.93 + 0.07 * Math.sin(now / 95 + n * 2.3)), wide = w * 0.62 * k; g.save(); g.translate(x + dx * w, y); g.transform(way, 0, Math.sin(now / 240 + n * 1.7) * 0.07, 1, 0, 0); g.drawImage(f, -wide / 2, -up, wide, up); g.restore(); });
 }
 export function globe(g: G2, x: number, y: number, r: number, now: number) {
   E(g, x, y, r, r, glow(g, x - r * 0.3, y - r * 0.4, r * 0.1, r * 1.1, '#cfeaff', '#4d7fd0', '#1a2a66')); E(g, x, y + r * 0.62, r * 0.72, r * 0.26, '#eaf3ff'); for (let i = 0; i < 26; i++) { const a = now / 260 + i * 1.9, q = r * (0.25 + ((i * 37) % 60) / 100); E(g, x + Math.cos(a) * q, y + Math.sin(a * 1.3) * q * 0.9, 5, 5, '#fff'); }
