@@ -37,6 +37,11 @@
 .phone .bxcard{background:#2a0f1c;border:1px solid #7a4458;border-radius:18px;padding:12px;color:#fdf3ec}.phone .bxcard>*+*{margin-top:12px}.phone .bxcard h2{font-size:26px;text-align:center;color:#f2b441;margin:0}
 .phone .bxs.n5 .bx{flex:0 1 calc(33.33% - 8px)}.phone .bxs.n4 .bx{flex-basis:40%}
 .phone .bxcard .hint{margin-bottom:0;color:#e3c6cd}
-.phone .gearfoot{margin-top:auto;padding-top:6px;text-align:center}.phone .gearfoot button{min-height:46px;padding:8px 20px;border-radius:14px;background:#2a0f1c;border:2px solid #7a4458;color:#fdf3ec;font:800 16px Nunito,system-ui,sans-serif}
+.phone .gearfoot,.phone .outfoot{margin-top:auto;padding-top:6px;text-align:center}.phone .gearfoot button,.phone .outfoot button{margin:3px;min-height:46px;padding:8px 20px;border-radius:14px;background:#2a0f1c;border:2px solid #7a4458;color:#fdf3ec;font:800 16px Nunito,system-ui,sans-serif}
 .phone .stick:not([disabled]){position:-webkit-sticky;position:sticky;bottom:calc(10px + var(--sab));z-index:2}
 .phone .grprow{display:flex}.phone .grprow .inp{flex:2;min-width:0}.phone .grprow .bx{flex:1}
+
+/* quitting (src/quit.ts). A phone's gamepad and other full screens get out of the way of the question */
+.quitting #pad,.quitting #gun,.quitting #pilot,.quitting #wool,.quitting #pelt,.quitting .fullpad{display:none!important}
+.quitnote{position:fixed;left:50%;top:3vh;transform:translateX(-50%);z-index:9;padding:.5em 1.4em;border-radius:99px;background:#2a0f1c;border:2px solid #f2b441;color:#fdf3ec;font:800 clamp(18px,1.8vw,44px) Nunito,system-ui,sans-serif;white-space:nowrap}
+#hostui .corner .quit{margin-left:.4vw}

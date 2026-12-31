@@ -2,7 +2,7 @@
 // it tells every phone and watching TV in the room to follow, then opens that game's page itself. The new page
 // takes over the same room (same code, same host key), so phones land straight in the new game's lobby with
 // their names, without typing anything again.
-import { siteRoot } from './tvlock';
+import { menuHref, siteRoot } from './tvlock';
 import { GAME_LIST, GROUPS, gamesIn, withQ } from './menu/list';
 import { badges, esc, face } from './menu/face';
 import { RelayClient } from './net/relay';
@@ -114,7 +114,7 @@ export function handName() { return taken && taken.name ? taken.name : ''; }
 
 /** phones and watching TVs: follow the host to the next game. True if this page is leaving. */
 export function follow(m: any, role: 'phone' | 'watch', name = ''): boolean {
-  if (role === 'phone' && m && typeof m.t === 'string') choosing(m.t === 'menu');
+  if (role === 'phone' && m && typeof m.t === 'string') choosing(m.t === 'menu', !!m.phone);
   // a phone that slept through the move hears the next game before it is told where to go
   if (m && m.t === 'state' && m.s && typeof m.s.game === 'string' && GAME_LIST.some(g => g.id === m.s.game)) { const q = new URLSearchParams(location.search); m = { t: 'goto', dir: dirOf(m.s.game), code: (q.get(role === 'watch' ? 'watch' : 'join') || '').toUpperCase() }; }
   if (!m || m.t !== 'goto' || !known(m.dir) || typeof m.code !== 'string' || !/^[A-Z]{4}$/.test(m.code)) return false;
@@ -136,10 +136,11 @@ export function follow(m: any, role: 'phone' | 'watch', name = ''): boolean {
 export function nameFromUrl() { return (new URLSearchParams(location.search).get('name') || '').slice(0, 16); }
 /** a note across a phone while the TV is at the main menu */
 let note: HTMLElement | null = null;
-function choosing(on: boolean) { banner(on ? 'The TV is choosing the next game. Stay on this page and you\u2019ll come along.' : ''); }
-function banner(text: string) {
-  if (!text) { if (note) { note.remove(); note = null; } return; } if (note) { note.textContent = text; return; }
-  note = document.createElement('div'); note.setAttribute('role', 'status'); note.textContent = text;
+function choosing(on: boolean, phone: boolean) { banner(on ? (phone ? 'The host has gone to the main menu.' : 'The TV is choosing the next game.') + ' Stay on this page and you\u2019ll come along.' : '', true); }
+/** out: with a way to go instead */
+function banner(text: string, out = false) {
+  if (!text) { if (note) { note.remove(); note = null; } return; } const has = !!note; if (!note) { note = document.createElement('div'); note.setAttribute('role', 'status'); }
+  note.textContent = text; if (out) { const a = document.createElement('a'); a.href = menuHref(); a.textContent = 'Quit'; a.dataset.a = 'noteout'; a.style.cssText = 'display:block;width:130px;margin:12px auto 0;padding:11px 0;border-radius:12px;border:2px solid #7f93c9;color:#fff;text-decoration:none'; note.appendChild(a); } if (has) return;
   note.style.cssText = 'position:fixed;left:12px;right:12px;bottom:18px;z-index:99;padding:16px 18px;border-radius:16px;background:#16264a;color:#fff;border:2px solid #f2b441;font:700 18px/1.35 Nunito,sans-serif;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.6)';
   document.body.appendChild(note);
 }

@@ -85,6 +85,10 @@ teams, with swaps between games and a bench that always has something to do. A g
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
 
+**Quitting is the same everywhere too** (`src/quit.ts`): a Quit button beside Settings on every phone and on the TV, which always asks first. A player leaves alone (the others play on, and "Back to the
+game" on the phone's front page leads back to the seat) or, after a second question, ends the game for everyone: to the lobby, or with a TV to its main menu. A party game gets it free. One that covers the
+phone's screen during play needs a ☰ that shows the ordinary screen (`menu` in `src/party/pad.ts`), and the class `fullpad` on whatever does the covering. Test, for all the games: `npm run quite2e`.
+
 **Kids playing** is one switch, on the games menu and in every set-up it changes. It is kept on the TV or hosting phone, and starts each lobby on that game's gentle and easy choices, which
 its `game.json` lists under `kids` (see `games.mjs`). Everyone who joins gets the easier questions where a game has them, and can turn that off. Any choice can still be changed after. Games that no
 choice makes right for children get a note on the menu instead. The code is `src/kids.ts`. Test: `npm run kidse2e`.

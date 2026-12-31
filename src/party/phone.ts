@@ -4,7 +4,6 @@ import { RelayClient, relayUrl, newRid, cleanCode, CODE_LEN, CODE_ALPHABET } fro
 import { follow, nameFromUrl, handName, rememberName, myName, joinedAs, gameGone, codeWords } from '../handoff';
 import { doorHtml, type OpenSeat } from '../seat';
 import { linkNote, linkWords } from '../linknote';
-import { menuHref } from '../tvlock';
 import type { GameRules, PartyView, PhoneCtx, PhoneGame, ToHost, ToPhone, TvGame } from './types';
 import { esc, joinLink, seated, setupRows, type HostApi } from './host';
 import { phoneHero } from './start';
@@ -26,7 +25,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   let joined = false, waiting = false, wantJoin = false, error = '', lastKey = '';
   let cup = '', sat: BenchView | null = null; // one game of a tournament: what to say about it, and what whoever sits out sees
   const bench = new Bench(m => client?.send(m)), me = myCupKey(newRid);
-  let door: OpenSeat[] = []; // the seats a latecomer can have
+  let phoneHost = false, leg = false, door: OpenSeat[] = []; // the seats a latecomer can have
   linkNote(status, () => client);
   const url = relayUrl(location.search);
   const send = (m: ToHost) => client?.send(m);
@@ -57,7 +56,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
           else if (m.t === 'wait') { waiting = true; sat = null; door = m.seats || []; v = null; board.show(null, false); render(true); }
           else if (m.t === 'state' && m.s) {
             if (m.s.game !== G.id) { leave('That code is for a different game.'); break; }
-            const before = v; v = m.s; clock(m.now, m.held); waiting = false; sat = null; cup = m.cup || ''; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
+            const before = v; v = m.s; phoneHost = !!m.ph; leg = !!m.leg; clock(m.now, m.held); waiting = false; sat = null; cup = m.cup || ''; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
             if (board.on && (!before || before.phase.k !== v.phase.k)) scrollTo(0, 0); // the new screen starts under the picture
             if (v.phase.k !== 'lobby') P.changed(v, before, ctx);
             render();
@@ -98,10 +97,10 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
     const sc = P.screen(v, ctx);
     if (v.phase.k !== 'over') return sc;
     if (cup) return { key: sc.key + cup, body: sc.body + `<p class="hint center">${esc(cup)}</p>` + (host ? '<button class="big" data-a="h:again">On to the table</button>' : '') };
-    return { key: sc.key, body: sc.body + (host ? '<button class="big" data-a="h:again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>') + (host ? `<a class="big alt" href="${menuHref()}">Main menu</a>` : '') };
+    return { key: sc.key, body: sc.body + (host ? '<button class="big" data-a="h:again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>') + (host ? '<button class="big alt" data-a="h:menu">Main menu</button>' : '') };
   }
   const sheet = new PhoneSheet({
-    dir: G.dir, word: 'game', board, phase: () => (joined && v ? v.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true),
+    dir: G.dir, word: 'game', board, phase: () => (joined && v ? (leg && /^(lobby|over)$/.test(v.phase.k) ? 'cup' : v.phase.k) : ''), cup: () => leg, code: () => code, link: () => joinLink(code), render: () => render(true), tell: send, onTv: () => !phoneHost,
     host: host ? { rows: pre => setupRows(G, host.s, pre), seats: () => seated(G, host.s, rid), act: (a, x) => { if (a === 'switch') rememberName(name); host.act(a, x); } } : null,
   });
   // redrawing takes the button away from under a finger, and the tap is lost: wait until it lifts

@@ -4,7 +4,8 @@ import { RelayClient, relayUrl, newRid, cleanName } from '../net/relay';
 import { takeHandoff, handOff } from '../handoff';
 import { Bouncer } from '../kick';
 import { Door, lostSeat, rekey } from '../seat';
-import { gameHref, menuHref } from '../tvlock';
+import { gameHref } from '../tvlock';
+import { goToMenu, quitting } from '../quit';
 import { esc, joinLink, row, type Row } from '../panel';
 import { TvUi } from '../tvui';
 import { onPrefs } from '../soundprefs';
@@ -18,7 +19,7 @@ import { LegHost, readLeg, writeLeg } from './leg';
 
 export interface HostApi {
   readonly s: PartyState; readonly code: string; readonly netError: string; readonly resumed: boolean;
-  /** the host's buttons: 'set:key', 'bot', 'nobot', 'level', 'start', 'again', 'end', 'kick', 'switch' */
+  /** the host's buttons: 'set:key', 'bot', 'nobot', 'level', 'start', 'again', 'end', 'menu', 'kick', 'switch' */
   act(a: string, v?: string): void;
   onChange: () => void;
 }
@@ -87,8 +88,12 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     if (leg && (m.t === 'warm' || m.t === 'cheer')) { leg.extra(from, m, s); return; }
     if (m.t === 'take') { const n = door.take(from, m.rid, s, peers); if (n) { s = n; last.delete(from); } else door.tell(s); return; }
     const p = peers.get(from);
+    if (quitting(m, p ? s.players[p] : undefined, { live, headless, act: a => api.act(a), leave: () => { peers.delete(from); last.delete(from); gone(p!); } })) return;
     if (m.t === 'act' && p && s.players[p] && m.a && typeof m.a === 'object') G.act(s, p, m.a, clock());
   }
+  const live = () => !!leg || s.phase.k !== 'lobby' && s.phase.k !== 'over';
+  /** a player goes: out of the lobby altogether, or away from a game that goes on */
+  function gone(prid: string) { if (s.phase.k === 'lobby' && !leg) { delete s.players[prid]; s.v++; } else setOnline(s, prid, false, clock()); }
   function hello(from: number, prid: string, name: string, me = '') {
     if (!prid || /^bot\d/.test(prid) || prid in Object.prototype) return;
     if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
@@ -109,7 +114,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     const fx = away(), cup = leg ? leg.line(s) : '';
     const put = (to: number, v: PartyView) => {
       const { v: _n, ...rest } = v, k = alone + '|' + fx + cup + JSON.stringify(rest); if (last.get(to) === k) return;
-      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: clock(), ...(held ? { held } : {}), ...(alone ? { alone } : {}), ...(fx ? { fx } : {}), ...(cup ? { cup } : {}) } as ToPhone);
+      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: clock(), ...(held ? { held } : {}), ...(alone ? { alone } : {}), ...(fx ? { fx } : {}), ...(cup ? { cup } : {}), ...(leg ? { leg: true } : {}), ...(headless ? { ph: true } : {}) } as ToPhone);
     };
     peers.forEach((p, id) => { if (s.players[p]) put(id, G.viewFor(s, p)); });
     if (watchers.size) { const v = G.viewFor(s, null); watchers.forEach(id => put(id, v)); }
@@ -167,9 +172,13 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
         case 'start': if (s.phase.k === 'lobby' && !G.canStart(s)) G.start(s, clock()); break;
         case 'again': case 'end': if (s.phase.k !== 'lobby') { const n = s.v; s = G.newGame(s); s.v = n + 1; } break;
         case 'kick': {
-          const p = s.players[v]; if (!p || p.bot) break; bouncer.remove(v);
-          if (s.phase.k === 'lobby') { delete s.players[v]; s.v++; } else setOnline(s, v, false, clock()); break;
+          const p = s.players[v]; if (!p || p.bot) break; bouncer.remove(v); gone(v); break;
         }
+        case 'menu':
+          if (leg) { leg = null; writeLeg(null); try { localStorage.removeItem(headless ? 'cup.phonehost.v1' : 'cup.save.v1'); } catch { /* */ } api.act('end'); } // out of the whole tournament
+          if (live()) { api.act('end'); }
+          clearTimeout(timer); flush();
+          goToMenu(m => client?.send(m), headless); return; // the phones hear that it has ended
         case 'switch': clearTimeout(saveLater); saveLater = null; if (G.next && G.next(s)) save(true); else { try { localStorage.removeItem(SAVE); } catch { /* */ } } if (leg && v !== 'cup/') writeLeg(null); handOff(m => client?.send(m), v, code, rid, headless, () => client?.close()); return;
       }
       after(true);
@@ -184,11 +193,10 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     const rq = new URLSearchParams(location.search).get('relay');
     return new TvUi(el, {
       dir: G.dir, word: 'game', cls: 'party', start: 'Start the game', phoneFx: !!tv!.phoneFx, stat: true, blocked,
-      phase: () => (leg && /^(lobby|over)$/.test(s.phase.k) ? 'cup' : s.phase.k), rows: () => setupRows(G, s), seats: () => seated(G, s), code: () => code, link: () => joinLink(code), why: () => G.canStart(s) || '',
+      phase: () => (leg && /^(lobby|over)$/.test(s.phase.k) ? 'cup' : s.phase.k), cup: () => !!leg, rows: () => setupRows(G, s), seats: () => seated(G, s), code: () => code, link: () => joinLink(code), why: () => G.canStart(s) || '',
       saved: () => (saved ? seats(saved.s).length + ' players.' : ''),
       act(a, v) {
         switch (a) {
-          case 'menu': location.href = menuHref(); return;
           case 'watch': location.href = gameHref(G.dir, false).split('?')[0] + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return;
           case 'resume': if (saved) resume(saved); return;
           case 'fresh': try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); return;

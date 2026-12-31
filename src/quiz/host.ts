@@ -7,7 +7,7 @@ import { RelayClient, relayUrl, newRid } from '../net/relay';
 import type { ToHost, ToPhone } from './proto';
 import { State, newGame, advance, addPlayer, setOnline, setPace, nextColor, start, canStart, addBot, removeBot, setRounds, setSpeed, setPack, setDad, setBotSkill, carrySeen, setLevel, setRamp, LEVELS, BOT_SKILL, answer, rematch, racers, LENGTHS, MAX_PLAYERS } from './engine';
 import { QuizRenderer } from './render';
-import { menuHref } from '../tvlock';
+import { goToMenu, quitting } from '../quit';
 import { takeHandoff, handOff } from '../handoff';
 import { dadOn, saveDad } from '../dadpref';
 import { PACKS, packPref, savePack, packOf } from '../pack';
@@ -43,7 +43,7 @@ export function seated(s: State, me = ''): Seats {
 /** What a phone that hosts the game can do with it (see startQuizHost's headless mode). */
 export interface HostApi {
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
-  /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
+  /** set:key with a place in that row, bot, nobot, level, start, again, end, menu, kick, switch */
   act(a: string, v?: string): void;
   onChange: () => void;
 }
@@ -69,10 +69,13 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   const watchers = new Set<number>(); // TVs showing a phone-hosted game; without one, the phones show the picture themselves
   const door = new Door((to, m) => client?.sendTo(to, m)); // latecomers
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
+  const live = () => s.phase.k !== 'lobby' && s.phase.k !== 'over';
+  /** a player goes: out of the lobby altogether, or away from a game that goes on */
+  function gone(prid: string) { if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false); }
   function kickPlayer(prid: string) {
     const p = s.players[prid]; if (!p || p.bot) return;
     bouncer.remove(prid);
-    if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false);
+    gone(prid);
     after();
   }
   let code = '';
@@ -127,7 +130,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       return;
     }
     if (m.t === 'take') { const n = door.take(from, m.rid, s, peers); if (n) { s = n; sendState(from); } else door.tell(s); after(); return; }
-    const pr = peers.get(from); if (!pr || !s.players[pr]) return;
+    const pr = peers.get(from);
+    if (quitting(m, pr ? s.players[pr] : undefined, { live, headless, act: a => api.act(a), leave: () => { peers.delete(from); gone(pr!); } })) { after(); return; }
+    if (!pr || !s.players[pr]) return;
     switch (m.t) {
       case 'pace': setPace(s, pr, +m.p); break;
       case 'color': nextColor(s, pr); break;
@@ -140,7 +145,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   let lastSent = 0, sendTimer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s, now: clock.now(), tv: !headless || watchers.size > 0 };
+    const msg: ToPhone = { t: 'state', s, now: clock.now(), tv: !headless || watchers.size > 0, ph: headless };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   const kids = followKids({ id: 'quiz', lobby: () => s.phase.k === 'lobby', get: k => (s as any)[k], put: (k, v) => { if (k === 'level') setLevel(s, v as number); else if (k === 'ramp') setRamp(s, v as boolean); else if (k === 'dad') setDad(s, v as boolean); }, usual: k => (newGame() as any)[k] });
@@ -177,7 +182,6 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
 
   // ---------- the TV's buttons (DOM over the canvas) ----------
   // back to the menu of all the games: tell the phones first. Or everyone moves to another game together, in the same room
-  function toMenu() { if (headless) try { client?.send({ t: 'bye' } as ToPhone); } catch { /* */ } forget(); setTimeout(() => { location.href = menuHref(); }, 250); }
   function switchTo(dir: string) { forget(); handOff(m => client?.send(m as any), dir, code, rid, headless, () => client?.close()); }
   let saved: ReturnType<typeof loadSaved> = null;
   const tvui = headless ? null : new TvUi(ui, {
@@ -186,7 +190,6 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     saved: () => (saved ? `Round ${saved.s.round + 1} of ${saved.s.rounds}, ${Object.keys(saved.s.players).length} players.` : ''),
     act(a, v) {
       switch (a) {
-        case 'menu': toMenu(); return;
         case 'watch': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
         case 'resume': if (saved) { s = wake(saved); kids(true); connect(saved.code); } return;
         case 'fresh': try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); return;
@@ -213,7 +216,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   let resumed = false;
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
-    /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
+    /** set:key with a place in that row, bot, nobot, level, start, again, end, menu, kick, switch */
     act(a, v = '') {
       if (kidsPress(a, v)) s.v++;
       else if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
@@ -223,9 +226,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
         case 'level': { const p = s.players[v]; if (p) setBotSkill(s, v, ((p.skill || 0) + 1) % BOT_SKILL.length); break; }
         case 'again': if (s.phase.k === 'over') s = rematch(s); break;
         case 'end': if (s.phase.k !== 'lobby') s = rematch(s); break;
-        case 'menu': toMenu(); return;
         case 'start': begin(); break;
         case 'kick': kickPlayer(v); break;
+        case 'menu': if (live()) { api.act('end'); sendState(); } goToMenu(m => client?.send(m), headless); return; // the phones hear that it has ended
         case 'switch': switchTo(v); return;
       }
       after(); controls(true);

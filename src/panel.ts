@@ -46,8 +46,8 @@ export function players(o: Seats, kickAsk: string, pre = '') {
 /** the panel around it, for the TV */
 export const panel = (name: string, title: string, body: string, back = 'panelno', done = 'Done') =>
   `<div class="pnl" data-panel="${name}"><h2>${title}</h2>${body}<div class="bxs n1 pdone">${bx({ a: back, text: done, cls: 'go' })}</div></div>`;
-/** a question with two answers. The safe one comes first */
-export const ask = (name: string, title: string, text: string, no: Bx, yes: Bx) => `<div class="pnl small" data-panel="${name}"><h2>${title}</h2><p>${text}</p>${bxs(2, [no, { ...yes, cls: 'go' }])}</div>`;
+/** a question and its answers. The safe one comes first, where the remote starts */
+export const ask = (name: string, title: string, text: string, ...answers: Bx[]) => `<div class="pnl small" data-panel="${name}"><h2>${title}</h2><p>${text}</p>${bxs(answers.length, answers)}</div>`;
 
 let made = { text: '', img: '' };
 export function qrImg(text: string) {
@@ -93,8 +93,8 @@ export function tvSetting(a: string, v: string): boolean {
   }
   return false;
 }
-/** what stays in the corner: Settings, and a nudge while the browser holds the sound back */
-export const corner = (blocked: boolean, cls = '') => `<div class="corner ${cls}"><button class="tvbtn wake" data-a="wake" ${blocked ? '' : 'hidden'}>🔈 Press OK for sound</button><button class="tvbtn gear" data-a="settings">⚙ Settings</button></div>`;
+/** what stays in the corner: Settings, Quit, and a nudge while the browser holds the sound back. live: a game is on, whose picture needs the room, so Settings is only its sign */
+export const corner = (blocked: boolean, cls = '', live = false, quit = true) => `<div class="corner ${cls}"><button class="tvbtn wake" data-a="wake" ${blocked ? '' : 'hidden'}>🔈 Press OK for sound</button><button class="tvbtn gear" data-a="settings" aria-label="Settings">⚙${live ? '' : ' Settings'}</button>${quit ? '<button class="tvbtn gear quit" data-a="quit">✕ Quit</button>' : ''}</div>`;
 export function keepWake(ui: HTMLElement, blocked: () => boolean) { setInterval(() => { const b = ui.querySelector('.wake') as HTMLElement | null, h = !blocked(); if (b && b.hidden !== h) b.hidden = h; }, 1000); }
 
 // ---------- redrawing under a remote ----------

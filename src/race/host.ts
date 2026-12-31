@@ -11,7 +11,7 @@ import { unlock, blocked } from './tv-audio';
 import { joinLink, row, ON_OFF, type Row, type Seats } from '../panel';
 import { followKids, kidsPress, kidsRow } from '../kids';
 import { TvUi } from '../tvui';
-import { menuHref } from '../tvlock';
+import { goToMenu, quitting, type QuitMsg } from '../quit';
 import { takeHandoff, handOff } from '../handoff';
 import { Bouncer } from '../kick';
 import { Door, lostSeat, rekey, type OpenSeat } from '../seat';
@@ -23,8 +23,9 @@ export type ToHost =
   | { t: 'take'; rid: string } // from the door of a game that has started (../seat.ts)
   | { t: 'team'; team: number } | { t: 'start' } | { t: 'again' } // (never a field named 'to': the relay routes those) | { t: 'start' } | { t: 'again' }
   | { t: 'act'; x: Action }
+  | QuitMsg
   | { t: 'watch' };
-export type ToPhone = { t: 'state'; s: State; now: number; tv?: boolean } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };
+export type ToPhone = { t: 'state'; s: State; now: number; tv?: boolean; /** a phone is the host */ ph?: boolean } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };
 
 /** the set-up, a row for each choice */
 export function setupRows(s: State, pre = ''): Row[] {
@@ -48,7 +49,7 @@ export function seated(s: State, me = ''): Seats {
 /** what a phone that hosts the game can do with it (see startHost's headless mode) */
 export interface HostApi {
   readonly s: State; readonly code: string; readonly netError: string; readonly resumed: boolean;
-  /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
+  /** set:key with a place in that row, bot, nobot, level, start, again, end, menu, kick, switch */
   act(a: string, v?: string): void;
   onChange: () => void;
 }
@@ -78,10 +79,13 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   const watchers = new Set<number>(); // TVs showing a phone-hosted game; without one, the phones show the picture themselves
   const door = new Door((to, m) => client?.sendTo(to, m)); // latecomers
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
+  const live = () => s.phase.k !== 'lobby' && s.phase.k !== 'over';
+  /** a player goes: out of the lobby altogether, or away from a game that goes on */
+  function gone(prid: string) { if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false); }
   function kickPlayer(prid: string) {
     if (!s.players[prid]) return;
     bouncer.remove(prid);
-    if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false);
+    gone(prid);
     after();
   }
   let code = '', netError = '';
@@ -128,7 +132,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       sendState(from); after(); return;
     }
     if (m.t === 'take') { const n = door.take(from, m.rid, s, peers); if (n) { s = n; sendState(from); } else door.tell(s); after(); return; }
-    const pr = peers.get(from); if (!pr || !s.players[pr]) return;
+    const pr = peers.get(from);
+    if (quitting(m, pr ? s.players[pr] : undefined, { live, headless, act: a => api.act(a), leave: () => { peers.delete(from); gone(pr!); } })) { after(); return; }
+    if (!pr || !s.players[pr]) return;
     switch (m.t) {
       case 'team': pickTeam(s, pr, +m.team); break;
       // starting and playing again belong to the TV or the hosting phone, not to players' phones
@@ -140,7 +146,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let lastSent = 0, timer: any = null;
   function sendState(to?: number) {
     if (!client) return;
-    const msg: ToPhone = { t: 'state', s: forPhones(s), now: clock.now(), tv: !headless || watchers.size > 0 };
+    const msg: ToPhone = { t: 'state', s: forPhones(s), now: clock.now(), tv: !headless || watchers.size > 0, ph: headless };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
   const kids = followKids({ id: 'race', lobby: () => s.phase.k === 'lobby', get: k => (s.settings as any)[k], put: (k, v) => setSetting(s, k as 'time', v as number), usual: k => (newGame().settings as any)[k] });
@@ -178,7 +184,6 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     saved: () => (saved ? `${Object.keys(saved.s.players).length} players, round ${saved.s.round}.` : ''),
     act(a, v) {
       switch (a) {
-        case 'menu': location.href = menuHref(); return;
         case 'watch': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
         case 'resume': if (saved) { s = wake(saved); kids(true); connect(saved.code); } return;
         case 'fresh': try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); return;
@@ -199,7 +204,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   let resumed = false;
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
-    /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
+    /** set:key with a place in that row, bot, nobot, level, start, again, end, menu, kick, switch */
     act(a, v = '') {
       if (kidsPress(a, v)) s.v++;
       else if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
@@ -211,6 +216,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
         case 'end': if (s.phase.k !== 'lobby') again(); break;
         case 'start': begin(); break;
         case 'kick': kickPlayer(v); break;
+        case 'menu': if (live()) { api.act('end'); sendState(); } goToMenu(m => client?.send(m), headless); return; // the phones hear that it has ended
         case 'switch': switchTo(v); return;
       }
       after(); controls(true);
