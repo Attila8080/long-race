@@ -24,7 +24,7 @@ Two people, one pot of gold, one secret choice each: share it, or snatch it all.
 | `engine.ts`, `brain.ts` | the rules, the scoring and what each screen may see; the computer players |
 | `lines.ts` | what the computers and Madame Magpie say |
 | `scene.ts`, `sound.ts`, `tv.ts`, `phone.ts` | the pictures, the sounds and the screens |
-| `art.py` | makes the pictures as 3D models: `python src/gold/art.py` (Blender, several minutes). A picture of the same name in `art/` replaces any of them |
+| `art.py` | makes the pictures as 3D models: `python src/gold/art.py` (Blender, several minutes). A picture of the same name in `art/` replaces any of them. The start screen, the stage, the menu tile and the magpie are already Attila's Leonardo pictures, so don't make `start`, `table` or the magpie again |
 | `compose.mjs`, `voices.mjs` | write the three tunes; record Madame Magpie (a computer voice) |
 
 Tests: `npm run gametest -- gold` (`SHOW=1` prints how the computers behave) and `npm run gamee2e -- gold`.
