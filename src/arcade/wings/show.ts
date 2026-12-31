@@ -8,7 +8,7 @@ import { OX, OY, bigPic, bird, birdPic, chickPic, city, clockPic, cuckooPic, foe
 const lin = (a: number, b: number, k: number) => a + (b - a) * k, TOYS = ['Pop gun', 'Fan', 'Lightning', 'Chicks'];
 const read = (c: number) => ({ who: c % 8, k: (c >> 3) % 4, d: c & 32 ? 1 : -1, vy: VY[c >> 6] || 0 });
 class Flight implements Show<Snap> {
-  tune = ['A10_wings_play']; fx = new Sparks(); shake = 0; private last = 0; private hum: Record<string, number> = {};
+  tune = ['A9_wings_play']; fx = new Sparks(); shake = 0; private last = 0; private hum: Record<string, number> = {};
   reset() { this.fx.clear(); this.shake = 0; this.hum = {}; }
   mix(a: Snap, b: Snap, k: number): Snap {
     if (a.b.length !== b.b.length) return k > 0.5 ? b : a; const near = k > 0.5 ? b : a, other = near === b ? a : b, z = Math.max(-0.7, near === b ? 1 - k : k), t = lin(a.t, b.t, Math.min(k, 1.7)), past = t - near.t, to = (p: number, q: number, far: number) => (Math.abs(p - q) > far ? p : lin(p, q, z));
