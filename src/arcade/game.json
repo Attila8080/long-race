@@ -5,5 +5,6 @@
   "group": "arcade",
   "sub": "A room of machines, like the 80s",
   "about": "Arcade Cabinet: a room of new games in the style of the great 80s arcade machines, for 1 to 8 players. The TV is the screen, your phone is the joystick.",
-  "fonts": "Press+Start+2P"
+  "fonts": "Press+Start+2P",
+  "kids": {"set": {"pace": 0}}
 }
