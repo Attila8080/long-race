@@ -19,8 +19,8 @@ A race at top speed. Run, jump and roll through loops, springs and cannons to th
 - About 1,400 messages a minute with eight people and a TV: `ONLY=eight node test/pelt-e2e.mjs`.
 
 ## Pictures and sound
-- Everything is painted in code (`look.ts`, `scene.ts`, `show.ts`), once at the screen's size, then put down as it is. `art/S2_pelt.webp` and `tile.webp` were made from the same pictures.
-- A 1920x1080 picture at `art/S2_pelt_downs.webp` (or `_pier`, `_pass`, `_works`) takes the place of that zone's painted sky and far hills.
+- The rest is painted in code (`look.ts`, `scene.ts`, `show.ts`), once at the screen's size, then put down as it is.
+- The start picture and what is behind each zone are Attila's Leonardo pictures: `art/S2_pelt.webp` and `art/S2_pelt_downs.webp`, `_pier`, `_pass`, `_works`, each with a smaller `_phone` copy. A zone's picture is followed by its own reflection, so it can slide by for ever. Without one the painted sky and hills show.
 - `compose.mjs` makes the four tunes.
 
 After changing a zone, run `npm run gametest -- pelt`: computer players of all three levels have to get home in every zone.

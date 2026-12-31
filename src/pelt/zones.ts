@@ -26,7 +26,7 @@ function downs(): Zone {
 }
 function pier(): Zone {
   const z = new Build(0, 0);
-  z.flat(900).bells(-420, 5).flat(400).bump(-60, 330).walk(-250).flat(500).spring(-200, 31).arc(-150, 500, 260, 6, 200).flat(500).hill(700, 200).flat(300)
+  z.flat(900).bells(-420, 5).flat(400).walk(-250).flat(500).spring(-200, 31).arc(-150, 500, 260, 6, 200).flat(500).hill(700, 200).flat(300)
     .over(100, 380, b => b.flat(600).bells(-520, 6).slide(700, -200).rise(500, 240).bells(-420, 5).flat(400).gift(-200, SHOES).rise(700, 260).slide(600, -120).flat(300).ramp(300, 150))
     .flat(800).walk(-500).pin(-120).flat(400).gap(330).flat(760).bells(-620, 6).gap(360).flat(600).walk(-200).pad(-60).loop(260).flat(240).gift(-90, SHIELD)
     .flat(400).flat(200).gun(-60, 30, 25).gap(1100, -40).arc(-1000, 900, 330, 8, 60).flat(900).bells(-500, 5).bump(-150, 300, 70).bump(130, 420, 70).bump(400, 300, 70).gold(130, 760).flat(700).fly(-420, 140)

@@ -87,5 +87,5 @@ export const SCENE: StartScene = {
   },
 };
 /** the zone's own Leonardo picture, if there is one */
-export const photo = (id: string) => ART.some(a => a.split('.')[0] === 'S2_pelt_' + id) ? sceneUrl({ ...SCENE, art: 'S2_pelt_' + id }) : '';
+export const photo = (id: string) => { const n = 'S2_pelt_' + id, small = typeof innerWidth === 'number' && Math.max(innerWidth, innerHeight) < 1000 ? n + '_phone' : n; return [small, n].filter(q => ART.some(a => a.split('.')[0] === q)).map(q => sceneUrl({ ...SCENE, art: q }))[0] || ''; };
 export { box, light };
