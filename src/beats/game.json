@@ -4,5 +4,6 @@
   "icon": "🪩",
   "sub": "Make sounds, build beats, win the crowd",
   "about": "Bauble Beats: a Christmas beat making game for up to 8 players. Record a silly sound, build a beat out of lights on your phone, and hear the TV play what everyone has made.",
-  "fonts": "Lilita+One&family=Bangers"
+  "fonts": "Lilita+One&family=Bangers",
+  "kids": {"set": {"hard": 0}}
 }
