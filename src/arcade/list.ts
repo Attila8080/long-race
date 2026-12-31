@@ -20,7 +20,7 @@ export const LIST: Info[] = [
   { id: 'stomp', name: 'Big Stompers', icon: '🦖', hue: '#6fcf5a', what: 'Giants let loose in a toy town', how: [['Climb', 'Lean up at a building and up you go.'], ['Punch', 'Knock out most of its blocks and down it comes.'], ['Eat', 'Cake makes you better. Cactus does not.']] },
   { id: 'milk', name: 'Milk Round', icon: '🥛', hue: '#7fb8ff', what: 'Deliver the milk. Mind the dog', how: [['Throw', 'Let go when your arrow is on a bright doorstep.'], ['Dodge', 'Bins, holes and the dog. Hop over what you can.'], ['Fill up', 'Blue crates have more bottles in them.']] },
   { id: 'marbles', name: 'Lost Your Marbles', icon: '🔮', hue: '#c77dff', what: 'Roll down the hill without falling off', how: [['Tilt', 'Roll down to the ring, then go again from the top.'], ['Brake', 'Lean the other way before a corner, or over you go.'], ['Zoom', 'A quick push, for yellow edges and for shoving.']] },
-  { id: 'bricks', name: 'Wall to Wall', icon: '🧱', hue: '#ff8f6a', what: 'Bats, balls and a wall to knock down', how: [] },
+  { id: 'bricks', name: 'Wall to Wall', icon: '🧱', hue: '#ff8f6a', what: 'Bats, balls and a wall to knock down', how: [['Bounce', 'Balls you touch last score for you, anybody\'s ball.'], ['Aim', 'The end of the dog that is hit is the way it goes.'], ['Whack', 'Press just before it lands: quicker, and right through.']] },
   { id: 'burst', name: 'Cloudburst', icon: '☂️', hue: '#5fd0c0', what: 'Keep a village dry with giant umbrellas', how: [] },
 ];
 export const info = (id: string) => LIST.find(m => m.id === id) || LIST[0];

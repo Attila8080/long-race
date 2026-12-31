@@ -19,6 +19,7 @@ import { BEAT, DUEL, GOOSE, HATCH, LEDGES, WIDE as GWIDE, way as short, type Jou
 import { ACROSS as FOUR, CELL as BLOCK, FALLS, FOOD, LIFE, STOMP, STREET, behind, left as edge, top as eaves, type Stomp } from '../src/arcade/stomp/rules';
 import { FULL as CRATE, KERB, LEAD as AIM, MILK, STEP as SILL, WIDE as MWIDE, door, house as home, slots, speed as going, type Milk } from '../src/arcade/milk/rules';
 import { BEAD, BEST as FASTEST, HOME, MARBLES, NUDGE, hillOf, high as height, type Marbles } from '../src/arcade/marbles/rules';
+import { BH, BRICKS, BW as BRICK, CAT, CHIP, COLS as BCOLS, DONE as LASTONE, HALF as SHORT, PAY, SECS as BSECS, TOP as BTOP, WIDE as BWIDE, half as longness, type Bricks } from '../src/arcade/bricks/rules';
 import { RULES as G, TICKETS, everyone, viewFor, type State } from '../src/arcade/engine';
 import { GAMES, READY } from '../src/arcade/games';
 import { LIST } from '../src/arcade/list';
@@ -245,6 +246,20 @@ const pad = (x: number, y: number) => ({ k: 'pad' as const, x, y, b: 0, n: [0] }
   { const w = start(2), a = at(w, 0, w.round[0].x, w.round[0].y), b = at(w, 1, a.x + 0.9, a.y); a.vx = 4; run(w, 0.25); ok(b.vx > 1.5 && a.vx < 2.2, 'one marble sends another on its way'); }
   { const w = start(1), h = hillOf(w.seed, 1, 1), [x, y] = h.beads[2]; at(w, 0, x, y); run(w, 0.05); ok(w.pts[0] === BEAD && w.beads[2] > 0, 'a little marble'); run(w, 0.1); ok(w.pts[0] === BEAD, 'only once'); }
   const by = [0, 0, 0], homes = [0, 0, 0]; for (let s = 0; s < 12; s++) { const w = MARBLES.make(crowd(6), { seed: s * 977, pace: 1 }) as Marbles; run(w, 135, () => { for (let i = 0; i < 6; i++) MARBLES.think(w, i, (i + s) % 3); }); ok(w.done && w.hill === 3, 'marbles: three hills and done'); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; homes[(i + s) % 3] += w.round[i].homes; }); } console.log(`marbles, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 24))}; home ${homes.map(x => (x / 24).toFixed(1))}`); ok(by[2] > by[1] && by[1] > by[0] && homes[0] > 12, 'practice pays, and beginners get home');
+}
+
+// ---- Wall to Wall ----
+{ const run = (w: Bricks, secs: number, each?: () => void) => { for (let i = 0; i < secs * 60 && !w.done; i++) { each?.(); BRICKS.step(w); } }, lean = (x: number) => ({ k: 'pad' as const, x, y: 0, b: 0, n: [] }), start = (n: number) => { const w = BRICKS.make(crowd(n), { seed: 5, pace: 1 }) as Bricks; run(w, 3.5); w.cat.next = 1e9; return w; };
+  /** a bare wall but for these, and one ball going straight up under the first */
+  const only = (w: Bricks, l: [number, number, number][]) => { w.wall = w.wall.map(r => r.map(() => 0)); for (const [r, c, k] of l) w.wall[r][c] = k; const b = w.balls[0]; b.on = false; b.v = 560; b.vx = 0; b.vy = -560; b.x = (l[0][1] + 0.5) * BRICK; b.y = BTOP + (l[0][0] + 1) * BH + 60; return b; };
+  for (const n of [1, 4, 8]) for (let s = 0; s < 8; s++) { const w = BRICKS.make(crowd(n), { seed: s, pace: 1 }) as Bricks; ok(w.wall.length >= 4 && w.wall.length <= 8 && w.wall.every(r => r.length === BCOLS && r.join() === r.slice().reverse().join()), 'a wall as wide as the garden'); }
+  { const w = start(1), b = only(w, [[1, 5, 1], [0, 0, 1]]); run(w, 0.25); ok(w.pts[0] === PAY && !w.wall[1][5] && b.vy > 0, 'a brick, and back it comes'); const c = only(w, [[1, 5, 2], [0, 0, 1]]); run(w, 0.25); ok(w.wall[1][5] === 3 && w.pts[0] === PAY + CHIP && c.vy > 0, 'a stone takes two'); }
+  { const w = start(1); const b = only(w, [[2, 5, 1], [1, 5, 1], [0, 0, 1]]); b.ram = 1; run(w, 0.35); ok(!w.wall[2][5] && !w.wall[1][5], 'a whacked ball goes right through the first'); }
+  { const w = start(2), d = w.dogs[1], b = w.balls[0]; w.balls[1].gone = 9; only(w, [[0, 0, 1]]); b.x = d.x + 60; b.y = d.y - 80; b.vy = 560; run(w, 0.3); ok(b.who === 1 && b.vy < 0 && b.vx > 150, 'whoever touches it has it, and the end is the way it goes'); b.x = d.x; b.y = d.y - 60; b.vx = 0; b.vy = 560; BRICKS.hear(w, 1, lean(0), [1]); run(w, 0.12); ok(b.ram === 1 && b.vy < -600, 'a whack'); }
+  { const w = start(1), b = only(w, [[0, 9, 1]]); run(w, 0.3); ok(w.pts[0] === PAY + LASTONE && w.lv === 2, 'the last brick'); run(w, 2); ok(w.wall.some(r => r.some(v => v)), 'and another wall'); b.x = 30; b.y = 870; b.vy = 500; w.dogs[0].x = 1500; w.dogs[0].dir = 0; run(w, 0.3); ok(b.gone > 0 && w.drops[0] === 1, 'dropped'); run(w, 1.4); ok(b.on && Math.abs(b.x - w.dogs[0].x) < 1, 'and it is on the dog again'); BRICKS.hear(w, 0, lean(0), [1]); ok(!b.on && b.vy < 0, 'off it goes'); }
+  { const w = start(1), d = w.dogs[0]; for (const [k, f] of [[0, () => longness(d) > SHORT], [1, () => w.balls.length === 3], [2, () => d.bark > 0], [3, () => d.big > 0]] as [number, () => boolean][]) { w.bones = [{ n: 1, k, x: d.x, y: d.y - 60 }]; run(w, 0.3); ok(f() && !w.bones.length, 'treat ' + k); } BRICKS.hear(w, 0, lean(1), [0]); run(w, 3); ok(d.x <= BWIDE - longness(d) + 15, 'dogs stay in the garden'); }
+  { const w = start(1), b = only(w, [[0, 0, 1]]); w.cat.x = 900; w.cat.dir = 1; b.x = 910; b.y = 130; run(w, 0.1); ok(w.pts[0] === CAT, 'shoo'); ok(BSECS > 60, 'time enough'); }
+  const by = [0, 0, 0]; for (let s = 0; s < 15; s++) { const w = BRICKS.make(crowd(6), { seed: s * 977, pace: 1 }) as Bricks; run(w, 125, () => { for (let i = 0; i < 6; i++) BRICKS.think(w, i, (i + s) % 3); }); ok(w.done, 'bricks: it ends'); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`bricks, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 30))}`); ok(by[2] > by[1] && by[1] > by[0], 'practice pays');
 }
 
 // ---- every machine ----
