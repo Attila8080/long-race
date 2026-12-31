@@ -4,7 +4,7 @@
   "description": "The Long Race: a family Quiz Race to the North Pole (plus the original board game). The TV shows the race, phones are the controllers.",
   "private": true,
   "scripts": {
-    "build": "node build.mjs",
+    "build": "node build.mjs --min",
     "typecheck": "tsc -p .",
     "relay": "esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node test/.relay.mjs",
     "enginetest": "esbuild test/engine.ts --bundle --platform=node --outfile=test/.engine.mjs --format=esm --log-level=warning && node test/.engine.mjs",
