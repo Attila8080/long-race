@@ -1,8 +1,9 @@
 // How the computer players think. Everything here works from a View: exactly what that player's own phone is sent, so they can't cheat.
 // A theory is one full answer to "who is cold?". Each is weighed by how well it explains what has happened: who slept where, who says whose bed was
 // empty, how people voted. A guest's suspicion is the weight of all the theories in which they are cold.
-import type { Chat, ChatKind, Night, View } from './engine';
+import type { Chat, ChatKind, Night, Trial, View } from './engine';
 import { dice, mates, ROOMS } from './engine';
+import { CODES, clueText, holds, possible } from './jobs';
 
 interface Theory { cold: string[]; /** tempted over during night `from` */ turned: string; from: number; w: number }
 const pick = <X>(a: X[]) => a[Math.floor(Math.random() * a.length)];
@@ -21,7 +22,7 @@ function nightFits(v: View, n: Night, cold: string[], me: string): number {
   const y = v.you!, V = n.frozen, about = cold.filter(c => roomOf(n, c)); if (!about.length) return V ? 1e-4 : 1;
   const isCold = (r: string) => cold.includes(r); let all = 0, sum = 0;
   for (const c of about) {
-    const room = roomOf(n, c), warm = room.who.filter(r => r !== c && !isCold(r)).length, leave = Math.pow(0.16, warm), stay = warm ? 0.3 : 0; all += leave + stay;
+    const room = roomOf(n, c), warm = room.who.filter(r => r !== c && !isCold(r)).length, leave = Math.pow(n.dark ? 0.8 : 0.16, warm), stay = warm ? 0.3 : 0; all += leave + stay;
     // two ways it can have been c: out of bed and into the victim's room, or no further than the next bed
     for (const left of [true, false]) {
       if (V ? left === room.who.includes(V) : !left && !stay) continue; // going visiting, they like a victim with company: it throws the blame on the company
@@ -40,11 +41,27 @@ function nightFits(v: View, n: Night, cold: string[], me: string): number {
   }
   return sum / all + 1e-6;
 }
+/** how often each sort of guest passes on a false clue, or lets a sack go through the ice. A warm guest might, for the gold */
+const LIE = { cold: 0.45, warm: 0.02 }, DROP = { cold: 0.6, warm: 0.07 };
+/** the orders the dials may have had to be in, with whose clues each would make false */
+const falsehoods = (t: Trial) => (t.open ? [t.code] : possible(t.tried)).map(c => t.posts.filter(x => !holds(x.c, c)).map(x => x.by));
+/** how likely a job is to have gone the way it did if these were the Cold Hearts. One clue in every vault is wrong by accident */
+function jobFits(t: Trial, wrongs: string[][], cold: string[], me: string, drops: number[]): number {
+  const isCold = (r: string) => cold.includes(r);
+  if (t.k === 'vault') {
+    const lie = (r: string) => (r === me ? 0.5 : isCold(r) ? LIE.cold : LIE.warm); let sum = 0;
+    for (const w of wrongs) { let p = 1; t.posts.forEach(x => { p *= w.includes(x.by) ? lie(x.by) : 1 - lie(x.by); }); let dud = w.length ? 0 : 0.05; w.forEach(r => { dud += 1 / lie(r); }); sum += p * dud; }
+    return wrongs.length ? sum / wrongs.length : 1;
+  }
+  const mine = t.crew.includes(me) ? 1 : 0, lost = t.lost - (mine && drops.includes(t.day) ? 1 : 0); let ways = [1];
+  t.crew.forEach(r => { if (r === me) return; const p = isCold(r) ? DROP.cold : DROP.warm, next = ways.map(x => x * (1 - p)).concat(0); ways.forEach((x, i) => { next[i + 1] += x * p; }); ways = next; }); return (ways[lost] || 0) + 1e-6;
+}
 /** every theory that fits what is known for certain, weighed. keen: how much the evidence counts, 0 to 1. as: think as if this player were warm, whatever they are */
 export function theories(v: View, me: string, keen = 1): Theory[] {
   const y = v.you!, all = v.players.map(p => p.rid), heart = (r: string) => v.players.find(p => p.rid === r)!.heart, nights = told(v), out: Theory[] = [], end = new Map(all.map(r => [r, gone(v, r)] as [string, number]));
   // the nights on which somebody may have been asked to turn: nobody froze, and one Cold Heart was known to be left
   const quiet = v.settings.tempt && v.colds > 1 ? nights.filter(n => !n.frozen && v.colds - v.bans.filter((b, i) => b.heart === 'cold' && i + 1 < n.n).length === 1) : [];
+  const jobs = v.trials.map(t => ({ t, w: t.k === 'vault' ? falsehoods(t) : [] }));
   for (const c of combos(all.filter(r => r !== me), v.colds)) {
     const turns: [string, number][] = [['', 0]]; quiet.forEach(n => n.rooms.forEach(x => x.who.forEach(r => { if (!c.includes(r) && r !== me) turns.push([r, n.n]); })));
     for (const [turned, from] of turns) {
@@ -57,6 +74,8 @@ export function theories(v: View, me: string, keen = 1): Theory[] {
         w *= Math.pow(nightFits(v, n, cold.filter(r => alive(r, n.n) && isCold(r, n.n)), me) * 30, keen); if (turned && n.n === from) w *= 1.4;
         n.claims.forEach(q => { if (q.kind === 'offer' && q.by !== me) w *= isCold(q.by, 99) ? 0.12 : c.includes(q.about) ? 0.8 : 0.02; });
       }
+      // a day's job comes before that night, so somebody turned that night was still warm
+      jobs.forEach(j => { w *= Math.pow(jobFits(j.t, j.w, cold.filter(r => isCold(r, j.t.day) && end.get(r)! >= j.t.day), me, y.drops) * 10, keen); });
       v.bans.forEach((b, i) => b.votes.forEach(x => { if (x.by === 'snow' || x.by === me || !b.heart) return; const k = isCold(x.by, i + 1.5), hit = x.to === b.who; if (b.heart === 'cold') w *= Math.pow(k ? (hit ? 0.45 : 0.55) : (hit ? 0.62 : 0.38), keen); else if (hit) w *= Math.pow(k ? 1.18 : 1, keen); }));
       v.chat.forEach(q => { if (q.by === me) return; const a = isCold(q.by, 99), b = isCold(q.about, 99); if (q.k === 'accuse' || q.k === 'answer') w *= Math.pow(a ? (b ? 0.75 : 1.05) : b ? 1.1 : 1, keen); else if (q.k === 'trust' && a && b) w *= Math.pow(1.15, keen); });
       out.push({ cold: cold.slice(), turned, from, w });
@@ -80,7 +99,7 @@ export function vote(v: View, me: string, level: number, can: string[]) {
   const o = outsider(v), foes = can.filter(r => !y.mates.includes(r)), lost = can.find(r => y.mates.includes(r) && o[r] > 0.8 && !v.final && living(v).length > 5); if (lost && Math.random() < 0.5) return lost; return best(o, foes.length ? foes : can);
 }
 /** how things look to somebody who knows nothing of their own */
-const outsider = (v: View) => suspicion({ ...v, you: { ...v.you!, cold: false, mates: [], saw: [], beams: [], offers: [] } }, '', 1);
+const outsider = (v: View) => suspicion({ ...v, you: { ...v.you!, cold: false, mates: [], saw: [], beams: [], offers: [], drops: [] } }, '', 1);
 /** at the fire: happy to stop? */
 export function endIt(v: View, me: string, level: number) { if (v.you!.cold) return true; const o = suspicion(v, me, level, true); return Math.max(0, ...Object.keys(o).map(r => o[r])) < 0.34; }
 /** which door the snowmen listen at. A Cold Heart in the snow would rather they heard nothing */
@@ -93,7 +112,7 @@ export function plan(v: View, me: string, level: number): { r: string; by: strin
   const y = v.you!, n = v.nights[v.nights.length - 1], cold = [me, ...y.mates].filter(r => living(v).includes(r)), warm = living(v).filter(r => !cold.includes(r));
   const seen = outsider(v), human = (r: string) => !v.players.find(p => p.rid === r)!.bot; let top = -99, out = { r: warm[0], by: me, offer: false };
   for (const by of cold) for (const r of warm) {
-    const room = roomOf(n, by).who, near = room.includes(r), watching = room.filter(x => !cold.includes(x)).length;
+    const room = roomOf(n, by).who, near = room.includes(r), watching = n.dark ? 0 : room.filter(x => !cold.includes(x)).length;
     // being missed from your own room is the worst of it. Freezing the next bed looks bad too, more so for somebody already in trouble
     const risk = near ? 1.05 + (seen[by] || 0) * 1.1 : watching * 1.7, frame = !near && roomOf(n, r).who.length > 1 && !roomOf(n, r).who.some(x => cold.includes(x)) ? 0.45 : 0, worth = frame + (1 - (seen[r] || 0)) * 0.9 + (v.nights.length > 1 && v.chat.some(c => c.by === r && c.k === 'accuse' && cold.includes(c.about)) ? 0.25 : 0);
     const s = worth - risk * [0.5, 0.85, 1][level] - (human(r) ? (v.nights.length < 2 ? 0.9 : 0.25) : 0) + Math.random() * [1.4, 0.9, 0.6][level]; if (s > top) { top = s; out = { r, by, offer: false }; }
@@ -110,6 +129,32 @@ export function story(v: View, me: string, r: string): boolean {
 /** a Cold Heart with somebody warm in the room, who may have been out. It can't be sure what they noticed, so it goes by how the night went */
 const sneaked = (v: View, me: string) => { const n = v.nights[v.nights.length - 1]; return !!n.frozen && !roomOf(n, me).who.includes(n.frozen) && v.you!.mates.every(m => !roomOf(n, m) || !living(v).includes(m)); };
 
+// ---------- the vault and the ice ----------
+/** which clue to pass on: 0 is the one they were given. Two false ones from the same side stand out, so a Cold Heart with a friend about lies less */
+export function post(v: View, _me: string, level: number): number { const y = v.you!, pals = y.mates.filter(r => living(v).includes(r)).length; if (!y.cold || Math.random() > [0.4, 0.55, 0.6][level] * (pals ? 0.75 : 1)) return 0; return Math.random() < 0.6 ? 1 : 2; }
+/** every order of the dials that is still possible, best first: the one that makes the fewest trusted people wrong */
+function orders(v: View, me: string, level: number): { code: number[]; bad: string[]; s: number }[] {
+  const j = v.job!, o = suspicion(v, me, level, true), can = possible(j.tried); return (can.length ? can : CODES).map(code => { const bad = j.posts.filter(x => !holds(x.c, code)).map(x => x.by); return { code, bad, s: bad.reduce((n, r) => n + (r === me ? 1.2 : 1 - 0.7 * (o[r] || 0)), 0) }; }).sort((a, b) => a.s - b.s);
+}
+/** the order to try with the key. The same answer every time it is asked, so that the dials get there */
+export function crack(v: View, me: string, level: number): number[] {
+  const l = orders(v, me, level), n = v.job!.tried.length, luck = dice(me, v.day, n, 'key'); if (l.length < 2) return l[0].code;
+  // a Cold Heart with the key gets it wrong in a way that anybody might
+  return (v.you!.cold ? luck < 0.6 : luck < [0.3, 0.12, 0][level]) ? l[1].code : l[0].code;
+}
+/** whose clue looks wrong */
+export function doubt(v: View, me: string, level: number): string {
+  const y = v.you!, l = orders(v, me, level); if (!l.length) return ''; const bad = l[0].bad.filter(r => r !== me && !y.mates.includes(r)); if (!y.cold) return bad.length ? pick(bad) : '';
+  const warm = v.job!.posts.map(x => x.by).filter(r => r !== me && !y.mates.includes(r) && living(v).includes(r)); return pick(bad.length && Math.random() < 0.5 ? bad : warm) || '';
+}
+/** one more name for the ice. The warm send whoever they trust, and themselves. The cold would like to be asked */
+export function nominate(v: View, me: string, level: number): string {
+  const y = v.you!, j = v.job!, had = j.noms[me] || [], o = facing(v, me, level), left = living(v).filter(r => !had.includes(r)); if (!left.length) return ''; if (left.includes(me) && dice(me, v.day, 'self') < 0.75) return me;
+  const heard = (r: string) => Object.keys(j.noms).filter(q => j.noms[q].includes(r)).length * 0.03, score = (r: string) => (r === me ? 0.2 : (o[r] || 0) - heard(r) - (y.cold && y.mates.includes(r) && dice(me, v.day, 'pal') < 0.4 ? 0.5 : 0)); return left.sort((a, b) => score(a) - score(b))[0];
+}
+/** get the sack across? */
+export function carry(v: View, me: string, level: number): boolean { const y = v.you!, pal = v.job!.crew.some(r => y.mates.includes(r)); return Math.random() > (y.cold ? [0.5, 0.65, 0.7][level] * (pal ? 0.7 : 1) * (v.job!.last ? 0.6 : 1) : 0.06); }
+
 // ---------- talking ----------
 /** the best true-looking things to say against somebody, strongest first. People's phones offer the same ones */
 export function reasons(v: View, me: string, r: string): string[] {
@@ -124,7 +169,14 @@ export function reasons(v: View, me: string, r: string): string[] {
     n.says.forEach(x => { if (x.by === r && x.empty && known(x.about).heart === 'warm') out.push([8, `${N} said ${nameOf(v, x.about)}'s bed was empty. ${nameOf(v, x.about)} was warm!`]); if (x.by === r && !x.empty && known(x.about).heart === 'cold') out.push([4, `${N} vouched for ${nameOf(v, x.about)}, and look how that turned out.`]); });
   });
   v.bans.forEach(b => { if (b.heart === 'warm' && b.votes.some(x => x.by === r && x.to === b.who)) out.push([2.5, `${N} voted ${b.who === me ? 'me' : nameOf(v, b.who)} out into the snow, for nothing.`]); if (b.heart === 'cold' && !b.votes.some(x => x.by === r && x.to === b.who)) out.push([2.7, `${N} didn't vote for ${nameOf(v, b.who)}. Why not?`]); });
-  void y; return out.sort((a, b) => b[0] - a[0]).map(x => x[1]).filter((t, i, l) => l.indexOf(t) === i).slice(0, 4);
+  v.trials.forEach(t => {
+    const fresh = t.day === v.day ? 1 : 0, day = fresh ? 'today' : 'the other day', two = t.wrong.length > 1;
+    if (t.wrong.includes(r)) out.push([(two ? 6 : 2.6) + fresh, two ? `${t.wrong.length} clues to the vault were wrong ${day}, and one was ${N}'s.` : `${N}'s clue to the vault was wrong. An accident, was it?`]);
+    if (t.k === 'vault' && !t.open && t.key === r) out.push([3 + fresh, `${N} had the key, and the vault stayed shut.`]);
+    if (t.lost && t.crew.includes(r)) { const all = t.lost === t.crew.length, know = t.crew.includes(me) && !y.drops.includes(t.day), left = t.crew.length - (know ? 1 : 0); out.push([(all || t.lost === left ? 8.5 : 5.5) + fresh, all ? `Every sack went through the ice, and ${N} had one.` : know ? `I carried my sack across. ${N} was out there too, and ${t.lost > 1 ? `${t.lost} were` : 'one was'} lost.` : `${N} was on the ice when ${t.lost > 1 ? `${t.lost} sacks` : 'a sack'} went missing.`]); }
+    if (t.lost && !t.crew.includes(r) && (t.noms[r] || []).filter(q => t.crew.includes(q)).length === t.crew.length) out.push([2 + fresh, `${N} picked everybody who went out on the ice.`]);
+  });
+  return out.sort((a, b) => b[0] - a[0]).map(x => x[1]).filter((t, i, l) => l.indexOf(t) === i).slice(0, 4);
 }
 const HUNCH = ['{n} knows more than {n} is saying.', 'Who offered to blow the candles out? {n} did.', 'I heard teeth chattering. It came from where {n} was.', "{n} has snow on those slippers. Look!", 'If I vanish tonight, remember I said it was {n}.', '{n} looked at me funny over the porridge.', '{n} has been very quiet.', "I don't like the way {n} said good morning.", '{n} smiled when the lights went out.', "{n}'s hands are freezing. Just saying.", 'Has anybody else noticed {n} never sits by the fire?', "{n} had seconds at breakfast. Who's hungry after that?"];
 const SURE = ["I'd trust {n}. So far.", '{n} has been straight with us, I think.', "It isn't {n}. I'd bet my slippers.", "{n} feels warm to me."];

@@ -52,5 +52,5 @@ export function coins(g: G2, x: number, y: number, t: number, n = 26) { for (let
 
 export const SCENE: StartScene = {
   art: 'S2_gold', music: TUNES.theme, snow: true, paint(g) { g.fillStyle = L(g, 0, 0, 0, 1080, '#0c0a1c', '#5a0f22'); g.fillRect(0, 0, 1920, 1080); [[1300, 700, 190], [1600, 760, 220], [1460, 480, 200]].forEach(([x, y, r]) => B(g, x, y, r, r, '#f0a82c')); },
-  how: [['Hang two baubles', 'Everybody sees one. Only you see the other. Say what it is, or say what it isn\'t.'], ['Pick a partner', 'One person picks somebody to open baubles with. The gold adds up. Coal halves it.'], ['Share or snatch', 'Both share: half each. One snatches: they take it all, and get coal next time. Both snatch: nobody gets a thing.'], ['Everybody else', 'Call what each of them will do, for 50 a time. You may whisper to one of them.']],
+  how: [['Hang two baubles', 'Everybody sees one. Only you see the other. Say what it is, or say what it isn\'t.'], ['Win the pick', 'Win a quick test and you pick who to open baubles with. The gold adds up. Coal halves it.'], ['Share or snatch', 'Both share: half each. One snatches: they take it all, and get coal next time. Both snatch: nobody gets a thing.'], ['Everybody else', 'Call what each of them will do, for 50 a time. You may whisper to one of them.']],
 };

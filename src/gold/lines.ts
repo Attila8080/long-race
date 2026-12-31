@@ -24,6 +24,9 @@ export const BOT: Record<string, string[]> = {
 
 export const LINES: Record<string, string[]> = {
   intro: ['Welcome, my little magpies. I have gold, and you have secrets. Shall we begin?'],
+  race: ['Quick now, my darlings. Fastest fingers.', 'Let us see who is awake.', 'A little test. Do try to keep up.'],
+  raced: ['Quick fingers. I do admire that.', 'Well, somebody was paying attention.'],
+  missed: ['Nobody? Oh, my poor darlings.'],
   claim: ['Tell us what you are hiding. The truth, if you must.', 'One bauble we can see. What about the other?', 'Go on. Tell us something we would like to believe.'],
   pick: ['And who do you trust?', 'Choose carefully. Charming is not the same as honest.', 'Pick a friend. Or somebody who can act like one.'],
   open: ['Let us see what is really inside.', 'Now, who has been telling stories?'],
@@ -43,7 +46,7 @@ export const LINES: Record<string, string[]> = {
 export const clipOf = (k: string, i: number) => `G5_gold_${k}_${i + 1}`;
 /** the line for this moment. The same on every screen, whenever it is asked */
 export function cue(v: View, late = false): { clip: string; t: string } | null {
-  const ph = v.phase, r = v.round; let k = ph.k as string; if (!r && k !== 'intro') return null;
+  const ph = v.phase, r = v.round; let k = ph.k as string; if (!r && !v.race && k !== 'intro') return null; if (k === 'raced' && v.race!.best < 0) k = 'missed';
   if (k === 'settle' && r) { const a = r.move[r.chair], b = r.move[r.mate]; k = a === 'share' && b === 'share' ? 'both' : a === b ? 'none' : 'one'; }
   if (k === 'open' && late && r) { const two = [r.chair, r.mate]; k = two.some(i => r.claim[i] >= 0 && r.claim[i] !== r.hid[i]) ? 'liar' : two.some(i => !r.hid[i]) ? 'coal' : ''; if (!k) return null; }
   const l = LINES[k]; if (!l) return null; const i = v.n % l.length; return { clip: clipOf(k, i), t: l[i] };

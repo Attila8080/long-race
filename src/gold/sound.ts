@@ -6,7 +6,7 @@ import type { View } from './engine';
 import { cue } from './lines';
 export const TUNES = { theme: ['G2_gold_theme', 'Q1_lobby'], talk: ['G3_gold_talk', 'J3_jazz'], choose: ['G4_gold_choose'] };
 /** nothing at all while the choices are being shown: you should hear people breathe */
-export function tune(v: View): string[] { switch (v.phase.k) { case 'reveal': case 'lastreveal': return []; case 'choose': case 'lastchoose': return TUNES.choose; case 'claim': case 'pick': case 'open': case 'talk': case 'settle': case 'lasttalk': case 'lastintro': return TUNES.talk; default: return TUNES.theme; } }
+export function tune(v: View): string[] { switch (v.phase.k) { case 'reveal': case 'lastreveal': return []; case 'choose': case 'lastchoose': return TUNES.choose; case 'race': case 'raced': case 'claim': case 'pick': case 'open': case 'talk': case 'settle': case 'lasttalk': case 'lastintro': return TUNES.talk; default: return TUNES.theme; } }
 export function air(v: View): Record<string, number> { return v.phase.k === 'reveal' || v.phase.k === 'lastreveal' ? { Z8_drone: 0.2 } : { Z1_fire: 0.07 }; }
 const NEED = ['Z7_glass', 'Z6_gasp', 'Z6_aww', 'Z4_bigcheer', 'Z3_cheer', 'X8_laugh', 'Y2_stab', 'Z8_drone', 'Z1_fire', 'Y1_whisper'];
 const bell = (f: number, at = 0, vol = 0.09, len = 1) => { tone(f, at, len, 'sine', vol); tone(f * 2.76, at, len * 0.4, 'sine', vol * 0.28); }, bells = (l: number[], gap = 0.1, at = 0, vol = 0.08) => l.forEach((f, i) => bell(f, at + i * gap, vol));
@@ -27,9 +27,10 @@ export function sounds(v: View, was: View) {
   const a = v.phase, b = was.phase, same = a.k === b.k && (!('at' in a) || !('at' in b) || a.at === b.at), r = v.round, z = was.round;
   if (a.k === 'lobby') { preload(NEED); if (v.players.length > was.players.length) bells([659, 988]); return; }
   if (!same) switch (a.k) {
-    case 'intro': preload(NEED); bells([440, 523, 659, 880], 0.14); return; case 'claim': bells([659, 880, 1175], 0.13); return; case 'pick': bells([587, 494], 0.22); return; case 'open': boom(0, 0.2); return; case 'talk': case 'lasttalk': bells([440, 440], 0.3, 0, 0.1); return;
+    case 'intro': preload(NEED); bells([440, 523, 659, 880], 0.14); return; case 'race': bells([784, 988, 784, 988, 1175], 0.09); return; case 'raced': bells(v.race!.best < 0 ? [392, 330] : [659, 784, 988, 1319], 0.1); return; case 'claim': bells([659, 880, 1175], 0.13); return; case 'pick': bells([587, 494], 0.22); return; case 'open': boom(0, 0.2); return; case 'talk': case 'lasttalk': bells([440, 440], 0.3, 0, 0.1); return;
     case 'choose': case 'lastchoose': boom(0, 0.4); bells([440, 415, 392], 0.25, 0.1, 0.07); return; case 'reveal': case 'lastreveal': boom(0, 0.35); return; case 'settle': gold(5, 0.3); return; case 'lastintro': boom(); bells([294, 440, 587, 880], 0.22, 0.2); return; case 'over': play('Z4_bigcheer', 0.4, 0, 4); bells([440, 554, 659, 880, 1109], 0.12, 0, 0.1); return; default: return;
   }
+  if (v.race && was.race && v.race.done.filter(Boolean).length > was.race.done.filter(Boolean).length) bell(1047, 0, 0.06, 0.3);
   if (!r || !z) return; const n = (l: boolean[]) => l.filter(Boolean).length;
   if (n(r.claimed) > n(z.claimed) || n(r.in) > n(z.in)) bell(784, 0, 0.06, 0.4); if (n(r.called) > n(z.called)) tone(520, 0, 0.08, 'triangle', 0.05); if (n(r.looked) > n(z.looked)) { play('Y1_whisper', 0.6, 0, 1.6); tone(311, 0, 0.9, 'triangle', 0.09, 294); } if (r.whispers > z.whispers) play('Y1_whisper', 0.35, 0, 1);
   const c = r.chat[r.chat.length - 1]; if (c && !z.chat.some(x => x.id === c.id)) { if (c.k === 'warn') { tone(196, 0, 0.3, 'triangle', 0.1); tone(185, 0.12, 0.3, 'triangle', 0.09); } else if (c.k === 'promise') bells([523, 659], 0.1, 0, 0.07); else tone(392, 0, 0.2, 'triangle', 0.08, 440); }

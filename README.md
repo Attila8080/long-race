@@ -46,6 +46,9 @@ house. Stars for the team, points for each player. More in `src/hush/README.md`.
 two rounds are shown first and tapped back, the other four are live. Every level starts slow and easy and climbs. A sound check first makes the timing fair wherever people sit.
 How it works, and how to change the words or the music, is in `src/wrap/README.md`.
 
+**Bauble Beats (a beat making game, its own page `/beats/`):** solo or teams. Record a silly sound, then build beats by switching lights on and off on your phone while the TV plays what
+everybody makes together. No tapping in time. Recordings stay in the room and go when the game does. More in `src/beats/README.md`.
+
 **Over the Moon (a number quiz up a ladder with no top, its own page `/moon/`):** solo or teams. Every answer is a number, and your guess is how many rungs you climb: too low
 costs lives, too high and you fall. Step off when you like with the last lamp you passed. Cass, Panda and Logi present it, give clues, and are the bonuses; once a climb
 Panda puts on a panda suit. More in `src/moon/README.md`.
@@ -56,6 +59,9 @@ become snowmen who still listen and vote. Works from 2 people, with computers in
 
 **Fool's Gold (share it or snatch it, its own page `/gold/`):** everybody hangs two baubles and may lie about one. Two people open theirs, talk, and secretly share or snatch the pot while
 the rest bet on them and whisper. Snatchers get coal. Works from 1 person with computers, or 2 without. More in `src/gold/README.md`.
+
+**Snow Mercy (target shooting, its own page `/mercy/`):** the range is on the TV and each phone is a snowball blaster. Six worlds (fairground, zombies, aliens, the Wild North, pirates, robots),
+endless, reloading or counted snowballs, solo, in teams or all together. Works from 1 person. More in `src/mercy/README.md`.
 
 **Last One Out (greed and fear in a dark house, its own page `/lastout/`):** solo or teams, 1 to 8 people. Each phone is a torch and the TV shows the room. Fill your pockets, get out before
 the door slams, then frighten whoever is still inside. Five rooms and a vault. More in `src/lastout/README.md`.
