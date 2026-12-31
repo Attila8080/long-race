@@ -14,7 +14,7 @@ void feed;
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`, buzz = (n: number | number[]) => { try { navigator.vibrate?.(n); } catch { /* */ } }, nth = (n: number) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
 const urls = new Map<string, string>(), pic = (k: string, c: () => HTMLCanvasElement) => { let u = urls.get(k); if (!u) { u = c().toDataURL('image/png'); urls.set(k, u); } return u; };
 /** what the lines under a role say */
-const DO: Record<string, string> = { mouse: 'Eat the crumbs. Cheese makes you brave. Dash when a cat is close.', cat: 'Catch the mice. Run from a brave one. Dash to pounce.' };
+const DO: Record<string, string> = { mouse: 'Eat the crumbs. Cheese makes you brave. Dash when a cat is close.', cat: 'Catch the mice. Run from a brave one. Dash to pounce.', hedgehog: 'One lean, one hop. Cross the road, ride the boats, find an empty gate. Curl up if a car is coming.' };
 
 export class ArcadePhone implements PhoneGame<View> {
   start = SCENE; v: View | null = null; c: PhoneCtx | null = null; pads: Record<string, Pad> = {}; pad: Pad | null = null; menu = false; cv = document.createElement('canvas'); note = document.createElement('div'); running = false; last = 0; cam = { x: 960, y: 610 }; key = ''; ear = new Ear(); said = ''; top = document.createElement('b');

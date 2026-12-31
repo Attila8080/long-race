@@ -9,6 +9,9 @@ Each machine's best score is kept on the device that hosts. Three speeds.
 **Crumbs!** Mice clear a kitchen floor of crumbs, and cheese makes a mouse brave enough to catch cats. Up to three people, everybody is a mouse and computers are the four cats. From four, everybody is a cat for
 one of the two or three turns. Being caught costs three seconds. The floors are made up from a number: no dead ends, and the right half mirrors the left.
 
+**Prickle Dash.** Hedgehogs hop over five lanes of road and five of canal to the garden gates, all at once. Each gate takes one hedgehog; when all five are taken everybody starts on a faster street. One button curls you up, and
+the traffic rolls over you. Where the traffic and the boats are is worked out from the time and the street's number, so a snapshot holds only the hedgehogs and phones draw the traffic perfectly smoothly.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -21,8 +24,9 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
+| `prickle/` | Prickle Dash, the same three |
 | `compose.mjs` | writes the music |
 
-**To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. The lobby, settings, dust sheet and tests follow by themselves.
+**To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
 
 A picture called `art/S1_arcade.webp` (and `_phone`) replaces the painted start screen. Tests: `npm run gametest -- arcade`, `npm run gamee2e -- arcade`. For a quick look open `/arcade/?tv&bots=8`.

@@ -3,7 +3,7 @@
 export interface Info { id: string; name: string; icon: string; hue: string; /** a dozen words */ what: string; how: [string, string][] }
 export const LIST: Info[] = [
   { id: 'crumbs', name: 'Crumbs!', icon: '🐭', hue: '#ffcf3f', what: 'Mice clear the kitchen floor. Mind the cats', how: [['Eat every crumb', 'The stick steers. Lean early and your mouse takes the next turning.'], ['Cheese makes you brave', 'For a few seconds the cats run from you. Catch them.'], ['Cats and mice swap', 'With four or more, everybody has one turn as a cat.']] },
-  { id: 'prickle', name: 'Prickle Dash', icon: '🦔', hue: '#58d66b', what: 'Hedgehogs over the road and the canal', how: [] },
+  { id: 'prickle', name: 'Prickle Dash', icon: '🦔', hue: '#58d66b', what: 'Hedgehogs over the road and the canal', how: [['Lean to hop', 'One lean is one hop. Hold it to keep hopping.'], ['Ride the boats', 'The road squashes and the water is wet. Start again if you slip.'], ['Get to a garden gate', 'Each gate takes one hedgehog. Curl up and a car rolls over you.']] },
   { id: 'swarm', name: 'Night Swarm', icon: '🏮', hue: '#8f7bff', what: 'Lantern boats against swooping moths', how: [] },
   { id: 'lark', name: 'Lighthouse Lark', icon: '🗼', hue: '#ff5d5d', what: 'Up the stairs past a cross walrus', how: [] },
   { id: 'lettuce', name: 'Lettuce Alone', icon: '🥬', hue: '#9be04a', what: 'Gardeners against a giant caterpillar', how: [] },
