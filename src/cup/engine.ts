@@ -3,6 +3,7 @@
 // (src/party/leg.ts) and hands everybody over; when they come back it reads the result, scores it, and goes on. The whole tournament is in the state,
 // which the party layer saves, so nothing is lost while another page has the screen.
 import { GAME_LIST } from '../menu/list';
+import { kidsOn } from '../kids';
 import { rekey } from '../seat';
 import { readLeg, writeLeg, type LegScore, type LegSeat } from '../party/leg';
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
@@ -26,7 +27,7 @@ export interface State extends PartyState {
   /** the swap between games: who wants whom, whom they keep, and what came of it */ grab: Record<string, string>; keep: Record<string, string>; from: number; to: number; deal: { take: string; give: string; saved: boolean } | null;
   leg: number;
 }
-export interface Play { key: string; dir: string; name: string; game: string; icon: string; sub: string; pic: string; big: string; group: string; mins: number; min: number; max: number; set: Record<string, SettingValue>; score: string }
+export interface Play { key: string; dir: string; name: string; game: string; icon: string; sub: string; pic: string; big: string; group: string; mins: number; min: number; max: number; set: Record<string, SettingValue>; score: string; /** not one for children: left out while "Kids playing" is on */ grown: boolean }
 export interface PubPlayer { rid: string; name: string; bot: boolean; level: number; online: boolean; icon: number; side: number; pts: number; was: number; lives: number; ghost: boolean; star: boolean; last: Gain | null; ready: boolean }
 export interface View {
   game: 'cup'; v: number; settings: Record<string, SettingValue>; phase: Phase; players: PubPlayer[]; until: number; n: number; total: number; knock: boolean; sides: number; shuffle: boolean; teams: Team[]; gold: boolean;
@@ -39,7 +40,7 @@ export const LEVELS = ['Beginner', 'Regular', 'Champion'];
 export const TEAMS = ['Reindeer', 'Robins', 'Snowballs', 'Puddings'];
 export const SEATS = 8, MOST = 12;
 export const PLAYS: Play[] = [];
-for (const g of GAME_LIST) (g.cup || []).forEach((c, i) => PLAYS.push({ key: g.id + ':' + i, dir: g.dir, name: c.name || g.name, game: g.name, icon: g.icon, sub: g.sub, pic: g.pic, big: g.big, group: g.group, mins: c.mins, min: c.min || 1, max: c.max || SEATS, set: c.set || {}, score: c.score }));
+for (const g of GAME_LIST) (g.cup || []).forEach((c, i) => PLAYS.push({ key: g.id + ':' + i, dir: g.dir, name: c.name || g.name, game: g.name, icon: g.icon, sub: g.sub, pic: g.pic, big: g.big, group: g.group === 'quiz' ? 'quiz' : 'arcade', mins: c.mins, min: c.min || 1, max: c.max || SEATS, set: c.set || {}, score: c.score, grown: !!(g.kids && g.kids.note) }));
 export const playOf = (k: string) => PLAYS.filter(p => p.key === k)[0];
 const own = (o: object, k: unknown): k is string => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 const shuffled = <X>(a: X[]) => { const l = a.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
@@ -88,7 +89,7 @@ function start(s: State, now: number) {
 function mixUp(s: State) { const t = sides(s), l = shuffled(everyone(s)).sort((a, b) => b.pts - a.pts); l.forEach((p, i) => { const r = Math.floor(i / t), k = i % t; p.side = r % 2 ? t - 1 - k : k; }); }
 
 // ---------- choosing the next game ----------
-function candidates(s: State, n: number) { const w = s.settings.games; return PLAYS.filter(p => (w === 'mix' || p.group === w) && n >= p.min && n <= p.max); }
+function candidates(s: State, n: number) { const w = s.settings.games; return PLAYS.filter(p => !(p.grown && kidsOn()) && (w === 'mix' || p.group === w) && n >= p.min && n <= p.max); }
 /** who plays: everybody up to eight, then whoever has sat out most, evenly from each team */
 function lineUp(s: State, now: number) {
   // a phone that has been gone a while can't hold up the knockout: its player counts as out until they are back

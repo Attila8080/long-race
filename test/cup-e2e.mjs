@@ -5,6 +5,7 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, statSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
 import { startRelay } from './.relay.mjs';
+import { readGames } from '../games.mjs';
 const SHOTS = 'test/shots', PORT = +(process.env.PORT || 8931), only = process.env.ONLY || ''; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => { let p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname)); if (existsSync(p) && statSync(p).isDirectory()) p = join(p, 'index.html'); if (!existsSync(p)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': extname(p) === '.html' ? 'text/html' : 'application/octet-stream' }); res.end(readFileSync(p)); }).listen(PORT + 1);
 const relay = await startRelay(PORT), exe = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined;
@@ -62,6 +63,17 @@ try {
       await finish(a, { Ann: 3, Bob: 8 }); await a.waitForTimeout(600); if (!n) await shot(a, 'alone-leg-over'); await press(a, '[data-a="h:again"]'); ok(await until(async () => { const h = await st(a); return h.at === '/cup/' && h.k === 'result' && h.s.n === n; }), 'and back with the points'); await a.waitForTimeout(1200); if (!n) await shot(b, 'alone-result'); await a.evaluate(() => { window.__k.s.phase.at -= 60000; }); await until(async () => (await st(a)).k === 'table'); await a.evaluate(() => { window.__k.s.phase.at -= 60000; });
     }
     ok(await until(async () => { const h = await st(a); return h.k === 'over' && h.s.players[h.s.champ].name === 'Bob'; }), 'three games later there is a winner'); await until(async () => /won the night/.test(await b.innerText('#app'))); await shot(b, 'alone-over');
+  }
+  // every game that can be in a tournament, one after the other: ONLY=every (a few minutes; PART=1/3 for a third of them)
+  if (only === 'every') {
+    const [part, parts] = (process.env.PART || '1/1').split('/').map(Number), plays = readGames().flatMap(g => (g.cup || []).map((c, i) => ({ key: `${g.id}:${i}`, dir: `/${g.dir}`, set: c.set || {}, name: c.name || g.name }))).filter((q, i) => (process.env.GAME ? q.dir === `/${process.env.GAME}/` : i % parts === part - 1));
+    const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); tv.on('pageerror', e => errors.push('tv: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' '))); await tv.goto(`${BASE}cup/?tv&${R}`); await tv.waitForSelector('[data-s=play]'); await tv.click('[data-s=play]'); const code = (await until(async () => { const h = await st(tv); return h.code && h; })).code, P = []; for (const n of ['Ann', 'Bob', 'Cat']) P.push(await ph(n, `${BASE}cup/?join=${code}&${R}`));
+    await until(async () => Object.keys((await st(tv)).s.players).length === 3); await set(tv, { length: 7 }); await tv.waitForTimeout(400); await press(tv, '[data-a=start]');
+    for (const q of plays) {
+      await until(async () => { const k = (await st(tv)).k; if (k === 'vote') return true; if (k !== 'lobby') await tv.evaluate(() => { const s = window.__k.s; s.n = 0; s.used = []; s.phase.at -= 60000; }); }, 30000); await tv.evaluate(k => { const s = window.__k.s; s.offer = [k]; s.votes = {}; s.phase.at -= 60000; s.v++; }, q.key);
+      await until(async () => (await st(tv)).k === 'ready'); for (const p of P) await press(p, '[data-a=g-ready]'); const h = await until(async () => { const h = await st(tv); return h.at === q.dir && h.k !== 'lobby' && Object.values(h.s.players).filter(p => p.online && !p.bot).length === 3 && h; }, 40000);
+      ok(!!h && Object.keys(q.set).every(k => h.s.settings[k] === q.set[k]), `${q.name}: opens, everybody is in, it starts by itself with its quick settings`); if (!h) break; await tv.waitForTimeout(2500); await shot(tv, 'every-' + q.key.replace(':', '')); const n = errors.length; await finish(tv, {}); await press(tv, '#cuprib button'); ok(await until(async () => { const h = await st(tv); return h.at === '/cup/' && h.k === 'result' && h.code === code && Object.values(h.s.players).filter(p => p.online).length === 3; }), '  and everybody comes back'); errors.length = n; // the game was cut short, so its own ending may miss a final that never happened
+    }
   }
 } catch (e) { ok(false, e.stack.split('\n').slice(0, 4).join(' ')); }
 ok(!errors.length, 'no page errors ' + errors.slice(0, 4).join(' | ')); await browser.close(); relay.close?.(); web.close(); console.log(fails ? fails + ' FAILED' : 'tournament e2e passes'); process.exit(fails ? 1 : 0);

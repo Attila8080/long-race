@@ -6,5 +6,6 @@
   "icon": "🧊",
   "sub": "Some of you are cold-hearted. Find them",
   "about": "Cold Hearts: a snowed-in castle, a pot of gold, and guests with hearts of ice who freeze somebody every night. A game of lies for up to 10, and computers fill the empty chairs. Phones hold everyone's secrets.",
-  "fonts": "Cinzel+Decorative:wght@700"
+  "fonts": "Cinzel+Decorative:wght@700",
+  "kids": {"set": {"talk": "long"}, "note": "With a grown-up"}
 }

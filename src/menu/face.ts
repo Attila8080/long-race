@@ -8,7 +8,7 @@ function hue(name: string) { let h = 7; for (let i = 0; i < name.length; i++) h 
 export function face(g: MenuGame) {
   const pic = g.pic ? `<span class="gpic" style="background-image:url('${siteRoot() + g.pic}')"></span>`
     : `<span class="gpic none" style="background-color:hsl(${hue(g.name)},45%,30%)">${g.icon}</span>`;
-  return `${pic}<b>${esc(g.name)}</b>`;
+  return `${pic}<b>${esc(g.name)}</b>${g.kids && g.kids.note ? `<i class="gnote">${esc(g.kids.note)}</i>` : ''}`; // the note shows while "Kids playing" is on (src/kids.ts)
 }
 /** a game's badges, over its picture */
 export function badges(g: MenuGame) {

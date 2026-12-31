@@ -7,5 +7,6 @@
   "icon": "🚪",
   "sub": "Grab what you dare. Get out before the door slams",
   "about": "Last One Out: search a dark house for money with your phone as the torch, and get out before the door slams. A game of fear and greed for up to 8 players, with computer guests.",
-  "fonts": "Creepster"
+  "fonts": "Creepster",
+  "kids": {"set": {"scares": 0}, "note": "Too scary"}
 }

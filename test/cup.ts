@@ -1,5 +1,7 @@
 // Tournament Night's rules, and a tournament game's seats, bench and swaps, with no browser. Run: npm run gametest -- cup
 const kept: Record<string, string> = {}; (globalThis as any).localStorage = { getItem: (k: string) => (k in kept ? kept[k] : null), setItem: (k: string, v: string) => { kept[k] = String(v); }, removeItem: (k: string) => { delete kept[k]; } };
+import { RULES as ARCADE } from '../src/arcade/engine';
+import { setKids } from '../src/kids';
 import { RULES as G, PLAYS, T, everyone, playOf, settle, type State } from '../src/cup/engine';
 import { addBot, sit, setOnline } from '../src/party/seats';
 import { LegHost, readLeg, scores, type LegScore } from '../src/party/leg';
@@ -60,4 +62,6 @@ ok(PLAYS.length >= 14 && PLAYS.some(p => p.group === 'arcade') && PLAYS.some(p =
   q.phase = { k: 'over', at: now }; q.players.k20.pts = 50; h.tick(q); const out = readLeg()!.out!; ok(out.length === 8 && out.some(o => o.id === b.id && o.score === 50), 'the result goes by who they are in the tournament'); G.wake(s, now); const off = l.swaps[0].off; ok(!!s.players[off].last && s.players[off].last!.score === 50 && s.players[b.id].last!.score === 50, 'both of them share it');
 }
 { const s = paperG.newGame(); for (let i = 0; i < 3; i++) addBot(paperG, s); Object.assign(s.settings, { teams: 'solo' }); paperG.start(s, now); s.players.bot2.all.right = 4; ok(scores(paperG, s, 'all.right').bot2 === 4, "a score can be deep in a player's own record"); }
+ok(PLAYS.filter(p => p.dir === 'arcade/').length > 0 && PLAYS.filter(p => p.dir === 'arcade/').every(p => Object.keys(p.set).every(k => ARCADE.settings.some(x => x.key === k && x.opts.some(o => o.v === p.set[k])))), "the arcade's machines can each be picked");
+{ setKids(true); const seen = new Set<string>(); for (let i = 0; i < 60; i++) { const s = G.newGame(); for (const r of ['a', 'b', 'c']) { s.players[r] = { rid: r, name: r, bot: false, level: 1, online: true, joined: 1, offAt: 0 } as any; G.seated(s, r); } G.start(s, 0); G.advance(s, 1e6); s.offer.forEach(k => seen.add(playOf(k).dir)); } setKids(false); ok(seen.size > 6 && !seen.has('lastout/'), 'with "Kids playing" on, the scary game is never offered'); }
 void settle; Date.now = clock; void T; console.log(fails ? fails + ' FAILED' : 'cup rules pass'); process.exit(fails ? 1 : 0);

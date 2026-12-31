@@ -75,9 +75,16 @@ torch stops on you. Whoever is found joins the hunt. More in `src/dawn/README.md
 **Knock It Off! (a platform brawl, its own page `/knock/`):** solo or teams, 2 to 8. Ornaments fight along the shelves at night: every hit adds wobble, and the more you wobble the further you fly.
 The phone is a gamepad. Eight fighters, four places. More in `src/knock/README.md`.
 
+**Tournament Night (its own page `/cup/`):** 2 to 12 people. Votes for one of the real arcade or quiz games, sends everybody there and brings them back with points. Points or knockout, alone or in
+teams, with swaps between games and a bench that always has something to do. A game joins with one `"cup"` line in its `game.json`. More in `src/cup/README.md`.
+
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
+
+**Kids playing** is one switch, on the games menu and in every set-up it changes. It is kept on the TV or hosting phone, and starts each lobby on that game's gentle and easy choices, which
+its `game.json` lists under `kids` (see `games.mjs`). Everyone who joins gets the easier questions where a game has them, and can turn that off. Any choice can still be changed after. Games that no
+choice makes right for children get a note on the menu instead. The code is `src/kids.ts`. Test: `npm run kidse2e`.
 
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. **No TV is needed:** when a phone hosts and no TV is watching, the TV's picture

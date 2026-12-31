@@ -82,7 +82,7 @@ try {
     check((await now()).i === String(i), 'Back on the remote returns to the same group');
   }
   check(links.length === games.length && links.every(h => h.includes('?tv')), 'every game is in one group, and each opens as the TV');
-  await tv.keyboard.press('ArrowUp'); await tv.keyboard.press('ArrowUp'); check((await now()).big === GROUPS[1].name, 'up goes back up');
+  await tv.keyboard.press('ArrowUp'); await tv.keyboard.press('ArrowUp'); check((await now()).big === GROUPS[GROUPS.length - 3].name, 'up goes back up');
   await tv.keyboard.press('Enter'); await tv.waitForSelector('#c-groups'); await tv.keyboard.press('ArrowRight'); check((await now()).i === '1', 'arrow keys move between tiles');
   for (let i = 0; i < 4 && (await now()).cls === 'tile'; i++) await tv.keyboard.press('ArrowLeft');
   check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');

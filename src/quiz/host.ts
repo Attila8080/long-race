@@ -14,6 +14,7 @@ import { PACKS, packPref, savePack, packOf } from '../pack';
 import { Bouncer } from '../kick';
 import { unlock as boardUnlock } from '../host/audio';
 import { joinLink, row, ON_OFF, type Row, type Seats } from '../panel';
+import { followKids, kidsPress, kidsRow } from '../kids';
 import { TvUi } from '../tvui';
 import { xUnlock, blocked } from './xmas-audio';
 import { Door, lostSeat, rekey } from '../seat';
@@ -32,6 +33,7 @@ export function setupRows(s: State, pre = ''): Row[] {
     row('ramp', 'As the race goes on', s.ramp !== false, [{ name: 'Harder', v: true }, { name: 'The same', v: false }], pre),
     row('speed', 'Speed points', !!s.speed, [{ name: 'On', small: 'Fastest right +2, next +1', v: true }, { name: 'Off', v: false }], pre),
     row('dad', "Dad's commentary", s.dad !== false, ON_OFF, pre),
+    ...kidsRow('quiz', pre),
   ];
 }
 export function seated(s: State, me = ''): Seats {
@@ -141,7 +143,9 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     const msg: ToPhone = { t: 'state', s, now: clock.now(), tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
+  const kids = followKids({ id: 'quiz', lobby: () => s.phase.k === 'lobby', get: k => (s as any)[k], put: (k, v) => { if (k === 'level') setLevel(s, v as number); else if (k === 'ramp') setRamp(s, v as boolean); else if (k === 'dad') setDad(s, v as boolean); }, usual: k => (newGame() as any)[k] });
   function after() {
+    kids();
     if (door.size) { if (s.phase.k === 'lobby') door.empty().forEach(([id, p]) => onMsg(id, { t: 'hello', rid: p.rid, name: p.name })); else door.tell(s); }
     if (s.v === lastSent || sendTimer) return;
     sendTimer = setTimeout(() => { sendTimer = null; lastSent = s.v; sendState(); save(); controls(); api.onChange(); }, 60);
@@ -184,7 +188,7 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
       switch (a) {
         case 'menu': toMenu(); return;
         case 'watch': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
-        case 'resume': if (saved) { s = wake(saved); connect(saved.code); } return;
+        case 'resume': if (saved) { s = wake(saved); kids(true); connect(saved.code); } return;
         case 'fresh': try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); return;
       }
       api.act(a, v);
@@ -211,7 +215,8 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
     /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
     act(a, v = '') {
-      if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
+      if (kidsPress(a, v)) s.v++;
+      else if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
       else switch (a) {
         case 'bot': addBot(s, 1); break;
         case 'nobot': removeBot(s); break;
@@ -229,13 +234,14 @@ export function startQuizHost(opts: { headless?: boolean } = {}): HostApi {
   };
 
   // ---------- start up ----------
+  kids(); // the lobby starts with them
   saved = loadSaved();
   // the family questions pack was taken out (Dec 2026): forget any password a TV or phone remembered
   try { localStorage.removeItem('longrace.familypass'); } catch { /* */ }
   if (BOT_SEED) { const n = Math.max(1, Math.min(MAX_PLAYERS, +BOT_SEED || 2)); for (let i = 0; i < n; i++) addBot(s); }
   if (hand) { resumed = true; connect(hand.code); controls(); }
-  else if (headless) { if (saved) { resumed = true; s = wake(saved); connect(saved.code); } else connect(); } // a phone host carries straight on
-  else if (saved && !BOT_SEED && justNow(saved)) { s = wake(saved); connect(saved.code); controls(); } // the TV's page reloaded
+  else if (headless) { if (saved) { resumed = true; s = wake(saved); kids(true); connect(saved.code); } else connect(); } // a phone host carries straight on
+  else if (saved && !BOT_SEED && justNow(saved)) { s = wake(saved); kids(true); connect(saved.code); controls(); } // the TV's page reloaded
   else if (saved && !BOT_SEED) { tvui!.panel = 'resume'; controls(); }
   else { connect(); controls(); }
 

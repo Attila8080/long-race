@@ -1,5 +1,6 @@
 // The games on the menu, in order. Nothing to edit here: the build fills it in from each game's own src/<game>/game.json (see games.mjs).
-export interface MenuGame { dir: string; id: string; name: string; icon: string; sub: string; pic: string; big: string; group: string; badges: string[]; /** how it is played in a tournament, see games.mjs */ cup?: CupPlay[] }
+import type { KidSpec } from '../kids';
+export interface MenuGame { dir: string; id: string; name: string; icon: string; sub: string; pic: string; big: string; group: string; badges: string[]; kids?: KidSpec; /** how it is played in a tournament, see games.mjs */ cup?: CupPlay[] }
 export interface CupPlay { name?: string; set?: Record<string, string | number | boolean>; score: string; mins: number; min?: number; max?: number }
 declare const __GAMES__: MenuGame[];
 export const GAME_LIST: MenuGame[] = typeof __GAMES__ !== 'undefined' ? __GAMES__ : [];

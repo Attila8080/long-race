@@ -1,0 +1,27 @@
+/* Arcade Cabinet: a dark room, neon and square letters. */
+:root{--disp:'Press Start 2P','Courier New',monospace;--bg:#120a2a;--panel:#2a1a5c;--gold:#ffd23f;--snow:#fdf6ff;--dim:#b9a9e6;--line:rgba(140,110,255,.4);--ink:#120a2a;--mint:#3fe6ff;--bad:#ff4f9a}
+body.party-phone{background:#120a2a;font-size:18px}
+.ptitle{font:400 25px/1.35 'Press Start 2P',monospace!important;color:var(--gold)!important}
+.party-phone .card{background:#1e1246;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a8741a;font:800 23px Nunito,sans-serif;border-radius:12px;padding:18px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #0a0520}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--mint);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#0a0520}
+.party-phone .prompt{font:400 18px/1.4 'Press Start 2P',monospace;overflow-wrap:break-word}.party-phone .prompt.huge{font-size:22px;margin-top:10px}
+.party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--snow)}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
+.acol{display:flex;align-items:center;border-left:8px solid var(--c)}.acol i{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff,var(--c) 45%);margin-right:14px}.acol b{font-size:22px;color:var(--c)}.acol p{margin:0;color:var(--dim)}
+.amac{display:flex;align-items:center}.amac img{width:92px;margin-right:14px}.amac b{font:400 16px/1.4 'Press Start 2P',monospace}.amac p{margin:6px 0 0;color:var(--dim)}
+.atix{background:var(--gold);color:var(--ink);font-weight:800;font-size:22px;text-align:center;border-radius:12px;padding:14px;margin:12px 40px;-webkit-mask:radial-gradient(circle 13px at 0 50%,transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 13px at 100% 50%,transparent 98%,#000) right/51% 100% no-repeat}.atix b{font:400 26px 'Press Start 2P',monospace}
+.atab div{display:flex;align-items:center;background:#1e1246;border-left:8px solid var(--c);border-radius:10px;padding:12px;margin-bottom:7px;font-size:20px}.atab i{font:400 17px 'Press Start 2P',monospace;width:36px;color:var(--gold)}.atab b{flex:1;color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atab span{font:400 19px 'Press Start 2P',monospace;color:var(--snow)}
+/* the gamepad */
+#pad .aview{display:block;position:absolute;left:0;top:0}#pad.alone .pview{padding:0}
+#pad .atop{position:absolute;left:calc(10px + var(--sal,0px));top:calc(10px + var(--sat,0px));background:rgba(18,10,42,.86);color:var(--gold);border-radius:10px;padding:10px 12px;font:400 14px 'Press Start 2P',monospace}
+#pad .anote{padding:calc(18px + var(--sat,0px)) 70px 0 16px}#pad .anote img{float:left;width:88px;height:88px;margin-right:12px}#pad .anote b{font-size:25px}#pad .anote p{margin:4px 0 0;font-weight:800;font-size:21px;color:var(--snow)}#pad .anote small{clear:both;display:block;padding-top:12px;font-size:17px;line-height:1.4;color:var(--dim)}
+@media (orientation:landscape){#pad .anote{width:52%}}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.2vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#start h1{font-size:3.5vw;line-height:1.3;max-width:32vw;text-shadow:0 .3vw 0 #ff4f9a,0 .5vw 1.6vw rgba(0,0,0,.7)}
