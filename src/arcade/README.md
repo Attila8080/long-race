@@ -12,6 +12,9 @@ one of the two or three turns. Being caught costs three seconds. The floors are 
 **Prickle Dash.** Hedgehogs hop over five lanes of road and five of canal to the garden gates, all at once. Each gate takes one hedgehog; when all five are taken everybody starts on a faster street. One button curls you up, and
 the traffic rolls over you. Where the traffic and the boats are is worked out from the time and the street's number, so a snapshot holds only the hedgehogs and phones draw the traffic perfectly smoothly.
 
+**Night Swarm.** Lantern boats on a lake send sparks up at moths, beetles and queens, which fly in, settle in rows and swoop. On the wing they are worth double. A queen can beam up somebody's lantern; whoever sparks her
+gets 300 more and the owner comes back with two. Every third swarm is a parade that does no harm. The more boats, the more it takes to send the big ones home. Moths in their rows sway by the clock, so a snapshot has one letter for each.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -24,7 +27,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/` | Prickle Dash, the same three |
+| `prickle/`, `swarm/` | Prickle Dash and Night Swarm, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.

@@ -70,7 +70,7 @@ async function game(g) {
     while (Date.now() - t0 < 20000 && await phase() !== 'over') {
       seen.add(await phase());
       // a fight outlasts this test, so its clock is hurried along
-      if (live) await host.evaluate(() => { const w = window.__k.s.w; if (w && w.heats) { w.heat = w.heats - 1; w.clock = Math.min(w.clock, 0.5); } else if (w && w.left > 1) w.left = 1; else if (w && w.homes && w.stage === 'go') w.clock = Math.min(w.clock, 0.5); });
+      if (live) await host.evaluate(() => { const w = window.__k.s.w; if (w && w.heats) { w.heat = w.heats - 1; w.clock = Math.min(w.clock, 0.5); } else if (w && w.left > 1) w.left = 1; else if (w && (w.homes || w.shots) && w.stage === 'go') w.clock = Math.min(w.clock, 0.5); });
       for (const p of [host, two]) {
         const b = await board(p); if (b.up || live && await pad(p)) ups++; if (b.tv) wrong = await p.evaluate(() => document.querySelector('#app').innerText);
         await p.evaluate(() => { const i = document.querySelector('#app input'); if (i) { i.value = 'robin'; i.dispatchEvent(new Event('input', { bubbles: true })); }
