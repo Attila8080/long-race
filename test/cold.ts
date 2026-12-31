@@ -1,13 +1,18 @@
 // Cold Hearts: whole games of every size played by computers and by people pressing at random, that the sums add up, that junk does no harm,
 // and above all that no view gives a secret away.
-import { RULES as G, viewFor, coldsFor, mates, talkTime, BEDS, BOXES, FIRE, FULL, LEAST, ROOMS, T, type State, type View } from '../src/cold/engine';
+import { RULES as G, viewFor, coldsFor, mates, talkTime, BEDS, BOXES, FIRE, FULL, LEAST, ROOMS, T, showAt, type State, type View } from '../src/cold/engine';
 import { reasons, suspicion } from '../src/cold/brain';
-import { LINES, cue } from '../src/cold/lines';
+import { LEAD, LINES, ahead, clipOf, cue, lasts, type Moment } from '../src/cold/lines';
+import { SAID } from '../src/cold/said';
+import { readFileSync } from 'fs';
 import { addBot, sit, setOnline, cycleLevel } from '../src/party/seats';
 let fails = 0; const ok = (c: unknown, m: string) => { if (!c) { fails++; if (fails < 30) console.log('FAIL', m); } };
 
 ok(Object.values(LINES).every(l => l.length && l.every(t => t.length < 150)), 'lines fit two rows'); for (const n in BEDS) ok(BEDS[n].reduce((a, b) => a + b, 0) === +n && BEDS[n].length <= ROOMS.length && BEDS[n].includes(1), `beds for ${n}`);
 
+// the length of every recording is known, so that the screens can wait for it (read from the file's own header)
+const seconds = (f: string) => { const b = readFileSync(f), i = b.indexOf('mvhd') + 4; ok(b[i] === 0, 'a header this can read'); return b.readUInt32BE(i + 16) / b.readUInt32BE(i + 12); };
+for (const k in LINES) LINES[k as Moment].forEach((_, n) => { const c = clipOf(k as Moment, n), long = seconds(`audio/${c}.m4a`) * 1000; ok(Math.abs(long - SAID[c.slice(8)]) < 60, `${c} lasts ${Math.round(long)}, not ${SAID[c.slice(8)]}: run voices.mjs`); });
 let now = 1e6; const make = (people: number, guests: number, more: Record<string, any> = {}) => { const s = G.newGame() as State; s.settings = { ...s.settings, guests, ...more }; for (let i = 0; i < people; i++) sit(G, s, 'p' + i, 'P' + i); return s; };
 const pick = <X>(l: X[]) => l[Math.floor(Math.random() * l.length)];
 
@@ -72,5 +77,11 @@ for (const yes of [true, false]) {
   run('whisper'); ok(viewFor(s, 'p1').you!.asked === 'p0' && s.order.every(r => r === 'p1' || !viewFor(s, r).you!.asked), 'only the one asked is told'); safe(s); G.act(s, 'p0', { k: 'reply', y: yes ? 'no' : 'yes' }, now); G.act(s, 'p1', { k: 'reply', y: yes ? 'yes' : 'no' }, now); run('dawn'); safe(s);
   ok(s.players.p1.cold === yes && !s.nights[0].frozen, 'the answer counts, and nobody froze'); const v = viewFor(s, 'p1').you!; ok(yes ? v.cold && v.mates.includes('p0') : !v.cold && v.offers.length === 1 && v.offers[0].by === 'p0', 'and they know what they know'); ok(!viewFor(s, 'p0').you!.tempt, 'once a game');
   run('talk'); G.act(s, 'p1', { k: 'claim', r: 'p0', kind: 'offer' }, now); ok(s.nights[0].claims.some(c => c.by === 'p1' && c.about === 'p0' && c.kind === 'offer'), 'it can be told at the table');
+}
+// ---- Sir Antlers always finishes before the next thing happens, and what he says next has been fetched ----
+for (let i = 0; i < 6; i++) {
+  const s = make(0, [6, 8, 10][i % 3], { talk: 'short' }); G.start(s, now); let was = '', from = now, end = 0, next: string[] = [], spoken = 0;
+  for (let j = 0; j < 40000 && s.phase.k !== 'over'; j++) { const v = viewFor(s, null), id = JSON.stringify(v.phase) + s.phase.k; if (id !== was) { ok(now >= end, `he is cut short by ${s.phase.k}`); const c = cue(v); from = now; end = 0; if (c) { spoken++; if (was) ok(next.includes(c.clip), `${c.clip} was fetched in time`); end = from + (LEAD[s.phase.k] || 0) + lasts(v); } if (s.phase.k === 'out') { const at = from + showAt(v); ok(at >= end, 'the heart waits until he has asked for it'); end = at + 0.7 * T.sec + lasts(v, true); } was = id; next = ahead(v).concat(s.phase.k === 'votes' ? next : []); } now += 100; G.advance(s, now); }
+  ok(s.phase.k === 'over' && spoken > 8, `he speaks (${spoken})`);
 }
 console.log(`cold: ${sum.games} games, ${sum.warm} won by the warm`, JSON.stringify(sum.why)); if (fails) { console.log(fails + ' FAILED'); process.exit(1); } console.log('cold: all good');

@@ -9,6 +9,7 @@ import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
 import { addBot } from '../party/seats';
 import { BANK } from '../paper/questions';
 import * as brain from './brain';
+import { LEAD, lasts } from './lines';
 
 export type Out = '' | 'frozen' | 'banished';
 export type Job = 'hunt' | 'quiz' | 'bells';
@@ -240,13 +241,18 @@ function claim(s: State, by: string, about: string, kind: 'lantern' | 'offer', o
 
 // ---------- the clock ----------
 export const talkTime = (s: State) => (s.final && s.rounds ? T.talklate : T.talk) * (s.settings.talk === 'short' ? 0.6 : s.settings.talk === 'long' ? 1.8 : 1);
+/** how long a moment has to last for Sir Antlers to finish what he says in it */
+const speech = (s: State, late = false) => { if (!s.settings.voice) return 0; const n = lasts({ ...s, fires: { again: alive(s).filter(p => !s.fire[p.rid]).length } }, late); return n ? ((LEAD[s.phase.k] || 0) + n + 700) * (T.sec / 1000) : 0; };
+/** how far into 'out' the heart is shown: when he has asked to see it */
+export const showAt = (v: { phase: Phase; settings: Record<string, SettingValue> } & Parameters<typeof lasts>[0]) => Math.max(T.out * 0.48, v.settings.voice ? (lasts(v) + 300) * (T.sec / 1000) : 0);
 function deadline(s: State): number {
   const ph = s.phase; if (ph.k === 'lobby' || ph.k === 'over') return 0;
   switch (ph.k) {
-    case 'told': return ph.at + T.told + T.tell * night(s).says.length;
+    case 'told': return ph.at + Math.max(T.told + T.tell * night(s).says.length, speech(s));
     case 'talk': return ph.at + talkTime(s);
     case 'votes': return ph.at + (s.shown >= s.cards.length ? T.held : T.card);
-    default: return ph.at + T[ph.k];
+    case 'out': return ph.at + showAt({ ...s, fires: null }) + Math.max(T.out * 0.52, speech(s, true) + 0.7 * T.sec);
+    default: return ph.at + Math.max(T[ph.k], speech(s));
   }
 }
 /** who we are waiting for. People whose phone has gone don't hold anybody up for long */
@@ -268,7 +274,7 @@ const WAITS: Kind[] = ['heart', 'job', 'share', 'night', 'whisper', 'say', 'talk
 function allIn(s: State, now: number): boolean {
   const ph = s.phase as { k: Kind; at: number }; if (!WAITS.includes(ph.k) || owing(s).length) return false;
   // the night lasts a while whatever happens, so that nobody can tell anything from how long it took
-  const least = ph.k === 'night' ? T.nightmin : ph.k === 'whisper' ? T.whispermin : ph.k === 'talk' ? (table(s).some(p => !p.bot && here(p)) ? T.talkmin : T.talk * 0.4) : ph.k === 'heart' ? 3 * T.sec : 0; return now >= ph.at + least;
+  const least = ph.k === 'night' ? T.nightmin : ph.k === 'whisper' ? T.whispermin : ph.k === 'talk' ? (table(s).some(p => !p.bot && here(p)) ? T.talkmin : T.talk * 0.4) : ph.k === 'heart' ? 3 * T.sec : 0; return now >= ph.at + Math.max(least, speech(s));
 }
 
 // ---------- the computer players. Each one decides from the view its own phone would get, and nothing else ----------

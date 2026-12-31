@@ -3,7 +3,7 @@
 import { tone, noise, play, preload, readyVoice, speakClip } from '../party/audio';
 import { prefs } from '../soundprefs';
 import type { View } from './engine';
-import { cue } from './lines';
+import { ahead, cue } from './lines';
 
 const bell = (f: number, at = 0, vol = 0.1, len = 1.3) => { tone(f, at, len, 'sine', vol); tone(f * 2.76, at, len * 0.4, 'sine', vol * 0.28); tone(f * 0.5, at, len * 0.8, 'sine', vol * 0.4); };
 const bells = (l: number[], gap = 0.11, at = 0, vol = 0.08) => l.forEach((f, i) => bell(f, at + i * gap, vol));
@@ -24,8 +24,9 @@ export const truth = () => { play('Y4_wind', 0.25, 0, 3); boom(); };
 export const said = (empty: boolean) => { if (empty) { tone(233, 0, 0.5, 'triangle', 0.12, 208); tone(277, 0, 0.5, 'triangle', 0.08, 247); } else pluck(440, 0, 0.07); };
 export const tick = (last: boolean) => tone(last ? 880 : 660, 0, 0.07, 'sine', 0.09);
 /** Sir Antlers. Gone if voices are off, in the game or on this screen; his words are on the picture anyway */
-export function speak(v: View, late: boolean, always: boolean) { const c = cue(v, late); if (c && v.settings.voice && prefs.voice) speakClip(c.clip, always); }
-export function soon(v: View) { const c = cue(v, true); if (c && v.settings.voice && prefs.voice) readyVoice(c.clip); }
+export function speak(v: View, late: boolean, always: boolean) { const c = cue(v, late); if (c && v.settings.voice && prefs.voice) speakClip(c.clip, always, 2.5); }
+/** fetch what he may say next, so that he starts on time */
+export function soon(v: View) { if (!v.settings.voice || !prefs.voice) return; const c = v.phase.k === 'out' || v.phase.k === 'over' ? cue(v, true) : null; if (c) readyVoice(c.clip); ahead(v).forEach(readyVoice); }
 
 export const TUNES = { theme: ['C1_cold_theme', 'J1_musicbox'], table: ['C2_cold_table', 'J2_lofi'], night: ['C3_cold_night', 'J1_musicbox'] };
 export function tune(v: View): string[] { switch (v.phase.k) { case 'talk': case 'vote': case 'votes': case 'tie': case 'say': case 'told': return TUNES.table; case 'bed': case 'night': case 'whisper': case 'dawn': case 'out': case 'fire': case 'fireshow': case 'fireintro': return TUNES.night; default: return TUNES.theme; } }

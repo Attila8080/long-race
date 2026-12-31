@@ -1,6 +1,7 @@
 // What Sir Antlers says. He is a stag's head over the fireplace, and has seen a great many guests come and go. Recorded by voices.mjs as
 // audio/C4_cold_<name>_<n>.m4a, so there are no players' names in them. Change a line and record it again: node src/cold/voices.mjs name_n
 import type { View } from './engine';
+import { SAID } from './said';
 export const HOST = 'Sir Antlers';
 export const LINES = {
   intro: ["Good evening, and welcome to my castle. The snow has closed the road. Do make yourselves comfortable. You're not going anywhere.", 'Ah, guests! How lovely. I am Sir Antlers. I would shake your hands, but as you can see, I am mostly wall.'],
@@ -33,10 +34,19 @@ export const LINES = {
 export type Moment = keyof typeof LINES;
 export const clipOf = (k: Moment, n: number) => `C4_cold_${k}_${n + 1}`;
 /** which line belongs to this moment, the same on every screen. The one that names the heart comes later, so the TV asks for it (late) */
-export function cue(v: View, late = false): { t: string; clip: string } | null {
-  const p = v.phase, at = 'at' in p ? p.at : 0, last = v.nights[v.nights.length - 1], ban = v.bans[v.bans.length - 1]; let k: Moment | '' = '';
-  if (p.k === 'jobintro') k = v.job ? v.job.k : ''; else if (p.k === 'dawn') k = last && last.frozen ? 'frozen' : 'safe'; else if (p.k === 'tie') k = v.spin ? 'spin' : 'tie';
+type Now = Pick<View, 'phase' | 'spin' | 'winner' | 'final'> & { job: { k: string } | null; nights: { frozen: string; says: { empty: boolean }[] }[]; bans: { heart: string }[]; fires: { again: number } | null };
+const which = (k: Moment, turn: number) => turn % LINES[k].length;
+export function cue(v: Now, late = false): { t: string; clip: string } | null {
+  const p = v.phase, last = v.nights[v.nights.length - 1], ban = v.bans[v.bans.length - 1]; let k: Moment | '' = '';
+  if (p.k === 'jobintro') k = v.job ? (v.job.k as Moment) : ''; else if (p.k === 'dawn') k = last && last.frozen ? 'frozen' : 'safe'; else if (p.k === 'tie') k = v.spin ? 'spin' : 'tie';
   else if (p.k === 'told') k = last.says.some(s => s.empty) ? 'told' : ''; else if (p.k === 'out') k = !late ? 'out' : ban.heart === 'warm' ? 'warm' : ban.heart === 'cold' ? 'cold' : 'finalout';
   else if (p.k === 'fireshow') k = v.fires && v.fires.again ? 'red' : 'gold'; else if (p.k === 'over') k = late ? (v.winner === 'cold' ? 'wincold' : 'winwarm') : ''; else if (p.k === 'talk' && v.final) k = ''; else if (p.k in LINES) k = p.k as Moment;
-  if (!k) return null; const l = LINES[k], turn = Math.max(v.nights.length, v.bans.length), n = (turn + (turn > l.length ? Math.floor(at / 1000) : 0)) % l.length; return { t: l[n], clip: clipOf(k, n) };
+  if (!k) return null; const n = which(k, Math.max(v.nights.length, v.bans.length)); return { t: LINES[k][n], clip: clipOf(k, n) };
 }
+/** how long he takes over it, in thousandths of a second, or 0 if he has nothing to say */
+export const lasts = (v: Now, late = false) => { const c = cue(v, late); return c ? SAID[c.clip.slice(8)] || 0 : 0; };
+/** how far into a moment he starts: he doesn't give away what is about to be shown */
+export const LEAD: Record<string, number> = { dawn: 1200, fireshow: 1400 };
+const NEXT: Record<string, string> = { lobby: 'intro', intro: 'heart', heart: 'hunt', job: 'bed+ talk fireintro', share: 'bed+ talk fireintro', jobshow: 'bed+ talk fireintro', bed: 'night frozen safe', night: 'frozen safe whisper', whisper: 'safe', dawn: 'say talk fireintro', say: 'told talk', told: 'talk fireintro', talk: 'vote', vote: 'out tie spin', votes: 'out tie spin', tie: 'vote out', out: 'hunt quiz bells fire', fireintro: 'vote', fire: 'gold red', fireshow: 'winwarm wincold vote' };
+/** the recordings that could be wanted next, to be fetched before they are */
+export const ahead = (v: Now) => (NEXT[v.phase.k] || '').split(' ').filter(Boolean).map(x => { const k = x.replace('+', '') as Moment; return clipOf(k, which(k, Math.max(v.nights.length + (x === k ? 0 : 1), v.bans.length + (k === 'out' ? 1 : 0)))); });
