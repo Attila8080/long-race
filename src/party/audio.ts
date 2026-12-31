@@ -180,11 +180,11 @@ export function readyVoice(id: string): Promise<AudioBuffer | null> {
   c = once().catch(once).catch(() => { said.delete(id); return null; }); said.set(id, c); if (said.size > 6) said.delete(said.keys().next().value!); return c;
 }
 /** say it, over quiet music and quieter effects for exactly as long as it lasts. A new line cuts the last one short. always: even on a TV that
- *  leaves its effects to the phones, because a voice from a pocket is lost under the TV's music */
-export function speakClip(id: string, always = false) {
+ *  leaves its effects to the phones, because a voice from a pocket is lost under the TV's music. within: not at all if it can't start in this many seconds */
+export function speakClip(id: string, always = false, within = 5) {
   if (!ac || !mouth || (hushed && !always)) return; const due = ac.currentTime, n = ++turn;
   readyVoice(id).then(b => {
-    if (!b || !ac || !mouth || n !== turn || ac.currentTime > due + 5) return; const t = ac.currentTime;
+    if (!b || !ac || !mouth || n !== turn || ac.currentTime > due + within) return; const t = ac.currentTime;
     if (talk) { talk.g.gain.setTargetAtTime(0, t, 0.05); try { talk.src.stop(t + 0.3); } catch { /* already over */ } }
     const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; src.connect(g); g.connect(mouth); src.start(t + 0.12); talk = { src, g };
     for (const [d, to] of [[dim, 0.15], [fx, 0.4]] as [GainNode | null, number][]) if (d) { d.gain.cancelScheduledValues(t); d.gain.setTargetAtTime(to, t, 0.08); d.gain.setTargetAtTime(1, t + b.duration + 0.2, 0.5); }
