@@ -8,10 +8,10 @@ export type JoinResult = 'in' | 'full' | 'started';
 export function sit(G: GameRules, s: PartyState, rid: string, name: string): JoinResult {
   const p = s.players[rid];
   if (p) { p.online = true; if (name && s.phase.k === 'lobby') p.name = name; s.v++; return 'in'; }
-  if (s.phase.k !== 'lobby') return 'started';
+  if (s.phase.k !== 'lobby' && !G.open) return 'started';
   // a code typed on another game's page takes a seat there first; when that person arrives here, the empty seat they left goes
   const ghost = seats(s).find(q => !q.bot && !q.online && !!name && q.name === name); if (ghost) delete s.players[ghost.rid];
-  if (seats(s).length >= G.maxPlayers) removeBot(s); // a computer player gives up its seat for a person
+  if (seats(s).length >= G.maxPlayers) removeBot(s, G.open); // a computer player gives up its seat for a person
   if (seats(s).length >= G.maxPlayers) return 'full';
   s.players[rid] = { rid, name: name || 'Player', bot: false, level: 1, online: true, joined: nextJoin(s), offAt: 0 };
   G.seated(s, rid); s.v++; return 'in';
@@ -28,8 +28,8 @@ export function addBot(G: GameRules, s: PartyState) {
   s.players[rid] = { rid, name, bot: true, level: 1, online: true, joined: nextJoin(s), offAt: 0 };
   G.seated(s, rid); s.v++;
 }
-export function removeBot(s: PartyState) {
-  if (s.phase.k !== 'lobby') return;
+export function removeBot(s: PartyState, open = false) {
+  if (s.phase.k !== 'lobby' && !open) return;
   const b = seats(s).filter(p => p.bot).pop(); if (b) { delete s.players[b.rid]; s.v++; }
 }
 export function cycleLevel(G: GameRules, s: PartyState, rid: string) {

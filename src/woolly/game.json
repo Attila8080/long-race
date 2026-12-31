@@ -1,5 +1,6 @@
 {
   "order": 280,
+  "cup": [{"set": {"mode": "solo", "tour": "short"}, "score": "pts", "mins": 4}],
   "group": "arcade",
   "name": "Woolly Jumpers",
   "icon": "🧶",

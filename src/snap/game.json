@@ -1,5 +1,6 @@
 {
   "order": 80,
+  "cup": [{"set": {"teams": "solo", "length": "quick", "pace": 0.7}, "score": "pts", "mins": 7}],
   "group": "quiz",
   "badges": ["xmas"],
   "name": "Snap Crackers",
