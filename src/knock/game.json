@@ -1,5 +1,6 @@
 {
   "order": 290,
+  "cup": [{"set": {"sides": "solo", "lives": 3, "rounds": 1, "arena": "tour", "items": true}, "score": "pts", "mins": 3, "min": 2}],
   "name": "Knock It Off!",
   "icon": "🫖",
   "group": "action",

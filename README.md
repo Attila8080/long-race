@@ -63,6 +63,9 @@ the rest bet on them and whisper. Snatchers get coal. Works from 1 person with c
 **Woolly Jumpers (a sideways scroller, its own page `/woolly/`):** run and jump through up to six knitted worlds on the TV with your phone as the gamepad, or on phones alone.
 Collect wool, bop socks and moths, and mind the giant moth in the wardrobe. Notes: [src/woolly/README.md](src/woolly/README.md).
 
+**Full Pelt! (a race at top speed, its own page `/pelt/`):** loops, springs, cannons and rolling down hills, with a window for each player on the TV and your phone as the gamepad, or on phones alone.
+Four zones, eight animals with a trick each, and the Baroness von Stole, who wants your fur. Notes: [src/pelt/README.md](src/pelt/README.md).
+
 **Snow Mercy (target shooting, its own page `/mercy/`):** the range is on the TV and each phone is a snowball blaster. Six worlds (fairground, zombies, aliens, the Wild North, pirates, robots),
 endless, reloading or counted snowballs, solo, in teams or all together. Works from 1 person. More in `src/mercy/README.md`.
 
@@ -74,6 +77,9 @@ torch stops on you. Whoever is found joins the hunt. More in `src/dawn/README.md
 
 **Knock It Off! (a platform brawl, its own page `/knock/`):** solo or teams, 2 to 8. Ornaments fight along the shelves at night: every hit adds wobble, and the more you wobble the further you fly.
 The phone is a gamepad. Eight fighters, four places. More in `src/knock/README.md`.
+
+**Tournament Night (its own page `/cup/`):** 2 to 12 people. Votes for one of the real arcade or quiz games, sends everybody there and brings them back with points. Points or knockout, alone or in
+teams, with swaps between games and a bench that always has something to do. A game joins with one `"cup"` line in its `game.json`. More in `src/cup/README.md`.
 
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
@@ -99,7 +105,7 @@ saved game, so a game must keep everything it knows about its players in its sta
 a second, glows painted once, and a softer picture if the TV still can't keep up. Phones alone keep the full version. Add `&light=0` to a TV's address to compare.
 Test: `npm run lighte2e`.
 
-**The games menu** opens on groups (Action, Arcade, Quiz, Board, Puzzles); picking one shows its games, which can wear any number of badges (Spooky, Xmas). Groups and badges are listed
+**The games menu** opens on groups (Action, Arcade, Quiz, Board, Puzzles, Tournament); picking one shows its games, which can wear any number of badges (Spooky, Xmas). Groups and badges are listed
 in `src/menu/groups.json`, and each game picks its own in its `game.json`. On a TV every group fits without scrolling, and Back on the remote returns to the groups. A game can have several tiles, each opening its page
 with one setting already chosen (`tiles` in its `game.json`): that is how every machine in the Arcade Cabinet is in Arcade by itself.
 

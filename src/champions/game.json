@@ -1,5 +1,6 @@
 {
   "order": 60,
+  "cup": [{"set": {"teams": "solo", "rounds": 3, "time": 20, "twist": false}, "score": "total", "mins": 8, "min": 2}],
   "group": "quiz",
   "badges": ["xmas"],
   "name": "Champions",

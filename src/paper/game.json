@@ -1,5 +1,6 @@
 {
   "order": 140,
+  "cup": [{"set": {"teams": "solo", "size": "short"}, "score": "all.right", "mins": 7, "min": 3, "max": 5}],
   "group": "quiz",
   "badges": ["xmas"],
   "name": "Paper Chain",

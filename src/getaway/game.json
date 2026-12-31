@@ -1,5 +1,6 @@
 {
   "order": 130,
+  "cup": [{"set": {"chaser": "cpu", "pace": "all"}, "score": "right", "mins": 8, "max": 4}],
   "group": "quiz",
   "badges": ["xmas"],
   "name": "Gingerbread Getaway",

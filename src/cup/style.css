@@ -1,0 +1,25 @@
+/* Tournament Night: floodlit blue and gold. */
+:root{--disp:'Bungee',Impact,sans-serif;--bg:#0b1236;--panel:#232c7a;--gold:#ffcc3d;--snow:#fff8ea;--dim:#b9c3ea;--line:rgba(255,204,61,.28);--ink:#141036;--mint:#53d8ff;--bad:#ff5964}
+body.party-phone{background:#0b1236;font-size:18px}
+.ptitle{font:400 36px/1.08 'Bungee',Impact,sans-serif!important;color:var(--gold)!important}
+.party-phone .card{background:#161f5c;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a8741a;font:800 23px Nunito,sans-serif;border-radius:14px;padding:17px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #070b28}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--mint);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#070b28}
+.party-phone .prompt{font:400 22px/1.2 'Bungee',Impact,sans-serif;overflow-wrap:break-word}.party-phone .prompt.huge{font-size:30px;margin-top:6px;color:var(--gold)}
+.party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--snow)}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
+.upick{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:8px solid var(--c)}.upick>div{width:130px;height:130px}.upick b{width:100%;text-align:center;font:400 24px 'Bungee',Impact,sans-serif}
+.uarrow{width:64px;height:88px;border-radius:16px;font:400 40px/1 'Bungee',Impact,sans-serif;background:var(--gold);color:var(--ink);padding:0 0 6px}
+.uteams{display:flex;flex-wrap:wrap;margin:0 -4px}.uteam{width:calc(50% - 8px);margin:4px;min-height:76px;border-radius:14px;padding:10px;background:#0e1547;border:3px solid var(--c);color:var(--snow);font:400 18px 'Bungee',Impact,sans-serif}.uteam.on{background:var(--c);color:#0b1030}.uteam small{display:block;font:700 14px Nunito,sans-serif}
+.ubar{display:flex;align-items:center;background:#161f5c;border-left:9px solid var(--c);border-radius:14px;padding:8px 14px}.ubar i{font-style:normal;font-size:30px}.ubar div{flex:1;margin-left:12px;min-width:0}.ubar b{display:block;font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ubar small{color:var(--dim);font-size:15px}.ubar span{text-align:right}.ubar span b{font:400 26px/1 'Bungee',Impact,sans-serif;color:var(--gold)}
+.ugame{display:block;width:100%;min-height:92px;margin:10px 0;padding:12px 16px;border-radius:16px;border:3px solid rgba(255,255,255,.25);background-size:cover;background-position:center;color:var(--snow);text-align:left}.ugame b{display:block;font:400 21px/1.15 'Bungee',Impact,sans-serif}.ugame small{font:700 15px Nunito,sans-serif}.ugame.on{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.ufolk{display:flex;flex-wrap:wrap;margin:0 -4px}.ufolk button{display:flex;align-items:center;width:calc(50% - 8px);margin:4px;min-height:58px;padding:6px 10px;border-radius:14px;background:#0e1547;border:3px solid rgba(255,255,255,.2);color:var(--snow);font:800 18px Nunito,sans-serif;text-align:left}.ufolk button span{margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ufolk button.on{background:var(--gold);color:var(--ink);border-color:var(--gold)}.ufolk .pface{flex:none;width:38px;height:38px;margin:0}
+.urow{display:flex;align-items:center;margin:0;padding:7px 0;font-size:19px;border-bottom:1px solid rgba(255,255,255,.1)}.urow:last-child{border:0}.urow b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.urow i{font-style:normal;width:32px;color:var(--dim)}.urow span{font:400 21px 'Bungee',Impact,sans-serif;color:var(--gold)}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:.6vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#start h1{font-size:4.6vw;max-width:36vw;text-shadow:0 .35vw 0 #5b2a9a,0 .5vw 1.6vw rgba(0,0,0,.7)}
