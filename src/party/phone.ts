@@ -48,6 +48,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; }
           if (m.t === 'full') leave(`This game is full (${G.maxPlayers} players).`);
+          else if (m.t === 'live') { if (v) { clock(m.now, m.held); tv.live?.(m.d, m.now); } }
           else if (m.t === 'wait') { waiting = true; door = m.seats || []; v = null; board.show(null, false); render(true); }
           else if (m.t === 'state' && m.s) {
             if (m.s.game !== G.id) { leave('That code is for a different game.'); break; }

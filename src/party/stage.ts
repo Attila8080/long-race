@@ -48,7 +48,7 @@ export class Stage<V extends PartyView> {
     c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d);
     this.scale = Math.min(c.width / W, c.height / H); this.ox = (c.width - W * this.scale) / 2; this.oy = (c.height - H * this.scale) / 2; light.scale = this.scale;
   }
-  start() { let due = 0; const loop = (t: number) => { requestAnimationFrame(loop); if (t < due - 4) return; due = Math.max(due + 1000 / rate(), t); this.frame(); this.work += (performance.now() - this.last - this.work) * 0.05; }; requestAnimationFrame(loop); }
+  start() { let due = 0; const loop = (t: number) => { requestAnimationFrame(loop); if (t < due - 4) return; due = Math.max(due + 1000 / Math.max(rate(), this.game.rate?.() || 0), t); this.frame(); this.work += (performance.now() - this.last - this.work) * 0.05; }; requestAnimationFrame(loop); }
   frame() {
     const g = this.g, t = performance.now(), dt = Math.min(0.05, (t - this.last) / 1000), { v, info, netError } = this.get(); if (t - this.last < 1000) this.gap += (t - this.last - this.gap) * 0.05; this.last = t;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d0813'; g.fillRect(0, 0, this.cv.width, this.cv.height);

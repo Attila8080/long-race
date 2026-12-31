@@ -47,3 +47,5 @@ Over the Moon (`/moon/`): `M1_moon_theme`, `M2_moon_climb` and `M3_moon_last` ar
 Cold Hearts (`/cold/`): `C1_cold_theme`, `C2_cold_table` and `C3_cold_night` are composed by `node src/cold/compose.mjs`. Sir Antlers' lines, `C4_cold_…`, are a computer voice recorded by `node src/cold/voices.mjs` from the words in `src/cold/lines.ts`.
 
 Last One Out (`/lastout/`): `Y5_lastout_theme` (start screen, lobby and ending), `Y6_lastout_room` and `Y7_lastout_vault` were composed in code by Claude: `node src/lastout/compose.mjs` writes them again. Its scares are the recordings Mistletoe Manor already uses.
+
+Knock It Off! (`/knock/`): `K4_knock_theme` (start screen, lobby and scores), `K5_knock_fight` and `K6_knock_last` (the last half minute) were composed in code by Claude: `node src/knock/compose.mjs` writes them again.

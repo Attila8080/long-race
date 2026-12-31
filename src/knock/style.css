@@ -1,0 +1,27 @@
+/* Knock It Off!: plum shadows, brass and firelight. */
+:root{--disp:'Bowlby One',Impact,sans-serif;--bg:#25132e;--panel:#46264f;--gold:#ffc84a;--snow:#fff6ea;--dim:#d6c3dc;--line:rgba(255,200,74,.26);--ink:#28142f;--mint:#8fe6b0;--bad:#ff7f73}
+body.party-phone{background:#25132e;font-size:18px}
+.ptitle{font:400 38px/1.05 'Bowlby One',Impact,sans-serif!important;color:var(--gold)!important}
+.party-phone .card{background:#351b3f;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a8741a;font:800 23px Nunito,sans-serif;border-radius:14px;padding:18px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #150a1b}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--mint);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#150a1b}
+.party-phone .prompt{font:400 22px/1.2 'Bowlby One',Impact,sans-serif;overflow-wrap:break-word}.party-phone .prompt.huge{font-size:30px;margin-top:6px}
+.party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--snow)}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
+.kcard{text-align:center;border-top:8px solid var(--c)}.kcard p{margin:2px 0;color:var(--dim)}.kcard .ktrick{color:var(--mint);font-weight:800}
+.kpick{display:flex;align-items:center;justify-content:space-between}.kpick img{width:170px;height:170px}.kpick .karrow{width:64px;height:92px;border-radius:16px;font:400 44px/1 'Bowlby One',Impact,sans-serif;background:var(--gold);color:var(--ink);padding:0 0 8px}
+.kname{display:block;font:400 26px/1.15 'Bowlby One',Impact,sans-serif;color:var(--snow)}
+.kbars{margin-top:10px}.kbars span{display:flex;align-items:center;margin-top:7px}.kbars i{font-style:normal;font-weight:800;font-size:16px;width:74px;text-align:left}.kbars b{flex:1;height:12px;border-radius:6px;background:linear-gradient(var(--gold),var(--gold)) 0 0/var(--w) 100% no-repeat,rgba(255,255,255,.14)}
+.ktab div{display:flex;align-items:center;background:#351b3f;border-left:8px solid var(--c);border-radius:12px;padding:5px 12px;margin-bottom:7px;font-size:19px}.ktab i{font:400 20px 'Bowlby One',Impact,sans-serif;width:30px;color:var(--gold)}.ktab img{width:50px;height:50px}.ktab b{flex:1;margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ktab span{font:400 22px 'Bowlby One',Impact,sans-serif;color:var(--gold)}
+/* the gamepad */
+#pad .kview{display:block;position:absolute;left:0;top:0}#pad.alone .pview{padding:0}
+#pad .kinfo{padding:calc(16px + var(--sat,0px)) 70px 0 16px}#pad .kinfo img{float:left;width:104px;height:104px;margin-right:10px}#pad .kinfo b{font:400 24px/1.2 'Bowlby One',Impact,sans-serif}#pad .kinfo span{margin-left:10px;color:var(--gold);font-size:22px}#pad .kinfo p{margin:4px 0;font-weight:800;font-size:19px;color:var(--snow)}#pad .kinfo small{font-size:15px;color:var(--dim)}
+@media (orientation:portrait){#pad.alone .pmenu{top:auto;bottom:calc(248px + var(--sab,0px))}}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.2vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#start h1{font-size:5.4vw;max-width:32vw;text-shadow:0 .35vw 0 #6d1f38,0 .5vw 1.6vw rgba(0,0,0,.7)}

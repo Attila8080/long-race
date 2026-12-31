@@ -104,11 +104,17 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   }
   /** the phones make the effects, and this TV only the music */
   const away = () => !headless && !!tv && !!tv.phoneFx && sound.on && sound.phones;
+  // ---------- a game in real time: one small picture of it for everyone at once. Only from a phone: a TV shows its own ----------
+  let lively = false;
+  if (headless && G.live) setInterval(() => {
+    const d = client && client.connected && peers.size + watchers.size ? G.live!(s, clock()) : null; lively = !!d;
+    if (d) client!.send({ t: 'live', d, now: clock(), ...(held ? { held } : {}) } as ToPhone);
+  }, 1000 / Math.min(15, G.liveRate || 10));
   let seenV = -1;
   function after(force = false) {
     if (!force && s.v === seenV) return; seenV = s.v;
     if (door.size) { if (s.phase.k === 'lobby') door.empty().forEach(([id, p]) => hello(id, p.rid, p.name)); else door.tell(s); }
-    if (!timer) timer = setTimeout(flush, Math.max(20, sentAt + (peers.size + watchers.size) * 45 - Date.now()));
+    if (!timer) timer = setTimeout(flush, Math.max(20, sentAt + (peers.size + watchers.size) * (lively ? 100 : 45) - Date.now()));
     save(); controls(); api.onChange();
   }
 
