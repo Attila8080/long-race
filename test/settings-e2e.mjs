@@ -36,7 +36,7 @@ try {
     await open(tv, 'settings'); await tv.evaluate(c => { const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'keyCode', { value: c }); document.activeElement.dispatchEvent(e); }, code); check(await panel(tv) === '', `a TV's own Back key closes a panel (${code})`);
   }
   await tv.click('[data-a=start]'); await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby'); await tv.waitForTimeout(300);
-  check((await tv.$$('#hostui button:not([hidden])')).length === 1, 'during a game the only button is Settings'); await tv.focus('[data-a=settings]'); await key(tv, 'Enter');
+  check((await tv.$$('#hostui button:not([hidden])')).length === 2 && await tv.isVisible('[data-a=quit]'), 'during a game the only buttons are Settings and Quit'); await tv.focus('[data-a=settings]'); await key(tv, 'Enter');
   const code = await tv.evaluate(() => window.__k.code); check((await tv.textContent('.pnl .hcode')) === code && await tv.isVisible('.pnl .bxjoin img'), 'Settings shows the room code and its QR during a game');
   await tv.screenshot({ path: SHOTS + '/settings-tv.png' }); await tv.click('[data-a=endask]'); check(await at(tv) === 'panelno', 'ending a game starts on Keep playing'); await done(tv);
   await press(tv, 'music', 'off'); check(await tv.evaluate(() => JSON.parse(localStorage.getItem('tv.sound')).music === false), 'music can be switched off');

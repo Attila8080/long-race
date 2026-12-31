@@ -43,6 +43,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   linkNote(status, () => client);
   const url = relayUrl(location.search);
   const me = (): Player | undefined => (s ? s.players[rid] : undefined);
+  let phoneHost = false; // another phone, or this one, runs the game
   const send = (m: ToHost) => client?.send(m);
   // an answer or a choice the host hasn't confirmed yet: sent again if it got lost while the link was down
   let pending: ToHost | null = null, pendingStep = -1, resentAt = 0, stateAt = 0, hostGone = false;
@@ -88,7 +89,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
             if ((m.s as any).game !== '1000to1') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
             stateAt = Date.now(); hostGone = false; guard.heard(); status.hidden = true;
             if (m.hof) hof = m.hof;
-            const tvNow = m.tv !== false, tvChanged = tvNow !== tv; tv = tvNow;
+            phoneHost = !!m.ph; const tvNow = m.tv !== false, tvChanged = tvNow !== tv; tv = tvNow;
             if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; door = null; offset = m.now - Date.now(); mini.set(s, rid); checkPending(); render(tvChanged); }
             else if (tvChanged) render(true);
           }
@@ -136,7 +137,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   // ---------- screens ----------
   // ---------- Settings, and the hosting phone's set-up ----------
   const sheet = new PhoneSheet({
-    dir: DIR, word: 'show', board: stage, phase: () => (joined && s && me() ? s.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true), menu: () => mainMenu(),
+    dir: DIR, word: 'show', board: stage, phase: () => (joined && s && me() ? s.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true), tell: send, onTv: () => !phoneHost, menu: () => mainMenu(),
     host: host ? { rows: pre => setupRows(host.s, pre), seats: () => seated(host.s, rid), act: (a, v) => { if (a === 'switch') rememberName(name); host.act(a, v); },
       extra: () => `<div class="bxrow"><h3>Hall of Fame group (scores are kept on this phone)</h3><div class="grprow"><input id="hgroup" class="inp" maxlength="24" autocomplete="off" value="${esc(groupDraft ?? host.group)}"><button class="bx" data-a="h-group"><b>Save</b></button></div></div>` } : null,
   });
@@ -294,7 +295,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
       // only the host (or the TV) starts the show or plays again
       case 'start': host?.act('start'); return;
       case 'again': host?.act('again'); return;
-      case 'menu': mainMenu(); return;
+      case 'menu': if (host) host.act('menu'); else mainMenu(); return;
       case 'save': commit({ t: 'decide', c: 'save' }); return;
       case 'go': commit({ t: 'decide', c: 'go' }); return;
       case 'pick': if (r) { const i = +b.dataset.i!; sentStep = r.n; sentText = 'ABCD'[i] + '. ' + r.puzzle.choices![i]; commit({ t: 'ans', n: r.n, v: i }); render(true); } return;

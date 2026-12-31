@@ -4,6 +4,7 @@ import { bxs, esc, glance, joinBox, pair, players, setup, type Bx, type Row, typ
 import { switchCardPhone } from './handoff';
 import { menuHref } from './tvlock';
 import { prefs, setPref } from './soundprefs';
+import type { QuitMsg } from './quit';
 
 export interface SheetGame {
   /** its folder, such as 'snakes/' */ dir: string;
@@ -14,10 +15,14 @@ export interface SheetGame {
   board: { on: boolean; fx: boolean; speaker: boolean; fxOn: boolean; setSpeaker(on: boolean): void; setFx(on: boolean): void };
   /** this phone has music of its own */ tunes?: boolean;
   /** how this phone leaves, if not simply by going */ menu?(): void;
-  /** the phone that runs the game. act: set:key, bot, nobot, level, start, again, end, kick, switch */
+  /** say something to the host */ tell(m: QuitMsg): void;
+  /** does a TV run the game, and not a phone? */ onTv(): boolean;
+  /** the phone that runs the game. act: set:key, bot, nobot, level, start, again, end, menu, kick, switch */
   host: null | { rows(pre: string): Row[]; seats(): Seats; act(a: string, v: string): void; /** more in the set-up */ extra?(): string };
 }
-type Name = '' | 'settings' | 'setup' | 'people' | 'end' | 'switch';
+type Name = '' | 'settings' | 'setup' | 'people' | 'quit' | 'end' | 'switch';
+/** the parts of an evening that matter to somebody who is quitting: the turns of a game are all one */
+const part = (ph: string) => (ph === 'lobby' || ph === 'over' ? ph : 'live');
 export class PhoneSheet {
   panel: Name = ''; private at = ''; private row = ''; private kickAsk = ''; private was = 0;
   constructor(private g: SheetGame) {}
@@ -32,9 +37,13 @@ export class PhoneSheet {
   }
   /** a screen with the Settings button under it, or the open panel in its place */
   page(v: { key: string; body: string }): { key: string; body: string } {
-    const g = this.g, ph = g.phase(), h = g.host; if (!ph) { this.panel = ''; return v; }
-    if (this.panel && ph !== this.at) this.panel = ''; // the game moved on, and may be asking for something
-    if (!this.panel) return { key: v.key + '|' + g.code() + (g.board.on ? 'b' + this.loud() : ''), body: v.body + `<p class="gearfoot"><button data-a="settings" ${g.board.on ? `data-sound="${this.loud() ? 'on' : 'off'}"` : ''}>⚙ Settings · Room ${esc(g.code())}${h && g.board.on && !this.loud() ? ' · 🔇 Sound off' : ''}</button></p>` };
+    const g = this.g, ph = g.phase(), h = g.host; if (!ph) this.panel = '';
+    const quits = () => this.panel === 'quit' || this.panel === 'end';
+    // the game moved on, and may be asking for something. Somebody on their way out is left to finish
+    if (this.panel && this.panel !== 'quit' && (quits() ? part(ph) !== part(this.at) : ph !== this.at)) this.panel = '';
+    document.body.classList.toggle('quitting', quits()); // a gamepad would cover the question
+    if (!ph) return { key: v.key, body: v.body + '<p class="outfoot"><button data-a="out">Main menu</button></p>' };
+    if (!this.panel) return { key: v.key + '|' + g.code() + (g.board.on ? 'b' + this.loud() : ''), body: v.body + `<p class="gearfoot"><button data-a="settings" ${g.board.on ? `data-sound="${this.loud() ? 'on' : 'off'}"` : ''}>⚙ Settings · Room ${esc(g.code())}${h && g.board.on && !this.loud() ? ' · 🔇 Sound off' : ''}</button><button data-a="quit">✕ Quit</button></p>` };
     const body = this.body(ph !== 'lobby' && ph !== 'over');
     return { key: ['sheet', this.panel, h ? JSON.stringify([h.rows(''), h.seats()]) : '', body].join('|'), body };
   }
@@ -44,12 +53,29 @@ export class PhoneSheet {
       case 'setup': return card('Game set-up', setup(h!.rows('h:'), this.row) + (h!.extra ? h!.extra() : ''));
       case 'people': return card('Players', players(h!.seats(), this.kickAsk, 'h:'));
       case 'switch': return switchCardPhone(g.dir);
-      case 'end': return `<div class="bxcard center" data-panel="end"><h2>End this ${g.word}?</h2><p>Everyone goes back to the lobby, and this ${g.word} can't be picked up again.</p>${bxs(2, [{ a: 'panelno', text: 'Keep playing' }, { a: 'h:end', text: 'Yes, end it', cls: 'go' }])}</div>`;
+      case 'quit': case 'end': return this.quit(live);
     }
     const b = g.board, acts: Bx[] = [...(h ? [{ a: 'switchask', text: 'Switch game' }] : []), h && live ? { a: 'endask', text: 'End ' + g.word } : { a: 'mainmenu', text: live ? `Leave the ${g.word}` : 'Main menu' }];
     return card('Settings', joinBox(g.code(), g.link()) + bxs(2, [...pair('loud', 'Sound on', 'Sound off', this.loud()), ...(b.on || g.tunes ? pair('tunes', 'Music on', 'Music off', prefs.music) : [])])
       + `<p class="hint center">${b.on ? 'What this phone plays' : b.fx ? 'Sound effects from this phone' : 'This phone only. The TV has its own.'}</p>` + bxs(acts.length, acts));
   }
+  /** the way out: for this player, or for everyone. What ends it for everyone is always the second press or later, and never where the first one was */
+  private quit(live: boolean): string {
+    const g = this.g, w = g.word, tv = g.onTv(), all = this.panel === 'end', stay: Bx = { a: 'panelno', text: live ? 'Keep playing' : 'Stay', cls: 'go' };
+    const card = (title: string, text: string, ...l: Bx[]) => `<div class="bxcard center" data-panel="${this.panel}"><h2>${title}</h2><p>${text}</p>${bxs(1, [stay, ...l])}</div>`;
+    if (g.host) return live ? card(`End this ${w}?`, `It runs on this phone, so it ends for everyone and can't be picked up again.`, { a: 'h:end', text: 'End it', small: 'Back to the lobby' }, { a: 'h:menu', text: 'End it', small: 'To the main menu' })
+      : card('Quit?', 'This phone runs the game, so it closes for everyone.', { a: 'h:menu', text: 'Main menu' });
+    if (all) return live ? card(`End it for everyone?`, `This ${w} can't be picked up again.`, { a: 'quitall', text: 'End it for everyone', small: 'Back to the lobby' }, ...(tv ? [{ a: 'quitall', v: 'menu', text: 'End it for everyone', small: 'The TV goes to the main menu' }] : []))
+      : card('Close it for everyone?', 'The TV goes to the main menu, to pick another game.', { a: 'quitall', v: 'menu', text: 'Yes, main menu' });
+    return card('Quit?', live ? `If you leave, the others play on. You can come back from this phone's main menu.` : 'You can come back from this phone\'s main menu.',
+      { a: 'mainmenu', text: `Leave the ${w}`, small: 'Just me' }, ...(live ? [{ a: 'endask', text: `End the ${w}`, small: 'For everyone' }] : tv ? [{ a: 'endask', text: 'TV to the main menu', small: 'For everyone' }] : []));
+  }
+  /** this phone goes to the main menu. The others are told, and play on */
+  private leave() {
+    const g = this.g; if (this.gone) return; if (g.host) { g.host.act('menu', ''); return; }
+    this.gone = true; g.tell({ t: 'leave' }); setTimeout(() => { this.gone = false; if (g.menu) g.menu(); else location.href = menuHref(); }, 250);
+  }
+  private gone = false;
   /** a press. True if it was one of these */
   press(b: HTMLElement): boolean {
     const g = this.g, a = b.dataset.a || '', v = b.dataset.v || '', h = g.host;
@@ -64,7 +90,10 @@ export class PhoneSheet {
       case 'switch': if (h) h.act('switch', v); return true;
       case 'loud': this.setLoud(v === 'on'); break;
       case 'tunes': setPref('music', v === 'on'); break;
-      case 'mainmenu': if (g.menu) g.menu(); else location.href = menuHref(); return true;
+      case 'quit': open('quit'); return true;
+      case 'quitall': this.panel = ''; g.tell(v ? { t: 'quit', menu: true } : { t: 'quit' }); break;
+      case 'mainmenu': this.leave(); return true;
+      case 'out': location.href = menuHref(); return true;
       case 'kick': this.kickAsk = b.dataset.r || ''; break;
       case 'kickno': this.kickAsk = ''; break;
       case 'kickyes': this.kickAsk = ''; if (h) h.act('kick', b.dataset.r || ''); break;

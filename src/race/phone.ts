@@ -45,6 +45,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   const url = relayUrl(location.search);
   const me = (): Player | undefined => (s ? s.players[rid] : undefined);
   const myTeam = (): Team | undefined => { const p = me(); return s && p && p.team >= 0 ? s.teams[p.team] : undefined; };
+  let phoneHost = false; // another phone, or this one, runs the game
   const send = (m: ToHost) => client?.send(m);
   // a move or an answer the host didn't hear is sent again, for as long as the race stands where it stood
   const sure = new Sure<ToHost>(send, () => joined && !!client?.connected, () => send({ t: 'hello', rid, name }));
@@ -91,7 +92,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
           if (m.t === 'state' && m.s && door && !m.s.players[rid]) break; // still at the door
           if (m.t === 'state' && m.s) {
             if ((m.s as any).game !== 'race') { error = 'That code is for a different game.'; joined = false; s = null; c.close(); render(true); break; }
-            const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
+            phoneHost = !!m.ph; const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
             if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; door = null; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
           }
           break;
@@ -147,7 +148,7 @@ export function startPhone(codeFromUrl: string, host?: HostApi) {
   // ---------- screens ----------
   // ---------- Settings, and the hosting phone's set-up ----------
   const sheet = new PhoneSheet({
-    dir: DIR, word: 'race', board: top, phase: () => (joined && s && me() ? s.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true),
+    dir: DIR, word: 'race', board: top, phase: () => (joined && s && me() ? s.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true), tell: send, onTv: () => !phoneHost,
     host: host ? { rows: pre => setupRows(host.s, pre), seats: () => seated(host.s, rid), act: (a, v) => { if (a === 'switch') rememberName(name); host.act(a, v); } } : null,
   });
   const pressing = holdTaps(app, () => render());

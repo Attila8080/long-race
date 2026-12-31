@@ -58,7 +58,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }) : null;
 
   // hosting on this phone: join our own room as soon as it is open
-  let wantJoin = false, famMsg = '', hostTick = '', bye = false;
+  let wantJoin = false, famMsg = '', hostTick = '';
   if (host) {
     host.onChange = () => {
       if (host.code && code !== host.code) { code = host.code; codeFromUrl = code; }
@@ -68,6 +68,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   }
   const hostNow = () => Date.now() + offset;
   const me = (): Racer | undefined => (s ? s.players[rid] : undefined);
+  let phoneHost = false; // another phone, or this one, runs the game
   const send = (m: ToHost) => client?.send(m);
 
   // ---------- sound on this phone: its own jingle, effects, and Dad's voice ----------
@@ -201,7 +202,6 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
           const m = e.d as ToPhone; if (!m) break;
           if (!host && follow(m, 'phone', name)) { c.close(); client = null; return; } // the host moved everyone to another game
           if (m.t === 'fammsg') { famMsg = String(m.m || ''); render(true); break; }
-          if (m.t === 'bye') { bye = true; joined = false; s = null; c.close(); client = null; render(true); break; }
           if (m.t === 'wait') { door = m.seats || []; s = null; render(true); break; }
           if (m.t === 'full') { error = `This race is full (${MAX_PLAYERS} players). You can join the next one.`; joined = false; s = null; c.close(); render(true); break; }
           if (m.t === 'state' && m.s && door && !m.s.players[rid]) break; // still at the door
@@ -214,7 +214,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
               if (dir) { location.replace(siteRoot() + dir + '?join=' + code + (rq ? '&relay=' + encodeURIComponent(rq) : '')); return; }
               const u = new URL(location.href); u.searchParams.set('game', 'board'); u.searchParams.set('join', code); location.replace(u.toString()); return;
             }
-            const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
+            phoneHost = !!m.ph; const tvNow = m.tv !== false, changed = tvNow !== tv; tv = tvNow;
             if (!s || m.s.v >= s.v || m.s.v < s.v - 500) { s = m.s; door = null; offset = m.now - Date.now(); sure.check(); render(changed); } else if (changed) render(true);
           }
           break;
@@ -238,7 +238,7 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
   // ---------- screens ----------
   // ---------- Settings, and the hosting phone's set-up ----------
   const sheet = new PhoneSheet({
-    dir: '', word: 'race', board: board, phase: () => (joined && s && me() ? s.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true), tunes: true, menu: host ? () => host.act('menu') : undefined,
+    dir: '', word: 'race', board: board, phase: () => (joined && s && me() ? s.phase.k : ''), code: () => code, link: () => joinLink(code), render: () => render(true), tell: send, onTv: () => !phoneHost, tunes: true,
     host: host ? { rows: pre => setupRows(host.s, pre), seats: () => seated(host.s, rid), act: (a, v) => { if (a === 'switch') rememberName(name); host.act(a, v); } } : null,
   });
   const pressing = holdTaps(app, () => render());
@@ -261,7 +261,6 @@ export function startQuizPhone(codeFromUrl: string, host?: HostApi) {
 
   function screen(): { key: string; body: string } {
     if (joined && !s && door) return { key: 'door' + JSON.stringify(door), body: doorHtml(door) };
-    if (bye) return { key: 'bye', body: `<div class="watch"><div class="tv">📺</div><p>The host has gone back to the main menu.</p></div><a class="big" href="${esc(menuHref())}">Main menu<small>Pick the next game, then join with its code</small></a>` };
     if (!joined || !s) {
       const needCode = !host && (!codeFromUrl || !!error);
       return {

@@ -9,6 +9,7 @@
 
 import type { StartScene } from './start';
 import type { OpenSeat } from '../seat';
+import type { QuitMsg } from '../quit';
 
 export interface Seat { rid: string; name: string; bot: boolean; level: number; online: boolean; joined: number; offAt: number }
 export type SettingValue = string | number | boolean;
@@ -108,5 +109,5 @@ export interface PhoneGame<V extends PartyView = any> {
 }
 
 /** messages, the same shape as the site's other games so a code typed into the wrong game is recognised */
-export type ToHost = { t: 'hello'; rid: string; name: string } | { t: 'act'; a: any } | { t: 'watch' } | { /** from the door of a game that has started (seat.ts) */ t: 'take'; rid: string };
-export type ToPhone = { t: 'state'; s: PartyView; now: number; /** how long the host's clock has stood still while it couldn't hear the phones */ held?: number; /** a phone is hosting and no TV is watching */ alone?: boolean; /** the TV leaves the effects to the phones */ fx?: boolean } | { t: 'live'; d: any; now: number; held?: number } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };
+export type ToHost = { t: 'hello'; rid: string; name: string } | { t: 'act'; a: any } | { t: 'watch' } | { /** from the door of a game that has started (seat.ts) */ t: 'take'; rid: string } | QuitMsg;
+export type ToPhone = { t: 'state'; s: PartyView; now: number; /** how long the host's clock has stood still while it couldn't hear the phones */ held?: number; /** a phone is hosting and no TV is watching */ alone?: boolean; /** the TV leaves the effects to the phones */ fx?: boolean; /** a phone is the host */ ph?: boolean } | { t: 'live'; d: any; now: number; held?: number } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };

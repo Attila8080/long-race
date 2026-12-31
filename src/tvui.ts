@@ -18,7 +18,7 @@ export interface TvGameUi {
   /** where the corner goes during a game */ cornerCls?: string;
   /** the game that can be carried on, in words; '' if there is none */ saved(): string;
   /** more in the set-up panel, and panels of its own */ extra?(): string; own?(panel: string): string;
-  /** everything else: set:key, bot, nobot, level, start, again, end, kick, switch, menu, watch, resume, fresh */ act(a: string, v: string): void;
+  /** everything else: set:key, bot, nobot, level, start, again, end, kick, switch, menu (which ends a game that is on), watch, resume, fresh */ act(a: string, v: string): void;
 }
 export class TvUi {
   panel = ''; private row = ''; private kickAsk = ''; private key = '';
@@ -35,11 +35,11 @@ export class TvUi {
     let h = '';
     if (over) h = `<div class="lobbyctl ${g.cls} over"><button class="tvbtn go" data-a="again">${g.again || 'Play again'}</button><button class="tvbtn" data-a="menu">Main menu</button></div>`;
     else if (lobby) h = `<div class="lobbyctl ${g.cls}">${g.compact ? bxs(2, [{ a: 'setup', text: 'Game set-up', small: summary(rows.slice(0, 2)) }, { a: 'people', text: 'Players', small: n ? `${n} computer${n > 1 ? 's' : ''}` : 'Add computers' }]) : glance(rows, n)}${start}</div>`;
-    h += corner(g.blocked(), live ? g.cornerCls || '' : '');
+    h += corner(g.blocked(), live ? g.cornerCls || '' : '', live, !over);
     switch (this.panel) {
-      case 'resume': h = ask('resume', `A ${g.word} is still going`, g.saved() + ' Carry on?', { a: 'fresh', text: 'New ' + g.word }, { a: 'resume', text: 'Carry on' }); break;
+      case 'resume': h = ask('resume', `A ${g.word} is still going`, g.saved() + ' Carry on?', { a: 'fresh', text: 'New ' + g.word }, { a: 'resume', text: 'Carry on', cls: 'go' }, { a: 'menu', text: 'Main menu' }); break;
       case 'switch': h += switchPanelTv(g.dir, this.row); break;
-      case 'end': h += ask('end', `End this ${g.word}?`, `Everyone goes back to the lobby, and this ${g.word} can't be picked up again.`, { a: 'panelno', text: 'Keep playing' }, { a: 'end', text: 'Yes, end it' }); break;
+      case 'end': h += ask('end', `End this ${g.word}?`, `It ends for everyone, and this ${g.word} can't be picked up again.`, { a: 'panelno', text: 'Keep playing', cls: 'go' }, { a: 'end', text: 'End it', small: 'Back to the lobby' }, { a: 'menu', text: 'End it', small: 'To the main menu' }); break;
       case 'setup': h += panel('setup', 'Game set-up', setup(rows, this.row) + (g.extra ? g.extra() : '')); break;
       case 'people': h += panel('people', 'Players', players(st, this.kickAsk)); break;
       case 'settings': h += tvSettings({ code: g.code(), link: g.code() ? g.link() : '', voice: g.voice, phoneFx: g.phoneFx, stat: g.stat, acts: [
@@ -54,6 +54,7 @@ export class TvUi {
       case 'settings': case 'people': this.panel = a; this.kickAsk = ''; break;
       case 'setup': this.panel = a; this.row = v; break;
       case 'endask': this.panel = 'end'; break;
+      case 'quit': if (this.g.phase() === 'lobby') { this.g.act('menu', ''); return; } this.panel = 'end'; break;
       case 'switchask': this.panel = 'switch'; this.row = ''; break;
       case 'switchgrp': this.row = v; break;
       case 'panelno': case 'switchno': this.panel = ''; break;
@@ -69,7 +70,7 @@ export class TvUi {
 // ---------- a TV that shows a phone's game ----------
 export interface WatchGame { what: string; code(): string; link(): string; blocked(): boolean; voice?: string; /** start showing this room */ show(code: string): void; /** stop */ leave(): void }
 export class WatchUi {
-  private open = false;
+  private open = false; private asking = false;
   constructor(public ui: HTMLElement, private g: WatchGame) {
     ui.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null; if (b) this.press(b.dataset.a || '', b.dataset.v || ''); });
     ui.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); this.press('show', ''); } });
@@ -77,10 +78,10 @@ export class WatchUi {
   }
   corner() {
     const g = this.g;
-    redraw(this.ui, corner(g.blocked()) + (this.open ? tvSettings({ code: g.code(), link: g.link(), voice: g.voice, acts: [{ a: 'other', text: `Another phone's ${g.what}` }, { a: 'menu', text: 'Main menu' }] }) : ''));
+    redraw(this.ui, corner(g.blocked(), '', true) + (this.asking ? ask('end', `Stop showing this ${g.what}?`, `It goes on without this TV, on the phones.`, { a: 'panelno', text: 'Keep showing it', cls: 'go' }, { a: 'menu', text: 'Main menu' }) : this.open ? tvSettings({ code: g.code(), link: g.link(), voice: g.voice, acts: [{ a: 'other', text: `Another phone's ${g.what}` }, { a: 'menu', text: 'Main menu' }] }) : ''));
   }
   form(error = '') {
-    this.open = false;
+    this.open = this.asking = false;
     redraw(this.ui, `<div class="pnl small" data-panel="watch"><h2>Show a phone's ${this.g.what} here</h2><p>${error ? esc(error) : "Type the room code from the host's phone."}</p>
       <input id="wcode" class="faminp" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" value="${esc(this.g.code())}" placeholder="ABCD">
       ${bxs(2, [{ a: 'show', text: 'Show it', cls: 'go' }, { a: 'menu', text: 'Main menu' }])}</div>`);
@@ -89,7 +90,8 @@ export class WatchUi {
     if (tvSetting(a, v)) { this.corner(); return; }
     switch (a) {
       case 'settings': this.open = true; this.corner(); break;
-      case 'panelno': this.open = false; this.corner(); break;
+      case 'quit': this.asking = true; this.corner(); break;
+      case 'panelno': this.open = this.asking = false; this.corner(); break;
       case 'menu': location.href = menuHref(); break;
       case 'other': this.g.leave(); this.form(); break;
       case 'show': { const c = cleanCode((document.getElementById('wcode') as HTMLInputElement).value); if (c.length === CODE_LEN) { this.ui.innerHTML = ''; this.g.show(c); this.corner(); } break; }
