@@ -46,7 +46,7 @@ async function run(host, look, until, tag = '', limit = 420000) {
   } return st;
 }
 /** on a phone every button has to be on the screen, without scrolling */
-async function fits(p, name) { const low = await p.evaluate(() => { const l = [...document.querySelectorAll('#app [data-a^="g-"],#dopen,#dhide')].map(b => b.getBoundingClientRect()).filter(b => b.height); return l.length ? Math.round(Math.max(...l.map(b => b.bottom)) - innerHeight) : 0; }).catch(() => 0); if (low > 0) check(false, `${name}: a button is ${low} below the bottom`); }
+async function fits(p, name) { const measure = () => p.evaluate(() => { const l = [...document.querySelectorAll('#app [data-a^="g-"],#dopen,#dhide')].map(b => b.getBoundingClientRect()).filter(b => b.height); return l.length ? Math.round(Math.max(...l.map(b => b.bottom)) - innerHeight) : 0; }).catch(() => 0); let low = await measure(); if (low > 0) { await p.waitForTimeout(600); low = await measure(); } /* one screen may be just giving way to the next: only a lasting fault counts */ if (low > 0) check(false, `${name}: a button is ${low} below the bottom`); }
 /** what a phone was sent about others: nobody hiding has a place, no lie has a teller, and the way out is only for those who may know */
 const clean = p => p.heard.every(v => { const q = v.night; if (!q || v.phase.k === 'dawn' || v.phase.k === 'over') return true; if (/"(belief|lit|air|spot|bodies|carry)":/.test(JSON.stringify({ ...v, you: 0 }))) return false; return q.at.every((a, i) => q.role[i] === 1 || a === -1) && q.gate === -1 && !q.path.length && !q.stories.length && [...q.clues, ...q.old].every(c => c.by === -1) && (!v.you || v.you.gate === -1 || (v.you.role === 1 ? q.told : q.hour >= 3)); });
 
