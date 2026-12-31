@@ -6,7 +6,7 @@ import type { Mood } from '../party/cast';
 import { FULL, OPENS, ROOMS, T, type PubPlayer, type Truth, type View } from './engine';
 import { cue } from './lines';
 import { air, flip, hush, revealCold, revealWarm, said, soon, sounds, speak, tick, truth, tune } from './sound';
-import { C, DISP, SCENE, TEXT, backdrop, bed, bedroom, colour, flames, globe, gold, guest, head, heart, ready, stag } from './scene';
+import { C, DISP, SCENE, TEXT, backdrop, bed, bedroom, colour, flames, globe, gold, guest, head, heart, pic, ready, stag } from './scene';
 
 const MID = 960, ease = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3)), pop = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2));
 const font = (g: G2, s: number, f = DISP) => { g.font = f === DISP ? `700 ${s}px ${DISP}` : `800 ${s}px ${TEXT}`; };
@@ -17,14 +17,15 @@ function tag(g: G2, t: string, x: number, y: number, w: number, c: string, ink =
 const JOBS = { hunt: { t: 'Treasure hunt', how: `Open ${OPENS} boxes each on your phones. Then say how much gold you'll share.` }, quiz: { t: 'Fireside quiz', how: 'Six quick questions, all at once, on your phones.' }, bells: { t: 'Ring the bells', how: 'Pull the rope when the needle is in the gold. Five pulls each.' } };
 
 export class ColdTv implements TvGame<View> {
-  start = SCENE; music = tune; air = air; private before: View | null = null; private sec = -1; private done = ''; private saying = 0;
-  constructor() { ready(); }
+  start = SCENE; music = tune; air = air; private before: View | null = null; private sec = -1; private done = ''; private saying = 0; private fetched = false;
   /** on a phone with no TV: the whole scene, unless that player has something to do */
   frame(v: View, me: Watcher): Rect | null { const k = v.phase.k; if (me.busy) return null; return k === 'talk' || k === 'votes' || k === 'tie' ? [230, 0, 1460, H] : k === 'bed' || k === 'told' || k === 'dawn' ? [40, 0, 1840, 960] : [160, 0, 1600, H]; }
   /** something that happens part of the way through a phase, once */
   private at(key: string, on: boolean, f: () => void) { if (on && this.done.indexOf('|' + key) < 0) { this.done += '|' + key; f(); } }
 
   draw(g: G2, v: View, i: TvInfo) {
+    if (!this.fetched) { this.fetched = true; ready(); } // not before: most phones never draw this, and have no use for its pictures
+    if (v.phase.k === 'bed') pic('S9_cold_yard');
     const ph = v.phase, now = i.now, k = ph.k, t = 'at' in ph ? now - ph.at : 0;
     if (this.before !== v) {
       const b = this.before; if (b) { sounds(v, b, ''); if (b.phase.k !== k || ('at' in ph && 'at' in b.phase && ph.at !== b.phase.at)) { this.done = ''; if (k !== 'votes') { speak(v, false, !i.quiet); const c = cue(v); this.saying = c ? now + 1000 + c.t.length * 62 : 0; } if (k === 'out' || k === 'over') soon(v); } } else this.done = '|heart|truth|last';
@@ -32,7 +33,7 @@ export class ColdTv implements TvGame<View> {
     }
     if (k === 'lobby') { this.lobby(g, v, i); return; }
     const hall = k === 'talk' || k === 'vote' || k === 'votes' || k === 'tie' ? 0.18 : k === 'job' || k === 'share' ? 0.36 : 0, sleep = ['bed', 'night', 'whisper', 'dawn', 'say', 'told'].includes(k);
-    g.drawImage(backdrop(sleep ? 'S9_cold' : k === 'out' ? 'S9_cold_yard' : 'S9_cold_hall', sleep ? 0.62 : k === 'out' ? 0 : hall, k === 'fire' || k === 'fireshow' ? 1.25 : 1), 0, 0);
+    g.drawImage(backdrop(sleep ? 'S9_cold' : k === 'out' ? 'S9_cold_yard' : 'S9_cold_hall', sleep ? 0.62 : k === 'out' ? 0 : hall, k === 'fire' || k === 'fireshow' ? 1.25 : 1), 0, 0, W, H);
     switch (k) {
       case 'intro': this.hall(g, v, now, 'Cold Hearts', `${v.players.length} guests. ${v.colds} have a heart of ice.`); return;
       case 'heart': this.hall(g, v, now, 'Warm, or cold?', 'It is on your phone. Show nobody.', v.waiting ? `Waiting for ${v.waiting}` : ''); return;
@@ -99,7 +100,7 @@ export class ColdTv implements TvGame<View> {
     this.top(g, v, head1, sub); if (k === 'night' || k === 'say' || k === 'whisper') this.clock(g, v, now, 1270, 82, 46); if (k === 'told') for (let q = 0; q < Math.min(shown, n.says.length); q++) this.at('s' + q, true, () => said(n.says[q].empty));
     const l = n.rooms, cols = l.length > 4 ? 3 : l.length > 2 ? 2 : l.length, rows = Math.ceil(l.length / cols), gw = 20, w = Math.min(760, (1840 - gw * (cols - 1)) / cols), h = Math.min(370, 760 / rows - gw), y0 = 160 + (780 - rows * (h + gw)) / 2;
     l.forEach((r, i) => {
-      const row = Math.floor(i / cols), on = row === rows - 1 ? l.length - row * cols : cols, x = MID - (on * w + (on - 1) * gw) / 2 + (i % cols) * (w + gw), y = y0 + row * (h + gw); g.save(); rr(g, x, y, w, h, 20); g.clip(); g.drawImage(bedroom(r.room, w, h, dawn), x, y); g.restore();
+      const row = Math.floor(i / cols), on = row === rows - 1 ? l.length - row * cols : cols, x = Math.round(MID - (on * w + (on - 1) * gw) / 2 + (i % cols) * (w + gw)), y = Math.round(y0 + row * (h + gw)); g.save(); rr(g, x, y, w, h, 20); g.clip(); g.drawImage(bedroom(r.room, w, h, dawn), x, y); g.restore();
       if (n.heard && n.heard.creak && n.heard.room === r.room && dawn) { g.strokeStyle = C.gold; g.lineWidth = 8; rr(g, x, y, w, h, 20); g.stroke(); tag(g, 'This door opened', x + w - 170, y + 30, 300, C.gold, C.ink, 26); } else { g.strokeStyle = '#0d1236'; g.lineWidth = 8; rr(g, x, y, w, h, 20); g.stroke(); }
       card(g, x + 12, y + 10, 200, 44, 'rgba(10,14,44,.85)', 12); g.fillStyle = C.gold; g.textAlign = 'center'; fit(g, ROOMS[r.room], 184, 28, 20, TEXT); g.fillText(ROOMS[r.room], x + 112, y + 42);
       const m = r.who.length, bw = Math.min(190, (w - 40) / m - 14), bh = h * 0.6; r.who.forEach((q, z) => {
@@ -169,7 +170,7 @@ export class ColdTv implements TvGame<View> {
 
   // ---------- the lobby ----------
   lobby(g: G2, v: View, i: TvInfo) {
-    const PX = 1238, PW = 658, now = i.now, want = Math.max(+v.settings.guests, v.players.length); g.drawImage(backdrop('S9_cold', 0.3), 0, 0); g.textAlign = 'center'; g.fillStyle = C.cream; g.shadowColor = '#0a0e2c'; g.shadowBlur = 16; fit(g, 'Cold Hearts', 1100, 122, 60); g.fillText('Cold Hearts', 622, 160); g.shadowBlur = 0; font(g, 38, TEXT); g.fillStyle = '#fff'; g.fillText(`${v.colds} of the guests will have a heart of ice.`, 622, 226);
+    const PX = 1238, PW = 658, now = i.now, want = Math.max(+v.settings.guests, v.players.length); g.drawImage(backdrop('S9_cold', 0.3), 0, 0, W, H); g.textAlign = 'center'; g.fillStyle = C.cream; g.shadowColor = '#0a0e2c'; g.shadowBlur = 16; fit(g, 'Cold Hearts', 1100, 122, 60); g.fillText('Cold Hearts', 622, 160); g.shadowBlur = 0; font(g, 38, TEXT); g.fillStyle = '#fff'; g.fillText(`${v.colds} of the guests will have a heart of ice.`, 622, 226);
     const l = v.players, top = l.slice(0, l.length > 5 ? Math.ceil(l.length / 2) : 5), low = l.slice(top.length); this.row(g, v, top, now, 50, 1200, low.length ? 620 : 800, low.length ? 320 : 400, () => 'happy'); this.row(g, v, low, now, 50, 1200, 960, 300, () => 'happy');
     if (!l.length) { font(g, 42, TEXT); g.fillText('Nobody here yet. Scan the code to join.', 622, 600); } else if (want > l.length) { const n = want - l.length; tag(g, `${n} ${n === 1 ? 'chair' : 'chairs'} for the computers`, 622, 1036, 700, C.panel, C.dim, 30); }
     card(g, PX, 24, PW, 1030, 'rgba(17,23,62,.94)', 34);

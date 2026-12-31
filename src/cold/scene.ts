@@ -3,6 +3,7 @@
 import { path as P, oval as E, round as B, line as L, glow, shade, once, type G2 } from '../party/brush';
 import { act, badge, figure, CW, CH, type Mood } from '../party/cast';
 import { rr } from '../party/stage';
+import { dots } from '../party/light';
 import { ART, type StartScene } from '../party/start';
 import type { PubPlayer } from './engine';
 import { TUNES } from './sound';
@@ -11,7 +12,7 @@ export const C = { night: '#0b1030', navy: '#141b44', panel: '#1b2454', edge: '#
 export const DISP = "'Cinzel Decorative', Georgia, serif", TEXT = 'Nunito, system-ui, sans-serif';
 export const COLOURS = ['#e2445c', '#3f8fe8', '#f0a92c', '#43a85c', '#9a62dc', '#ee7ab4', '#ef7a32', '#27b0ac', '#8b9bbb', '#b7cf3c'];
 export const colour = (p: PubPlayer) => COLOURS[p.hue % COLOURS.length];
-const store = new Map<string, HTMLCanvasElement>();
+const store = new Map<string, HTMLCanvasElement>(), backs = new Map<string, HTMLCanvasElement>();
 
 // ---------- photographs ----------
 const loaded = new Map<string, HTMLImageElement>();
@@ -21,11 +22,13 @@ export function pic(id: string): HTMLImageElement | null {
 }
 export const HEART = { warm: 'C9_cold_ember', cold: 'C9_cold_ice' };
 export const heartUrl = (h: 'warm' | 'cold') => { const f = ART.find(a => a.split('.')[0] === HEART[h]); return f ? '../art/' + f : ''; };
-export const ready = () => ['S9_cold_hall', 'S9_cold_yard', 'S9_cold', FIRE, HEART.warm, HEART.cold, 'C9_cold_stag_shut', 'C9_cold_stag_talk', 'C9_cold_stag_blink'].forEach(pic);
+export const ready = () => ['S9_cold_hall', 'S9_cold', FIRE, HEART.warm, HEART.cold, 'C9_cold_stag_shut', 'C9_cold_stag_talk', 'C9_cold_stag_blink'].forEach(pic);
 /** a scene behind everything, darkened by dark (0 to 1) so that words can be read on it. near: how much closer to stand, looking at the middle of the top */
 export function backdrop(id: string, dark: number, near = 1): HTMLCanvasElement {
-  const i = pic(id); return once(store, ['back', id, dark, near, i ? 1 : 0].join(), 1920, 1080, g => {
-    g.fillStyle = L(g, 0, 0, 0, 1080, '#0a0e2c', '#26306a'); g.fillRect(0, 0, 1920, 1080); if (i) g.drawImage(i, 960 - 960 * near, 0, 1920 * near, 1080 * near); if (dark) { g.fillStyle = `rgba(9,12,38,${dark})`; g.fillRect(0, 0, 1920, 1080); }
+  // each is as big as the screen, so only the three in use are kept
+  const i = pic(id), w = dots(1920), key = ['back', id, dark, near, i ? 1 : 0, w].join(), had = backs.get(key); if (had) return had; if (backs.size > 2) backs.delete(backs.keys().next().value!);
+  return once(backs, key, w, w * 0.5625, g => {
+    g.scale(w / 1920, w / 1920); g.fillStyle = L(g, 0, 0, 0, 1080, '#0a0e2c', '#26306a'); g.fillRect(0, 0, 1920, 1080); if (i) g.drawImage(i, 960 - 960 * near, 0, 1920 * near, 1080 * near); if (dark) { g.fillStyle = `rgba(9,12,38,${dark})`; g.fillRect(0, 0, 1920, 1080); }
   });
 }
 export function heart(g: G2, h: 'warm' | 'cold', x: number, y: number, s: number) {
