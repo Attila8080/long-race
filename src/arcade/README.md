@@ -21,6 +21,8 @@ for eight seconds. The ladders come from the seed.
 **Pearl Diver.** Submarines through sea caves that drift by on one shared screen. They shoot by themselves; Charge held and let go sends a wave. A clam gives a pearl, which shoots, stops bubbles, and can be sent ahead and called
 back; a second makes it bigger. Twice a go the old anglerfish blocks the way: only its lure and its open mouth can be hurt. The rock comes from the seed and the distance.
 
+**Tin Wings.** Clockwork birds over a city of clocks, with one button to shoot left and one to shoot right. Parcels hold toys (fan, lightning, chicks); Swap changes between them, and a knock costs the one in use. A gold key joins two birds into one big one for twelve seconds, steered by both. The cuckoo clock comes twice and can only be hurt through its cuckoo, which pops out on one side at a time.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -33,7 +35,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/`, `swarm/`, `lark/`, `pearl/` | the other machines, the same three |
+| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
