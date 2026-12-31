@@ -23,7 +23,7 @@ To add one, copy a line: `name|description|emoji|price in pence|source|photo`. T
 
 ## Picture and sound
 
-- `art/S7_shoppers.jpg` is Attila's Leonardo picture, cropped, with stray marks painted out of the bicycle's tag and the glass. `tile.jpg` is cut from it.
+- `art/S7_shoppers.webp` is Attila's Leonardo picture, cropped, with stray marks painted out of the bicycle's tag and the glass. `tile.webp` is cut from it.
 - `audio/W1_shop_theme`, `W2_shop_play` and `W3_shop_final` were composed in code for this game by Claude. `node src/shoppers/compose.mjs` writes them again.
 - Tills, bells and the wheel are made in `sound.ts`. The cheers, sleigh bells and snowball are the Creative Commons 0 recordings listed in `audio/README.md`.
 

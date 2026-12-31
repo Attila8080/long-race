@@ -1,4 +1,4 @@
-// Mistletoe Manor's start screen: the house on Christmas night, painted in code until art/S1_manor.jpg is there.
+// Mistletoe Manor's start screen: the house on Christmas night, painted in code until art/S1_manor.webp is there.
 // Moon and house on the right; the left third stays dark for the title. Someone is at an upstairs window.
 import type { StartScene } from '../party/start';
 type G2 = CanvasRenderingContext2D;

@@ -98,7 +98,7 @@ export function globe(g: G2, x: number, y: number, r: number, now: number) {
 /** a heap of gold, bigger with more in it */
 export function gold(g: G2, x: number, y: number, n: number) { const m = Math.min(26, Math.ceil(n / 45)); for (let i = 0; i < m; i++) { const row = i < 9 ? 0 : i < 16 ? 1 : i < 22 ? 2 : 3, first = [0, 9, 16, 22][row], per = [9, 7, 6, 4][row]; const cx = x + (i - first - (Math.min(per, m - first) - 1) / 2) * 34, cy = y - row * 15; E(g, cx, cy + 5, 21, 10, '#9a6410'); E(g, cx, cy, 21, 10, '#ffcf5c'); E(g, cx - 4, cy - 2, 11, 4, '#fff0b8'); } }
 
-/** the stand-in for the start picture, until art/S9_cold.jpg is there */
+/** the stand-in for the start picture, until art/S9_cold.webp is there */
 function paintCastle(g: G2) {
   g.fillStyle = L(g, 0, 0, 0, 1080, '#0a0f34', '#5b5fa6'); g.fillRect(0, 0, 1920, 1080); E(g, 980, 300, 70, 70, '#fff2d6'); g.fillStyle = '#2b3054'; g.fillRect(1100, 430, 560, 420); [[1080, 330], [1300, 240], [1600, 360]].forEach(([x, y]) => { g.fillStyle = '#343a63'; g.fillRect(x, y, 120, 520); P(g, `M${x - 16} ${y} L${x + 60} ${y - 170} L${x + 136} ${y}Z`, '#dfe8ff'); });
   g.fillStyle = '#ffbf62'; for (let i = 0; i < 9; i++) g.fillRect(1150 + (i % 5) * 96, 520 + Math.floor(i / 5) * 120, 30, 50); E(g, 1300, 1080, 1300, 300, '#dbe5ff');

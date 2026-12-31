@@ -1,4 +1,4 @@
-// The start screen. Its picture (art/S1_buzz.jpg) is taken inside the game's own room; without the file a plain one is painted.
+// The start screen. Its picture (art/S1_buzz.webp) is taken inside the game's own room; without the file a plain one is painted.
 import { W, H, type G2 } from '../party/stage';
 import type { StartScene } from '../party/start';
 import { TUNES } from './sound';

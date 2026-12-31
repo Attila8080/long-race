@@ -83,7 +83,7 @@ a second, glows painted once, and a softer picture if the TV still can't keep up
 Test: `npm run lighte2e`.
 
 **Adding a game** takes one folder and no shared file: `src/<game>/` with `game.json` (its place on the menu, name, icon and one line; the
-fields are at the top of `games.mjs`), an optional `tile.jpg` for its menu picture, `main.ts` and `style.css`. The build makes its page, puts it on
+fields are at the top of `games.mjs`), an optional `tile.webp` for its menu picture, `main.ts` and `style.css`. The build makes its page, puts it on
 the Christmas Games menu and in Switch game, and `npm test` runs `test/<game>.ts`. `npm run gamee2e -- <game>` runs `test/<game>-e2e.mjs`.
 Keep notes about a game in `src/<game>/README.md`.
 

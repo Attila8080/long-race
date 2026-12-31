@@ -1,6 +1,6 @@
 // Pictures for The Long Race. Put them in art/ with these names and the build ships them:
-//   R1_map.jpg       the night world map behind the board (16:9, 1920x1080, no labels)
-//   R2_phonebg.jpg   phone background (9:16)
+//   R1_map.webp       the night world map behind the board (16:9, 1920x1080, no labels)
+//   R2_phonebg.webp   phone background (9:16)
 //   R3_logo.png      "The Long Race" lettering on a transparent background
 // Dad's 8-bit heads are shared with Quiz Race: art/D1_neutral ... D8_sadpout.
 // Anything missing is drawn by the code instead, so the game always works.
