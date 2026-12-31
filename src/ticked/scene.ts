@@ -12,6 +12,7 @@ export const DISP = "Bungee, 'Lilita One', Sniglet, system-ui, sans-serif", TEXT
 const TAU = Math.PI * 2, dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const kept = new Map<string, HTMLCanvasElement>();
 function keep(k: string, w: number, h: number, f: (g: G2) => void) { let c = kept.get(k); if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); kept.set(k, c); } return c; }
+export function repaint() { kept.clear(); }
 const shots = new Map<string, HTMLImageElement | null>();
 export function shot(id: string) { if (!shots.has(id)) { const f = ART.find(a => a.split('.')[0] === id); if (!f) shots.set(id, null); else { const im = new Image(); im.src = '../art/' + f; shots.set(id, im); } } const im = shots.get(id); return im && im.complete && im.naturalWidth ? im : null; }
 
