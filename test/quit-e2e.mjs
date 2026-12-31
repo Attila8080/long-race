@@ -22,9 +22,9 @@ async function until(fn, ms = 12000) { const t = Date.now(); while (Date.now() -
 const phoneCtx = () => browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const has = (h, n) => !!h && h.all.some(p => p.name === n && p.online && !p.bot), live = h => !!h && h.k !== 'lobby' && h.k !== 'over', menu = p => /[?&]menu/.test(p.url()) || /^\/$/.test(new URL(p.url()).pathname) && !/[?&](tv|join|host)\b/.test(p.url());
 
-/** press Quit on a phone, past a gamepad if one is up */
+/** press Quit on a phone, past a gamepad if one is up. The drone race draws its room in 3D, which without a graphics chip can hold a page up for seconds */
 async function quit(p) {
-  const pad = p.locator('.pmenu:visible,.gmenu:visible').first(); if (await pad.isVisible().catch(() => false)) await pad.click({ timeout: 4000 });
+  const pad = p.locator('.pmenu:visible,.gmenu:visible').first(); if (await pad.isVisible().catch(() => false)) await pad.click({ timeout: 25000 });
   try { await p.click('.gearfoot [data-a=quit]', { timeout: 4000 }); } catch { await p.locator('.pmenu:visible,.gmenu:visible').first().click({ timeout: 3000 }); await p.click('.gearfoot [data-a=quit]', { timeout: 4000 }); }
   await p.waitForSelector('[data-panel=quit]', { timeout: 3000 });
 }
@@ -99,7 +99,9 @@ async function tournament() {
 }
 const queue = readGames().filter(g => !only.length || only.includes(g.folder));
 if (!only.length || only.includes('tournament')) queue.push(null);
+const heavy = queue.filter(g => g && g.folder === 'buzz'); if (heavy.length) queue.splice(queue.indexOf(heavy[0]), 1); // its 3D room needs the machine to itself
 await Promise.all([0, 1, 2].map(async () => { while (queue.length) { const g = queue.shift(); await (g ? game(g) : tournament()); } }));
+for (const g of heavy) await game(g);
 if (errors.length) { fails++; console.log('FAIL page errors ' + errors.join(' | ')); }
 await browser.close(); web.close(); relay.close?.();
 console.log(fails ? fails + ' failures' : 'quitting ok'); process.exit(fails ? 1 : 0);
