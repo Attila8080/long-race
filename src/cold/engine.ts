@@ -7,21 +7,21 @@
 // Secrets: hearts, what happened at night, who has the lantern or the hot water bottle, votes until they are turned over.
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
 import { addBot } from '../party/seats';
-import { BANK } from '../paper/questions';
 import * as brain from './brain';
-import { LEAD, lasts } from './lines';
+import { leadOf, lasts } from './lines';
+import { fakes, holds, puzzle, type Clue } from './jobs';
 
 export type Out = '' | 'frozen' | 'banished';
-export type Job = 'hunt' | 'quiz' | 'bells';
+export type Job = 'hunt' | 'vault' | 'ice';
 export interface Player extends Seat { icon: number; cold: boolean; /** the night they were tempted over, or 0 */ turned: number; out: Out; pocket: number; hunches: number; purse: number; last: number }
-export type Kind = 'intro' | 'heart' | 'jobintro' | 'job' | 'share' | 'jobshow' | 'bed' | 'night' | 'whisper' | 'dawn' | 'say' | 'told' | 'fireintro' | 'talk' | 'vote' | 'votes' | 'tie' | 'out' | 'fire' | 'fireshow' | 'over';
+export type Kind = 'intro' | 'heart' | 'jobintro' | 'job' | 'share' | 'crack' | 'carry' | 'jobshow' | 'bed' | 'night' | 'whisper' | 'dawn' | 'say' | 'told' | 'fireintro' | 'talk' | 'vote' | 'votes' | 'tie' | 'out' | 'fire' | 'fireshow' | 'over';
 export type Phase = { k: 'lobby' } | { k: Kind; at: number };
 export interface Say { by: string; about: string; empty: boolean }
 /** something said later than the morning's stories: what a lantern saw, or an offer in the night */
 export interface Claim { by: string; about: string; kind: 'lantern' | 'offer'; out: boolean }
 export interface Night {
   n: number; rooms: { room: number; who: string[] }[]; says: Say[]; claims: Claim[];
-  frozen: string; /** where the snowmen listened, and whether that door creaked */ heard: { room: number; creak: boolean } | null;
+  /** no candles, because a job was spoiled: nobody saw whose bed was empty */ dark: boolean; frozen: string; /** where the snowmen listened, and whether that door creaked */ heard: { room: number; creak: boolean } | null;
 }
 /** what really happened: never in a view */
 export interface Truth { n: number; by: string; to: string; left: boolean; offer: boolean; yes: boolean; saved: boolean }
@@ -32,34 +32,43 @@ export interface Ban { who: string; day: number; votes: Card[]; /** at the fire 
 export type ChatKind = 'accuse' | 'trust' | 'ask' | 'answer' | 'claim' | 'say';
 export interface Chat { id: number; by: string; k: ChatKind; about: string; t: string; night: number }
 interface Plan { r: string; by: string; offer: boolean; ok: string[] }
-interface Asked { t: string; opts: string[]; ok: number }
-export interface JobState { k: Job; boxes: string[]; opened: { by: string; at: number }[]; qs: Asked[]; got: Record<string, { n: number; score: number; ms: number }>; found: Record<string, number>; share: Record<string, number>; made: number; pot: number; last: boolean }
+export interface Try { code: number[]; right: number }
+/** what everybody saw of a day's job, kept as evidence. wrong: whose clues were false, known only if the vault opened */
+export interface Trial { day: number; k: 'vault' | 'ice'; posts: { by: string; c: Clue }[]; key: string; tried: Try[]; open: boolean; code: number[]; wrong: string[]; crew: string[]; lost: number; noms: Record<string, string[]> }
+export interface JobState {
+  k: Job; got: Record<string, number>; made: number; pot: number; last: boolean; spoiled: boolean;
+  /** the hunt */ boxes: string[]; opened: { by: string; at: number }[]; found: Record<string, number>; share: Record<string, number>;
+  /** the vault: what each phone was given first and what it could say instead, who has said what, and who turns the dials */
+  code: number[]; clues: Record<string, Clue[]>; sent: Record<string, number>; key: string; dials: number[]; tried: Try[]; doubts: Record<string, string>; open: boolean;
+  /** the ice */ size: number; noms: Record<string, string[]>; crew: string[]; carry: Record<string, boolean>; bets: Record<string, boolean>; lost: number;
+}
 export interface State extends PartyState {
   game: 'cold'; players: Record<string, Player>; phase: Phase; order: string[]; colds: number; day: number; pot: number; jobs: Job[]; job: JobState | null;
   nights: Night[]; truth: Truth[]; plan: Plan | null; picks: Record<string, string>; bottle: string; lantern: string; beams: { by: string; n: number; r: string; out: boolean }[]; offers: { to: string; by: string; n: number; yes: boolean }[]; reply: string; tempted: boolean;
   bans: Ban[]; votes: Record<string, string>; cards: Card[]; shown: number; tied: string[]; spin: boolean; final: boolean; fire: Record<string, boolean>; rounds: number;
-  chat: Chat[]; said: number; ready: string[]; spoke: Record<string, number>; winner: '' | 'warm' | 'cold'; why: '' | 'caught' | 'outnumbered' | 'fire'; gains: Record<string, { share: number; pocket: number; hunch: number }>; used: string[]; /** every hunch, in secret until the end */ hunted: { n: number; by: string; r: string }[]; facts: Fact[];
+  chat: Chat[]; said: number; ready: string[]; spoke: Record<string, number>; winner: '' | 'warm' | 'cold'; why: '' | 'caught' | 'outnumbered' | 'fire'; gains: Record<string, { share: number; pocket: number; hunch: number }>; /** every hunch, in secret until the end */ hunted: { n: number; by: string; r: string }[]; facts: Fact[]; trials: Trial[]; /** who has held the key */ keys: string[]; dark: boolean; /** false clues and dropped sacks, in secret until the end */ sly: { day: number; by: string; k: 'vault' | 'ice' }[];
 }
 export interface PubPlayer { rid: string; name: string; bot: boolean; level: number; online: boolean; icon: number; hue: number; out: Out; /** shown to everybody, or '' */ heart: '' | 'warm' | 'cold'; purse: number }
 export interface View {
   game: 'cold'; v: number; settings: Record<string, SettingValue>; phase: Phase; until: number; players: PubPlayer[]; colds: number; /** cold hearts that everybody knows are still about, not counting anyone tempted since */ left: number; day: number; pot: number; final: boolean; rounds: number;
-  job: null | { k: Job; last: boolean; boxes: number; opened: string[]; got: Record<string, number>; of: number; found: number; pot: number; kept: number; bottle: boolean; lantern: boolean };
+  job: null | { k: Job; last: boolean; opened: string[]; got: Record<string, number>; of: number; pot: number; kept: number; bottle: boolean; lantern: boolean; spoiled: boolean;
+    posts: { by: string; c: Clue }[]; key: string; dials: number[]; tried: Try[]; tries: number; doubts: Record<string, string>; open: boolean; wrong: string[]; size: number; noms: Record<string, string[]>; crew: string[]; lost: number };
+  trials: Trial[];
   nights: Night[]; bans: Ban[]; waiting: number; cards: Card[]; of: number; tied: string[]; spin: boolean; chat: Chat[]; temptable: boolean; ready: string[]; fires: { end: number; again: number } | null;
   winner: '' | 'warm' | 'cold'; why: State['why']; truth: Truth[]; gains: State['gains']; hearts: Record<string, 'warm' | 'cold'>; facts: Fact[];
   /** only on that player's own phone */
   you?: {
     rid: string; cold: boolean; turned: number; mates: string[]; saw: { n: number; r: string; empty: boolean }[]; beams: { n: number; r: string; out: boolean }[]; offers: { n: number; by: string; yes: boolean }[]; bottle: boolean; lantern: boolean; saved: number[];
     pick: string; can: string[]; plan: Plan | null; tempt: boolean; asked: string; reply: string; says: Say[]; vote: string; /** who they suspected last night, when nobody was looking */ hunch: string; fire: '' | 'end' | 'again'; ok: boolean; hunches: number; pocket: number;
-    job: null | { opens: number; found: number; box: Record<number, string>; q: null | { t: string; opts: string[]; n: number }; n: number; score: number; share: number };
+    job: null | { opens: number; found: number; box: Record<number, string>; share: number; /** the first is the one they were given */ clues: Clue[]; sent: number; carry: '' | 'yes' | 'no'; bet: '' | 'yes' | 'no' }; /** the days on which I dropped a sack */ drops: number[];
   };
 }
 
-export const T = { sec: 1000, intro: 9000, heart: 30000, jobintro: 7000, job: 40000, share: 16000, jobshow: 8500, bed: 8000, night: 38000, nightmin: 9000, whisper: 16000, whispermin: 7000, dawn: 9500, say: 30000, told: 3200, tell: 1300, fireintro: 8500, talk: 90000, talklate: 45000, talkmin: 6000, vote: 30000, card: 1500, held: 2400, tie: 5500, out: 10500, fire: 25000, fireshow: 6500, away: 4000, bot: 1000 };
-export const ROOMS = ['Library', 'Tower', 'Blue Room', 'Attic', 'Rose Room', 'Cellar'], LEVELS = ['Trusting', 'Shrewd', 'Ruthless'], ICONS = 12, FULL = 10, LEAST = 6, FIRE = 4, OPENS = 4, BOXES = 24, QS = 6, PULLS = 5;
+export const T = { sec: 1000, intro: 9000, heart: 30000, jobintro: 7000, job: 40000, noms: 60000, crack: 90000, carry: 22000, share: 16000, jobshow: 8500, bed: 8000, night: 38000, nightmin: 9000, whisper: 16000, whispermin: 7000, dawn: 9500, say: 30000, told: 3200, tell: 1300, fireintro: 8500, talk: 90000, talklate: 45000, talkmin: 6000, vote: 30000, card: 1500, held: 2400, tie: 5500, out: 10500, fire: 25000, fireshow: 6500, away: 4000, bot: 1000 };
+export const ROOMS = ['Library', 'Tower', 'Blue Room', 'Attic', 'Rose Room', 'Cellar'], LEVELS = ['Trusting', 'Shrewd', 'Ruthless'], ICONS = 12, FULL = 10, LEAST = 6, FIRE = 4, OPENS = 4, BOXES = 24, TRIES = 2, SACK = 50;
 /** beds, by how many are left. Somebody always sleeps alone */
 export const BEDS: Record<number, number[]> = { 10: [3, 2, 2, 2, 1], 9: [2, 2, 2, 1, 1, 1], 8: [2, 2, 1, 1, 1, 1], 7: [2, 2, 2, 1], 6: [2, 2, 1, 1], 5: [2, 2, 1] };
 export const coldsFor = (n: number) => (n >= 10 ? 3 : 2);
-export const memory = { load: (): string[] => [], save: (_: string[]) => {} };
 
 const shuffle = <X>(a: X[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const own = (o: object, k: unknown): k is string => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
@@ -79,7 +88,7 @@ const name = (s: State, r: string) => s.players[r].name;
 // ---------- the lobby ----------
 const fresh = () => ({ cold: false, turned: 0, out: '' as Out, pocket: 0, hunches: 0 });
 function newGame(prev?: State): State {
-  const s: State = { game: 'cold', v: 1, players: {}, settings: { guests: 8, talk: 'normal', tempt: true, voice: true }, phase: { k: 'lobby' }, order: [], colds: 0, day: 0, pot: 0, jobs: [], job: null, nights: [], truth: [], plan: null, picks: {}, bottle: '', lantern: '', beams: [], offers: [], reply: '', tempted: false, bans: [], votes: {}, cards: [], shown: 0, tied: [], spin: false, final: false, fire: {}, rounds: 0, chat: [], said: 0, ready: [], spoke: {}, winner: '', why: '', gains: {}, used: prev ? prev.used : memory.load(), hunted: [], facts: [] };
+  const s: State = { game: 'cold', v: 1, players: {}, settings: { guests: 8, talk: 'normal', tempt: true, voice: true }, phase: { k: 'lobby' }, order: [], colds: 0, day: 0, pot: 0, jobs: [], job: null, nights: [], truth: [], plan: null, picks: {}, bottle: '', lantern: '', beams: [], offers: [], reply: '', tempted: false, bans: [], votes: {}, cards: [], shown: 0, tied: [], spin: false, final: false, fire: {}, rounds: 0, chat: [], said: 0, ready: [], spoke: {}, winner: '', why: '', gains: {}, hunted: [], facts: [], trials: [], keys: [], dark: false, sly: [] };
   if (prev) { s.settings = { ...prev.settings }; everyone(prev).filter(here).forEach(p => { s.players[p.rid] = { ...p, ...fresh() }; }); }
   return s;
 }
@@ -94,31 +103,42 @@ function start(s: State, now: number) {
   // drawn from a hat, in which each person's name goes in more often when most of the guests are computers. So with two people it may be either, both or neither
   const folk = all.filter(p => !p.bot).length, w = folk && folk < all.length ? 1 + 0.9 * (1 - folk / all.length) : 1; const hat = all.map(p => ({ p, w: p.bot ? 1 : w }));
   for (let i = 0; i < s.colds; i++) { let x = Math.random() * hat.reduce((n, h) => n + h.w, 0), j = 0; while (j < hat.length - 1 && (x -= hat[j].w) > 0) j++; hat.splice(j, 1)[0].p.cold = true; }
-  s.day = 0; s.pot = 0; s.nights = []; s.truth = []; s.bans = []; s.chat = []; s.beams = []; s.offers = []; s.tempted = false; s.final = false; s.rounds = 0; s.winner = ''; s.why = ''; s.gains = {}; s.hunted = []; s.facts = []; s.bottle = s.lantern = ''; s.ready = [];
-  s.jobs = ['hunt', ...shuffle(['quiz', 'bells'] as Job[]), 'hunt', 'quiz']; to(s, 'intro', now);
+  s.day = 0; s.pot = 0; s.nights = []; s.truth = []; s.bans = []; s.chat = []; s.beams = []; s.offers = []; s.tempted = false; s.final = false; s.rounds = 0; s.winner = ''; s.why = ''; s.gains = {}; s.hunted = []; s.facts = []; s.trials = []; s.keys = []; s.dark = false; s.sly = []; s.bottle = s.lantern = ''; s.ready = [];
+  { const [a, b] = shuffle(['vault', 'ice'] as Job[]); s.jobs = [a, b, 'hunt']; } to(s, 'intro', now);
 }
 
 // ---------- the day's job ----------
 function openJob(s: State, now: number) {
   const k = s.jobs[s.day % s.jobs.length], last = alive(s).length <= FIRE; s.day++; s.bottle = s.lantern = '';
-  const j: JobState = { k, boxes: [], opened: [], qs: [], got: {}, found: {}, share: {}, made: 0, pot: 0, last };
+  const up = alive(s), j: JobState = { k, got: {}, made: 0, pot: 0, last, spoiled: false, boxes: [], opened: [], found: {}, share: {}, code: [], clues: {}, sent: {}, key: '', dials: [], tried: [], doubts: {}, open: false, size: up.length > 5 ? 3 : 2, noms: {}, crew: [], carry: {}, bets: {}, lost: 0 };
   if (k === 'hunt') { const b = ['60', '40', '40', '40', '20', '20', '20', '20', '20', '20']; if (!last) b.push('bottle', 'lantern'); while (b.length < BOXES) b.push(b.length % 3 ? 'coal' : ''); j.boxes = shuffle(b); j.opened = j.boxes.map(() => ({ by: '', at: 0 })); }
-  if (k === 'quiz') {
-    const all = [...BANK.easy, ...BANK.middle]; let l = all.filter(q => !s.used.includes(q.q)); if (l.length < QS) { s.used = []; l = all; }
-    j.qs = shuffle(l.slice()).slice(0, QS).map(q => { const opts = shuffle([q.right, ...q.wrong]); return { t: q.q, opts, ok: opts.indexOf(q.right) }; }); s.used.push(...j.qs.map(q => q.t)); memory.save(s.used);
+  if (k === 'vault') {
+    const z = puzzle(up.length); j.code = z.code; up.forEach((p, i) => { j.clues[p.rid] = [z.clues[i], ...fakes(z.clues[i], z.code)]; }); do j.dials = shuffle([0, 1, 2, 3]); while (z.code.every((x, i) => j.dials[i] === x)); handKey(s, j);
   }
   s.job = j; to(s, 'jobintro', now);
 }
-/** gold for a job, so that every kind pays about the same however many are left */
+/** a person if there is one, and somebody who hasn't had it before if possible */
+function handKey(s: State, j: JobState) { const had = (r: string) => s.keys.filter(x => x === r).length, l = shuffle(alive(s).filter(p => here(p) && p.rid !== j.key)).sort((a, b) => +a.bot - +b.bot || had(a.rid) - had(b.rid)); if (l.length) { j.key = l[0].rid; s.keys.push(j.key); } }
+/** the clues are read out: anybody who chose nothing passes on what they were given */
+function readOut(s: State, now: number) { const j = s.job!; Object.keys(j.clues).forEach(r => { if (!own(j.sent, r)) j.sent[r] = 0; else if (j.sent[r]) s.sly.push({ day: s.day, by: r, k: 'vault' }); }); to(s, 'crack', now); }
+const posts = (j: JobState) => Object.keys(j.clues).filter(by => own(j.sent, by)).map(by => ({ by, c: j.clues[by][j.sent[by]] }));
+/** the ones with most behind them cross the ice */
+function setOff(s: State, now: number) { const j = s.job!, count: Record<string, number> = {}; Object.keys(j.noms).forEach(r => j.noms[r].forEach(x => { count[x] = (count[x] || 0) + 1; })); j.crew = shuffle(alive(s).map(p => p.rid)).sort((a, b) => (count[b] || 0) - (count[a] || 0)).slice(0, j.size); to(s, 'carry', now); }
+const same = (a: number[], b: number[]) => a.every((x, i) => x === b[i]);
+function turnKey(s: State, now: number, last = false) { const j = s.job!, right = j.dials.filter((x, i) => x === j.code[i]).length; j.tried.push({ code: j.dials.slice(), right }); s.v++; if (right === 4 || last || j.tried.length >= TRIES) { j.open = right === 4; closeJob(s, now); } }
+/** gold for a job. The hunt pays what is found */
 const PAY = 300;
 function closeJob(s: State, now: number) {
   const j = s.job!, on = alive(s);
   if (j.k === 'hunt') { if (s.phase.k === 'job') { j.made = on.reduce((n, p) => n + (j.found[p.rid] || 0), 0); on.filter(p => !own(j.found, p.rid)).forEach(p => { j.share[p.rid] = 0; }); if (j.made) { to(s, 'share', now); return; } }
     on.forEach(p => { const f = j.found[p.rid] || 0, keep = [0, 0.5, 1][j.share[p.rid] || 0] * f; p.pocket += keep; j.pot += f - keep; }); }
   else {
-    const most = j.k === 'quiz' ? QS : PULLS * 10, sum = on.reduce((n, p) => n + (j.got[p.rid] ? j.got[p.rid].score : 0), 0); j.made = j.pot = Math.round((PAY * sum) / (most * on.length) / 5) * 5;
-    // the best of them finds something useful. Everybody knows that it was found, and nobody knows by whom
-    if (!j.last) { const l = on.filter(p => j.got[p.rid] && j.got[p.rid].score).sort((a, b) => j.got[b.rid].score - j.got[a.rid].score || Math.random() - 0.5)[0]; if (l) { if (Math.random() < 0.5) s.lantern = l.rid; else s.bottle = l.rid; } }
+    const t: Trial = { day: s.day, k: j.k, posts: [], key: '', tried: [], open: false, code: [], wrong: [], crew: [], lost: 0, noms: {} };
+    if (j.k === 'vault') { t.posts = posts(j); t.key = j.key; t.tried = j.tried; t.open = j.open; if (j.open) { t.code = j.code; t.wrong = t.posts.filter(x => !holds(x.c, j.code)).map(x => x.by); } j.spoiled = !j.open; j.pot = j.open ? (j.tried.length > 1 ? PAY - 100 : PAY) : 0; }
+    else { j.crew.forEach(r => { if (j.carry[r] === false) { j.lost++; s.players[r].pocket += SACK; s.sly.push({ day: s.day, by: r, k: 'ice' }); } }); t.crew = j.crew; t.lost = j.lost; t.noms = j.noms; j.spoiled = j.lost > 0; j.pot = Math.round((PAY * (j.size - j.lost)) / j.size); Object.keys(j.bets).forEach(r => { if (j.bets[r] === !j.lost) s.players[r].pocket += 10; }); }
+    s.trials.push(t); s.dark = j.spoiled && !j.last;
+    // a job well done turns up something useful. Everybody knows that it was found, and nobody knows by whom
+    if (!j.last && !j.spoiled) { const l = shuffle(on)[0]; if (Math.random() < 0.5) s.lantern = l.rid; else s.bottle = l.rid; }
   }
   s.pot += j.pot; to(s, 'jobshow', now);
 }
@@ -126,8 +146,8 @@ function closeJob(s: State, now: number) {
 // ---------- the night ----------
 function openBeds(s: State, now: number) {
   const l = shuffle(alive(s).map(p => p.rid)), sizes = BEDS[l.length] || [l.length], rooms = shuffle(ROOMS.map((_, i) => i)).slice(0, sizes.length); let i = 0;
-  s.nights.push({ n: s.nights.length + 1, rooms: sizes.map((n, k) => ({ room: rooms[k], who: l.slice(i, (i += n)) })).sort((a, b) => a.room - b.room), says: [], claims: [], frozen: '', heard: null });
-  s.plan = null; s.picks = {}; s.reply = ''; to(s, 'bed', now);
+  s.nights.push({ n: s.nights.length + 1, rooms: sizes.map((n, k) => ({ room: rooms[k], who: l.slice(i, (i += n)) })).sort((a, b) => a.room - b.room), says: [], claims: [], dark: s.dark, frozen: '', heard: null });
+  s.dark = false; s.plan = null; s.picks = {}; s.reply = ''; to(s, 'bed', now);
 }
 /** the last Cold Heart may ask somebody to join them instead, once a game */
 const mayTempt = (s: State) => !!s.settings.tempt && !s.tempted && s.colds > 1 && coldOnes(s).length === 1 && alive(s).length > FIRE;
@@ -155,7 +175,7 @@ export function mates(n: Night, r: string) { const x = roomOf(n, r); return x ? 
 const outnumbered = (s: State) => { const c = coldOnes(s).length, w = alive(s).length - c; return c > 0 && c >= w; };
 function afterDawn(s: State, now: number) {
   if (outnumbered(s)) { finish(s, 'cold', 'outnumbered', now); return; }
-  if (alive(s).some(p => mates(night(s), p.rid).length)) to(s, 'say', now); else openTalk(s, now);
+  if (!night(s).dark && alive(s).some(p => mates(night(s), p.rid).length)) to(s, 'say', now); else openTalk(s, now);
 }
 function closeSay(s: State, now: number) {
   // nobody gets away with saying nothing: silence counts as "they were in bed"
@@ -198,7 +218,8 @@ function facts(s: State): Fact[] {
   const swayed = s.hunted.map(h => ({ h, b: s.bans.find(b => b.day === h.n && b.heart === 'warm' && b.votes.some(x => x.by === h.by && x.to === b.who)) })).filter(x => x.b && coldAt(x.h.r, x.h.n) && x.b.who !== x.h.r && x.b.votes.some(c => c.to === x.b!.who && c.by !== x.h.by)).sort((a, b) => people(b.h.by) - people(a.h.by))[0];
   if (swayed) out.push({ h: 'Followed the crowd', t: `${N(swayed.h.by)} suspected ${N(swayed.h.r)} in secret, then voted for ${N(swayed.b!.who)} with everybody else.` });
   const eye = table(s).filter(p => p.hunches).sort((a, b) => b.hunches - a.hunches || people(b.rid) - people(a.rid))[0]; if (eye) out.push({ h: 'Sharpest eye', t: `${N(eye.rid)} was right about a Cold Heart on ${eye.hunches} ${eye.hunches > 1 ? 'nights' : 'night'}.` });
-  const lies: Record<string, number> = {}; s.nights.forEach((n, i) => n.says.forEach(x => { if (x.empty !== (s.truth[i].by === x.about && s.truth[i].left)) lies[x.by] = (lies[x.by] || 0) + 1; })); const liar = Object.keys(lies).sort((a, b) => lies[b] - lies[a] || people(b) - people(a))[0]; if (liar) out.push({ h: 'Told a tale', t: `${N(liar)} told ${lies[liar] > 1 ? lies[liar] + ' lies' : 'a lie'} about who was in bed.` });
+  const wet = s.sly.filter(x => x.k === 'ice').sort((a, b) => people(b.by) - people(a.by))[0]; if (wet) out.push({ h: 'Butterfingers', t: `${N(wet.by)} dropped a sack on the ice and kept ${SACK} gold.` });
+  const lies: Record<string, number> = {}; s.sly.forEach(x => { if (x.k === 'vault') lies[x.by] = (lies[x.by] || 0) + 1; }); s.nights.forEach((n, i) => n.says.forEach(x => { if (x.empty !== (s.truth[i].by === x.about && s.truth[i].left)) lies[x.by] = (lies[x.by] || 0) + 1; })); const liar = Object.keys(lies).sort((a, b) => lies[b] - lies[a] || people(b) - people(a))[0]; if (liar) out.push({ h: 'Told a tale', t: `${N(liar)} told ${lies[liar] > 1 ? lies[liar] + ' lies' : 'a lie'} about a bed or a clue.` });
   const votes = s.bans.reduce((a, b) => a.concat(b.votes.filter(x => x.by !== 'snow' && !s.players[x.by].cold)), [] as Card[]), hit = votes.filter(x => s.players[x.to].cold).length; if (votes.length > 3) out.push({ h: hit * 2 > votes.length ? 'Good judges' : 'Hard to spot', t: `${hit} of the ${votes.length} votes by warm guests were for a Cold Heart.` });
   return out.slice(0, 3);
 }
@@ -212,13 +233,17 @@ function act(s: State, rid: string, a: any, now: number) {
   switch (a.k) {
     case 'ok': if ((k === 'heart' || k === 'talk') && !s.ready.includes(rid)) { s.ready.push(rid); s.v++; } return;
     case 'open': {
-      if (k !== 'job' || !j || j.k !== 'hunt' || !live || !int(a.n, j.boxes.length) || j.opened[a.n].by) return; const g = j.got[rid] || (j.got[rid] = { n: 0, score: 0, ms: 0 }); if (g.n >= OPENS) return;
-      g.n++; j.opened[a.n] = { by: rid, at: now }; const x = j.boxes[a.n]; if (x === 'bottle') s.bottle = rid; else if (x === 'lantern') s.lantern = rid; else if (+x) j.found[rid] = (j.found[rid] || 0) + +x; s.v++; return;
+      if (k !== 'job' || !j || j.k !== 'hunt' || !live || !int(a.n, j.boxes.length) || j.opened[a.n].by) return; if ((j.got[rid] || 0) >= OPENS) return;
+      j.got[rid] = (j.got[rid] || 0) + 1; j.opened[a.n] = { by: rid, at: now }; const x = j.boxes[a.n]; if (x === 'bottle') s.bottle = rid; else if (x === 'lantern') s.lantern = rid; else if (+x) j.found[rid] = (j.found[rid] || 0) + +x; s.v++; return;
     }
     case 'share': if (k === 'share' && j && own(j.found, rid) && int(a.n, 3)) { j.share[rid] = a.n; s.v++; } return;
-    // t is the question on that phone, so a late tap can't answer the next one
-    case 'answer': { if (k !== 'job' || !j || j.k !== 'quiz' || !live || !int(a.n, 3)) return; const g = j.got[rid] || (j.got[rid] = { n: 0, score: 0, ms: 0 }), q = j.qs[g.n]; if (!q || q.t !== a.t) return; g.n++; if (q.ok === a.n) g.score++; g.ms = now - (ph as { at: number }).at; s.v++; return; }
-    case 'pull': { if (k !== 'job' || !j || j.k !== 'bells' || !live || !int(a.n, 11)) return; const g = j.got[rid] || (j.got[rid] = { n: 0, score: 0, ms: 0 }); if (g.n >= PULLS || a.i !== g.n) return; g.n++; g.score += a.n; g.ms = a.n; s.v++; return; }
+    case 'post': if (k === 'job' && j && j.k === 'vault' && live && own(j.clues, rid) && int(a.n, 3)) { j.sent[rid] = a.n; j.got[rid] = 1; s.v++; } return;
+    case 'swap': if (k === 'crack' && j && j.key === rid && int(a.a, 4) && int(a.b, 4) && a.a !== a.b) { const d = j.dials; [d[a.a], d[a.b]] = [d[a.b], d[a.a]]; s.v++; } return;
+    // n is how many times the key has been turned already, so a double tap can't use up both goes, nor the same order twice
+    case 'turn': if (k === 'crack' && j && j.key === rid && a.n === j.tried.length && !j.tried.some(t => same(t.code, j.dials))) turnKey(s, now); return;
+    case 'doubt': if (k === 'crack' && j && own(j.sent, a.r) && a.r !== rid) { if (j.doubts[rid] === a.r) delete j.doubts[rid]; else j.doubts[rid] = a.r; s.v++; } return;
+    case 'nom': if (k === 'job' && j && j.k === 'ice' && live && living(a.r)) { const l = j.noms[rid] || [], had = l.includes(a.r); j.noms[rid] = had ? l.filter(x => x !== a.r) : [...l, a.r].slice(-j.size); j.got[rid] = j.noms[rid].length; s.v++; } return;
+    case 'carry': if (k === 'carry' && j && (a.y === 'yes' || a.y === 'no')) { if (j.crew.includes(rid)) j.carry[rid] = a.y === 'yes'; else j.bets[rid] = a.y === 'yes'; s.v++; } return;
     case 'pick': if (k === 'night' && live && !p.cold && living(a.r) && a.r !== rid) { s.picks[rid] = a.r; s.v++; } return;
     case 'listen': if (k === 'night' && p.out && int(a.n, ROOMS.length) && n.rooms.some(x => x.room === a.n)) { s.picks[rid] = 'room' + a.n; s.v++; } return;
     // the Cold Hearts make one plan between them. Whoever changes it has agreed to it, and the others have to again
@@ -240,9 +265,10 @@ function claim(s: State, by: string, about: string, kind: 'lantern' | 'offer', o
 }
 
 // ---------- the clock ----------
-export const talkTime = (s: State) => (s.final && s.rounds ? T.talklate : T.talk) * (s.settings.talk === 'short' ? 0.6 : s.settings.talk === 'long' ? 1.8 : 1);
+const pace = (s: State) => (s.settings.talk === 'short' ? 0.6 : s.settings.talk === 'long' ? 1.8 : 1);
+export const talkTime = (s: State) => (s.final && s.rounds ? T.talklate : T.talk) * pace(s);
 /** how long a moment has to last for Sir Antlers to finish what he says in it */
-const speech = (s: State, late = false) => { if (!s.settings.voice) return 0; const n = lasts({ ...s, fires: { again: alive(s).filter(p => !s.fire[p.rid]).length } }, late); return n ? ((LEAD[s.phase.k] || 0) + n + 700) * (T.sec / 1000) : 0; };
+const speech = (s: State, late = false) => { if (!s.settings.voice) return 0; const x = { ...s, fires: { again: alive(s).filter(p => !s.fire[p.rid]).length } }, n = lasts(x, late); return n ? ((late ? 0 : leadOf(x)) + n + 700) * (T.sec / 1000) : 0; };
 /** how far into 'out' the heart is shown: when he has asked to see it */
 export const showAt = (v: { phase: Phase; settings: Record<string, SettingValue> } & Parameters<typeof lasts>[0]) => Math.max(T.out * 0.48, v.settings.voice ? (lasts(v) + 300) * (T.sec / 1000) : 0);
 function deadline(s: State): number {
@@ -250,17 +276,23 @@ function deadline(s: State): number {
   switch (ph.k) {
     case 'told': return ph.at + Math.max(T.told + T.tell * night(s).says.length, speech(s));
     case 'talk': return ph.at + talkTime(s);
+    case 'crack': return ph.at + T.crack * pace(s);
+    case 'job': return ph.at + (s.job && s.job.k === 'ice' ? T.noms * pace(s) : T.job);
     case 'votes': return ph.at + (s.shown >= s.cards.length ? T.held : T.card);
     case 'out': return ph.at + showAt({ ...s, fires: null }) + Math.max(T.out * 0.52, speech(s, true) + 0.7 * T.sec);
     default: return ph.at + Math.max(T[ph.k], speech(s));
   }
 }
+/** how many presses a job wants from everybody */
+const need = (j: JobState) => (j.k === 'hunt' ? OPENS : j.k === 'ice' ? j.size : 1);
 /** who we are waiting for. People whose phone has gone don't hold anybody up for long */
 export function owing(s: State): Player[] {
   const now = s.phase, all = table(s).filter(here), live = all.filter(p => !p.out), n = night(s), j = s.job;
   switch (now.k) {
     case 'heart': return all.filter(p => !p.bot && !s.ready.includes(p.rid));
-    case 'job': return !j ? [] : j.k === 'hunt' ? live.filter(p => (j.got[p.rid] || { n: 0 }).n < OPENS && j.opened.some(o => !o.by)) : live.filter(p => (j.got[p.rid] || { n: 0 }).n < (j.k === 'quiz' ? QS : PULLS));
+    case 'job': return !j ? [] : live.filter(p => (j.got[p.rid] || 0) < need(j) && (j.k !== 'hunt' || j.opened.some(o => !o.by)));
+    case 'crack': return live.filter(p => p.rid === j!.key);
+    case 'carry': return all.filter(p => (j!.crew.includes(p.rid) ? !own(j!.carry, p.rid) : !p.bot && !own(j!.bets, p.rid)));
     case 'share': return all.filter(p => own(j!.found, p.rid) && !own(j!.share, p.rid));
     case 'night': return all.filter(p => (!p.out && p.cold ? !s.plan || !s.plan.ok.includes(p.rid) : !own(s.picks, p.rid)));
     case 'whisper': return all.filter(p => (s.offers[s.offers.length - 1].to === p.rid ? !s.reply : !p.bot && !s.picks['w' + p.rid]));
@@ -270,11 +302,11 @@ export function owing(s: State): Player[] {
     case 'fire': return live.filter(p => !own(s.fire, p.rid));
   } return [];
 }
-const WAITS: Kind[] = ['heart', 'job', 'share', 'night', 'whisper', 'say', 'talk', 'vote', 'fire'];
+const WAITS: Kind[] = ['heart', 'job', 'share', 'crack', 'carry', 'night', 'whisper', 'say', 'talk', 'vote', 'fire'];
 function allIn(s: State, now: number): boolean {
   const ph = s.phase as { k: Kind; at: number }; if (!WAITS.includes(ph.k) || owing(s).length) return false;
   // the night lasts a while whatever happens, so that nobody can tell anything from how long it took
-  const least = ph.k === 'night' ? T.nightmin : ph.k === 'whisper' ? T.whispermin : ph.k === 'talk' ? (table(s).some(p => !p.bot && here(p)) ? T.talkmin : T.talk * 0.4) : ph.k === 'heart' ? 3 * T.sec : 0; return now >= ph.at + Math.max(least, speech(s));
+  const least = ph.k === 'night' ? T.nightmin : ph.k === 'whisper' ? T.whispermin : ph.k === 'talk' ? (table(s).some(p => !p.bot && here(p)) ? T.talkmin : T.talk * 0.4) : ph.k === 'heart' ? 3 * T.sec : ph.k === 'carry' ? 6 * T.sec : 0; return now >= ph.at + Math.max(least, speech(s));
 }
 
 // ---------- the computer players. Each one decides from the view its own phone would get, and nothing else ----------
@@ -282,12 +314,17 @@ function bots(s: State, now: number) {
   const ph = s.phase; if (ph.k === 'lobby' || ph.k === 'over' || !WAITS.includes(ph.k)) return; const list = table(s).filter(p => p.bot), late = (sec: number) => now >= ph.at + sec * T.bot, j = s.job;
   if (ph.k === 'talk') { chatter(s, now, ph.at); return; }
   for (const p of list) {
-    if (s.phase !== ph) return; const d = dice(p.rid, ph.at), live = !p.out, view = () => viewFor(s, p.rid), g = j ? j.got[p.rid] || { n: 0 } : { n: 0 };
+    if (s.phase !== ph) return; const d = dice(p.rid, ph.at), live = !p.out, view = () => viewFor(s, p.rid), g = j ? j.got[p.rid] || 0 : 0, folk = table(s).some(x => !x.bot && here(x));
     switch (ph.k) {
       case 'job': if (!live || !j) break;
-        if (j.k === 'hunt') { if (g.n < OPENS && late((g.n + 1) * (2.2 + d * 2.4))) { const l = j.opened.map((o, i) => (o.by ? -1 : i)).filter(i => i >= 0); if (l.length) act(s, p.rid, { k: 'open', n: l[Math.floor(Math.random() * l.length)] }, now); } }
-        else if (j.k === 'quiz') { if (g.n < QS && late((g.n + 1) * (3 + d * 2.4))) { const q = j.qs[g.n]; act(s, p.rid, { k: 'answer', t: q.t, n: Math.random() < [0.55, 0.68, 0.8][p.level] ? q.ok : (q.ok + 1) % 3 }, now); } }
-        else if (g.n < PULLS && late((g.n + 1) * (3 + d * 2.4))) act(s, p.rid, { k: 'pull', i: g.n, n: Math.max(0, Math.min(10, Math.round([5, 6, 7][p.level] + (Math.random() - 0.5) * 7))) }, now); break;
+        if (j.k === 'hunt') { if (g < OPENS && late((g + 1) * (2.2 + d * 2.4))) { const l = j.opened.map((o, i) => (o.by ? -1 : i)).filter(i => i >= 0); if (l.length) act(s, p.rid, { k: 'open', n: l[Math.floor(Math.random() * l.length)] }, now); } }
+        else if (j.k === 'vault') { if (!g && late(4 + d * 6)) act(s, p.rid, { k: 'post', n: brain.post(view(), p.rid, p.level) }, now); }
+        else if (g < j.size && late((folk ? 5 : 3) + d * 9 + g * 1.5)) { const r = brain.nominate(view(), p.rid, p.level); if (r) act(s, p.rid, { k: 'nom', r }, now); } break;
+      case 'crack': {
+        if (!own(j!.doubts, p.rid) && late(6 + d * 14)) { const r = brain.doubt(view(), p.rid, p.level); if (r) act(s, p.rid, { k: 'doubt', r }, now); else j!.doubts[p.rid] = ''; }
+        if (s.phase !== ph || j!.key !== p.rid || !late((folk ? 26 : 21) + j!.tried.length * 12)) break; const want = brain.crack(view(), p.rid, p.level), i = j!.dials.findIndex((x, z) => x !== want[z]); if (i >= 0) act(s, p.rid, { k: 'swap', a: i, b: j!.dials.indexOf(want[i]) }, now); else act(s, p.rid, { k: 'turn', n: j!.tried.length }, now); break;
+      }
+      case 'carry': if (j!.crew.includes(p.rid) && !own(j!.carry, p.rid) && late(3 + d * 5)) act(s, p.rid, { k: 'carry', y: brain.carry(view(), p.rid, p.level) ? 'yes' : 'no' }, now); break;
       case 'share': if (own(j!.found, p.rid) && !own(j!.share, p.rid) && late(2 + d * 5)) act(s, p.rid, { k: 'share', n: Math.random() < 0.62 ? 0 : Math.random() < 0.7 ? 1 : 2 }, now); break;
       case 'night':
         if (p.out) { if (!own(s.picks, p.rid) && late(3 + d * 5)) act(s, p.rid, { k: 'listen', n: brain.listen(view(), p.rid) }, now); }
@@ -312,12 +349,15 @@ function chatter(s: State, now: number, at: number) {
 }
 
 function advance(s: State, now: number): boolean {
-  const before = s.v, due = deadline(s); if (!due) return false; bots(s, now); if (s.v !== before) return true; if (now < due && !allIn(s, now)) return false;
+  const before = s.v, due = deadline(s); if (!due) return false; if (s.phase.k === 'crack' && !here(s.players[s.job!.key]) && alive(s).some(here)) { handKey(s, s.job!); s.v++; } bots(s, now); if (s.v !== before) return true; if (now < due && !allIn(s, now)) return false;
   switch (s.phase.k) {
     case 'intro': s.ready = []; to(s, 'heart', now); break;
     case 'heart': openJob(s, now); break;
     case 'jobintro': to(s, 'job', now); break;
-    case 'job': case 'share': closeJob(s, now); break;
+    case 'job': if (s.job!.k === 'vault') readOut(s, now); else if (s.job!.k === 'ice') setOff(s, now); else closeJob(s, now); break;
+    case 'share': case 'carry': closeJob(s, now); break;
+    // out of time: whatever is on the dials is tried, unless it has been
+    case 'crack': { const j = s.job!; if (j.tried.some(t => same(t.code, j.dials))) closeJob(s, now); else turnKey(s, now, true); break; }
     case 'jobshow': if (s.job!.last) openTalk(s, now); else openBeds(s, now); break;
     case 'bed': to(s, 'night', now); break;
     case 'night': closeNight(s, now); break;
@@ -345,7 +385,11 @@ export function viewFor(s: State, rid: string | null): View {
   const out: View = {
     game: 'cold', v: s.v, settings: s.settings, phase: ph, until: deadline(s), players: l.map(p => ({ rid: p.rid, name: p.name, bot: p.bot, level: p.level, online: p.online, icon: p.icon, hue: seat.indexOf(p), out: p.out, heart: heart(p), purse: p.purse })), colds: lob ? coldsFor(guests(s)) : s.colds,
     left: Math.max(0, s.colds - s.bans.filter(b => b.heart === 'cold').length), day: s.day, pot: s.pot, final: s.final, rounds: s.rounds,
-    job: j && ['jobintro', 'job', 'share', 'jobshow'].includes(k) ? { k: j.k, last: j.last, boxes: j.boxes.length, opened: j.opened.map(o => o.by), got: Object.keys(j.got).reduce((o, r) => { o[r] = j.got[r].n; return o; }, {} as Record<string, number>), of: j.k === 'hunt' ? OPENS : j.k === 'quiz' ? QS : PULLS, found: k === 'jobshow' ? j.made : 0, pot: k === 'jobshow' ? j.pot : 0, kept: k === 'jobshow' ? j.made - j.pot : 0, bottle: k === 'jobshow' && !!s.bottle, lantern: k === 'jobshow' && !!s.lantern } : null,
+    job: j && ['jobintro', 'job', 'share', 'crack', 'carry', 'jobshow'].includes(k) ? {
+      k: j.k, last: j.last, opened: j.opened.map(o => o.by), got: j.got, of: need(j), pot: k === 'jobshow' ? j.pot : 0, kept: k === 'jobshow' && j.k === 'hunt' ? j.made - j.pot : 0, bottle: k === 'jobshow' && !!s.bottle, lantern: k === 'jobshow' && !!s.lantern, spoiled: k === 'jobshow' && j.spoiled,
+      posts: j.k === 'vault' && (k === 'crack' || k === 'jobshow') ? posts(j) : [], key: j.key, dials: k === 'crack' || k === 'jobshow' ? j.dials : [], tried: j.tried, tries: TRIES - j.tried.length, doubts: j.doubts, open: k === 'jobshow' && j.open, wrong: k === 'jobshow' && j.k === 'vault' ? s.trials[s.trials.length - 1].wrong : [], size: j.size, noms: j.noms, crew: j.crew, lost: k === 'jobshow' ? j.lost : 0,
+    } : null,
+    trials: s.trials,
     // this morning's stories come out together, once everybody has told theirs
     nights: s.nights.map(x => (x === n && (k === 'night' || k === 'bed' || k === 'whisper') ? { ...x, frozen: '', heard: null, says: [] } : x === n && (k === 'dawn' || k === 'say') ? { ...x, says: [] } : x)), bans: s.bans, waiting: owing(s).filter(p => !p.bot).length,
     cards: votes, of: s.cards.length, tied: s.tied, spin: s.spin, chat: s.chat.slice(-30), temptable: mayTemptSeen(s), ready: k === 'heart' || k === 'talk' ? s.ready : [], fires: k === 'fireshow' ? { end: alive(s).filter(p => s.fire[p.rid]).length, again: alive(s).filter(p => !s.fire[p.rid]).length } : null,
@@ -353,16 +397,17 @@ export function viewFor(s: State, rid: string | null): View {
   };
   const me = rid !== null && own(s.players, rid) ? s.players[rid] : null;
   if (me && !lob && k !== 'intro' && s.order.includes(me.rid)) {
-    const o = s.offers[s.offers.length - 1], g = j ? j.got[me.rid] || { n: 0, score: 0 } : null, dark = k === 'night' || k === 'bed' || k === 'whisper', q = k === 'job' && j && j.k === 'quiz' && !me.out ? j.qs[g!.n] : null, box: Record<number, string> = {}; if (j && j.k === 'hunt') j.opened.forEach((x, i) => { if (x.by === me.rid) box[i] = j.boxes[i]; });
+    const o = s.offers[s.offers.length - 1], dark = k === 'night' || k === 'bed' || k === 'whisper', box: Record<number, string> = {}; if (j && j.k === 'hunt') j.opened.forEach((x, i) => { if (x.by === me.rid) box[i] = j.boxes[i]; });
     // what this player saw with their own eyes, from the nights they were alive and asleep in a room with somebody
-    const saw: { n: number; r: string; empty: boolean }[] = []; s.nights.forEach((x, i) => { const t = s.truth[i]; if (t && !(x === n && dark) && x.frozen !== me.rid) mates(x, me.rid).forEach(r => saw.push({ n: x.n, r, empty: t.by === r && t.left })); });
+    const saw: { n: number; r: string; empty: boolean }[] = []; s.nights.forEach((x, i) => { const t = s.truth[i]; if (t && !x.dark && !(x === n && dark) && x.frozen !== me.rid) mates(x, me.rid).forEach(r => saw.push({ n: x.n, r, empty: t.by === r && t.left })); });
     out.you = {
       rid: me.rid, cold: me.cold, turned: me.turned, mates: me.cold ? l.filter(p => p.cold && p !== me).map(p => p.rid) : [], saw, beams: s.beams.filter(b => b.by === me.rid && !(dark && b.n === s.nights.length)).map(b => ({ n: b.n, r: b.r, out: b.out })),
       offers: s.offers.filter(x => x.to === me.rid && !(k === 'whisper' && x === o)).map(x => ({ n: x.n, by: x.by, yes: x.yes })), bottle: s.bottle === me.rid, lantern: s.lantern === me.rid, saved: s.truth.filter(t => t.saved && t.to === me.rid && !(dark && t.n === s.nights.length)).map(t => t.n),
       pick: k === 'night' ? s.picks[me.rid] || '' : '', can: k === 'vote' && (!me.out || !s.final) ? mayVoteFor(s, me) : k === 'night' && !me.out ? alive(s).filter(p => p !== me && !(me.cold && p.cold)).map(p => p.rid) : k === 'say' && !me.out ? mates(n, me.rid) : [],
       plan: k === 'night' && me.cold && !me.out ? s.plan : null, tempt: k === 'night' && me.cold && !me.out && mayTempt(s), asked: k === 'whisper' && o && o.to === me.rid ? o.by : '', reply: k === 'whisper' ? (o && o.to === me.rid ? s.reply : s.picks['w' + me.rid] || '') : '',
       says: k === 'say' ? n.says.filter(x => x.by === me.rid) : [], vote: k === 'vote' ? s.votes[me.rid] || '' : '', hunch: k === 'vote' ? (s.hunted.find(h => h.n === s.nights.length && h.by === me.rid) || { r: '' }).r : '', fire: k === 'fire' && own(s.fire, me.rid) ? (s.fire[me.rid] ? 'end' : 'again') : '', ok: s.ready.includes(me.rid), hunches: over ? me.hunches : 0, pocket: me.pocket,
-      job: j && out.job && g ? { opens: OPENS - g.n, found: j.found[me.rid] || 0, box, q: q ? { t: q.t, opts: q.opts, n: g.n } : null, n: g.n, score: g.score, share: own(j.share, me.rid) ? j.share[me.rid] : -1 } : null,
+      drops: s.sly.filter(x => x.k === 'ice' && x.by === me.rid).map(x => x.day),
+      job: j && out.job ? { opens: OPENS - (j.k === 'hunt' ? j.got[me.rid] || 0 : 0), found: j.found[me.rid] || 0, box, share: own(j.share, me.rid) ? j.share[me.rid] : -1, clues: own(j.clues, me.rid) ? j.clues[me.rid] : [], sent: own(j.sent, me.rid) ? j.sent[me.rid] : -1, carry: own(j.carry, me.rid) ? (j.carry[me.rid] ? 'yes' : 'no') : '', bet: own(j.bets, me.rid) ? (j.bets[me.rid] ? 'yes' : 'no') : '' } : null,
     };
   }
   return out;
