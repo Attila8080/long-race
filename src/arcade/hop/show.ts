@@ -7,7 +7,7 @@ import { HILLS, TALL, WIDE, beside, count, nth, place, spot, type Snap } from '.
 import { OX, OY, foePic, frog, frogPic, jungle, padPic, pic, topPic } from './look';
 const hop = (q: number[]) => ({ r: q[0], c: q[1], fr: q[2], fc: q[3], k: q[4], high: q[6] });
 class Hill implements Show<Snap> {
-  tune = ['A12_hop_play']; fx = new Sparks(); shake = 0; private last = 0; private hum: Record<string, number> = {};
+  tune = ['A9_hop_play']; fx = new Sparks(); shake = 0; private last = 0; private hum: Record<string, number> = {};
   reset() { this.fx.clear(); this.shake = 0; this.hum = {}; }
   mix(a: Snap, b: Snap, k: number): Snap {
     if (a.f.length !== b.f.length || a.size !== b.size) return k > 0.5 ? b : a; const near = k > 0.5 ? b : a, t = a.t + (b.t - a.t) * Math.min(k, 1.7), past = t - near.t, still = near.show > 0 || near.stage !== 1, on = (q: number[], stop: boolean) => (stop ? q : [...q.slice(0, 4), q[4] >= 1 && past > 0 && q[0] >= 0 && q[4] < 1.01 ? q[4] : Math.max(0, q[4] + past / q[5]), ...q.slice(5)]);

@@ -50,6 +50,6 @@ Last One Out (`/lastout/`): `Y5_lastout_theme` (start screen, lobby and ending),
 
 Knock It Off! (`/knock/`): `K4_knock_theme` (start screen, lobby and scores), `K5_knock_fight` and `K6_knock_last` (the last half minute) were composed in code by Claude: `node src/knock/compose.mjs` writes them again.
 
-Arcade Cabinet (`/arcade/`): `A4_arcade_room` (start screen, lobby and scores), `A5_crumbs_play`, `A6_prickle_play`, `A7_swarm_play`, `A8_lark_play`, `A9_pearl_play`, `A10_wings_play`, `A11_lettuce_play`, `A12_hop_play` and `A13_moles_play` were composed in code by Claude: `node src/arcade/compose.mjs` writes them again.
+Arcade Cabinet (`/arcade/`): `A4_arcade_room` (start screen, lobby and scores), `A5_crumbs_play`, `A6_prickle_play`, `A7_swarm_play`, `A8_lark_play`, `A9_pearl_play`, `A9_wings_play`, `A9_lettuce_play`, `A9_hop_play` and `A9_moles_play` were composed in code by Claude: `node src/arcade/compose.mjs` writes them again.
 
 Tournament Night (`/cup/`): `J5_cup_theme` (start screen, lobby and scores) and `J6_cup_tense` (votes, swaps and the last seconds) were composed in code by Claude: `node src/cup/compose.mjs` writes them again.

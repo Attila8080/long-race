@@ -7,7 +7,7 @@ import { DIRS, S, TALL, WIDE, mid, open, type Snap } from './rules';
 import { OX, OY, eyesPic, mole, molePic, patch, pestPic, pic, rockPic, turnipPic } from './look';
 const lin = (a: number, b: number, k: number) => a + (b - a) * k;
 class Underground implements Show<Snap> {
-  tune = ['A13_moles_play']; fx = new Sparks(); shake = 0; private hum: Record<string, number> = {}; private was = ''; private d: number[] = [];
+  tune = ['A9_moles_play']; fx = new Sparks(); shake = 0; private hum: Record<string, number> = {}; private was = ''; private d: number[] = [];
   reset() { this.fx.clear(); this.shake = 0; this.hum = {}; }
   mix(a: Snap, b: Snap, k: number): Snap {
     if (a.m.length !== b.m.length || a.wave !== b.wave) return k > 0.5 ? b : a; const near = k > 0.5 ? b : a, far = near === b ? a : b, z = Math.max(-0.7, near === b ? 1 - k : k), t = lin(a.t, b.t, Math.min(k, 1.7)), past = t - near.t, go = (q: number[], o: number[] | undefined, x: number) => { if (!o || Math.abs(o[x] - q[x]) + Math.abs(o[x + 1] - q[x + 1]) > 120) return q; const n = q.slice(); n[x] = lin(q[x], o[x], z); n[x + 1] = lin(q[x + 1], o[x + 1], z); return n; };

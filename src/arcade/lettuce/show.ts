@@ -7,7 +7,7 @@ import { TALL, UP, WIDE, mid, open, part, type Snap } from './rules';
 import { OX, OY, bodyPic, bugPic, garden, gardener, handPic, headPic, leafPic, peaPic, pic } from './look';
 const lin = (a: number, b: number, k: number) => a + (b - a) * k;
 class Garden implements Show<Snap> {
-  tune = ['A11_lettuce_play']; fx = new Sparks(); shake = 0; private hum: Record<string, number> = {}; private foot = -1; private was = ''; private l: number[][] = [];
+  tune = ['A9_lettuce_play']; fx = new Sparks(); shake = 0; private hum: Record<string, number> = {}; private foot = -1; private was = ''; private l: number[][] = [];
   reset() { this.fx.clear(); this.shake = 0; this.hum = {}; this.foot = -1; }
   mix(a: Snap, b: Snap, k: number): Snap {
     if (a.h.length !== b.h.length) return k > 0.5 ? b : a; const near = k > 0.5 ? b : a, far = near === b ? a : b, z = Math.max(-0.7, near === b ? 1 - k : k), t = lin(a.t, b.t, Math.min(k, 1.7)), past = t - near.t, go = near.stage === 1 && a.stage === b.stage ? past : 0;
