@@ -1,7 +1,7 @@
 {
   "order": 230,
   "cup": [{"set": {"teams": 0, "rooms": 3}, "score": "pts", "mins": 9, "min": 2}],
-  "group": "arcade",
+  "group": "action",
   "badges": ["spooky"],
   "name": "Last One Out",
   "icon": "🚪",

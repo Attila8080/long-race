@@ -24,5 +24,5 @@ limits (`LAG`, `GRACE`), so a slow connection costs nothing.
 - `engine.ts` the rules, `questions.ts` the questions (sums and puzzles are made up as it goes), `lines.ts` what Tock says
 - `scene.ts` the watch and the clockworks, `tv.ts`, `phone.ts`, `sound.ts`
 - `compose.mjs` writes the three tunes, `voices.mjs` records Tock (Gemini, computer voice)
-- Pictures that replace the painted ones when they are there: `art/I1_ticked` (start), `art/I1_ticked_room`, `art/I1_ticked_red`
+- Pictures are Attila's (Leonardo): `art/I1_ticked` (start, menu), `art/I1_ticked_room`, `art/I1_ticked_red`. Without them the painted ones show
 - Tests: `npm run gametest -- ticked`, `npm run gamee2e -- ticked`

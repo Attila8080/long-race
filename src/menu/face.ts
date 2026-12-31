@@ -17,6 +17,6 @@ export function badges(g: MenuGame) {
 }
 /** a group on the front page: slices of its games' pictures, its name, and how many games are in it */
 export function groupFace(g: Group) {
-  const l = gamesIn(g.id), pics = g.show.map(f => GAME_LIST.filter(x => x.dir === f + '/' || x.id === f)[0]).concat(l).filter((x, i, a) => x && x.pic && a.indexOf(x) === i).slice(0, 3);
+  const l = gamesIn(g.id), pics = g.show.map(f => l.concat(GAME_LIST).filter(x => x.dir === f + '/' || x.id === f)[0]).concat(l).filter((x, i, a) => x && x.pic && a.indexOf(x) === i).slice(0, 3);
   return `<span class="slices">${pics.map(x => `<span class="slice"><i style="background-image:url('${siteRoot() + x.pic}')"></i></span>`).join('')}</span><b>${esc(g.name)}<small>${l.length} game${l.length === 1 ? '' : 's'}</small></b>`;
 }

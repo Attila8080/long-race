@@ -1,6 +1,7 @@
 {
   "groups": [
-    { "id": "arcade", "name": "Arcade", "sub": "Aim, race, bowl, hide and tap along", "show": ["buzz", "wrap", "pudding"] },
+    { "id": "action", "name": "Action", "sub": "Aim, race, bowl, hide and tap along", "show": ["knock", "woolly", "mercy"] },
+    { "id": "arcade", "name": "Arcade", "sub": "Machines from the 80s, made new", "show": ["crumbs", "prickle", "swarm"] },
     { "id": "quiz", "name": "Quiz", "sub": "Know it, guess it, or bluff it", "show": ["quiz", "champions", "snap"] },
     { "id": "board", "name": "Board", "sub": "Take turns, trade, plot and accuse", "show": ["mystery", "snakes", "tinsel"] },
     { "id": "puzzles", "name": "Puzzles", "sub": "Find the word, the phrase or the number", "show": ["robin", "mince", "1000to1"] },

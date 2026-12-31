@@ -1,4 +1,4 @@
-// The arcade itself: a dark room, a patterned carpet, and ten machines in a row. The ones that can be played are lit; the rest wait under dust sheets.
+// The arcade itself: a dark room, a patterned carpet, and twenty machines in rows. The ones that can be played are lit; the rest wait under dust sheets.
 import { W, H, rr, type G2 } from '../party/stage';
 import { path as P, oval as E, round as R, line as L, glow, shade, once } from '../party/brush';
 import { light } from '../party/light';
@@ -23,6 +23,18 @@ const ICON: Record<string, (g: G2) => void> = {
   sheep: g => { for (let i = 0; i < 8; i++) R(g, Math.cos(i * 0.785) * 20, Math.sin(i * 0.785) * 14 + 2, 13, 12, '#f4f4ff'); R(g, 0, 2, 20, 15, '#ffffff'); P(g, 'M-12 20 v16 M12 20 v16', '', INK, 6); E(g, 26, -8, 11, 13, '#3a3148'); E(g, 29, -11, 2.6, 3.4, '#fff'); P(g, 'M-36 -36 L-20 -20 M36 -40 L22 -26', '', '#9be0ff', 4); },
   cellar: g => { P(g, 'M-34 34 V-8 A34 34 0 0 1 34 -8 V34Z', '#6b6f8a', INK, 4); P(g, 'M-22 34 V-6 A22 22 0 0 1 22 -6 V34Z', '#1a0f30'); E(g, 0, 4, 10, 10, '#ffd23f'); E(g, 0, 4, 4, 4, '#1a0f30'); P(g, 'M0 14 V30 M0 22 h8 M0 29 h8', '', '#ffd23f', 5); },
 };
+Object.assign(ICON, {
+  pearl: (g: G2) => { P(g, 'M-34 6 Q-32 -14 0 -14 Q32 -14 38 6 Q30 24 0 24 Q-30 24 -34 6Z', '#ffd23f', INK, 4); P(g, 'M-12 -14 V-28 H10 V-14Z M-34 6 L-46 -8 V20Z', '#ff8f3a', INK, 3.6); E(g, 14, 4, 11, 11, INK); E(g, 14, 4, 8, 8, '#bfeaff'); R(g, 48, 6, 10, 10, '#fff4ff'); },
+  wings: (g: G2) => { P(g, 'M-6 -4 Q-44 -34 -46 0 Q-34 8 -8 12Z M6 -4 Q44 -34 46 0 Q34 8 8 12Z', '#c9d2e6', INK, 4); R(g, 0, 4, 18, 22, '#ffb84a'); E(g, -6, -4, 5, 5, '#fff'); E(g, 6, -4, 5, 5, '#fff'); E(g, -6, -4, 2.4, 2.4, INK); E(g, 6, -4, 2.4, 2.4, INK); P(g, 'M-4 4 L0 13 4 4Z', '#ff6a2f', INK, 2.4); },
+  froth: (g: G2) => { E(g, 8, -4, 32, 32, 'rgba(190,240,255,.45)'); P(g, 'M-24 -4 A32 32 0 1 1 -24 -3', '', '#dff8ff', 4); R(g, 8, 4, 18, 16, '#e6eefc'); E(g, 2, 0, 3, 4, INK); E(g, 14, 0, 3, 4, INK); E(g, 8, 8, 4, 3, INK); R(g, -34, 26, 9, 9, '#bfeaff'); },
+  sports: (g: G2) => { P(g, 'M-20 -40 L0 -4 20 -40', '', '#3f92ff', 12); E(g, 0, 14, 25, 25, INK); R(g, 0, 14, 21, 21, '#ffd23f'); P(g, 'M-5 6 L2 2 V26', '', INK, 6); },
+  goose: (g: G2) => { P(g, 'M-34 14 Q-20 -12 12 0 Q10 -30 24 -36 Q38 -36 36 -22 L48 -18 36 -14 Q32 20 6 28 Q-24 30 -34 14Z', '#ffffff', INK, 4); E(g, 28, -28, 2.8, 3.4, INK); P(g, 'M36 -22 L48 -18 36 -14Z', '#ff9330', INK, 3); P(g, 'M-4 -8 L-10 -34', '', INK, 5); P(g, 'M-10 -36 h20 l-6 7 6 7 h-18Z', '#ff5252', INK, 3); },
+  stomp: (g: G2) => { P(g, 'M-26 36 V0 Q-26 -36 4 -36 Q34 -36 38 -14 L18 -8 V36 H2 V18 H-10 V36Z', '#6fcf5a', INK, 4); E(g, 14, -22, 5, 6, '#fff'); E(g, 16, -21, 2.6, 3.4, INK); P(g, 'M22 -10 l4 7 4 -8 4 6', '#fff', INK, 2.4); P(g, 'M28 36 V14 H44 V36Z', '#ffb06a', INK, 3); },
+  milk: (g: G2) => { P(g, 'M-14 -34 H14 V-20 Q24 -8 24 4 V38 H-24 V4 Q-24 -8 -14 -20Z', '#fff', INK, 4); P(g, 'M-24 8 H24 V26 H-24Z', '#7fb8ff'); P(g, 'M-14 -40 H14 V-30 H-14Z', '#ff5d5d', INK, 3); },
+  marbles: (g: G2) => { P(g, 'M-44 26 L0 4 44 26 0 44Z', '#6a4fc0', INK, 4); E(g, 0, 0, 27, 27, INK); R(g, 0, 0, 24, 24, '#c77dff'); P(g, 'M-14 6 Q0 -16 14 -6', '', '#fff', 6); },
+  bricks: (g: G2) => { ['#ff5252', '#ffd23f', '#3f92ff', '#58d66b', '#ff8f6a', '#c77dff'].forEach((c, i) => P(g, `M${-42 + (i % 3) * 28} ${-36 + (i > 2 ? 17 : 0)} h27 v15 h-27Z`, c, INK, 3)); E(g, 8, 12, 7, 7, '#fff'); P(g, 'M-26 32 h48', '', INK, 14); P(g, 'M-26 32 h48', '', '#9fe8ff', 8); },
+  burst: (g: G2) => { P(g, 'M-40 2 Q-36 -34 0 -36 Q36 -34 40 2 Q26 -8 14 2 Q0 -8 -14 2 Q-26 -8 -40 2Z', '#5fd0c0', INK, 4); P(g, 'M0 -2 V30 Q0 40 10 38', '', INK, 6); for (const x of [-26, 26]) P(g, `M${x} 14 q8 12 0 16 q-8 -4 0 -16Z`, '#7fc8ff', INK, 2.4); },
+} as Record<string, (g: G2) => void>);
 const kept = new Map<string, HTMLCanvasElement>(), fonted = () => { try { return (document as any).fonts.check(`12px ${DISP}`) ? 1 : 0; } catch { return 1; } };
 export const icon = (id: string, size = 100) => { const z = light.on ? light.scale : 2, n = Math.ceil(size * z); return once(kept, `i${id}${n}`, n, n, g => { g.scale(n / 100, n / 100); g.translate(50, 50); ICON[id](g); }); };
 /** one machine, 200 wide and 330 tall, standing on y = 330 */
@@ -49,7 +61,7 @@ export function room(g: G2, neon = false) {
   g.save(); g.beginPath(); g.rect(0, 690, W, 390); g.clip(); g.fillStyle = L(g, 0, 690, 0, H, '#160a3a', '#2d1068'); g.fillRect(0, 690, W, 390); for (let r = 0; r < 12; r++) { const d = r / 12, y = 690 + d * d * 400, z = 0.18 + d; for (let k = -9; k < 10; k++) { const x = 960 + (k + (r % 2) / 2) * 210 * z, c = ['#ff4f9a', '#3fe6ff', '#ffd23f', '#7dff6b'][(r + k + 20) % 4]; g.globalAlpha = 0.25 + d * 0.35; const n = (r * 3 + k + 30) % 3, s = 30 * z; if (n === 0) P(g, `M${x - s} ${y + 6 * z} l${s * 0.6} ${-8 * z} ${s * 0.5} ${10 * z} ${s * 0.6} ${-9 * z}`, '', c, 6 * z); else if (n === 1) E(g, x, y, s * 0.55, s * 0.2, c); else P(g, `M${x - s * 0.6} ${y + 7 * z} L${x} ${y - 8 * z} L${x + s * 0.6} ${y + 7 * z}Z`, c); } } g.restore(); g.globalAlpha = 1;
 }
 function start(g: G2) {
-  room(g, true); LIST.slice().reverse().forEach((m, r) => { const i = 9 - r, back = i > 4, k = i % 5, w = back ? 178 : 268, x = back ? 760 + k * 226 : 640 + k * 262, y = back ? 640 : 1000, on = ready(m); if (on) { g.fillStyle = glow(g, x + w / 2, y - w * 0.8, 10, w * 1.5, shade(m.hue, 0).replace('#', '#') + '66', 'rgba(0,0,0,0)'); g.fillRect(x - w, y - w * 2.6, w * 3, w * 3.4); E(g, x + w / 2, y + 18, w * 0.7, 26, m.hue + '55'); } g.save(); g.translate(x, y - w * 1.62); g.scale(w / 200, w / 200); machine(g, m, on); g.restore(); });
+  room(g, true); LIST.slice().reverse().forEach((m, r) => { const i = LIST.length - 1 - r, row = Math.min(2, Math.floor(i / 5)), k = row > 1 ? i - 10 : i % 5, w = [268, 178, 112][row], x = [640 + k * 262, 760 + k * 226, 716 + k * 119][row], y = [1000, 640, 345][row], on = ready(m); if (on) { g.fillStyle = glow(g, x + w / 2, y - w * 0.8, 10, w * 1.5, shade(m.hue, 0).replace('#', '#') + '66', 'rgba(0,0,0,0)'); g.fillRect(x - w, y - w * 2.6, w * 3, w * 3.4); E(g, x + w / 2, y + 18, w * 0.7, 26, m.hue + '55'); } g.save(); g.translate(x, y - w * 1.62); g.scale(w / 200, w / 200); machine(g, m, on); g.restore(); });
   for (let i = 0; i < 40; i++) { g.globalAlpha = rnd(i, 3) * 0.5; E(g, rnd(i, 1) * W, 120 + rnd(i, 2) * 600, 2.4, 2.4, '#fff'); } g.globalAlpha = 1; g.fillStyle = L(g, 0, 0, 900, 0, 'rgba(11,6,38,.94)', 'rgba(11,6,38,.7)', 'rgba(11,6,38,0)'); g.fillRect(0, 0, 900, H);
 }
 export const SCENE: StartScene = {

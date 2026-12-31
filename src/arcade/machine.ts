@@ -13,7 +13,7 @@ export interface World { t: number; done: boolean; /** goes up when a phone need
 export interface Rules<W extends World = any, S = any> {
   id: string;
   /** the machine's own buttons, one to four */
-  buttons: PadButton[]; /** four ways only, like an old stick */ four: boolean;
+  buttons: PadButton[]; /** four ways only, like an old stick */ four: boolean; /** or eight ways: each way is full or nothing. Fewer messages than a stick with stops */ eight?: boolean;
   make(who: Who[], o: Opts): W;
   /** one sixtieth of a second */
   step(w: W): void;

@@ -3,4 +3,7 @@ import type { Show } from './machine';
 import { crumbsShow } from './crumbs/show';
 import { prickleShow } from './prickle/show';
 import { swarmShow } from './swarm/show';
-export const SHOWS: Record<string, Show> = { crumbs: crumbsShow, prickle: prickleShow, swarm: swarmShow };
+import { larkShow } from './lark/show';
+import { pearlShow } from './pearl/show';
+import { wingsShow } from './wings/show';
+export const SHOWS: Record<string, Show> = { crumbs: crumbsShow, prickle: prickleShow, swarm: swarmShow, lark: larkShow, pearl: pearlShow, wings: wingsShow };

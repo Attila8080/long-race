@@ -1,7 +1,7 @@
 {
   "order": 160,
   "cup": [{"set": {"teams": "solo", "frames": 3, "tricks": true}, "score": "pts", "mins": 6, "max": 5}],
-  "group": "arcade",
+  "group": "action",
   "badges": ["xmas"],
   "name": "Pudding Bowl",
   "icon": "🎳",
