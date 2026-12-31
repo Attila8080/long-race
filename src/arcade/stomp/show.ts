@@ -1,0 +1,47 @@
+// Big Stompers on the screen: a town, everybody knocking it down, and what it all sounds like.
+import { noise, play, tone } from '../../party/audio';
+import { rr, type G2 } from '../../party/stage';
+import type { Ev, Shot, Show } from '../machine';
+import { C, HUES, Sparks, clock, num, pix, scores, timer, txt } from '../ui';
+import { ACROSS, CELL, LIFE, SECS, STREET, TALL, WIDE, left, top, type Snap } from './rules';
+import { OX, OY, corkPic, giant, giantPic, heliPic, holePic, housePic, pic, sillPic, tankPic, townPic } from './look';
+const lin = (a: number, b: number, k: number) => a + (b - a) * k, DUST = ['#fff', '#e8d8c8', '#c8b8d0'];
+class Town implements Show<Snap> {
+  tune = ['A9_stomp_play']; fx = new Sparks(); shake = 0; private hum: Record<string, number> = {}; private word = { t: '', c: '', at: 9 };
+  reset() { this.fx.clear(); this.shake = 0; this.hum = {}; this.word.at = 9; }
+  mix(a: Snap, b: Snap, k: number): Snap {
+    if (a.g.length !== b.g.length || a.lv !== b.lv) return k > 0.5 ? b : a; const near = k > 0.5 ? b : a, other = near === b ? a : b, z = Math.max(-0.6, near === b ? 1 - k : k), t = lin(a.t, b.t, Math.min(k, 1.6)), past = t - near.t, two = (q: number[], o: number[] | undefined, x: number): number[] => { if (!o || Math.abs(o[x] - q[x]) + Math.abs(o[x + 1] - q[x + 1]) > 260) return q; const c = q.slice(); c[x] = lin(q[x], o[x], z); c[x + 1] = Math.min(STREET, lin(q[x + 1], o[x + 1], z)); return c; };
+    return { ...near, t, clock: a.stage === b.stage ? near.clock - past : near.clock, town: near.town.map(h => [h[0], h[1] ? Math.max(0.001, h[1] + past) : 0]), g: near.g.map((q, i) => two(q, other.g[i], 0)), toys: near.toys.map(q => two(q, other.toys.find(o => o[0] === q[0]), 2)), corks: near.corks.map(q => [q[0] + q[2] * past, q[1] + q[3] * past, q[2], q[3]]) };
+  }
+  private soon(k: string, t: number, gap: number) { const w = this.hum[k] || 0; if (t - w < gap && t >= w) return false; this.hum[k] = t; return true; }
+  hear(e: Ev, s: Snap) {
+    const x = OX + e.x, y = OY + e.y, hue = HUES[e.who] || '#fff', say = (t: string, c: string) => { this.word = { t, c, at: 0 }; };
+    switch (e.k) {
+      case 'ready': [131, 131, 175, 131, 196].forEach((f, i) => tone(f, i * 0.16, 0.16, 'sawtooth', 0.06)); this.fx.clear(); break; case 'go': tone(98, 0, 0.5, 'sawtooth', 0.09, 196); noise(0, 0.3, 0.1, 500); this.shake = 0.3; break; case 'stop': [523, 392, 330, 262].forEach((f, i) => tone(f, i * 0.13, 0.17, 'triangle', 0.1)); break;
+      case 'smash': if (this.soon('s', s.t, 0.035)) { noise(0, 0.1, 0.11, 900 + Math.random() * 700); tone(150 + Math.random() * 60, 0, 0.09, 'square', 0.04, 80); } this.fx.burst(6, x, y, 270, 10, ['#ffd06a', '#ff8a7a', '#8ad0ff', '#fff'], 'dot', 0.5); break; case 'swing': if (this.soon('w', s.t, 0.1)) noise(0, 0.06, 0.025, 1700); break;
+      case 'yum': [523, 659, 880].forEach((f, i) => tone(f, i * 0.06, 0.09, 'triangle', 0.1)); this.fx.cry('Yum! +' + e.z, x, y, hue); break; case 'toy': noise(0, 0.14, 0.12, 1500); tone(700, 0, 0.12, 'square', 0.04, 200); this.fx.burst(12, x, y, 300, 10, ['#ff9a3f', '#ffd23f', '#fff'], 'star', 0.6); this.fx.cry('+' + e.z, x, y, hue); break; case 'prick': tone(900, 0, 0.14, 'sawtooth', 0.06, 1500); this.fx.cry('Ouch!', x, y, '#7dff6b'); break;
+      case 'biff': tone(200, 0, 0.12, 'square', 0.06, 90); this.fx.burst(8, x, y, 240, 11, ['#fff', C.gold], 'star', 0.4); break; case 'ow': if (this.soon('o' + e.who, s.t, 0.2)) tone(330, 0, 0.12, 'triangle', 0.08, 190); this.fx.burst(4, x, y, 160, 8, [hue, '#fff'], 'star', 0.35); break;
+      case 'small': [700, 560, 420, 300, 200].forEach((f, i) => tone(f, i * 0.07, 0.08, 'square', 0.045)); this.fx.burst(12, x, y, 240, 12, DUST, 'dot', 0.6); break; case 'big': [200, 300, 420, 560].forEach((f, i) => tone(f, i * 0.07, 0.08, 'square', 0.045)); this.fx.ring(x, y, 80, hue); break; case 'jump': if (this.soon('j' + e.who, s.t, 0.1)) tone(150, 0, 0.16, 'triangle', 0.09, 320); break;
+      case 'land': if (this.soon('l', s.t, 0.08)) tone(75, 0, 0.13, 'triangle', 0.13, 45); this.fx.burst(3, x, y, 110, 9, DUST, 'dot', 0.35); this.shake = Math.max(this.shake, 0.06); break; case 'cork': if (this.soon('c', s.t, 0.06)) tone(620, 0, 0.05, 'square', 0.03, 300); break; case 'heli': for (let i = 0; i < 6; i++) noise(i * 0.09, 0.05, 0.03, 420); break; case 'tank': tone(70, 0, 0.5, 'sawtooth', 0.045); break;
+      case 'going': tone(110, 0, 1, 'sawtooth', 0.05, 60); noise(0, 1, 0.05, 300); this.fx.cry('Timber! +' + num(e.z), x, y - 10, hue); break; case 'fall': noise(0, 0.9, 0.2, 420); tone(60, 0, 0.7, 'sawtooth', 0.1, 32); this.shake = 0.55; for (let i = 0; i < 5; i++) this.fx.burst(7, x - 100 + i * 50, OY + STREET - 14, 330, 19, DUST, 'dot', 0.9); break;
+      case 'clear': [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.09, 0.18, 'sawtooth', 0.05)); play('Z3_cheer', 0.3); say('Flat as a pancake! +400', '#7dff6b'); break; case 'town': tone(392, 0, 0.12, 'triangle', 0.09); tone(523, 0.12, 0.2, 'triangle', 0.09); say('Town ' + e.z, C.gold); break;
+    }
+  }
+  draw(g: G2, s: Snap, c: Shot) {
+    const t = s.t, f2 = Math.floor(t * 8) % 2; this.shake = Math.max(0, this.shake - c.dt); g.save(); g.beginPath(); g.rect(OX, OY, WIDE, TALL); g.clip(); g.translate(OX, OY); if (this.shake > 0) g.translate(Math.sin(t * 90) * 20 * this.shake, Math.cos(t * 70) * 16 * this.shake); g.drawImage(townPic(s.lv), 0, 0, WIDE, TALL);
+    s.town.forEach(([rows, go], b) => { const h = rows.length * CELL, x = left(b), y = top(rows.length), W = CELL * ACROSS; if (go > 2) { for (let i = 0; i < 5; i++) { g.fillStyle = ['#ff8a7a', '#ffd06a', '#8ad0ff', '#a8e08a', '#d8a8ff'][(i + b) % 5]; g.strokeStyle = '#241a3a'; g.lineWidth = 3; g.beginPath(); g.rect(x + 14 + i * 42, STREET - 22 - (i % 2) * 6, 30, 24 + (i % 2) * 6); g.fill(); g.stroke(); } return; } const sink = go > 1.1 ? Math.pow((go - 1.1) / 0.9, 2) * (h + 50) : 0; g.save(); if (sink) { g.beginPath(); g.rect(x - 40, 0, W + 80, STREET); g.clip(); } g.drawImage(housePic(b, rows, s.lv), x - 10 + (go ? Math.sin(t * 70 + b) * (3 + go * 4) : 0), y - 44 + sink, W + 20, h + 44); g.restore(); });
+    for (const [b, col, r, k] of s.sills) { const [rows, go] = s.town[b]; if (go || !(parseInt(rows[r], 16) & (1 << col))) continue; const x = left(b) + (col + 0.5) * CELL, y = top(rows.length) + (r + 0.5) * CELL; pic(g, holePic(), x, y, 48); pic(g, sillPic(k), x, y + (k < 4 ? Math.sin(t * 6 + r) * 2 : 0), 44); }
+    for (const q of s.toys) { if (q[1]) pic(g, heliPic(Math.floor(t * 20) % 2), q[2], q[3], 128, 88, q[4] < 0); else pic(g, tankPic(Math.floor(t * 8) % 4), q[2], q[3] - 6, 104, 72, q[4] < 0); }
+    const order = s.g.map((_, i) => i).sort((a, b) => +(a === c.me) - +(b === c.me)); for (const i of order) { const [x, y, face, p, life, small, safe] = s.g[i]; if (i === c.me && s.stage < 2) { g.globalAlpha = 0.8; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y - 46, 62 + Math.sin(t * 5) * 3, 60, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
+      const pose = p === 0 ? 0 : p === 1 ? 1 + ((f2 + i) % 2) : p === 2 ? 3 + ((f2 + i) % 2) : p === 7 ? 3 : p === 3 ? 5 : p === 4 ? 6 : p === 5 ? 7 : 8, z = small > 0 ? 0.42 + (small < 0.4 ? Math.sin(t * 40) * 0.12 : 0) : 1; if (safe && small <= 0 && s.stage === 1 && Math.floor(t * 12) % 2) g.globalAlpha = 0.6; pic(g, giantPic(i, pose), x, y - 48 * z, 124 * z, 124 * z, face < 0); g.globalAlpha = 1;
+      if (small <= 0 && life < LIFE && s.stage === 1) { const w = 62; g.fillStyle = 'rgba(12,5,36,.8)'; rr(g, x - w / 2 - 3, y - 118, w + 6, 13, 6); g.fill(); g.fillStyle = life < 3 ? '#ff5a5a' : '#7dff6b'; rr(g, x - w / 2, y - 115, (w * life) / LIFE, 7, 3.5); g.fill(); } if (small > 0) txt(g, String(Math.ceil(small)), x, y - 58, 26, '#fff', 'center');
+      if (c.me < 0 && (s.stage === 0 || s.clock > SECS - 4)) { const up = i % 2 ? 32 : 0; g.font = '800 22px Nunito, sans-serif'; const w = Math.min(150, g.measureText(c.name(i)).width) + 16; g.fillStyle = 'rgba(12,5,36,.86)'; rr(g, x - w / 2, y - 154 - up, w, 28, 8); g.fill(); txt(g, c.name(i), x, y - 133 - up, 22, HUES[i], 'center', 150); } }
+    for (const q of s.corks) { g.save(); g.translate(q[0], q[1]); g.rotate(Math.atan2(q[3], q[2])); pic(g, corkPic(), 0, 0, 28); g.restore(); }
+    g.translate(-OX, -OY); this.fx.draw(g, c.dt); g.restore(); this.word.at += c.dt; if (c.me < 0) { if (s.stage === 0) pix(g, 'Flatten the town!', 960, 420, 64, C.gold); else if (s.stage === 2) pix(g, 'Time!', 960, 600, 120, C.gold); else if (s.clock > SECS - 1) pix(g, 'Stomp!', 960, 560, 120, '#7dff6b'); else if (this.word.at < 1.6) pix(g, this.word.t, 960, 400, 54, this.word.c); }
+  }
+  hud(g: G2, s: Snap, c: Shot) { scores(g, s.pts, c, i => String(s.g[i][4]), (q, i) => { q.save(); q.scale(0.56, 0.56); giant(q, HUES[i], 0); q.restore(); const l = s.g[i][4]; for (let k = 0; k < LIFE; k++) { q.fillStyle = k < l ? '#ff5a6a' : 'rgba(255,255,255,.2)'; q.beginPath(); q.arc(-20 + k * 8, 39, 3, 0, 7); q.fill(); } }); timer(g, s.stage === 1 ? s.clock : s.stage ? 0 : SECS, `Town ${s.lv}`); }
+  look(s: Snap, me: number) { const q = s.g[me]; return q ? { x: OX + q[0], y: OY + q[1] - 60, w: 1040 } : { x: 960, y: 610, w: 1720 }; }
+  face(_: string, i: number) { return giantPic(i, 5); }
+  line(s: Snap, me: number) { return s.stage === 0 ? 'Flatten the town!' : s.stage === 2 ? 'Time!' : `${clock(s.clock)}  ${num(s.pts[me] || 0)}  Town ${s.lv}`; }
+}
+export const stompShow: Show<Snap> = new Town();
