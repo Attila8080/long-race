@@ -63,6 +63,9 @@ the rest bet on them and whisper. Snatchers get coal. Works from 1 person with c
 **Woolly Jumpers (a sideways scroller, its own page `/woolly/`):** run and jump through up to six knitted worlds on the TV with your phone as the gamepad, or on phones alone.
 Collect wool, bop socks and moths, and mind the giant moth in the wardrobe. Notes: [src/woolly/README.md](src/woolly/README.md).
 
+**Full Pelt! (a race at top speed, its own page `/pelt/`):** loops, springs, cannons and rolling down hills, with a window for each player on the TV and your phone as the gamepad, or on phones alone.
+Four zones, eight animals with a trick each, and the Baroness von Stole, who wants your fur. Notes: [src/pelt/README.md](src/pelt/README.md).
+
 **Snow Mercy (target shooting, its own page `/mercy/`):** the range is on the TV and each phone is a snowball blaster. Six worlds (fairground, zombies, aliens, the Wild North, pirates, robots),
 endless, reloading or counted snowballs, solo, in teams or all together. Works from 1 person. More in `src/mercy/README.md`.
 
