@@ -38,6 +38,6 @@ messages a minute with a TV and 1,390 with phones only.
 | `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
-**To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
+**To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. For its place on the menu, one entry under `tiles` in `game.json` and a picture, `tiles/<id>.webp` (640x360, no lettering). Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
 
 A picture called `art/S1_arcade.webp` (and `_phone`) replaces the painted start screen. Tests: `npm run gametest -- arcade`, `npm run gamee2e -- arcade`. For a quick look open `/arcade/?tv&bots=8`.

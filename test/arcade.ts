@@ -1,4 +1,6 @@
 // The arcade: mazes, mice and cats; nights of machines played by computers; tickets and high scores; and what the host refuses to believe.
+import { existsSync } from 'fs';
+import CARD from '../src/arcade/game.json';
 import { COLS, CRUMBS, DIRS, ROWS, deal, isLeft, maze, thin, type Kitchen } from '../src/arcade/crumbs/rules';
 import { GATES, PRICKLE, isRoad, isWater, lanes, under, type Street } from '../src/arcade/prickle/rules';
 import { BOAT, SWARM, along, place, type Lake } from '../src/arcade/swarm/rules';
@@ -13,6 +15,8 @@ import { addBot, sit, setOnline } from '../src/party/seats';
 import { rekey } from '../src/seat';
 let fails = 0; const ok = (c: unknown, m: string) => { if (!c) { fails++; if (fails < 40) console.log('FAIL', m); } };
 const crowd = (n: number): Who[] => Array.from({ length: n }, (_, i) => ({ rid: 'p' + i, i }));
+
+{ const t = CARD.tiles.map(x => x.set.machine); ok(READY.every(m => t.includes(m.id) && existsSync(`src/arcade/tiles/${m.id}.webp`)) && t.every(m => m === 'night' || GAMES[m]), `every machine that is ready has its tile on the menu (game.json, tiles/): ${t}`); }
 
 // ---- Crumbs!: the floor ----
 for (let s = 0; s < 150; s++) {
