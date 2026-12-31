@@ -4,6 +4,7 @@ import { act as body, badge, type Mood } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { AWARDS, CRACK, LASTFROM, SHOWN, T, lied, type Move, type PubRound, type View } from './engine';
 import { cue } from './lines';
+import { LEAD, NAME, lasts } from './race';
 import { C, COL, DISP, SCENE, TEXT, bauble, coins, dread, magpie, ready, room, shine, tableFront, thing, type Lamp } from './scene';
 import { air, beat, crack, drum, outcome, shown, soon, sounds, speak, tick, tune } from './sound';
 
@@ -27,7 +28,7 @@ export class GoldTv implements TvGame<View> {
       const b = this.before; if (b) { sounds(v, b); if (b.phase.k !== k || ('at' in ph && 'at' in b.phase && ph.at !== b.phase.at)) { this.done = ''; this.beats = 0; this.sec = -1; const c = cue(v); if (c) { speak(v, false, !i.quiet); this.saying = now + 700 + c.t.length * 60; } if (k === 'open') soon(v); } } else this.done = t > 1.5 ? '|c0||c1||c2||c3||late||s0||s1||drum0||drum1||end|' + Array.from({ length: 8 }, (_, n) => `|l${n}|`).join('') : ''; this.before = v;
     }
     switch (k) {
-      case 'lobby': this.lobby(g, v, i); return; case 'intro': this.intro(g, v, t, now); return; case 'claim': case 'pick': this.row(g, v, r!, t, now); return; case 'open': this.open(g, v, r!, t, now, i); return; case 'talk': case 'choose': this.two(g, v, r!, t, now); return; case 'reveal': this.reveal(g, v, r!, t, now); return; case 'settle': this.settle(g, v, r!, t, now); return; case 'over': this.over(g, v, t, now); return; default: this.last(g, v, r!, t, now);
+      case 'lobby': this.lobby(g, v, i); return; case 'intro': this.intro(g, v, t, now); return; case 'race': case 'raced': this.race(g, v, t, now); return; case 'claim': case 'pick': this.row(g, v, r!, t, now); return; case 'open': this.open(g, v, r!, t, now, i); return; case 'talk': case 'choose': this.two(g, v, r!, t, now); return; case 'reveal': this.reveal(g, v, r!, t, now); return; case 'settle': this.settle(g, v, r!, t, now); return; case 'over': this.over(g, v, t, now); return; default: this.last(g, v, r!, t, now);
     }
   }
 
@@ -56,6 +57,21 @@ export class GoldTv implements TvGame<View> {
       const top = 850 - h - 12; if (i === r.chair) this.tag(g, pick ? 'Choosing' : 'Picks next', X, top, fs, C.ink, C.gold, w - 8); else if (pick) { const c = r.claim[i]; if (p.coal) this.bubble(g, 'Coal. I snatched.', X, top, w - 14, fs, [X, top + 26], '#4a3a4a', C.cream); else this.bubble(g, c === -2 ? 'I\'m not saying' : c === 0 ? 'It\'s coal' : `I have ${c}`, X, top - (c === 1000 ? Math.abs(Math.sin(now / 300)) * 8 : 0), w - 14, fs * 1.08, [X, top + 26]); } else if (r.claimed[i]) this.tag(g, 'Ready', X, top, fs, C.ink, C.good, w); else this.tag(g, '…', X, top, fs, C.cream);
     });
     if (pick) this.head(g, v, `${short(chair.name)}, who do you trust?`, 'One of them will share the pot with you. Is anybody lying?', now); else this.head(g, v, 'What are you hiding?', `Say what your other bauble holds. ${short(chair.name)} picks a partner next.`, now); this.clock(g, v, now); this.say(g, `Pot ${v.n + 1} of ${v.total}`, 1800, 226, 28, C.dim, 230); if (r.over) this.tag(g, `${r.over} left over from last time`, 960, 226, 30, C.ink, C.gold);
+  }
+
+  // ---------- the quick test that decides who picks ----------
+  private race(g: G2, v: View, t: number, now: number) {
+    const x = v.race!, q = x.test, done = v.phase.k === 'raced', n = v.players.length, mid = n > 4 ? 866 : 960, w = Math.min(420, (n > 4 ? 1700 : 1840) / n), X = (i: number) => mid + (i - (n - 1) / 2) * w, h = Math.min(330, w * 1.3), fs = w < 260 ? 25 : 32, s = t - LEAD, duo = n === 2, star = duo ? x.best : x.won, [name, how] = NAME[q.kind];
+    room(g, 0.36, done && star >= 0 ? [[X(star), 640, w * 1.1, 0.6]] : []); v.players.forEach((_, i) => this.who(g, v, i, X(i), 850 + Math.abs(X(i) - 960) * 0.04, h, now, done ? (i === star || i === x.best ? 'happy' : 'idle') : x.done[i] ? 'idle' : 'think')); tableFront(g, 0.36);
+    v.players.forEach((_, i) => {
+      const a = X(i), top = 850 - h - 14, ms = x.ms[i]; this.name(g, v, i, a, 1000, fs, w - 10); if (!duo && !x.free[i]) this.say(g, 'Plays for gold', a, 1052, fs * 0.8, C.dim, w - 14);
+      if (!done) { this.tag(g, x.done[i] ? 'Done' : '…', a, top, fs, x.done[i] ? C.ink : C.cream, x.done[i] ? C.good : C.panel, w - 8); return; }
+      this.tag(g, ms > 0 ? `${(ms / 1000).toFixed(2)} s` : ms < 0 ? 'Wrong' : 'Too slow', a, 930, fs, i === x.best ? C.ink : ms > 0 ? C.cream : C.dim, i === x.best ? C.good : C.panel, w - 8); const gold = i === x.best && !x.free[i]; if (i === x.won && !duo) this.tag(g, 'Picks', a, top, fs * 1.2, C.ink, C.gold, w - 8); else if (gold) this.tag(g, `+${x.prize}`, a, top, fs * 1.2, C.ink, C.good, w - 8);
+    });
+    const nm = (i: number) => short(v.players[i].name), prize = duo ? `The quickest gets ${x.prize} gold` : 'The quickest picks a partner';
+    if (!done) { this.head(g, v, name, s < 0 ? prize : how, now); if (s < 0) this.title(g, String(clamp(Math.ceil(-s), 1, 3)), 960, 380, 180, C.cream); else { this.say(g, q.q && (q.kind === 'ask' || q.kind === 'sum') ? '' : 'Look at your phone', 960, 330, 46, C.cream); if (s < lasts(q) && q.kind !== 'grab') this.clock(g, v, now); } if (s >= 0 && (q.kind === 'ask' || q.kind === 'sum')) { this.card(g, 260, 224, 1400, 140); this.say(g, q.q + (q.kind === 'sum' ? ' = ?' : ''), 960, 314, q.kind === 'sum' ? 72 : 56, C.cream, 1340); } }
+    else { const ans = q.kind === 'ask' || q.kind === 'sum' ? `The answer: ${q.opts[x.right[0]]}` : ''; this.head(g, v, duo ? (x.best < 0 ? 'Nobody got it' : `${nm(x.best)} was quickest`) : x.lucky && x.best < 0 ? `Nobody got it. ${nm(x.won)} picks` : `${nm(x.won)} picks!`, x.lucky && !duo ? `${nm(x.won)} has picked least` : duo ? (x.best < 0 ? '' : `${x.prize} gold`) : x.best !== x.won ? `${nm(x.best)} was quickest of all, for ${x.prize} gold` : 'Quickest of all', now); if (ans) this.tag(g, ans, 960, 256, 44, C.cream, C.panel, 1300); }
+    this.say(g, `Pot ${v.n + 1} of ${v.total}`, 1800, 226, 28, C.dim, 230);
   }
 
   // ---------- two of them ----------
@@ -126,7 +142,7 @@ export class GoldTv implements TvGame<View> {
   // ---------- before and after ----------
   private intro(g: G2, v: View, t: number, now: number) {
     room(g, 0.5); this.title(g, "Fool's Gold", 960, 130, 110); this.host(g, v, now, 172, 150, 280); const c = cue(v); if (c) this.say(g, c.t, 960, 200, 34, C.cream, 1300);
-    SCENE.how.forEach(([a, b], i) => { const x = 36 + i * 466, u = ease((t - 0.4 - i * 0.35) / 0.5); g.globalAlpha = u; this.card(g, x, 290, 450, 610); if (i === 0) { bauble(g, x + 140, 410, 190, '300'); bauble(g, x + 310, 410, 190, '?'); } else if (i === 1) { bauble(g, x + 140, 410, 190, '500'); thing(g, 'coal', x + 310, 412, 170); } else if (i === 2) { thing(g, 'heart', x + 140, 410, 190); thing(g, 'claw', x + 310, 410, 190); } else v.players.slice(0, 3).forEach((p, k) => badge(g, p.icon, COL[k], x + 105 + k * 120, 420, 52)); this.title(g, a, x + 225, 578, 50, C.gold, 420); g.font = `800 33px ${TEXT}`; g.fillStyle = C.cream; g.textAlign = 'center'; wrap(g, b, x + 225, 638, 400, 43, 6); g.globalAlpha = 1; });
+    SCENE.how.forEach(([a, b], i) => { const x = 36 + i * 466, u = ease((t - 0.4 - i * 0.35) / 0.5); g.globalAlpha = u; this.card(g, x, 290, 450, 610); if (i === 0) { bauble(g, x + 140, 410, 190, '300'); bauble(g, x + 310, 410, 190, '?'); } else if (i === 1) { bauble(g, x + 140, 410, 190, '500'); thing(g, 'coal', x + 310, 412, 170); } else if (i === 2) { thing(g, 'heart', x + 140, 410, 190); thing(g, 'claw', x + 310, 410, 190); } else v.players.slice(0, 3).forEach((p, k) => badge(g, p.icon, COL[k], x + 105 + k * 120, 420, 52)); if (i === 1 && !v.settings.earn) { a = 'Pick a partner'; b = 'Take turns to pick who opens baubles with you. The gold adds up. Coal halves it.'; } this.title(g, a, x + 225, 578, 50, C.gold, 420); g.font = `800 33px ${TEXT}`; g.fillStyle = C.cream; g.textAlign = 'center'; wrap(g, b, x + 225, 638, 400, 43, 6); g.globalAlpha = 1; });
     const people = v.players.filter(p => !p.bot && p.online).length; this.say(g, people ? `Tap Ready on your phone. ${v.ready.length} of ${people} ready` : 'Here we go', 960, 990, 40, C.gold);
   }
   private over(g: G2, v: View, t: number, now: number) {
