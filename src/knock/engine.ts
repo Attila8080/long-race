@@ -110,7 +110,7 @@ export const RULES: GameRules<State, View> = {
     { key: 'sides', label: 'Who fights', opts: [{ name: 'Everyone', small: 'Each for themselves', v: 'solo' }, { name: 'Two teams', small: 'Tinsel v Holly', v: 'teams' }] },
     { key: 'lives', label: 'Lives', opts: [{ name: 'Two', small: 'Quick', v: 2 }, { name: 'Three', v: 3 }, { name: 'Five', small: 'Long', v: 5 }] },
     { key: 'rounds', label: 'Fights', opts: [{ name: 'One', v: 1 }, { name: 'Three', v: 3 }, { name: 'Five', v: 5 }] },
-    { key: 'arena', label: 'Where', opts: [{ name: 'Tour', small: 'Somewhere new each time', v: 'tour' }, ...ARENAS.map(a => ({ name: a.name.replace('The ', ''), small: a.what, v: a.id }))] },
+    { key: 'arena', label: 'Where', opts: [{ name: 'Tour', small: 'Somewhere new each time', v: 'tour' }, ...ARENAS.map(a => ({ name: { mantel: 'Shelf', train: 'Train', tree: 'Tree', scales: 'Scales' }[a.id] || a.name, small: a.what, v: a.id }))] },
     { key: 'items', label: 'Presents', opts: [{ name: 'On', small: 'Pies, canes, crackers', v: true }, { name: 'Off', v: false }] },
   ],
   newGame, seated, start, act, advance, viewFor, canStart,
