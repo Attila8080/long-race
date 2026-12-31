@@ -7,7 +7,7 @@ import { AWARDS, SEARCH, T, type Clue, type PubNight, type View } from './engine
 import { AT, PLACES, ROADS, clock, route } from './town';
 import { best, clueLoud, clueText, storyText } from './info';
 import { air, clueSound, pulse, sounds, tune } from './sound';
-import { BH, BW, COL, MX, MY, SCENE, along, bag, bend, building, edge, forget, room, size, torch, town, van } from './scene';
+import { BH, BW, COL, MX, MY, SCENE, along, bag, bend, building, early, edge, forget, room, size, torch, town, van } from './scene';
 
 const C = { panel: 'rgba(6,12,30,.9)', card: '#13214a', gold: '#ffd76a', snow: '#eaf3ff', dim: '#a9bfe6', red: '#ff6a5a', good: '#8fe6a4', ink: '#060b18' };
 const DISP = "'Special Elite', 'Courier New', monospace", TEXT = 'Nunito, system-ui, sans-serif', EMO = "'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif", FOOT = 948, SIDE = 1400;
@@ -54,6 +54,7 @@ export class DawnTv implements TvGame<View> {
     const go = v.phase.k === 'go', drive = clamp(t / (T.go / T.sec) - 0.02, 0, 1); this.map(g, v, q, now); this.snow(g, now);
     const one = q.role.filter(r => r === 0).length === 1 ? q.role.indexOf(0) : -1, hs = q.role.map((r, i) => (r === 1 ? i : -1)).filter(i => i >= 0), stacks = new Map<number, number>();
     hs.forEach(i => { const way = go ? route(q.from[i] < 0 ? q.at[i] : q.from[i], q.at[i]) : [q.at[i]], legs = way.length - 1, u = Math.min(0.999, ease(drive)) * legs, k = Math.floor(u), [x, y] = legs > 0 ? along(way[k], way[k + 1], u - k) : [MX(PLACES[q.at[i]].x), MY(PLACES[q.at[i]].y)], n = stacks.get(q.at[i]) || 0; stacks.set(q.at[i], n + 1); this.van(g, v, i, x + 62 + (n % 2) * 74 * (x > 1100 ? -1 : 1), y + 18 - Math.floor(n / 2) * 60 - (n % 2) * 14, now, go && drive < 1); });
+    if (go) hs.forEach(i => early(q.at[i]));
     // what the town gives away, one thing at a time
     if (go) { const k = Math.floor((t * T.sec - T.go) / T.clue), n = Math.min(4, q.clues.length); if (k >= 0) { const s = Math.min(k, n - 1); if (s !== this.told) { this.told = s; clueSound(q.clues[s].k); } for (let j = 0; j <= s; j++) this.ping(g, q.clues[j], now, j === s); this.title(g, clueLoud(q.clues[s]), 700, 60, 58, C.gold, 1300); } else this.title(g, 'The hunters are moving', 700, 60, 58, C.snow, 1300); }
     else { q.old.forEach(c => this.ping(g, c, now, false)); this.title(g, one >= 0 ? `Only ${short(v.players[one].name)} is still hiding` : q.hour ? 'Move, or stay. Then hide' : 'Find a hiding place', 700, 60, 58, C.snow, 1300); }
