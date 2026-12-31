@@ -18,7 +18,7 @@ export const LIST: Info[] = [
   { id: 'sports', name: 'Daft Sports Day', icon: '🏅', hue: '#ff6a4a', what: 'Eight lanes, silly races, fast thumbs', how: [['Left, right, left, right', 'Tap by turns to run. Quick and even beats wild.'], ['Then Go!', 'Jump a hurdle, leap off the line or throw a welly.'], ['Five daft events', 'Good results pay, and so does beating the others.']] },
   { id: 'goose', name: 'Wild Goose Joust', icon: '🪿', hue: '#e8e4d0', what: 'Knights on geese. Whoever is higher wins', how: [['Be higher', 'When two riders meet, the higher one wins.'], ['Flap', 'Tap to rise a little, hold to climb.'], ['Mind the eggs', 'A beaten rider leaves an egg. Grab it before it hatches.']] },
   { id: 'stomp', name: 'Big Stompers', icon: '🦖', hue: '#6fcf5a', what: 'Giants let loose in a toy town', how: [['Climb', 'Lean up at a building and up you go.'], ['Punch', 'Knock out most of its blocks and down it comes.'], ['Eat', 'Cake makes you better. Cactus does not.']] },
-  { id: 'milk', name: 'Milk Round', icon: '🥛', hue: '#7fb8ff', what: 'Deliver the milk. Mind the dog', how: [] },
+  { id: 'milk', name: 'Milk Round', icon: '🥛', hue: '#7fb8ff', what: 'Deliver the milk. Mind the dog', how: [['Throw', 'Let go when your arrow is on a bright doorstep.'], ['Dodge', 'Bins, holes and the dog. Hop over what you can.'], ['Fill up', 'Blue crates have more bottles in them.']] },
   { id: 'marbles', name: 'Lost Your Marbles', icon: '🔮', hue: '#c77dff', what: 'Roll down the hill without falling off', how: [] },
   { id: 'bricks', name: 'Wall to Wall', icon: '🧱', hue: '#ff8f6a', what: 'Bats, balls and a wall to knock down', how: [] },
   { id: 'burst', name: 'Cloudburst', icon: '☂️', hue: '#5fd0c0', what: 'Keep a village dry with giant umbrellas', how: [] },
