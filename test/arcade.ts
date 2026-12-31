@@ -1,6 +1,7 @@
 // The arcade: mazes, mice and cats; nights of machines played by computers; tickets and high scores; and what the host refuses to believe.
 import { COLS, CRUMBS, DIRS, ROWS, deal, isLeft, maze, thin, type Kitchen } from '../src/arcade/crumbs/rules';
 import { GATES, PRICKLE, isRoad, isWater, lanes, under, type Street } from '../src/arcade/prickle/rules';
+import { BOAT, SWARM, along, place, type Lake } from '../src/arcade/swarm/rules';
 import { RULES as G, TICKETS, everyone, viewFor, type State } from '../src/arcade/engine';
 import { GAMES, READY } from '../src/arcade/games';
 import { LIST } from '../src/arcade/list';
@@ -37,6 +38,14 @@ const pad = (x: number, y: number) => ({ k: 'pad' as const, x, y, b: 0, n: [0] }
   { const w = fresh(2), [a, b] = w.h; const jump = (h: typeof a, x: number) => { h.out = 0; h.x = x; h.y = 1; h.hop = 1; h.wait = 0; h.push = 3; PRICKLE.step(w); }; w.apple = 0; w.next = 9; jump(a, GATES[0]); run(w, 0.2); ok(w.gates[0] === 0 && w.pts[0] >= 250 && a.y === 12, 'home, with an apple'); const p = w.pts[1]; jump(b, GATES[0]); ok(b.y !== 0 && w.pts[1] === p, 'one hedgehog to a gate'); for (const q of GATES.slice(1)) { jump(b, q); run(w, 0.2); } run(w, 1.6); ok(w.level === 1 && w.gates.every(g => g < 0), 'then a new street'); }
   for (let s = 0; s < 80; s++) for (const lv of [0, 3, 9]) lanes(s, lv, 1).forEach((l, y) => { ok(!l === !(isRoad(y) || isWater(y)), 'lanes'); if (l) { const xs = l.at.slice().sort((a, b) => a - b); xs.forEach((x, i) => { const gap = (i + 1 < xs.length ? xs[i + 1] : xs[0] + 42) - x - l.len; ok(gap > (isRoad(y) ? 2.6 : 0.5), `street ${s}, lane ${y}: room to cross (${gap.toFixed(1)})`); }); } });
   const by = [0, 0, 0], homes = [0, 0, 0]; for (let s = 0; s < 40; s++) { const w = PRICKLE.make(crowd(6), { seed: s * 977, pace: 1 }) as Street; run(w, 100, () => { for (let i = 0; i < 6; i++) PRICKLE.think(w, i, (i + s) % 3); }); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; homes[(i + s) % 3] += w.homes[i]; }); } console.log(`prickle, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 80))}, homes ${homes.map(x => (x / 80).toFixed(1))}`); ok(by[2] > by[0], 'prickle: better players do better');
+}
+
+// ---- Night Swarm ----
+{ const run = (w: Lake, secs: number, each?: () => void) => { for (let i = 0; i < secs * 60 && !w.done; i++) { each?.(); SWARM.step(w); } }, fresh = (n: number) => { const w = SWARM.make(crowd(n), { seed: 5, pace: 1 }) as Lake; run(w, 3.5); return w; }, held = (x: number, b: number) => ({ k: 'pad' as const, x, y: 0, b, n: [0] });
+  { const w = fresh(1), b = w.b[0]; ok(w.stage === 'go' && w.l.length > 20, 'swarm: here they come'); const x = b.x; SWARM.hear(w, 0, held(1, 0), [0]); run(w, 0.5); ok(b.x > x + 200, 'rowing'); SWARM.hear(w, 0, held(0, 0), [1]); run(w, 0.1); ok(w.shots.length === 1, 'a tap is one spark'); run(w, 1); w.l = [w.l[0]]; const m = w.l[0]; Object.assign(m, { m: 2, k: 0, hp: 1, s: 17 }); w.dive = 1e9; let pts = 0; run(w, 6, () => { b.x = place(17, w.cols, w.t + 0.6).x; SWARM.hear(w, 0, held(0, 1), [0]); pts = w.pts[0]; if (!w.l.length) w.rest = 99; }); ok(pts === 50, 'one sitting still is worth 50, ' + pts); }
+  { const w = fresh(2), [b, c] = w.b, q = { ...w.l[0], k: 2, m: 4, hp: 1, x: b.x, y: 450, at: w.t, got: -1 }; w.l = [q]; w.dive = 1e9; b.safe = c.safe = 0; run(w, 1); ok(q.got === 0 && b.out > 0 && b.gone, 'the queen steals a lantern'); w.shots.push({ x: q.x, y: q.y + 10, v: 0, who: 1 }); run(w, 0.05); ok(b.twin > 14 && !b.gone && w.pts[1] >= 450, 'whoever sparks her frees it'); run(w, 1); b.safe = 0; w.l.push({ ...q, hp: 9, m: 2 }); w.dust = [{ x: b.x, y: BOAT, v: 0, who: -1 }]; b.out = 0; SWARM.step(w); ok(b.out === 0 && b.twin === 0, 'a second lantern takes the first knock'); b.safe = 0; w.dust = [{ x: b.x, y: BOAT, v: 0, who: -1 }]; SWARM.step(w); ok(b.out > 0, 'and the next one hurts'); }
+  for (let way = 0; way < 8; way++) for (let u = 0; u < 1; u += 0.01) { const a = along(way, u), b = along(way, u + 0.01); ok(Math.hypot(a.x - b.x, a.y - b.y) < 90 && a.y < 700, 'the ways in are smooth and keep off the water'); }
+  const by = [0, 0, 0]; for (let s = 0; s < 24; s++) { const w = SWARM.make(crowd(6), { seed: s * 977, pace: 1 }) as Lake; run(w, 110, () => { for (let i = 0; i < 6; i++) SWARM.think(w, i, (i + s) % 3); }); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`swarm, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 48))}`); ok(by[2] > by[0], 'swarm: better players do better');
 }
 
 // ---- every machine ----
