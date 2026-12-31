@@ -31,8 +31,8 @@ export class ColdTv implements TvGame<View> {
       this.before = v;
     }
     if (k === 'lobby') { this.lobby(g, v, i); return; }
-    const hall = k === 'talk' || k === 'vote' || k === 'votes' || k === 'tie' ? 0.42 : k === 'job' || k === 'share' ? 0.5 : 0.16, sleep = ['bed', 'night', 'whisper', 'dawn', 'say', 'told'].includes(k);
-    g.drawImage(backdrop(sleep ? 'S9_cold' : k === 'out' ? 'S9_cold_yard' : 'S9_cold_hall', sleep ? 0.62 : k === 'out' ? 0.12 : hall), 0, 0);
+    const hall = k === 'talk' || k === 'vote' || k === 'votes' || k === 'tie' ? 0.18 : k === 'job' || k === 'share' ? 0.36 : 0, sleep = ['bed', 'night', 'whisper', 'dawn', 'say', 'told'].includes(k);
+    g.drawImage(backdrop(sleep ? 'S9_cold' : k === 'out' ? 'S9_cold_yard' : 'S9_cold_hall', sleep ? 0.62 : k === 'out' ? 0.12 : hall, k === 'fire' || k === 'fireshow' ? 1.25 : 1), 0, 0);
     switch (k) {
       case 'intro': this.hall(g, v, now, 'Cold Hearts', `${v.players.length} guests. ${v.colds} have a heart of ice.`); return;
       case 'heart': this.hall(g, v, now, 'Warm, or cold?', 'It is on your phone. Show nobody.', v.waiting ? `Waiting for ${v.waiting}` : ''); return;
@@ -148,7 +148,7 @@ export class ColdTv implements TvGame<View> {
 
   // ---------- the end ----------
   fire(g: G2, v: View, now: number, t: number) {
-    const up = v.players.filter(p => !p.out), f = v.fires, on = !!f && t > 1400, red = on && !!f!.again; stag(g, MID, 260, 470, now, now < this.saying); flames(g, MID, 968, 440, 300 + (on ? 90 : 0), now, red ? ['#8d1026', '#e2445c', '#ff9aa8'] : on ? ['#d9821a', '#ffc23d', '#fff0b0'] : ['#b8431a', '#ff8a2e', '#ffd36a']);
+    const up = v.players.filter(p => !p.out), f = v.fires, on = !!f && t > 1400, red = on && !!f!.again; stag(g, MID, 260, 470, now, now < this.saying); flames(g, MID - 10, 906, on ? 380 : 330, on ? 260 : 210, now, red);
     card(g, 330, 480, 1260, 150, 'rgba(17,23,62,.93)', 26, C.gold); g.textAlign = 'center'; g.fillStyle = C.gold; const m = !f ? 'Is it over?' : !on ? 'The fire says…' : red ? 'Somebody wants to go on' : 'Everybody is content'; fit(g, m, 1180, 66, 40); g.fillText(m, MID, 552); g.fillStyle = '#fff'; font(g, 34, TEXT); g.fillText(!f ? `End it, or vote again? Choose on your phones.${v.waiting ? ` Waiting for ${v.waiting}.` : ''}` : !on ? '' : red ? `${f!.again} of ${up.length} said vote again` : 'The hearts are about to be shown', MID, 606, 1180); if (!f) this.clock(g, v, now, 1700, 556, 80);
     const L1 = up.slice(0, Math.ceil(up.length / 2)), R1 = up.slice(L1.length); this.row(g, v, L1, now, 60, 640, 990, 300, () => 'think'); this.row(g, v, R1, now, 1280, 1860, 990, 300, () => 'think');
   }

@@ -15,5 +15,5 @@ A game of hidden traitors for 1 to 10 people, in the spirit of The Traitors, wit
 
 Tests: `npm run gametest -- cold`, `npm run gamee2e -- cold` (`ONLY=two` or `ONLY=six` for half of it).
 
-**Art:** the castle, hall, yard, hearts and Sir Antlers are 3D models made and photographed by `python src/cold/art.py` (Blender). A picture of the same name in `art/` replaces any of them. Beds, snowmen, ice and fire are drawn in `scene.ts`.
+**Art:** the castle and the hall are Attila's Leonardo pictures, and the fire is cut out of the hall. The yard, hearts and Sir Antlers are 3D models made and photographed by `python src/cold/art.py` (Blender; its castle and hall are the first versions, so don't run those over the pictures). A picture of the same name in `art/` replaces any of them. Beds, snowmen and ice are drawn in `scene.ts`.
 **Music:** `node src/cold/compose.mjs`. **Sir Antlers' voice:** a computer voice, recorded by `node src/cold/voices.mjs`. **Sounds:** made in `sound.ts`, with the site's own wind, fire, door and crowd.
