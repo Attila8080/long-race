@@ -1,5 +1,6 @@
 {
   "order": 210,
+  "group": "quiz",
   "name": "Over the Moon",
   "icon": "🌝",
   "sub": "Every answer is a number. Climb, but don't go over",

@@ -1,12 +1,14 @@
-// The TV's top menu. On the right, every game as a picture tile, sized so that they all fit on the screen with no scrolling.
-// On the left, the picked game's own picture, large, with its name and one line. Pressing OK makes this screen that game's TV.
-import { GAME_LIST } from './list';
+// The TV's top menu. First the groups (Arcade, Quiz and so on), then the picked group's games as picture tiles, always sized so that they all fit
+// on the screen with no scrolling. On the left, a large picture of whatever is picked, with its name and one line. Pressing OK on a game makes this
+// screen that game's TV. A group has its own address (?menu&group=quiz), so Back on the remote goes back to the groups.
+import { GAME_LIST, GROUPS, gamesIn, type Group, type MenuGame } from './list';
 import { tvLocked, setTvLock, gameHref, siteRoot } from '../tvlock';
-import { esc, face } from './face';
+import { badges, esc, face, groupFace } from './face';
 import { RelayClient, relayUrl } from '../net/relay';
 import { homeRoom } from '../handoff';
 import { menuMusic } from './music';
 import { redraw, tvSetting, tvSettings } from '../panel';
+import { isBack } from '../remote';
 
 function rq(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
 
@@ -19,24 +21,27 @@ function soften(el: HTMLElement, url: string) {
 }
 
 export function tvMenu() {
-  history.replaceState(null, '', '?menu' + rq('&'));
+  const asked = () => { const id = new URLSearchParams(location.search).get('group'); return GROUPS.filter(g => g.id === id)[0] || null; };
+  const address = (g: Group | null) => '?menu' + (g ? '&group=' + g.id : '') + rq('&');
+  let group = asked(), games: MenuGame[] = [], cols = 1;
+  history.replaceState(history.state, '', address(group));
   document.body.className = 'hub';
   menuMusic();
   let at = 0;
   const $ = (s: string) => document.querySelector(s) as HTMLElement;
-  // three tiles across, and one more for each time that would need over six rows; the rows share the screen's height
-  let cols = 3; while (GAME_LIST.length > cols * 6) cols++;
-  const rows = Math.max(4, Math.ceil(GAME_LIST.length / cols));
+  // groups are one wide strip each. Games are two, three, four or more across; the rows share the screen's height, but no tile gets taller than its picture
   const fit = () => {
-    const u = Math.min(innerWidth, innerHeight * 1.9) / 100, st = document.body.style;
-    st.setProperty('--u', u + 'px'); st.setProperty('--tw', 100 / cols + '%'); st.setProperty('--th', Math.floor((innerHeight - 3.2 * u) / rows) + 'px');
+    const n = group ? games.length : GROUPS.length; cols = !group ? 1 : n <= 6 ? 2 : n <= 12 ? 3 : 4; while (n > cols * 6) cols++;
+    const u = Math.min(innerWidth, innerHeight * 1.9) / 100, st = document.body.style, rows = Math.ceil(n / cols), wide = innerWidth * 0.63 / cols;
+    st.setProperty('--u', u + 'px'); st.setProperty('--tw', 100 / cols + '%'); st.setProperty('--th', Math.floor(Math.min((innerHeight - 3.2 * u) / rows, group ? wide * 0.62 : innerHeight / 3)) + 'px');
+    document.body.classList.toggle('few', cols < 3);
   };
-  if (cols > 3) document.body.classList.add('many');
-  fit(); addEventListener('resize', fit);
+  addEventListener('resize', fit);
   const show = (i: number, first = false) => {
-    const g = GAME_LIST[i]; if (!g || (i === at && !first)) return; at = i;
-    $('.hubname').innerHTML = `<h2>${esc(g.name)}</h2><p>${esc(g.sub)}</p>`;
-    $('.hubcount').textContent = `${i + 1} of ${GAME_LIST.length}`;
+    if (i === at && !first) return;
+    const p = group ? null : GROUPS[i], g = p ? gamesIn(p.id).filter(x => x.dir === p.show[0] + '/' || x.id === p.show[0])[0] || gamesIn(p.id)[0] : games[i]; if (!g) return; at = i;
+    $('.hubname').innerHTML = `<h2>${esc((p || g).name)}</h2><p>${esc((p || g).sub)}</p>`;
+    $('.hubcount').textContent = p ? `${GAME_LIST.length} games` : `${group!.name}, ${i + 1} of ${games.length}`;
     for (const s of ['.hubback', '.hubpic']) {
       const el = $(s), pic = document.createElement('i'), url = s === '.hubpic' ? g.big || g.pic : g.pic;
       if (url && s === '.hubback') soften(pic, siteRoot() + url); else if (url) pic.style.backgroundImage = `url('${siteRoot() + url}')`; else pic.textContent = g.icon;
@@ -44,15 +49,19 @@ export function tvMenu() {
     }
   };
   const draw = (focus: string) => {
+    games = group ? gamesIn(group.id) : []; fit();
     document.body.innerHTML = `<div class="hubback"></div><div class="hubpic"></div><div class="hubwrap">
-      <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a game. Everyone plays on their phones. <span class="hubcount"></span></p>
+      <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a ${group ? 'game' : 'group'}. Everyone plays on their phones. <span class="hubcount"></span></p>
         <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><button id="c-set" data-a="settings">⚙ Settings</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
-      <div class="tiles">${GAME_LIST.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}</a>`).join('')}</div></div><div id="hostui"></div>`;
+      <div class="tiles">${group ? games.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}${badges(g)}</a>`).join('')
+        : GROUPS.map((g, i) => `<a class="tile strip" href="${address(g)}" data-i="${i}">${groupFace(g)}</a>`).join('')}</div></div><div id="hostui"></div>`;
+    if (group) { $('.hubfoot').insertAdjacentHTML('afterbegin', '<button id="c-groups">‹ All groups</button>'); $('#c-groups').onclick = back; }
+    else Array.from(document.querySelectorAll<HTMLElement>('.strip')).forEach((t, i) => { t.onclick = e => { e.preventDefault(); history.pushState({ hub: 1 }, '', address(GROUPS[i])); turn(); }; });
     // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from any column
     $('.tiles').addEventListener('keydown', e => {
       const down = e.key === 'ArrowDown' || e.key === 'Down' || e.keyCode === 40, up = e.key === 'ArrowUp' || e.key === 'Up' || e.keyCode === 38; if (!down && !up) return;
       e.preventDefault();
-      const n = GAME_LIST.length, i = Number((e.target as HTMLElement).getAttribute('data-i')), row = Math.floor(i / cols), to = up ? i - cols : row < Math.floor((n - 1) / cols) ? Math.min(n - 1, i + cols) : i;
+      const n = document.querySelectorAll('.tile').length, i = Number((e.target as HTMLElement).getAttribute('data-i')), row = Math.floor(i / cols), to = up ? i - cols : row < Math.floor((n - 1) / cols) ? Math.min(n - 1, i + cols) : i;
       if (to >= 0 && to !== i) (document.querySelectorAll('.tile')[to] as HTMLElement).focus();
     });
     // Settings, over the menu
@@ -75,6 +84,11 @@ export function tvMenu() {
     show(at, true);
     $(focus).focus();
   };
+  // to a group's games, and back to the groups with the same one picked
+  const turn = () => { const was = group; group = asked(); if (was === group) return; at = group || !was ? 0 : GROUPS.indexOf(was); draw(`.tile[data-i="${at}"]`); };
+  const back = () => { if (history.state && history.state.hub) history.back(); else { history.replaceState(null, '', address(null)); turn(); } };
+  addEventListener('popstate', turn);
+  addEventListener('keydown', e => { if (group && isBack(e) && !document.querySelector('.pnl')) { e.preventDefault(); back(); } }, true);
   draw('.tile');
   hold(() => { const el = document.querySelector('.hubhere') as HTMLElement | null; if (el) el.textContent = here; });
 }

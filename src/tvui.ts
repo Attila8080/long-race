@@ -38,7 +38,7 @@ export class TvUi {
     h += corner(g.blocked(), live ? g.cornerCls || '' : '');
     switch (this.panel) {
       case 'resume': h = ask('resume', `A ${g.word} is still going`, g.saved() + ' Carry on?', { a: 'fresh', text: 'New ' + g.word }, { a: 'resume', text: 'Carry on' }); break;
-      case 'switch': h += switchPanelTv(g.dir); break;
+      case 'switch': h += switchPanelTv(g.dir, this.row); break;
       case 'end': h += ask('end', `End this ${g.word}?`, `Everyone goes back to the lobby, and this ${g.word} can't be picked up again.`, { a: 'panelno', text: 'Keep playing' }, { a: 'end', text: 'Yes, end it' }); break;
       case 'setup': h += panel('setup', 'Game set-up', setup(rows, this.row) + (g.extra ? g.extra() : '')); break;
       case 'people': h += panel('people', 'Players', players(st, this.kickAsk)); break;
@@ -54,7 +54,8 @@ export class TvUi {
       case 'settings': case 'people': this.panel = a; this.kickAsk = ''; break;
       case 'setup': this.panel = a; this.row = v; break;
       case 'endask': this.panel = 'end'; break;
-      case 'switchask': this.panel = 'switch'; break;
+      case 'switchask': this.panel = 'switch'; this.row = ''; break;
+      case 'switchgrp': this.row = v; break;
       case 'panelno': case 'switchno': this.panel = ''; break;
       case 'kick': this.kickAsk = b.dataset.r || ''; break;
       case 'kickno': this.kickAsk = ''; break;

@@ -39,8 +39,8 @@ try {
   check(!!(await until(tv, async () => (await hook(tv))?.names.length === 2)), 'two phones in the quiz lobby');
 
   // the TV moves everyone along: quiz -> snakes -> race -> Mistletoe Manor -> 1000 to 1 -> quiz, same code all the way
-  for (const { dir, id: game } of [...readGames().filter(g => g.dir), readGames().find(g => !g.dir)]) {
-    await leave(tv, 'switchask'); await tv.waitForSelector(`[data-a=switch][data-v="${dir}"]`);
+  for (const { dir, id: game, group } of [...readGames().filter(g => g.dir), readGames().find(g => !g.dir)]) {
+    await leave(tv, 'switchask'); await tv.click(`[data-a=switchgrp][data-v=${group}]`); await tv.waitForSelector(`[data-a=switch][data-v="${dir}"]`);
     await tv.click(`[data-a=switch][data-v="${dir}"]`);
     await tv.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 10000 }).catch(() => {});
     const st = await until(tv, async () => { const h = await hook(tv); return h && h.game === game && h.names.length === 2 ? h : null; }, 20000);
@@ -50,11 +50,12 @@ try {
 
   // the TV goes by the main menu instead, and even straight to a game's address: nobody scans or types anything
   const all = readGames(); let n = 0;
-  for (const { dir, id: game } of [...all.slice(1), all[0], all[1]]) {
+  for (const { dir, id: game, group } of [...all.slice(1), all[0], all[1]]) {
     await tv.goto(`${BASE}?menu&${R}`); if (n++ === 0) {
       check(!!(await until(tv, () => tv.evaluate(() => /Ann and Bob are still here|Bob and Ann are still here/.test(document.querySelector('.hubhere')?.textContent || '')))), 'the menu says who is still here');
       check(!!(await until(phones[0], () => phones[0].evaluate(() => /choosing the next game/.test(document.body.innerText)))), 'the phones say the TV is choosing');
     }
+    await tv.click(`.strip[href*="group=${group}"]`);
     await tv.click(`.tile[href*="/${dir}?tv"], .tile[href="/${dir}"], .tile[href^="/${dir}?"]`).catch(() => {}); await tv.waitForTimeout(300);
     if (!/[?&]tv/.test(tv.url())) await tv.goto(`${BASE}${dir}?tv&${R}`);
     const st = await until(tv, async () => { const h = await hook(tv); return h && h.game === game && h.names.join() === 'Ann,Bob' ? h : null; }, 20000);

@@ -1,5 +1,7 @@
 {
   "order": 100,
+  "group": "quiz",
+  "badges": ["xmas"],
   "name": "Top of the Tree",
   "icon": "🎄",
   "sub": "Top ten lists. Climb, stop, or fall. Teams or solo",

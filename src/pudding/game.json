@@ -1,5 +1,7 @@
 {
   "order": 160,
+  "group": "arcade",
+  "badges": ["xmas"],
   "name": "Pudding Bowl",
   "icon": "🎳",
   "sub": "Bowl a pudding at ten nutcrackers. Teams or solo",

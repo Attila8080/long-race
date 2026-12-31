@@ -1,5 +1,7 @@
 {
   "order": 200,
+  "group": "arcade",
+  "badges": ["xmas"],
   "name": "Wrap Stars",
   "icon": "🎤",
   "sub": "Hear the rap, tap the beat. Six rounds",

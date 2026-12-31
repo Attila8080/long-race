@@ -3,8 +3,8 @@
 // takes over the same room (same code, same host key), so phones land straight in the new game's lobby with
 // their names, without typing anything again.
 import { siteRoot } from './tvlock';
-import { GAME_LIST } from './menu/list';
-import { face } from './menu/face';
+import { GAME_LIST, GROUPS, gamesIn } from './menu/list';
+import { badges, esc, face } from './menu/face';
 import { RelayClient } from './net/relay';
 
 export { GAME_LIST };
@@ -50,19 +50,21 @@ export function dirOf(id: unknown) { const g = GAME_LIST.filter(x => x.id === id
 /** the message phones and watching TVs get */
 export type GotoMsg = { t: 'goto'; dir: string; code: string };
 
-/** the buttons for the other games (data-a="switch", data-v = the game's folder) */
-export function otherGames(cur: string, cls: string) {
-  return GAME_LIST.filter(g => g.dir !== cur).map(g => `<button class="${cls}" data-a="switch" data-v="${g.dir}">${face(g)}</button>`).join('');
+/** the buttons for a group's other games (data-a="switch", data-v = the game's folder) */
+function otherGames(cur: string, group: string, cls: string, worn = false) {
+  return gamesIn(group).filter(g => g.dir !== cur).map(g => `<button class="${cls}" data-a="switch" data-v="${g.dir}">${face(g)}${worn ? badges(g) : ''}</button>`).join('');
 }
-/** "Switch game" panel for a TV: everyone here comes too */
-export function switchPanelTv(cur: string) {
+/** "Switch game" panel for a TV: everyone here comes too. One group at a time, so that it never scrolls; '' starts on this game's own group */
+export function switchPanelTv(cur: string, group = '') {
+  const now = group || (GAME_LIST.filter(g => g.dir === cur)[0] || GAME_LIST[0]).group;
   return `<div id="resume" class="switchpanel"><h2>Switch game</h2><p>Everyone here comes with you, with the same code. This game ends.</p>
-    <div class="gpicks">${otherGames(cur, 'gpick')}</div><div class="row"><button class="tvbtn" data-a="switchno">Cancel</button></div></div>`;
+    <div class="gtabs">${GROUPS.map(g => `<button class="gtab${g.id === now ? ' on' : ''}" data-a="switchgrp" data-v="${g.id}" aria-pressed="${g.id === now}">${esc(g.name)}</button>`).join('')}</div>
+    <div class="gpicks">${otherGames(cur, now, 'gpick')}</div><div class="row"><button class="tvbtn" data-a="switchno">Cancel</button></div></div>`;
 }
 /** the same, for the phone that runs the game */
 export function switchCardPhone(cur: string) {
   return `<div class="card switchcard"><label class="fld">Switch game: everyone here comes with you, with the same code</label>
-    <div class="gcards">${otherGames(cur, 'gcard')}</div><button class="big alt" data-a="switchno">Cancel</button></div>`;
+    ${GROUPS.map(g => { const l = otherGames(cur, g.id, 'gcard', true); return l && `<h3 class="ghead">${esc(g.name)}</h3><div class="gcards">${l}</div>`; }).join('')}<button class="big alt" data-a="switchno">Cancel</button></div>`;
 }
 
 // Who plays on this phone, and where they last did: the name is typed once for all the games, and the front page can offer the way back.

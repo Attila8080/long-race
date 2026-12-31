@@ -1,6 +1,8 @@
 // The list of games. Adding a game to the site means adding one file, src/<folder>/game.json, and touching no shared file:
 //   {
 //     "order": 80,                       where it sits on the menu (tens, so there is room between)
+//     "group": "puzzles",                which group it sits in: arcade, quiz, board or puzzles (src/menu/groups.json lists them)
+//     "badges": ["xmas"],                optional: any number of labels for its picture, from the same file. Adding a line there makes a new badge
 //     "name": "Mince Words",             on the menu, in Switch game and in the browser tab
 //     "icon": "🥧",                      one emoji
 //     "sub": "Guess the word. Teams or solo",   one short line, 50 characters at most
@@ -16,17 +18,22 @@
 // else, say so with "art": "S1_manor". Without one, the tile is stretched to fill.
 import { readFileSync, readdirSync, existsSync, statSync } from 'fs';
 
+export const { groups: GROUPS, badges: BADGES } = JSON.parse(readFileSync(new URL('./src/menu/groups.json', import.meta.url), 'utf8'));
+
 export function readGames(root = 'src') {
   const out = [], arts = existsSync('art') ? readdirSync('art') : [];
   for (const folder of readdirSync(root).sort()) {
     const file = `${root}/${folder}/game.json`; if (!existsSync(file)) continue;
     const bad = why => { throw new Error(`${file}: ${why}`); };
     let j; try { j = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { bad(e.message); }
-    const g = { folder, dir: folder + '/', id: folder, about: j.sub, fonts: '', party: true, ...j, tile: '' };
+    const g = { folder, dir: folder + '/', id: folder, about: j.sub, fonts: '', party: true, badges: [], ...j, tile: '' };
     if (typeof g.order !== 'number') bad('"order" must be a number');
     for (const k of ['name', 'icon', 'sub', 'about']) if (typeof g[k] !== 'string' || !g[k]) bad(`"${k}" is missing`);
     if (g.sub.length > 50) bad(`"sub" is ${g.sub.length} characters; 50 at most, so it fits on the menu`);
     if (g.dir && !/^[a-z0-9]+\/$/.test(g.dir)) bad('"dir" must look like "mince/"');
+    if (!g.group) { g.group = GROUPS[0].id; console.warn(`${file}: no "group", so it is in ${GROUPS[0].name}`); }
+    if (!GROUPS.some(x => x.id === g.group)) bad(`"group" must be one of ${GROUPS.map(x => x.id).join(', ')}`);
+    for (const b of g.badges) if (!BADGES.some(x => x.id === b)) bad(`there is no "${b}" badge; they are ${BADGES.map(x => x.id).join(', ')}`);
     const pic = ['webp', 'jpg'].map(x => `${root}/${folder}/tile.${x}`).find(existsSync);
     if (pic) { if (statSync(pic).size > 80 * 1024) bad('its tile picture is over 80 KB'); g.tile = pic; }
     g.big = arts.find(f => (g.art ? f.replace(/\.\w+$/, '') === g.art : new RegExp('^S\\d_' + folder + '\\.').test(f))) || '';
@@ -38,5 +45,5 @@ export function readGames(root = 'src') {
 }
 /** what the pages themselves know about the games (__GAMES__, read by src/menu/list.ts) */
 export function menuList(games = readGames()) {
-  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '' }));
+  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges }));
 }
