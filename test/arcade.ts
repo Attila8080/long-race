@@ -2,6 +2,7 @@
 import { COLS, CRUMBS, DIRS, ROWS, deal, isLeft, maze, thin, type Kitchen } from '../src/arcade/crumbs/rules';
 import { GATES, PRICKLE, isRoad, isWater, lanes, under, type Street } from '../src/arcade/prickle/rules';
 import { BOAT, SWARM, along, place, type Lake } from '../src/arcade/swarm/rules';
+import { LAMP, LARK, floorY, ladders, span, where, type Tower } from '../src/arcade/lark/rules';
 import { RULES as G, TICKETS, everyone, viewFor, type State } from '../src/arcade/engine';
 import { GAMES, READY } from '../src/arcade/games';
 import { LIST } from '../src/arcade/list';
@@ -46,6 +47,15 @@ const pad = (x: number, y: number) => ({ k: 'pad' as const, x, y, b: 0, n: [0] }
   { const w = fresh(2), [b, c] = w.b, q = { ...w.l[0], k: 2, m: 4, hp: 1, x: b.x, y: 450, at: w.t, got: -1 }; w.l = [q]; w.dive = 1e9; b.safe = c.safe = 0; run(w, 1); ok(q.got === 0 && b.out > 0 && b.gone, 'the queen steals a lantern'); w.shots.push({ x: q.x, y: q.y + 10, v: 0, who: 1 }); run(w, 0.05); ok(b.twin > 14 && !b.gone && w.pts[1] >= 450, 'whoever sparks her frees it'); run(w, 1); b.safe = 0; w.l.push({ ...q, hp: 9, m: 2 }); w.dust = [{ x: b.x, y: BOAT, v: 0, who: -1 }]; b.out = 0; SWARM.step(w); ok(b.out === 0 && b.twin === 0, 'a second lantern takes the first knock'); b.safe = 0; w.dust = [{ x: b.x, y: BOAT, v: 0, who: -1 }]; SWARM.step(w); ok(b.out > 0, 'and the next one hurts'); }
   for (let way = 0; way < 8; way++) for (let u = 0; u < 1; u += 0.01) { const a = along(way, u), b = along(way, u + 0.01); ok(Math.hypot(a.x - b.x, a.y - b.y) < 90 && a.y < 700, 'the ways in are smooth and keep off the water'); }
   const by = [0, 0, 0]; for (let s = 0; s < 24; s++) { const w = SWARM.make(crowd(6), { seed: s * 977, pace: 1 }) as Lake; run(w, 110, () => { for (let i = 0; i < 6; i++) SWARM.think(w, i, (i + s) % 3); }); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`swarm, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 48))}`); ok(by[2] > by[0], 'swarm: better players do better');
+}
+
+// ---- Lighthouse Lark ----
+{ const run = (w: Tower, secs: number, each?: () => void) => { for (let i = 0; i < secs * 60 && !w.done; i++) { each?.(); LARK.step(w); } }, fresh = (n: number) => { const w = LARK.make(crowd(n), { seed: 5, pace: 1 }) as Tower; run(w, 3.5); w.b = []; w.next = 1e9; w.hookAt = 1e9; return w; }, L = ladders(5);
+  for (let s = 0; s < 200; s++) { const l = ladders(s); ok(l.length === 10, 'two ladders a floor'); for (const q of l) for (const f of [q.f, q.f + 1]) ok(q.x > span(f)[0] + 30 && q.x < span(f)[1] - 30, `tower ${s}: ladders reach both floors`); }
+  { const w = fresh(1), p = w.p[0]; p.x = L[0].x - 5; LARK.hear(w, 0, pad(0, 1), [0]); run(w, 0.3); ok(p.on === 0, 'up at a ladder climbs it'); run(w, 1); ok(p.f === 1 && p.on < 0 && w.pts[0] === 50, 'and gets there'); LARK.hear(w, 0, pad(0, -1), [0]); run(w, 0.3); ok(p.on === 0, 'and down again'); }
+  { const w = fresh(1), p = w.p[0]; Object.assign(p, { f: 3, x: 800, safe: 0 }); w.b = [{ n: 500, f: 3, x: 700, z: 0, vz: 0, on: -1, up: 0 }]; let jumped = false; run(w, 1, () => { if (!jumped && 800 - w.b[0].x < 55) { LARK.hear(w, 0, pad(0, 0), [1]); jumped = true; } }); ok(!p.out && w.pts[0] === 100, 'jumping a barrel'); w.b = [{ n: 501, f: 3, x: 740, z: 0, vz: 0, on: -1, up: 0 }]; run(w, 0.5); ok(p.out > 0, 'not jumping one'); w.b = []; run(w, 1.6); ok(p.f === 1 && !p.out && p.safe > 0, 'costs two floors'); p.hook = 5; p.safe = 0; w.b = [{ n: 502, f: 1, x: p.x - 60, z: 0, vz: 0, on: -1, up: 0 }]; run(w, 0.4); ok(!w.b.length && !p.out && w.pts[0] === 250, 'a boathook smashes them'); Object.assign(p, { f: 5, x: LAMP + 60, z: 0 }); LARK.hear(w, 0, pad(-1, 0), [0]); run(w, 0.4); ok(w.lamps[0] === 1 && p.f === 0, 'the lamp is lit, and down you go'); }
+  { const w = fresh(1); w.b = [{ n: 7, f: 5, x: 250, z: 0, vz: 0, on: -1, up: 0 }]; let low = 0; run(w, 60, () => { for (const b of w.b) { const y = where(b, L); ok(y > floorY(5, b.x) - 60 && y < 860, 'barrels stay on the tower'); low = Math.max(low, y); } }); ok(!w.b.length && low > 800, 'and roll off at the bottom'); }
+  const by = [0, 0, 0]; for (let s = 0; s < 24; s++) { const w = LARK.make(crowd(6), { seed: s * 977, pace: 1 }) as Tower; run(w, 110, () => { for (let i = 0; i < 6; i++) LARK.think(w, i, (i + s) % 3); }); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`lark, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 48))}`); ok(by[2] > by[0], 'lark: better players do better');
 }
 
 // ---- every machine ----
