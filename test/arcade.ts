@@ -11,6 +11,7 @@ import { BED, COLS as WIDTH, LETTUCE, UP, mid, open, part, post, split, type Plo
 import { HILLS, HOP, beside, count, next, nth, on, place as at, spot, total, type Mound } from '../src/arcade/hop/rules';
 import { COLS as ACROSS, MOLES, ROWS as DOWN, aim, dig, open as undug, post as sent, spot as stands, type Patch } from '../src/arcade/moles/rules';
 import { COAST, END, LONG, PLACE, STAGES, road, type Coast } from '../src/arcade/coast/rules';
+import { SHEEP, WIDE as AROUND, ground, way, wrap, type Valley } from '../src/arcade/sheep/rules';
 import { RULES as G, TICKETS, everyone, viewFor, type State } from '../src/arcade/engine';
 import { GAMES, READY } from '../src/arcade/games';
 import { LIST } from '../src/arcade/list';
@@ -133,6 +134,20 @@ const pad = (x: number, y: number) => ({ k: 'pad' as const, x, y, b: 0, n: [0] }
   { const w = bare(2), [a, b] = w.c; a.z = LONG - 1; b.z = LONG - 12; a.v = b.v = 1; const c0 = w.clock; run(w, 0.1); ok(w.order[0] === 0 && w.pts[0] >= PLACE[0] && w.clock > c0 + 15, 'the first through a gate brings more time'); run(w, 0.8); ok(w.order[1] === 1 && w.pts[1] >= PLACE[1] && w.pts[1] < PLACE[0], 'the next gets less'); w.leg = STAGES - 1; w.order = []; a.z = END - 1; b.z = END - 3; run(w, 0.4); ok(w.won, 'the end of the road'); run(w, 8); ok(w.done, 'and of the game'); }
   { const w = bare(1); w.clock = 0.1; run(w, 4); ok(w.done && !w.won, 'or the clock runs out'); }
   const by = [0, 0, 0]; let made = 0; for (let s = 0; s < 14; s++) { const w = COAST.make(crowd(6), { seed: s * 977, pace: 1 }) as Coast; run(w, 200, () => { for (let i = 0; i < 6; i++) COAST.think(w, i, (i + s) % 3); }); ok(w.done && w.t < 170, 'coast: comes to an end'); made += +w.won; w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`coast, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 28))}, ${made} of 14 got there`);
+}
+
+// ---- Sheep Lift ----
+{ const run = (w: Valley, secs: number, each?: () => void) => { for (let i = 0; i < secs * 60 && !w.done; i++) { each?.(); SHEEP.step(w); } }, held = (x: number, y: number, b: number) => ({ k: 'pad' as const, x, y, b, n: [] });
+  /** a quiet valley with three sheep */
+  const bare = (n: number) => { const w = SHEEP.make(crowd(n), { seed: 5, pace: 1 }) as Valley; run(w, 3.5); w.f = []; w.due = [0]; w.next = 1e9; w.pins = []; w.flock = w.flock.slice(0, 3); w.flock.forEach((q, i) => { q.x = 300 + i * 500; q.y = ground(q.x); q.t = 1e9; q.d = 0; }); return w; };
+  const foe = (w: Valley, k: number, x: number, y: number) => { const f = { n: w.made++, k, x, y, vx: 0, vy: 0, mode: 0, sheep: -1, cool: 1e9, at: w.t, hp: 1 }; w.f.push(f); return f; };
+  ok(way(10, AROUND - 10) === -20 && way(AROUND - 10, 10) === 20 && wrap(-5) === AROUND - 5 && Math.abs(ground(0) - ground(AROUND)) < 0.01, 'the valley goes round');
+  { const w = bare(1), s = w.s[0]; s.x = AROUND - 30; s.y = 400; SHEEP.hear(w, 0, held(1, 0, 0), [0, 0]); run(w, 0.6); ok(s.x > 20 && s.x < 400 && s.face === 1, 'off one side, in at the other'); s.x = AROUND - 60; SHEEP.hear(w, 0, held(0, 0, 0), [0, 0]); s.vx = 0; s.y = 400; const f = foe(w, 2, 60, 400); SHEEP.hear(w, 0, held(0, 0, 0), [1, 0]); run(w, 0.25); ok(!w.f.includes(f) && w.pts[0] === 250, 'and so do its shots'); }
+  { const w = bare(1), s = w.s[0], q = w.flock[0]; s.x = 1200; s.y = 200; s.safe = 1e9; const f = foe(w, 0, 300, 500); run(w, 5); ok(f.mode === 2 && q.st === 1 && q.y < ground(q.x) - 20, 'a saucer lifts a sheep'); s.x = f.x - 200; s.y = f.y; s.vx = 0; s.face = 1; const p = w.pts[0]; SHEEP.hear(w, 0, held(0, 0, 0), [1, 0]); run(w, 0.2); ok(!w.f.length && q.st === 2 && w.pts[0] === p + 150, 'shoot it and the sheep falls'); s.x = q.x; s.y = q.y; run(w, 0.05); ok(q.st === 3 && w.pts[0] === p + 450, 'catch it'); SHEEP.hear(w, 0, held(0, -1, 0), [0, 0]); run(w, 2.5); ok(q.st === 0 && w.pts[0] === p + 650 && w.saved[0] === 1, 'and set it down'); }
+  { const w = bare(1), q = w.flock[0]; w.s[0].safe = 1e9; w.s[0].x = 1300; const f = foe(w, 0, 300, 640); run(w, 16); ok(q.st === 4 && f.k === 1, 'left alone, it comes back as a woolly saucer'); w.f = []; w.due = []; const p = w.pts[0]; w.s[0].horn = 0; run(w, 0.1); ok(w.pts[0] === p + 100 && w.s[0].horn === 1, 'two sheep left at the end of a wave: 50 each, and a horn'); run(w, 3); ok(w.wave === 2, 'then the next'); }
+  { const w = bare(2), [a, b] = w.s; a.x = 300; b.x = 1200; a.y = b.y = 400; foe(w, 3, 450, 400); foe(w, 0, 500, 500); foe(w, 0, 1250, 300); a.safe = 1e9; b.safe = 1e9; a.horn = 1; SHEEP.hear(w, 0, held(0, 0, 0), [0, 1]); ok(w.f.length === 5 && w.f.filter(f => f.k === 4).length === 4 && a.horn === 0, 'the horn clears what is near, and a pod bursts into four'); SHEEP.hear(w, 0, held(0, 0, 0), [0, 1]); ok(w.f.length === 5, 'one horn, one honk'); }
+  { const w = bare(1), s = w.s[0]; s.safe = 0; w.pins = [{ x: s.x, y: s.y, vx: 0, vy: 0, t: 3 }]; run(w, 0.05); ok(s.out > 0, 'thistles sting'); run(w, 1.8); ok(!s.out && s.safe > 0, 'and it is soon back'); }
+  const by = [0, 0, 0]; let home = 0; for (let s = 0; s < 14; s++) { const w = SHEEP.make(crowd(6), { seed: s * 977, pace: 1 }) as Valley; run(w, 125, () => { for (let i = 0; i < 6; i++) SHEEP.think(w, i, (i + s) % 3); }); ok(w.done, 'sheep: comes to an end'); home += w.saved.reduce((a, b) => a + b); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`sheep, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 28))}, ${home} sheep brought home`); ok(by[2] > by[0], 'practice pays');
 }
 
 // ---- every machine ----
