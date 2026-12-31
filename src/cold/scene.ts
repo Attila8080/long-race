@@ -98,6 +98,38 @@ export function globe(g: G2, x: number, y: number, r: number, now: number) {
 /** a heap of gold, bigger with more in it */
 export function gold(g: G2, x: number, y: number, n: number) { const m = Math.min(26, Math.ceil(n / 45)); for (let i = 0; i < m; i++) { const row = i < 9 ? 0 : i < 16 ? 1 : i < 22 ? 2 : 3, first = [0, 9, 16, 22][row], per = [9, 7, 6, 4][row]; const cx = x + (i - first - (Math.min(per, m - first) - 1) / 2) * 34, cy = y - row * 15; E(g, cx, cy + 5, 21, 10, '#9a6410'); E(g, cx, cy, 21, 10, '#ffcf5c'); E(g, cx - 4, cy - 2, 11, 4, '#fff0b8'); } }
 
+// ---------- the vault and the ice ----------
+/** the four signs on the dials, each on its own round plate: owl, candle, key, crown */
+const plate = (n: number) => once(store, 'sign' + n, 160, 160, g => {
+  E(g, 80, 80, 78, 78, '#5a4320'); E(g, 80, 80, 72, 72, glow(g, 60, 50, 8, 100, '#fff6dd', '#e9cf95', '#b98d45'));
+  if (n === 0) { P(g, 'M40 50 L58 58 H102 L120 50 C124 78 122 128 80 132 C38 128 36 78 40 50Z', '#6b4a32'); E(g, 80, 104, 23, 23, '#d9b98a'); [62, 98].forEach(x => { E(g, x, 74, 17, 17, '#fff'); E(g, x, 75, 8, 9, '#1a1430'); }); P(g, 'M80 78 L88 90 L80 100 L72 90Z', '#ef8a2c'); }
+  if (n === 1) { g.fillStyle = '#d23b52'; rr(g, 64, 66, 32, 58, 6); g.fill(); E(g, 80, 66, 16, 5, '#ff8b98'); P(g, 'M80 64 V56', '', '#1a1430', 4); P(g, 'M80 22 C96 40 92 58 80 58 C68 58 64 40 80 22Z', '#ff8a2a'); P(g, 'M80 36 C88 46 86 56 80 56 C74 56 72 46 80 36Z', '#ffe27a'); g.fillStyle = '#7a5520'; rr(g, 48, 120, 64, 12, 6); g.fill(); }
+  if (n === 2) { g.strokeStyle = '#27407e'; g.lineWidth = 13; g.beginPath(); g.arc(80, 48, 19, 0, 7); g.stroke(); g.fillStyle = '#27407e'; rr(g, 73, 64, 14, 70, 4); g.fill(); rr(g, 84, 98, 24, 12, 3); g.fill(); rr(g, 84, 118, 18, 12, 3); g.fill(); }
+  if (n === 3) { P(g, 'M34 56 L58 80 L80 40 L102 80 L126 56 L116 116 H44Z', '#8a3fc4'); g.fillStyle = '#5f2592'; rr(g, 42, 108, 76, 16, 5); g.fill(); [[34, 54], [80, 38], [126, 54]].forEach(([x, y]) => E(g, x, y, 8, 8, '#e2445c')); }
+});
+export function sign(g: G2, n: number, x: number, y: number, s: number) { g.drawImage(plate(n), x - s / 2, y - s / 2, s, s); }
+/** the same picture for a phone's buttons */
+const urls: string[] = []; export const signUrl = (n: number) => urls[n] || (urls[n] = plate(n).toDataURL());
+/** the vault door, h high with its middle at x, y. open: 0 to 1 */
+export function vault(g: G2, x: number, y: number, h: number, open: number) {
+  const door = once(store, 'vault', 520, 520, q => {
+    E(q, 260, 260, 256, 256, '#20263f'); E(q, 260, 260, 244, 244, glow(q, 180, 150, 30, 340, '#c9d3ea', '#8693b8', '#4a557d')); E(q, 260, 260, 196, 196, '#39426a'); E(q, 260, 260, 188, 188, glow(q, 190, 170, 20, 280, '#aab6d6', '#6f7ca4', '#434d75')); for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; E(q, 260 + Math.cos(a) * 220, 260 + Math.sin(a) * 220, 13, 13, '#e6c06a'); E(q, 257 + Math.cos(a) * 220, 257 + Math.sin(a) * 220, 6, 6, '#fff0c0'); }
+    q.strokeStyle = '#e6c06a'; q.lineWidth = 16; for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3 + 0.5; q.beginPath(); q.moveTo(260 - Math.cos(a) * 96, 260 - Math.sin(a) * 96); q.lineTo(260 + Math.cos(a) * 96, 260 + Math.sin(a) * 96); q.stroke(); } q.lineWidth = 14; q.beginPath(); q.arc(260, 260, 66, 0, 7); q.stroke(); E(q, 260, 260, 26, 26, '#fff0c0');
+  });
+  E(g, x, y, h * 0.5, h * 0.5, '#0a0d22'); if (open > 0) { E(g, x, y, h * 0.46, h * 0.46, glow(g, x, y + h * 0.2, 10, h * 0.5, '#fff2b8', '#ffb53a', '#5a2c10')); gold(g, x, y + h * 0.28, 1200); }
+  const w = h * (1 - 0.8 * open); g.drawImage(door, x - h / 2 - open * h * 0.1, y - h / 2, w, h);
+}
+export function sack(g: G2, x: number, y: number, h: number) {
+  const c = once(store, 'sack', 140, 160, q => { P(q, 'M50 44 C10 70 2 150 26 154 H114 C138 150 130 70 90 44Z', L(q, 0, 40, 140, 160, '#d9a865', '#8a5a2c')); P(q, 'M44 22 C56 30 84 30 96 22 L90 46 H50Z', '#c08d4c'); P(q, 'M46 46 H94', '', '#6b3a1e', 9); E(q, 70, 102, 25, 25, '#ffcf5c'); E(q, 70, 102, 17, 17, '#e9a92e'); }); g.drawImage(c, x - h * 0.44, y - h, h * 0.88, h);
+}
+/** a frozen lake across the whole screen from y down, with a hole in it for each sack lost */
+export function lake(g: G2, y: number) {
+  const c = once(store, 'lake', 960, 270, q => { P(q, 'M0 34 C180 2 340 26 520 12 C700 -2 840 26 960 8 V270 H0Z', '#f4f8ff'); P(q, 'M0 62 C200 30 360 52 540 38 C720 26 850 50 960 34 V250 C700 270 300 262 0 250Z', L(q, 0, 40, 0, 270, '#bfe4fb', '#5fa3d8')); P(q, 'M90 110 L180 128 L236 116 L310 150 M180 128 L170 170 M600 90 L680 120 L770 108 M680 120 L700 176 L650 210 M420 190 L500 176 L540 206', '', 'rgba(255,255,255,.75)', 3); P(q, 'M60 200 L150 190 M330 84 L430 78 M790 180 L890 170', '', 'rgba(255,255,255,.4)', 7); }); g.drawImage(c, 0, y, 1920, 1080 - y);
+}
+export function hole(g: G2, x: number, y: number, w: number) { E(g, x, y, w, w * 0.3, '#e9f6ff'); E(g, x, y + w * 0.03, w * 0.86, w * 0.23, '#123a68'); P(g, `M${x - w * 1.5} ${y - w * 0.12} L${x - w} ${y} M${x + w} ${y} L${x + w * 1.6} ${y + w * 0.16} M${x + w * 0.4} ${y - w * 0.26} L${x + w * 0.7} ${y - w * 0.55}`, '', '#fff', 5); }
+/** drifting snow and mist, thick enough to hide what somebody does in it */
+export function mist(g: G2, y: number, now: number, thick: number, mid: number) { const c = once(store, 'mist', 320, 160, q => { q.scale(1, 0.5); E(q, 160, 160, 160, 160, glow(q, 160, 160, 4, 158, 'rgba(236,244,255,.95)', 'rgba(226,238,255,.5)', 'rgba(226,238,255,0)')); }); g.globalAlpha = thick; for (let i = 0; i < 9; i++) { const w = 760 + (i % 3) * 160, x = ((i * 290 + now * (0.03 + (i % 4) * 0.012)) % 2700) - 500; g.drawImage(c, x, y + (i % 3) * 62 - 130, w, 330); } [-150, 160].forEach((d, i) => g.drawImage(c, mid + d - 420 + Math.sin(now / 900 + i * 2) * 60, y - 150, 840, 400)); g.globalAlpha = 1; }
+
 /** the stand-in for the start picture, until art/S9_cold.webp is there */
 function paintCastle(g: G2) {
   g.fillStyle = L(g, 0, 0, 0, 1080, '#0a0f34', '#5b5fa6'); g.fillRect(0, 0, 1920, 1080); E(g, 980, 300, 70, 70, '#fff2d6'); g.fillStyle = '#2b3054'; g.fillRect(1100, 430, 560, 420); [[1080, 330], [1300, 240], [1600, 360]].forEach(([x, y]) => { g.fillStyle = '#343a63'; g.fillRect(x, y, 120, 520); P(g, `M${x - 16} ${y} L${x + 60} ${y - 170} L${x + 136} ${y}Z`, '#dfe8ff'); });
@@ -105,5 +137,5 @@ function paintCastle(g: G2) {
 }
 export const SCENE: StartScene = {
   art: 'S9_cold', paint: paintCastle, music: TUNES.theme, snow: true,
-  how: [['Your heart', 'Your phone tells you, and only you, if your heart is warm or cold. Two or three guests are cold.'], ['Go to bed', 'The TV shows who sleeps in which room. A Cold Heart creeps out and freezes somebody.'], ['Tell the tale', 'If you shared a room, your phone shows whose bed was empty. You can tell the truth, or lie.'], ['The round table', 'Talk, then vote. One guest goes out in the snow and shows their heart.'], ['Never out', 'The frozen become snowmen. They listen at doors and share a vote.'], ['The fire', 'With four left, hearts stay hidden. If a Cold Heart is still there at the end, the cold take all the gold you earned.']],
+  how: [['Your heart', 'Only your phone knows if it is warm or cold.'], ['By day', 'Earn gold in the vault and on the ice. A Cold Heart can spoil it, and then the candles go out.'], ['Go to bed', 'The TV shows who sleeps in which room. A Cold Heart creeps out and freezes somebody.'], ['Tell the tale', 'If you shared a room, your phone shows whose bed was empty. You can tell the truth, or lie.'], ['The round table', 'Talk, then vote. One guest is sent out in the snow. Snowmen still share a vote.'], ['The fire', 'With four left, hearts stay hidden. If a Cold Heart is still there at the end, the cold take all the gold you earned.']],
 };

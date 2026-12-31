@@ -1,0 +1,9 @@
+{
+  "order": 260,
+  "name": "Snow Mercy",
+  "icon": "🎯",
+  "sub": "Aim with your phone. Zombies, aliens, robots",
+  "about": "Snow Mercy: a snowball shooting gallery for up to 8 players. The targets are on the TV and every phone is a blaster. A fairground, zombies, aliens, the wild west, pirates and a giant robot. Solo, teams or all together.",
+  "fonts": "Bangers",
+  "kids": {"set": {"pace": "gentle", "ammo": "endless"}}
+}
