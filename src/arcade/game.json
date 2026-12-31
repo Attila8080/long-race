@@ -1,6 +1,6 @@
 {
   "order": 300,
-  "cup": [{"name": "Crumbs!", "set": {"machine": "crumbs", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Prickle Dash", "set": {"machine": "prickle", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Night Swarm", "set": {"machine": "swarm", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Lighthouse Lark", "set": {"machine": "lark", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Pearl Diver", "set": {"machine": "pearl", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Tin Wings", "set": {"machine": "wings", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Lettuce Alone", "set": {"machine": "lettuce", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Hop Till You Drop", "set": {"machine": "hop", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Mole Patrol", "set": {"machine": "moles", "rounds": 1}, "score": "pts", "mins": 3}],
+  "cup": [{"name": "Crumbs!", "set": {"machine": "crumbs", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Prickle Dash", "set": {"machine": "prickle", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Night Swarm", "set": {"machine": "swarm", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Lighthouse Lark", "set": {"machine": "lark", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Pearl Diver", "set": {"machine": "pearl", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Tin Wings", "set": {"machine": "wings", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Lettuce Alone", "set": {"machine": "lettuce", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Hop Till You Drop", "set": {"machine": "hop", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Mole Patrol", "set": {"machine": "moles", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Coast Road", "set": {"machine": "coast", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Sheep Lift", "set": {"machine": "sheep", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Cellar Dwellers", "set": {"machine": "cellar", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Froth and Bother", "set": {"machine": "froth", "rounds": 1}, "score": "pts", "mins": 3}],
   "name": "Arcade Cabinet",
   "icon": "🕹️",
   "group": "arcade",
@@ -14,7 +14,11 @@
     { "id": "wings", "name": "Tin Wings", "icon": "🤖", "sub": "Clockwork birds that shoot both ways", "set": { "machine": "wings" } },
     { "id": "lettuce", "name": "Lettuce Alone", "icon": "🥬", "sub": "Gardeners against a giant caterpillar", "set": { "machine": "lettuce" } },
     { "id": "hop", "name": "Hop Till You Drop", "icon": "🐸", "sub": "Frogs steal blocks before the gong", "set": { "machine": "hop" } },
-    { "id": "moles", "name": "Mole Patrol", "icon": "🪨", "sub": "Tunnels, beetles and boulders", "set": { "machine": "moles" } }
+    { "id": "moles", "name": "Mole Patrol", "icon": "🪨", "sub": "Tunnels, beetles and boulders", "set": { "machine": "moles" } },
+    { "id": "coast", "name": "Coast Road", "icon": "🚗", "sub": "A seaside drive against the clock", "set": { "machine": "coast" } },
+    { "id": "sheep", "name": "Sheep Lift", "icon": "🐑", "sub": "Save the flock from the saucers", "set": { "machine": "sheep" } },
+    { "id": "cellar", "name": "Cellar Dwellers", "icon": "🗝️", "sub": "Gnomes against far too many monsters", "set": { "machine": "cellar" } },
+    { "id": "froth", "name": "Froth and Bother", "icon": "🫧", "sub": "Baby seals, bubbles and grumpy crabs", "set": { "machine": "froth" } }
   ],
   "sub": "A room of machines, like the 80s",
   "about": "Arcade Cabinet: a room of new games in the style of the great 80s arcade machines, for 1 to 8 players. The TV is the screen, your phone is the joystick.",

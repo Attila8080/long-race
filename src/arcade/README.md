@@ -29,6 +29,14 @@ back; a second makes it bigger. Twice a go the old anglerfish blocks the way: on
 
 **Mole Patrol.** Moles dig their own tunnels. Pump blows up the first beetle down the tunnel, four puffs to a pop, worth more the deeper it is; a mole that helped gets 100. A boulder with nothing under it wobbles, then falls on whoever is below, beetles (500, 1,000, 1,500) and moles alike. Beetles left alone walk through the earth as a pair of eyes, and newts breathe fire along a tunnel. An empty patch is followed by another.
 
+**Coast Road.** Dogs in open cars on one road, in one picture on the TV; without a TV, each phone rides behind its own car. The road is made from the seed (`road`), slice by slice: how much it bends and how high it is. Cars go by themselves; a car close behind another gets a little pull, and whoever is 38 slices behind the leader is flown up to the others by balloon. Traffic bumps (once, then a moment's peace), close passes pay 50, ice creams pay 50 and fill the turbo. Five gates: the first through brings more time for everybody, and places pay 800, 600, 450 and so on. `show.ts` draws the slices from far to near, each with whatever stands on it, so that a hill hides what is behind it.
+
+**Sheep Lift.** Flying tractors over a valley that goes round (`wrap`, `way`: always measure the short way). The TV shows all of it; without a TV, each phone keeps its own tractor in the middle, with arrows to sheep in trouble. A saucer picks a sheep, beams it up and carries it to the top; there the two become a woolly saucer that chases tractors. Shoot it first and the sheep falls: catching it pays 300, landing it 200. Everybody gets 50 a sheep at the end of each wave. Mowers drop thistles, pods burst into four. From three players up saucers come in squads and take two or three shots, or nobody would ever have a sheep to rescue.
+
+**Cellar Dwellers.** A floor is made from the seed and its number (`cellar`): walls that stand two squares apart, so nowhere is ever cut off, and a locked larder. Burrows send out monsters until they are broken. Gnomes come in four trades by their place in the list (`TRADES`): axe, boots, hat and bow. Health runs down slowly, food puts it back; a gnome who is down gets up alone after seven seconds, or at once when touched (200 for the friend). The first through the trapdoor gives the others nine seconds. After 26 seconds on a floor a cold draught comes through the walls to hurry everybody up. Monsters follow `steps`, the distance from every square to the nearest gnome.
+
+**Froth and Bother.** A pool is rows of ice three squares apart, the same left and right, made from the seed and its number (`pool`); ice can be jumped up through, and whoever falls out at the bottom comes in at the top. A bubble flies, then floats up and gathers near the top. A pest caught in one gets out again, crosser, unless somebody pops it. Popping takes everything within 74 of each other along: 250, 500, 1,000 and so on up to 4,000 (`POP`), with 100 for whoever caught it. Each pop throws up a treat. Holding Jump while landing on an empty bubble bounces.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -41,7 +49,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/` | the other machines, the same three |
+| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/`, `coast/`, `sheep/`, `cellar/`, `froth/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. For its place on the menu, one entry under `tiles` in `game.json` and a picture, `tiles/<id>.webp` (640x360, no lettering). Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
