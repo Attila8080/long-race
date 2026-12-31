@@ -21,12 +21,12 @@ const /** ms between places of the stick */ STICK = 80, /** and between any two 
 const CSS = `#pad{position:fixed;left:0;top:0;width:100%;height:100%;z-index:8;background:var(--bg,#111);display:none;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#pad.on{display:block}
 #pad .pview{position:absolute;left:0;top:0;width:100%}#pad .pzone{position:absolute;left:0;bottom:0;width:50%;height:100%;touch-action:none}
 #pad .pring{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:3px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);pointer-events:none;box-sizing:border-box}#pad .pknob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.82);box-shadow:0 4px 10px rgba(0,0,0,.4)}
-#pad .pbtns{position:absolute;right:calc(10px + var(--sar,0px));bottom:calc(26px + var(--sab,0px));width:196px;height:216px;touch-action:none}
+#pad .pbtns{position:absolute;right:calc(10px + var(--sar,0px));bottom:calc(26px + var(--sab,0px));width:210px;height:232px;touch-action:none}
 #pad .pb{position:absolute;width:88px;height:88px;border-radius:50%;padding:0;color:#fff;font:800 17px/1.05 Nunito,sans-serif;background:var(--c);border:3px solid rgba(255,255,255,.55);box-shadow:0 5px 0 rgba(0,0,0,.38);touch-action:none;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none;display:flex;align-items:center;justify-content:center}#pad .pb.down{transform:translateY(4px) scale(.95);box-shadow:none;filter:brightness(1.3)}
 #pad .pmenu{position:absolute;right:calc(10px + var(--sar,0px));top:calc(10px + var(--sat,0px));width:46px;height:46px;border-radius:50%;padding:0;color:#fff;font:800 20px Nunito,sans-serif;background:rgba(10,8,24,.6);border:2px solid rgba(255,255,255,.4)}
 @media (orientation:landscape){#pad .pview{height:100%}#pad .pbtns{bottom:calc(12px + var(--sab,0px))}#pad .pb{opacity:.86}}`;
 /** middles of the buttons in their box: two, three or four of them */
-const SPOTS: Record<number, [number, number][]> = { 1: [[130, 150]], 2: [[142, 100], [52, 160]], 3: [[142, 66], [52, 118], [142, 166]], 4: [[146, 116], [50, 116], [98, 48], [98, 172]] };
+const SPOTS: Record<number, [number, number][]> = { 1: [[130, 150]], 2: [[142, 100], [52, 160]], 3: [[142, 66], [52, 118], [142, 166]], 4: [[156, 116], [48, 116], [102, 46], [102, 186]] };
 
 export class Pad {
   el = document.createElement('div'); view = document.createElement('div');

@@ -63,6 +63,9 @@ the door slams, then frighten whoever is still inside. Five rooms and a vault. M
 **Hide Till Dawn (hide and seek in a snowy town, its own page `/dawn/`):** 1 to 8 people. Pick your hiding place in secret on your phone and hold your thumb down to hold your breath when a hunter's
 torch stops on you. Whoever is found joins the hunt. More in `src/dawn/README.md`.
 
+**Knock It Off! (a platform brawl, its own page `/knock/`):** solo or teams, 2 to 8. Ornaments fight along the shelves at night: every hit adds wobble, and the more you wobble the further you fly.
+The phone is a gamepad. Eight fighters, four places. More in `src/knock/README.md`.
+
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
@@ -70,7 +73,8 @@ free and only lists its own choices in `settings`; no panel may scroll on a TV. 
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. **No TV is needed:** when a phone hosts and no TV is watching, the TV's picture
 appears at the top of every phone (`src/party/board.ts`) and the hosting phone makes the sounds. A `TvGame` can say which part of the stage
-matters at each moment (`frame`); without that the whole stage is shown. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
+matters at each moment (`frame`); without that the whole stage is shown. For a game played in real time there is a gamepad
+for the phone (`src/party/pad.ts`), a small public snapshot for everyone when there is no TV (`GameRules.live`, `TvGame.live`), and `TvGame.rate` for more pictures a second. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
 (see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
 
 **Getting in and staying in** works the same in every game. A phone that lost its place gets its seat back by typing the same name, and a
