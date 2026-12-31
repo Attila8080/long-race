@@ -7,6 +7,7 @@ import { LARK } from './lark/rules';
 import { PEARL } from './pearl/rules';
 import { WINGS } from './wings/rules';
 import { LETTUCE } from './lettuce/rules';
+import { HOP } from './hop/rules';
 import { SWARM } from './swarm/rules';
-export const GAMES: Record<string, Rules> = { crumbs: CRUMBS, prickle: PRICKLE, swarm: SWARM, lark: LARK, pearl: PEARL, wings: WINGS, lettuce: LETTUCE };
+export const GAMES: Record<string, Rules> = { crumbs: CRUMBS, prickle: PRICKLE, swarm: SWARM, lark: LARK, pearl: PEARL, wings: WINGS, lettuce: LETTUCE, hop: HOP };
 export const READY = LIST.filter(m => GAMES[m.id]);
