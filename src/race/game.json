@@ -6,5 +6,6 @@
   "icon": "🛷",
   "sub": "Teams race around the world to deliver presents",
   "about": "The Long Race: a race around the world for up to 8 teams. Phones are the controllers, the TV shows the map.",
-  "party": false
+  "party": false,
+  "kids": {"set": {"level": 0, "time": 2, "dad": false}}
 }

@@ -8,7 +8,8 @@ import { gameHref, menuHref } from '../tvlock';
 import { esc, joinLink, row, type Row } from '../panel';
 import { TvUi } from '../tvui';
 import { onPrefs } from '../soundprefs';
-import type { GameRules, PartyState, PartyView, ToHost, ToPhone, TvGame } from './types';
+import { followKids, kidsPress, kidsRow } from '../kids';
+import type { GameRules, PartyState, PartyView, SettingValue, ToHost, ToPhone, TvGame } from './types';
 import { seats, sit, setOnline, addBot, removeBot, cycleLevel, choose } from './seats';
 import { Stage } from './stage';
 import { sound, unlock, blocked, bed, soundReport } from './audio';
@@ -22,7 +23,7 @@ export interface HostApi {
 }
 export { esc };
 /** a game's set-up as rows of boxes. pre: what the hosting phone's buttons start with */
-export const setupRows = (G: GameRules, s: PartyState, pre = ''): Row[] => G.settings.map(o => row(o.key, o.label, s.settings[o.key], G.locked ? o.opts.map(x => { const why = G.locked!(s, o.key, x.v); return why ? { ...x, name: '🔒 ' + x.name, small: why } : x; }) : o.opts, pre));
+export const setupRows = (G: GameRules, s: PartyState, pre = ''): Row[] => [...G.settings.map(o => row(o.key, o.label, s.settings[o.key], G.locked ? o.opts.map(x => { const why = G.locked!(s, o.key, x.v); return why ? { ...x, name: '🔒 ' + x.name, small: why } : x; }) : o.opts, pre)), ...kidsRow(G.id, pre)];
 /** who is in, for the Players panel */
 export function seated(G: GameRules, s: PartyState, me = '') {
   const all = seats(s); return { bots: all.filter(p => p.bot).map(p => ({ id: p.rid, name: p.name, level: G.levels[p.level] })), people: all.filter(p => !p.bot && p.rid !== me), full: all.length >= G.maxPlayers };
@@ -104,6 +105,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   }
   /** the phones make the effects, and this TV only the music */
   const away = () => !headless && !!tv && !!tv.phoneFx && sound.on && sound.phones;
+  const kids = followKids({ id: G.id, lobby: () => s.phase.k === 'lobby', get: k => s.settings[k], put: (k, v) => { s.settings[k] = v as SettingValue; s.v++; }, usual: k => G.newGame().settings[k], players: () => seats(s), changed: () => { s.v++; } });
   // ---------- a game in real time: one small picture of it for everyone at once. Only from a phone: a TV shows its own ----------
   let lively = false;
   if (headless && G.live) setInterval(() => {
@@ -112,6 +114,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   }, 1000 / Math.min(15, G.liveRate || 10));
   let seenV = -1;
   function after(force = false) {
+    kids();
     if (!force && s.v === seenV) return; seenV = s.v;
     if (door.size) { if (s.phase.k === 'lobby') door.empty().forEach(([id, p]) => hello(id, p.rid, p.name)); else door.tell(s); }
     if (!timer) timer = setTimeout(flush, Math.max(20, sentAt + (peers.size + watchers.size) * (lively ? 100 : 45) - Date.now()));
@@ -134,13 +137,14 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   }
   function resume(d: { s: PartyState; code: string }) {
     s = d.s; const now = clock(); seats(s).forEach(p => { if (!p.bot) { p.online = false; p.offAt = now + 15000; } }); // phones need a moment to come back
-    G.wake(s, now); s.v++; connect(d.code);
+    G.wake(s, now); s.v++; kids(true); connect(d.code);
   }
 
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
     act(a, v = '') {
-      if (a.slice(0, 4) === 'set:') choose(G, s, a.slice(4), +v);
+      if (kidsPress(a, v)) s.v++;
+      else if (a.slice(0, 4) === 'set:') choose(G, s, a.slice(4), +v);
       else switch (a) {
         case 'bot': addBot(G, s); break;
         case 'nobot': removeBot(s); break;
@@ -194,6 +198,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     const stage = new Stage(cv, tv, () => { const k = s.v + s.phase.k; if (k !== at) { at = k; view = G.viewFor(s, null); } return { v: view, info: { code, joinUrl: code ? joinLink(code) : '', now: clock(), fx: away() }, netError }; }); stage.start();
     setInterval(() => { const el = document.getElementById('tvstat'); if (el) el.textContent = `Now: picture ${stage.report()}. Sound ${soundReport()}.`; }, 500);
   }
+  kids(); // the lobby starts with them
   saved = load();
   if (hand) { resumed = true; connect(hand.code); }
   else if (headless && saved) { resumed = true; resume(saved); }
