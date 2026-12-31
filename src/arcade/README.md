@@ -49,6 +49,8 @@ back; a second makes it bigger. Twice a go the old anglerfish blocks the way: on
 
 **Wall to Wall.** A ball belongs to whoever touched it last. Everybody has one ball that comes back to them when it is dropped (`home`), and the extra ones from a treat are gone for good. `wall` is rows of numbers, which is also what goes to the phones; the walls themselves are half drawings in `PLANS`, mirrored, and the more dogs there are, the more rows and the more stone. A ball may never fly nearly flat, or it would not come down.
 
+**Cloudburst.** Umbrellas take a moment to get there (`FLY`), so aim ahead. A drop that bursts makes a splash that bursts others, all counted to the first umbrella (`root`): 25 more for each. At the end of a storm every house still dry pays everybody, so nobody gains from letting one get wet. There is more rain the more frogs there are (`crew`). A storm with every house wet ends there and then.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -61,7 +63,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/`, `coast/`, `sheep/`, `cellar/`, `froth/`, `sports/`, `goose/`, `stomp/`, `milk/`, `marbles/`, `bricks/` | the other machines, the same three |
+| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/`, `coast/`, `sheep/`, `cellar/`, `froth/`, `sports/`, `goose/`, `stomp/`, `milk/`, `marbles/`, `bricks/`, `burst/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. For its place on the menu, one entry under `tiles` in `game.json` and a picture, `tiles/<id>.webp` (640x360, no lettering). Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
