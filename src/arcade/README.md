@@ -27,6 +27,8 @@ back; a second makes it bigger. Twice a go the old anglerfish blocks the way: on
 
 **Hop Till You Drop.** Frogs on a hill of blocks, a bigger one for more frogs. A block takes the colour of the last frog to land on it. A gong goes every nineteen seconds, five times, and pays 50 for each block held; then the hill is bare again. Coconuts bounce down, and an egg that reaches the bottom hatches into a snake that gives chase. A lily pad at the edge carries a frog back to the top, and a snake close behind falls off, worth 500. A snail washes colours away (catch it for 300) and a firefly freezes everything for four seconds.
 
+**Mole Patrol.** Moles dig their own tunnels. Pump blows up the first beetle down the tunnel, four puffs to a pop, worth more the deeper it is; a mole that helped gets 100. A boulder with nothing under it wobbles, then falls on whoever is below, beetles (500, 1,000, 1,500) and moles alike. Beetles left alone walk through the earth as a pair of eyes, and newts breathe fire along a tunnel. An empty patch is followed by another.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -39,7 +41,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/` | the other machines, the same three |
+| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. For its place on the menu, one entry under `tiles` in `game.json` and a picture, `tiles/<id>.webp` (640x360, no lettering). Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
