@@ -29,7 +29,7 @@ try {
   host.on('pageerror', e => errors.push('host: ' + e.message));
   await host.goto(`${BASE}?${R}`);
   await host.screenshot({ path: SHOTS + '/host-0-chooser.png' });
-  await host.click('a.hosttile >> nth=0');
+  await host.click('.gstrip[data-g=quiz]'); await host.click('a.hosttile >> nth=0');
   await host.fill('#name', 'Attila');
   await host.click('[data-a=join]');
   await host.waitForSelector('.hostcard', { timeout: 10000 });
