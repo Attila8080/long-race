@@ -14,6 +14,6 @@ The players are a chain of paper dolls and the host is Madam Snip, a folded-pape
 
 Tests: `npm run gametest -- paper`, `npm run gamee2e -- paper` (`ONLY=solo` or `ONLY=team` for half of it).
 
-**Art:** `art/S9_paper.jpg` is Attila's Leonardo picture. The human hand holding the scissors was replaced with a paper wing, and a stray spike and some loose threads were painted out. `tile.jpg` is the same picture. Without it the start screen paints its own. Everything else is drawn in `scene.ts`.
+**Art:** `art/S9_paper.webp` is Attila's Leonardo picture. The human hand holding the scissors was replaced with a paper wing, and a stray spike and some loose threads were painted out. `tile.webp` is the same picture. Without it the start screen paints its own. Everything else is drawn in `scene.ts`.
 **Music:** `P1_paper_theme`, `P2_paper_play` and `P3_paper_final` were composed in code by Claude and loop.
 **Sounds:** `P4_snip`, `P5_tear`, `P6_honk` and `P7_honks` are cut from freesound.org sounds 397609, 489968, 805297 and 740196, all Creative Commons 0. The cheers and "aww" are Champions'.

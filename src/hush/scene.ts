@@ -2,6 +2,7 @@
 // house; without the files plain ones are painted. Everything that moves is made here, each picture once, and kept: the family asleep in the
 // armchair, the Elf on the Shelf, the child in bed, the steeples and storms, the roofs and the chimney.
 import { W, H, type G2 } from '../party/stage';
+import { dots, light } from '../party/light';
 import { ART, sceneUrl, type StartScene } from '../party/start';
 import { path as P, oval as E, round as B, line as L, glow, once, shade } from '../party/brush';
 import { present as parcel } from '../shoppers/scene';
@@ -26,11 +27,13 @@ export const SCENE: StartScene = {
   how: [['You are one team', 'Win up to three stars together in every round. You each have points of your own as well.'], ['Seven rounds a house', 'Fly there, cross the roof, get past the elf, solve a puzzle, tiptoe to the tree, settle the child, climb back up.'], ['Your phone is your hands', 'Slide it, tilt it, tap it and hold it. Every round tells you how before it starts.'], ['Keep the noise down', 'Every bump and slip makes a noise. The noisier you are, the harder it is to get the child back to sleep.']],
 };
 const kept = new Map<string, HTMLCanvasElement>();
+/** the pictures themselves stay to hand, so that a backdrop made again never shows the painted stand-in first */
+const photos = new Map<string, HTMLImageElement>();
 /** a picture for this house, dimmed enough for what goes on top of it */
 export function backdrop(kind: 'sky' | 'room' | 'bed', look: number, dim: number): HTMLCanvasElement {
-  const k = kind + look + '/' + dim; let c = kept.get(k); if (c) return c; if (kept.size > 7) kept.clear(); c = document.createElement('canvas'); c.width = 1280; c.height = 720; kept.set(k, c); const g = c.getContext('2d')!, art = `S1_hush_${kind}${look + 1}`, shadeIt = () => { if (dim) { g.fillStyle = `rgba(8,10,32,${dim})`; g.fillRect(0, 0, 1280, 720); } };
-  g.save(); g.scale(1280 / W, 720 / H); PLAIN[kind](g); g.restore(); shadeIt();
-  if (ART.some(a => a.split('.')[0] === art)) { const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, 1280, 720); shadeIt(); }; im.src = sceneUrl({ ...SCENE, art }); } return c;
+  const k = kind + look + '/' + dim; let c = kept.get(k); if (c) { kept.delete(k); kept.set(k, c); return c; } if (kept.size > (light.on ? 3 : 7)) { const k0 = kept.keys().next().value!; kept.get(k0)!.width = 0; kept.delete(k0); } c = document.createElement('canvas'); const cw = light.on ? dots(W) : 1280, ch = light.on ? dots(H) : 720; c.width = cw; c.height = ch; kept.set(k, c); const g = c.getContext('2d')!, art = `S1_hush_${kind}${look + 1}`, shadeIt = () => { if (dim) { g.fillStyle = `rgba(8,10,32,${dim})`; g.fillRect(0, 0, cw, ch); } };
+  g.save(); g.scale(cw / W, ch / H); PLAIN[kind](g); g.restore(); shadeIt();
+  if (ART.some(a => a.split('.')[0] === art)) { const old = photos.get(art), im = old || new Image(), on = () => { im.removeEventListener('load', on); g.drawImage(im, 0, 0, cw, ch); shadeIt(); (c as any).late = false; }; (c as any).late = true; if (old && old.complete && old.naturalWidth) on(); else { im.addEventListener('load', on); if (!old) { photos.set(art, im); im.src = sceneUrl({ ...SCENE, art }); } } } return c;
 }
 /** where the tree stands in each living room, and how far down its foot is */
 export const TREE = [{ x: 942, y: 706 }, { x: 1242, y: 660 }, { x: 942, y: 706 }];

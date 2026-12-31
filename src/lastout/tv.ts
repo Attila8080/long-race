@@ -53,7 +53,7 @@ export class LastOutTv implements TvGame<View> {
     const dimmed = dip < 1.4 ? (Math.sin(dip * 47) > 0.2 || dip < 0.5 ? 0.12 : 0.8) : 1, jolt = creak < 0.5 ? Math.round(Math.sin(creak * 46) * 6 * (1 - creak * 2)) : 0;
     // the music box, and the dolls turning
     if (r.room === 'nursery') { const n = Math.floor(t * v.sec / 380); if (!eyes && n !== this.note) { this.note = n; boxNote(n); } const s = eyes ? (stare ? 2 : 1) : 0; if (s !== this.stare) { this.stare = s; if (s) turning(s === 2); } }
-    g.save(); g.beginPath(); g.rect(0, 0, W, FOOT); g.clip(); g.translate(jolt, 0); g.fillStyle = C.ink; g.fillRect(-20, 0, W + 40, FOOT); g.globalAlpha = dimmed; g.drawImage(place(r.room, 0.83), 0, 0, W, H); g.globalAlpha = 1;
+    g.save(); g.beginPath(); g.rect(0, 0, W, FOOT); g.clip(); g.translate(jolt, 0); g.fillStyle = C.ink; g.fillRect(-20, 0, W + 40, FOOT); g.fillStyle = `rgba(6,5,14,${(0.83 * dimmed) / (1 - 0.17 * dimmed)})`; g.fillRect(-20, 0, W + 40, FOOT); g.globalAlpha = 0.17 * dimmed; g.drawImage(lit, 0, 0, W, H); g.globalAlpha = 1; // the same picture that the torches light: a second, darker one would be another 8 MB
     const turn = eyes ? (stare ? 2 : 1) : 0;
     // whoever lives here stands somewhere else every few seconds, and nearer each time. Only a torch shows them
     const beat = Math.floor(t / 8), hx = 0.12 + die(r.seed, 90, beat) * 0.76, hs = 0.55 + Math.min(1, t / 60) * 0.75, them = scares > 0 && t > 9 && die(r.seed, 91, beat) < 0.75;

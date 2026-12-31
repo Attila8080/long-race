@@ -1,5 +1,6 @@
 // Ho Ho Hush! on the TV: seven little stages, one for each round, with the team's stars and noise along the top and everybody along the bottom.
 // Draws only from the view everyone may see. Kept light for a TV's small chip: every picture is made once, and a few hundred plain shapes make up a frame.
+import { put } from '../party/light';
 import { brief, rr, wrap, qrCanvas, W, H, type G2 } from '../party/stage';
 import { act as figure, badge } from '../party/cast';
 import { deer, sleigh } from '../champions/props';
@@ -84,10 +85,10 @@ export class HushTv implements TvGame<View> {
   }
 
   // ---------- 1: the flight ----------
-  private pull(g: G2, x: number, y: number, now: number, w = 270) { const h = (w * 330) / 430; g.save(); g.translate(x, y); g.scale(-1, 1); g.rotate(Math.sin(now / 300) * 0.03); g.drawImage(sleigh(Math.floor(now / 260) % 2), -w / 2, -h / 2, w, h); g.restore(); }
-  private reindeer(g: G2, x: number, y: number, w: number, now: number, i: number, lead: boolean) { const h = (w * 225) / 290; g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(deer(Math.floor(now / 85 + i * 2) % 6, lead), -w / 2, -h / 2, w, h); g.restore(); }
+  private pull(g: G2, x: number, y: number, now: number, w = 270) { const h = (w * 330) / 430; g.save(); g.translate(x, y); g.scale(-1, 1); g.rotate(Math.sin(now / 300) * 0.03); put(g, sleigh(Math.floor(now / 260) % 2), -w / 2, -h / 2, w, h); g.restore(); }
+  private reindeer(g: G2, x: number, y: number, w: number, now: number, i: number, lead: boolean) { const h = (w * 225) / 290; g.save(); g.translate(x, y); g.scale(-1, 1); put(g, deer(Math.floor(now / 85 + i * 2) % 6, lead), -w / 2, -h / 2, w, h); g.restore(); }
   private fly(g: G2, v: View, r: R<'fly'>, t: number, now: number, dt: number, look: number) {
-    const f = flight(r.seed, v.lvl), n = v.players.length, Y = (h: number) => 880 - h * 720, X = (at: number) => SLEIGH + (at - t) * PACE; g.drawImage(backdrop('sky', look, 0), -clamp(t / 42) * W * 0.22, -110, W * 1.22, H * 1.1);
+    const f = flight(r.seed, v.lvl), n = v.players.length, Y = (h: number) => 880 - h * 720, X = (at: number) => SLEIGH + (at - t) * PACE; put(g, backdrop('sky', look, 0), Math.round(-clamp(t / 42) * W * 0.22), -110, W * 1.22, H * 1.1);
     f.blocks.forEach((b, i) => { const x = X(b.t); if (x < -240 || x > W + 240) return; if (b.low) g.drawImage(low(b.look), x - LOW_W / 2, Y(b.h), LOW_W, LOW_H); if (!b.low || b.top) { const y = Y(b.top || b.h); const s = Math.sin(now / 500 + i) * 6; g.drawImage(storm(b.look), x - STORM_W / 2 + s, y - STORM_H, STORM_W, STORM_H); if (Math.floor(now / 90 + i * 7) % 23 === 0) { g.drawImage(spark(), x - 150, y - 130, 130, 170); g.drawImage(spark(), x + 20, y - 130, 130, 170); } } });
     // the snow going by underneath
     g.fillStyle = '#dce9fb'; g.beginPath(); g.moveTo(0, FOOT); for (let x = 0; x <= W; x += 48) g.lineTo(x, 912 + Math.sin((x + t * PACE) / 170) * 11 + Math.sin((x + t * PACE) / 71) * 5); g.lineTo(W, FOOT); g.fill();
@@ -105,7 +106,7 @@ export class HushTv implements TvGame<View> {
     const n = v.players.length, rh = Math.min(230, 800 / n), y0 = FOOT - rh * n - (n < 4 ? 40 : 0), w = wind(r.seed, v.lvl, t), fh = Math.min(200, rh * 0.98), up = fh * 0.98; g.drawImage(backdrop('sky', look, 0.1), 0, 0, W, H); this.snow(g, dt, w * 420);
     g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 4; g.lineCap = 'round'; const gusts = Math.round(Math.abs(w) * 14), d = w < 0 ? -1 : 1; for (let k = 0; k < gusts; k++) { const u = ((now / 1100 + rnd(k)) % 1) * 1.3 - 0.15, x = d > 0 ? u * W : W - u * W, y = 130 + rnd(k, 2) * 780; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + d * 60, y - 14, x + d * 140, y); g.stroke(); }
     v.players.forEach((p, i) => {
-      const y = y0 + rh * i + up * 0.86, X = (k: number) => 300 + (k / STEPS) * 1230; g.drawImage(ridge(rh, i), 210, y - 22, 1500, rh + 30); const ch = fh * 1.02; g.drawImage(chimney(), 1590, y - ch * 0.78, ch * 0.765, ch);
+      const y = y0 + rh * i + up * 0.86, X = (k: number) => 300 + (k / STEPS) * 1230; put(g, ridge(rh, i), 210, y - 22, 1500, rh + 30); const ch = fh * 1.02; put(g, chimney(), 1590, y - ch * 0.78, ch * 0.765, ch);
       const s = this.glide('n' + i, r.n[i], dt, 8), x = X(s), lean = this.glide('x' + i, r.x[i], dt, 14), home = r.home[i] > 0, down = r.down[i] > t;
       if (!home && r.home.some(q => q > 0)) { g.strokeStyle = C.gold; g.lineWidth = 5; g.beginPath(); g.moveTo(x, y - fh * 0.4); g.quadraticCurveTo((x + 1600) / 2, y - fh * 0.15, 1605, y - fh * 0.5); g.stroke(); }
       badge(g, p.icon, COL[i], 130, y - fh * 0.32, Math.min(52, rh * 0.36)); g.save(); g.translate(home ? 1548 : x, y + (down ? fh * 0.16 : 4)); if (down) g.rotate(1.35); else if (!home) g.rotate(lean * 0.62); figure(g, p.icon, COL[i], home ? 'happy' : down || Math.abs(lean) > 0.7 ? 'sad' : 'idle', 0, 0, fh * 0.92, now, i, true); g.restore();

@@ -4,7 +4,7 @@ import { act as body, badge, type Mood } from '../party/cast';
 import type { Rect, TvGame, TvInfo, Watcher } from '../party/types';
 import { AWARDS, CRACK, LASTFROM, SHOWN, T, lied, type Move, type PubRound, type View } from './engine';
 import { cue } from './lines';
-import { C, COL, DISP, SCENE, TEXT, bauble, coins, magpie, ready, room, shine, tableFront, thing } from './scene';
+import { C, COL, DISP, SCENE, TEXT, bauble, coins, dread, magpie, ready, room, shine, tableFront, thing, type Lamp } from './scene';
 import { air, beat, crack, drum, outcome, shown, soon, sounds, speak, tick, tune } from './sound';
 
 const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3), pop = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2));
@@ -14,14 +14,14 @@ const SIT = [500, 1420];
 const worth = (n: number) => (n === 0 ? 'coal' : String(n)), WORD: Record<Move, string> = { share: 'Share', snatch: 'Snatch' };
 
 export class GoldTv implements TvGame<View> {
-  start = SCENE; music = tune; air = air; phoneFx = true; private before: View | null = null; private done = ''; private saying = 0; private beats = 0; private sec = -1;
-  constructor() { ready(); }
+  start = SCENE; music = tune; air = air; phoneFx = true; private before: View | null = null; private done = ''; private saying = 0; private beats = 0; private sec = -1; private fetched = false;
   /** on a phone with no TV: nothing while its player has something to do, and otherwise the part that matters */
   frame(_v: View, me: Watcher): Rect | null { return me.busy ? null : [0, 0, W, H]; }
   /** something that happens part of the way through a phase, once */
   private at(key: string, on: boolean, f: () => void) { if (on && this.done.indexOf('|' + key + '|') < 0) { this.done += '|' + key + '|'; f(); } }
 
   draw(g: G2, v: View, i: TvInfo) {
+    if (!this.fetched) { this.fetched = true; ready(); } // not before: most phones never draw this, and have no use for its pictures
     const ph = v.phase, k = ph.k, now = i.now, t = 'at' in ph ? Math.max(0, now - ph.at) / v.sec : 0, r = v.round;
     if (this.before !== v) {
       const b = this.before; if (b) { sounds(v, b); if (b.phase.k !== k || ('at' in ph && 'at' in b.phase && ph.at !== b.phase.at)) { this.done = ''; this.beats = 0; this.sec = -1; const c = cue(v); if (c) { speak(v, false, !i.quiet); this.saying = now + 700 + c.t.length * 60; } if (k === 'open') soon(v); } } else this.done = t > 1.5 ? '|c0||c1||c2||c3||late||s0||s1||drum0||drum1||end|' + Array.from({ length: 8 }, (_, n) => `|l${n}|`).join('') : ''; this.before = v;
@@ -49,7 +49,7 @@ export class GoldTv implements TvGame<View> {
 
   // ---------- everybody behind the table: what are you hiding, and who do you trust? ----------
   private row(g: G2, v: View, r: PubRound, t: number, now: number) {
-    const n = v.players.length, pick = v.phase.k === 'pick', mid = n > 4 ? 866 : 960, w = Math.min(420, (n > 4 ? 1700 : 1840) / n), x = (i: number) => mid + (i - (n - 1) / 2) * w, h = Math.min(400, w * 1.42), chair = v.players[r.chair], s = Math.min(170, w * 0.52), fs = w < 260 ? 25 : 32; g.drawImage(room(0.3), 0, 0); shine(g, x(r.chair), 600, w * 1.1, '#ffd98a', 0.5);
+    const n = v.players.length, pick = v.phase.k === 'pick', mid = n > 4 ? 866 : 960, w = Math.min(420, (n > 4 ? 1700 : 1840) / n), x = (i: number) => mid + (i - (n - 1) / 2) * w, h = Math.min(400, w * 1.42), chair = v.players[r.chair], s = Math.min(170, w * 0.52), fs = w < 260 ? 25 : 32; room(g, 0.3, [[x(r.chair), 600, w * 1.1, 0.5]]);
     v.players.forEach((_, i) => this.who(g, v, i, x(i), 850 + Math.abs(x(i) - 960) * 0.04, h, now, pick ? (i === r.chair ? 'think' : 'idle') : r.claimed[i] ? 'idle' : 'think')); tableFront(g, 0.3);
     v.players.forEach((p, i) => {
       const X = x(i), u = pop((t - i * 0.12) / 0.5), gap = s * 0.5; if (u > 0) { bauble(g, X - gap, 898, s * u, String(r.open[i])); if (r.hid[i] === 0) thing(g, 'coal', X + gap, 902, s * u * 0.9); else bauble(g, X + gap, 898, s * u, '?', Math.sin(now / 300 + i) * 0.05); } this.name(g, v, i, X, 1000, fs, w - 10); this.record(g, v, i, X - (p.lies ? w * 0.1 : 0), 1048, fs * 1.25); if (p.lies) this.say(g, `Lies ${p.lies}`, X + w * 0.31, 1056, fs * 0.8, C.red, w * 0.36);
@@ -60,7 +60,7 @@ export class GoldTv implements TvGame<View> {
 
   // ---------- two of them ----------
   private pair(g: G2, v: View, r: PubRound, now: number, dark: number, mood: (side: number) => Mood, lit = -1) {
-    g.drawImage(room(dark), 0, 0); SIT.forEach((x, k) => shine(g, x, 560, 430, '#ffd98a', lit < 0 || lit === k ? 0.55 : 0.15)); [r.chair, r.mate].forEach((i, k) => this.who(g, v, i, SIT[k], 846, 460, now, mood(k))); tableFront(g, dark); [r.chair, r.mate].forEach((i, k) => { this.name(g, v, i, SIT[k], 1008, 40, 420); this.record(g, v, i, SIT[k], 1054, 40); });
+    room(g, dark, SIT.map((x, k): Lamp => [x, 560, 430, lit < 0 || lit === k ? 0.55 : 0.15])); [r.chair, r.mate].forEach((i, k) => this.who(g, v, i, SIT[k], 846, 460, now, mood(k))); tableFront(g, dark); [r.chair, r.mate].forEach((i, k) => { this.name(g, v, i, SIT[k], 1008, 40, 420); this.record(g, v, i, SIT[k], 1054, 40); });
   }
   private pot(g: G2, v: View, n: number, now: number, y = 380, word = 'In the pot') { void v; shine(g, 960, y - 30, 270, '#ffb83a', 0.5 + Math.sin(now / 400) * 0.1); this.say(g, word, 960, y - 92, 36, C.cream, 420); this.title(g, String(n), 960, y + 34, 140, C.gold, 440); }
   private open(g: G2, v: View, r: PubRound, t: number, now: number, info: TvInfo) {
@@ -82,7 +82,7 @@ export class GoldTv implements TvGame<View> {
       if (!talk) { const inn = r.in[i], y = 900, sh = inn ? 0 : Math.sin(now / 90 + k * 2) * 2; if (inn) shine(g, SIT[k], y, 190, '#ffd98a', 0.6); bauble(g, SIT[k] + sh, y, 220, inn ? '!' : '?'); if (r.looked[i]) this.tag(g, `${short(v.players[i].name)} took a look`, SIT[k], 330, 38, '#fff', '#6a2a9a', 560); }
       if (word) { thing(g, 'heart', SIT[k] + 205, 560, 90); this.tag(g, 'Promised', SIT[k] + 205, 628, 26, C.ink, C.gold); }
     });
-    if (!talk) { const left = (v.until - now) / v.sec, gap = left < 5 ? 0.62 : 1, b = Math.floor(t / gap); if (b !== this.beats) { this.beats = b; beat(left < 5 ? 1 : 0.7); } const u = 1 - ((t / gap) % 1); shine(g, 960, 560, 1500, '#a00820', u * 0.28); }
+    if (!talk) { const left = (v.until - now) / v.sec, gap = left < 5 ? 0.62 : 1, b = Math.floor(t / gap); if (b !== this.beats) { this.beats = b; beat(left < 5 ? 1 : 0.7); } const u = 1 - ((t / gap) % 1); dread(g, u * 0.28); }
     const dull = v.players.map((_, i) => i).filter(i => !two.includes(i)); if (dull.length) { const w = Math.min(100, 460 / dull.length); dull.forEach((i, k) => { const X = 960 + (k - (dull.length - 1) / 2) * w; badge(g, v.players[i].icon, COL[i], X, 900, Math.min(36, w * 0.38)); this.tag(g, r.called[i] ? '✓' : '…', X, 958, 24, r.called[i] ? C.ink : C.cream, r.called[i] ? C.good : C.panel); }); this.say(g, dull.every(i => r.called[i]) ? 'Everybody has called it' : 'Everybody else: call it', 960, 1012, 30, C.cream, 480); if (r.whispers) this.say(g, r.whispers > 1 ? `${r.whispers} people have whispered` : 'Somebody has whispered', 960, 1052, 28, '#d8a8ff', 480); }
     if (talk) this.head(g, v, 'Can you trust each other?', 'Both share: half each. One snatches: they take it all.', now); else this.head(g, v, 'Share, or snatch?', r.looked.some(Boolean) ? 'You can still change your mind' : 'In secret, on your phones', now, C.red); this.clock(g, v, now);
   }
@@ -97,7 +97,7 @@ export class GoldTv implements TvGame<View> {
     if (!end) this.pot(g, v, r.pot, now, 470); this.host(g, v, now);
   }
   private settle(g: G2, v: View, r: PubRound, t: number, now: number) {
-    g.drawImage(room(0.55), 0, 0); const two = [r.chair, r.mate], n = v.players.length, l = v.players.map((_, i) => i).sort((a, b) => v.players[b].pts - v.players[a].pts || a - b), h = Math.min(112, 800 / n), m = two.map(i => r.move[i]), bad = m.filter(x => x === 'snatch').length, c = cue(v);
+    room(g, 0.55); const two = [r.chair, r.mate], n = v.players.length, l = v.players.map((_, i) => i).sort((a, b) => v.players[b].pts - v.players[a].pts || a - b), h = Math.min(112, 800 / n), m = two.map(i => r.move[i]), bad = m.filter(x => x === 'snatch').length, c = cue(v);
     this.head(g, v, bad === 0 ? 'They shared' : bad === 1 ? `${short(v.players[two[m[0] === 'snatch' ? 0 : 1]].name)} snatched it` : 'They both snatched', c ? c.t : '', now, bad ? C.red : C.gold);
     l.forEach((i, k) => {
       const p = v.players[i], y = 212 + k * h, u = ease((t - k * 0.07) / 0.4), at = two.indexOf(i), H1 = h - 12, mid = y + H1 / 2, z = H1 * 0.42; g.globalAlpha = u; this.card(g, 250, y, 1420, H1, at >= 0 ? 'rgba(110,30,50,.94)' : C.panel, 22); badge(g, p.icon, COL[i], 320, mid + 6, H1 * 0.4); this.say(g, short(p.name), 396, mid + z * 0.36, z, COL[i], 300, 'left');
@@ -109,7 +109,7 @@ export class GoldTv implements TvGame<View> {
 
   // ---------- the last bauble: everybody at once ----------
   private last(g: G2, v: View, r: PubRound, t: number, now: number) {
-    const k = v.phase.k, n = v.players.length, mid = n > 4 ? 866 : 960, w = Math.min(420, (n > 4 ? 1700 : 1840) / n), show = k === 'lastreveal', pickN = k === 'lastchoose', gap = T.lastgap / v.sec, end = show && t > LASTFROM + n * gap + 0.9, bad = r.move.filter(m => m === 'snatch').length, order = r.line, x = (q: number) => mid + (q - (n - 1) / 2) * w, h = Math.min(330, w * 1.35), fs = w < 260 ? 25 : 32, dark = show || pickN ? 0.6 : 0.34; g.drawImage(room(dark), 0, 0);
+    const k = v.phase.k, n = v.players.length, mid = n > 4 ? 866 : 960, w = Math.min(420, (n > 4 ? 1700 : 1840) / n), show = k === 'lastreveal', pickN = k === 'lastchoose', gap = T.lastgap / v.sec, end = show && t > LASTFROM + n * gap + 0.9, bad = r.move.filter(m => m === 'snatch').length, order = r.line, x = (q: number) => mid + (q - (n - 1) / 2) * w, h = Math.min(330, w * 1.35), fs = w < 260 ? 25 : 32, dark = show || pickN ? 0.6 : 0.34; room(g, dark);
     order.forEach((i, q) => { const on = show && t >= LASTFROM + q * gap, m = r.move[i]; if (show && !on && t >= LASTFROM + (q - 1) * gap) shine(g, x(q), 640, w, '#ffd98a', 0.7); this.who(g, v, i, x(q), 850 + Math.abs(x(q) - 960) * 0.04, h, now, end ? (r.gain[i] ? 'happy' : 'sad') : on ? (m === 'snatch' ? 'think' : 'idle') : 'idle'); }); tableFront(g, dark);
     order.forEach((i, q) => {
       const X = x(q), when = LASTFROM + q * gap, on = show && t >= when, a = t - when, s = Math.min(190, w * 0.8), m = r.move[i]; if (on) { this.at('l' + q, true, () => shown(m as Move)); shine(g, X, 895, s * 0.8, m === 'snatch' ? '#ff1a34' : '#ffd24a', 0.7); thing(g, m === 'snatch' ? 'claw' : 'heart', X, 890, s * (1 + 0.6 * (1 - ease(a / 0.3)))); } else bauble(g, X + (show && t > when - 0.9 ? Math.sin(now / 24) * 6 : 0), 890, s, pickN ? (r.in[i] ? '!' : '?') : show ? '!' : '');
@@ -118,24 +118,24 @@ export class GoldTv implements TvGame<View> {
     this.at('end', end, () => outcome(bad)); if (end && bad < 2) coins(g, bad ? x(order.findIndex(i => r.move[i] === 'snatch')) : 960, 700, t - LASTFROM - n * gap - 0.9, 40);
     if (k === 'lastintro') { this.head(g, v, 'The last bauble', 'Everybody plays. Share it, or snatch it.', now); this.big(g, r.pot, 960, 370, 380 * pop(t / 0.8), now); return; }
     if (k === 'lasttalk') { this.head(g, v, `${r.pot} on the table`, 'All share: split it. One snatcher takes it all. Two or more get nothing, and the sharers split it.', now); this.clock(g, v, now); if (n < 6) this.big(g, r.pot, 960, 300, 200, now); return; }
-    if (pickN) { const left = (v.until - now) / v.sec, gp = left < 5 ? 0.62 : 1, b = Math.floor(t / gp); if (b !== this.beats) { this.beats = b; beat(left < 5 ? 1 : 0.7); } shine(g, 960, 560, 1500, '#a00820', (1 - ((t / gp) % 1)) * 0.28); this.head(g, v, 'Share, or snatch?', 'Everybody, in secret', now, C.red); this.clock(g, v, now); this.big(g, r.pot, 960, 340, 260, now); return; }
+    if (pickN) { const left = (v.until - now) / v.sec, gp = left < 5 ? 0.62 : 1, b = Math.floor(t / gp); if (b !== this.beats) { this.beats = b; beat(left < 5 ? 1 : 0.7); } dread(g, (1 - ((t / gp) % 1)) * 0.28); this.head(g, v, 'Share, or snatch?', 'Everybody, in secret', now, C.red); this.clock(g, v, now); this.big(g, r.pot, 960, 340, 260, now); return; }
     const lone = order.find(i => r.move[i] === 'snatch'); this.head(g, v, !end ? 'Who snatched?' : bad === 0 ? 'Everybody shared!' : bad === 1 ? `${short(v.players[lone!].name)} takes it all!` : bad === n ? 'Everybody snatched' : `${bad} snatchers get nothing`, !end ? '' : bad === 0 ? `${r.gain[0]} each` : bad === 1 ? `All ${r.pot}` : bad === n ? 'So nobody gets a thing' : 'Whoever shared splits the gold', now, bad && end ? C.red : C.gold); if (!end) this.big(g, r.pot, 960, 340, 260, now);
   }
   private big(g: G2, n: number, x: number, y: number, s: number, now: number) { shine(g, x, y, s * 0.95, '#ffb83a', 0.6); bauble(g, x, y, s, String(n), Math.sin(now / 900) * 0.04); }
 
   // ---------- before and after ----------
   private intro(g: G2, v: View, t: number, now: number) {
-    g.drawImage(room(0.5), 0, 0); this.title(g, "Fool's Gold", 960, 130, 110); this.host(g, v, now, 172, 150, 280); const c = cue(v); if (c) this.say(g, c.t, 960, 200, 34, C.cream, 1300);
+    room(g, 0.5); this.title(g, "Fool's Gold", 960, 130, 110); this.host(g, v, now, 172, 150, 280); const c = cue(v); if (c) this.say(g, c.t, 960, 200, 34, C.cream, 1300);
     SCENE.how.forEach(([a, b], i) => { const x = 36 + i * 466, u = ease((t - 0.4 - i * 0.35) / 0.5); g.globalAlpha = u; this.card(g, x, 290, 450, 610); if (i === 0) { bauble(g, x + 140, 410, 190, '300'); bauble(g, x + 310, 410, 190, '?'); } else if (i === 1) { bauble(g, x + 140, 410, 190, '500'); thing(g, 'coal', x + 310, 412, 170); } else if (i === 2) { thing(g, 'heart', x + 140, 410, 190); thing(g, 'claw', x + 310, 410, 190); } else v.players.slice(0, 3).forEach((p, k) => badge(g, p.icon, COL[k], x + 105 + k * 120, 420, 52)); this.title(g, a, x + 225, 578, 50, C.gold, 420); g.font = `800 33px ${TEXT}`; g.fillStyle = C.cream; g.textAlign = 'center'; wrap(g, b, x + 225, 638, 400, 43, 6); g.globalAlpha = 1; });
     const people = v.players.filter(p => !p.bot && p.online).length; this.say(g, people ? `Tap Ready on your phone. ${v.ready.length} of ${people} ready` : 'Here we go', 960, 990, 40, C.gold);
   }
   private over(g: G2, v: View, t: number, now: number) {
-    g.drawImage(room(0.5), 0, 0); const l = v.players.map((_, i) => i).sort((a, b) => v.players[b].pts - v.players[a].pts), top = v.players[l[0]], tie = l.length > 1 && v.players[l[1]].pts === top.pts, n = l.length, w = Math.min(330, 1800 / n); this.title(g, tie ? 'A dead heat!' : `${top.name} wins!`, 960, 140, 124, C.gold, 1400); this.host(g, v, now, 130, 170, 300);
+    room(g, 0.5); const l = v.players.map((_, i) => i).sort((a, b) => v.players[b].pts - v.players[a].pts), top = v.players[l[0]], tie = l.length > 1 && v.players[l[1]].pts === top.pts, n = l.length, w = Math.min(330, 1800 / n); this.title(g, tie ? 'A dead heat!' : `${top.name} wins!`, 960, 140, 124, C.gold, 1400); this.host(g, v, now, 130, 170, 300);
     l.forEach((i, k) => { const p = v.players[i], a = AWARDS[p.award], x = 960 + (k - (n - 1) / 2) * w, u = ease((t - 0.3 - (n - k) * 0.12) / 0.5), y = 226 + (1 - u) * 60, m = w - 12; g.globalAlpha = u; this.card(g, x - m / 2, y, m, 620, k ? C.panel : 'rgba(138,92,16,.95)'); body(g, p.icon, COL[i], k ? 'idle' : 'happy', x, y + 310, Math.min(280, w * 1.15), now, i); this.say(g, short(p.name), x, y + 364, 36, COL[i], m - 16); this.title(g, String(p.pts), x, y + 446, 72, C.gold, m - 20); this.record(g, v, i, x, y + 486, 40); if (a) { g.textAlign = 'center'; g.fillStyle = C.cream; g.font = `800 29px ${TEXT}`; const z = wrap(g, a.name, x, y + 540, m - 14, 32, 2); g.fillStyle = C.dim; g.font = `700 23px ${TEXT}`; wrap(g, a.of, x, y + 542 + z * 28, m - 14, 26, 2); } g.globalAlpha = 1; });
     const f = v.facts; if (f) { const bits = [f.moves ? `${Math.round((f.shares / f.moves) * 100)}% of choices were to share` : '', f.plain ? `Promises kept: ${f.kept} of ${f.plain}` : '', f.vague ? `"Trust me" was true ${f.vagueTrue} ${f.vagueTrue === 1 ? 'time' : 'times'} in ${f.vague}` : ''].filter(Boolean); this.tag(g, bits.join('   •   '), 960, 902, 36, C.cream, C.panel, 1840); }
   }
   private lobby(g: G2, v: View, i: TvInfo) {
-    g.drawImage(room(0.35), 0, 0); const Q = 1238, QW = 658, n = v.players.length; magpie(g, 160, 124, 236, i.now, false); this.title(g, "Fool's Gold", 700, 150, 116, C.gold, 900); this.say(g, 'Share the gold, or snatch it all.', 700, 220, 38, C.cream, 900); this.card(g, 48, 290, 1148, 740); this.title(g, 'At the table', 622, 362, 50); if (!n) this.say(g, 'Join in with your phone. One is enough: computers fill the chairs.', 622, 640, 36, C.dim, 1060); else if (n < 4 && v.settings.fill) this.say(g, `Computers will fill ${4 - n} more ${n === 3 ? 'chair' : 'chairs'}`, 622, 1004, 32, C.dim, 1060);
+    room(g, 0.35); const Q = 1238, QW = 658, n = v.players.length; magpie(g, 160, 124, 236, i.now, false); this.title(g, "Fool's Gold", 700, 150, 116, C.gold, 900); this.say(g, 'Share the gold, or snatch it all.', 700, 220, 38, C.cream, 900); this.card(g, 48, 290, 1148, 740); this.title(g, 'At the table', 622, 362, 50); if (!n) this.say(g, 'Join in with your phone. One is enough: computers fill the chairs.', 622, 640, 36, C.dim, 1060); else if (n < 4 && v.settings.fill) this.say(g, `Computers will fill ${4 - n} more ${n === 3 ? 'chair' : 'chairs'}`, 622, 1004, 32, C.dim, 1060);
     v.players.forEach((p, k) => { const x = 48 + 1148 / 8 + (k % 4) * (1148 / 4), y = 620 + (k >> 2) * 312; body(g, p.icon, COL[k], 'idle', x, y - 6, 220, i.now, k); this.say(g, short(p.name), x, y + 30, 32, C.cream, 270); if (p.bot) this.say(g, ['trusting computer', 'wary computer', 'cunning computer'][p.level], x, y + 58, 25, C.dim, 270); });
     this.card(g, Q, 24, QW, 1032); if (i.joinUrl) { g.drawImage(qrCanvas(i.joinUrl), Q + 32, 56, 260, 260); this.say(g, 'Scan to join, or type', Q + 322, 96, 27, C.dim, 316, 'left'); this.say(g, i.code, Q + 318, 192, 82, C.gold, 320, 'left'); this.say(g, i.joinUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), Q + 322, 256, 21, C.dim, 316, 'left'); this.say(g, `${n} of 8 players`, Q + 322, 296, 26, C.dim, 316, 'left'); } else this.say(g, 'Opening a room…', Q + QW / 2, 190, 30, C.dim);
   }

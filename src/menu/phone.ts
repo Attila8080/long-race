@@ -8,7 +8,7 @@ export function phoneMenu(join: () => void, asTv: () => void) {
   const r = new URLSearchParams(location.search).get('relay'), rq = r ? '&relay=' + encodeURIComponent(r) : '';
   const last = lastGame();
   document.body.className = 'phone';
-  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="hubhero" style="background-image:url('${siteRoot()}art/S0_quiz.jpg')"></div><div class="title"><h1>Christmas Games</h1><p>${GAME_LIST.length} games for the TV and your phones</p></div>
+  document.body.insertAdjacentHTML('beforeend', `<div id="app"><div class="hubhero" style="background-image:url('${siteRoot()}art/S0_quiz_phone.webp')"></div><div class="title"><h1>Christmas Games</h1><p>${GAME_LIST.length} games for the TV and your phones</p></div>
     ${last ? `<a class="big" id="c-back" href="${siteRoot() + last.dir}?join=${last.code}${rq}">Back to the game<small>As ${esc(last.name)}, room ${last.code}</small></a>` : ''}
     <button class="big${last ? ' alt' : ''}" id="c-join">Join a game<small>Type the 4-letter code on the TV or the host's phone</small></button>
     <button class="big alt toggle" id="c-tv">Use this screen as the TV</button>

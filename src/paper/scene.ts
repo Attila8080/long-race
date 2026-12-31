@@ -1,5 +1,5 @@
 // Paper Chain's pictures: a sunrise made of cut paper, the players as paper dolls holding hands, and Madam Snip, a folded-paper goose.
-// All drawn here, each painted once and kept. The start screen's picture is replaced by art/S9_paper.jpg when that file exists.
+// All drawn here, each painted once and kept. The start screen's picture is replaced by art/S9_paper.webp when that file exists.
 import { path as P, oval as E, line as L, shade, once, type G2 } from '../party/brush';
 import type { StartScene } from '../party/start';
 import { TUNES } from './sound';

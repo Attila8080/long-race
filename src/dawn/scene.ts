@@ -2,6 +2,7 @@
 // its four hiding places. A picture in art/ takes a painted one's place by name: S1_dawn (the start screen), S1_dawn_map (the snow under the town, without
 // buildings) and S1_dawn_<place> (the room or street behind the hiding places). Everything is painted once and kept.
 import { type G2 } from '../party/stage';
+import { dots, light } from '../party/light';
 import { ART, sceneUrl, type StartScene } from '../party/start';
 import { path as P, oval as E, round as B, line as L, glow, once, shade } from '../party/brush';
 import { act as animal } from '../party/cast';
@@ -60,8 +61,10 @@ export function along(from: number, to: number, t: number): [number, number] { c
 
 // ---------- pictures from art/ ----------
 const files = new Map<string, HTMLImageElement>();
+/** only what this picture belongs in is painted again: the town, or one place's room */
+const again = (name: string) => { if (name === 'S1_dawn_map') { store.delete('town'); return; } const r = 'r' + PLACES.findIndex(p => 'S1_dawn_' + p.id === name) + '/'; store.forEach((_, k) => { if (k.slice(0, r.length) === r) store.delete(k); }); };
 /** a picture that has arrived, or null. Whatever was painted without it is painted again */
-function file(name: string): HTMLImageElement | null { const f = ART.find(a => a.split('.')[0] === name); if (!f || typeof Image === 'undefined') return null; let im = files.get(name); if (!im) { im = new Image(); im.onload = () => store.clear(); im.src = '../art/' + f; files.set(name, im); } return im.complete && im.naturalWidth ? im : null; }
+function file(name: string): HTMLImageElement | null { const f = ART.find(a => a.split('.')[0] === name); if (!f || typeof Image === 'undefined') return null; let im = files.get(name); if (!im) { im = new Image(); im.onload = () => again(name); im.src = '../art/' + f; files.set(name, im); } return im.complete && im.naturalWidth ? im : null; }
 
 // ---------- things to hide in: each stands in a box 260 by 260, its feet at 250 ----------
 const wood = (g: G2, x: number, y: number, w: number, h: number, c: string) => { box(g, x, y, w, h, L(g, x, 0, x + w, 0, shade(c, 0.18), c, shade(c, -0.4))); g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 2; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(x + (w * i) / 4, y + 4); g.lineTo(x + (w * i) / 4, y + h - 4); g.stroke(); } };
@@ -123,12 +126,18 @@ export function forget(keep: number[], shapes: string[]) { store.forEach((_, k) 
 
 /** a round of light cut out of a bright picture. The one small canvas is used again and again */
 let beam: HTMLCanvasElement | null = null;
+const rounds = new Map<string, HTMLCanvasElement>();
 export function torch(g: G2, pic: HTMLCanvasElement, w: number, h: number, x: number, y: number, r: number, a = 1) {
+  if (light.on) { // on a TV the shape of the light is painted once, and everything goes down dot for dot
+    x = Math.round(x); y = Math.round(y); r = Math.round(r); if (rounds.size > 12) rounds.clear();
+    const pool = once(rounds, 'pool' + r, r * 2, r * 2, () => {}), mask = once(rounds, 'mask' + r, r * 2, r * 2, m => { const f = m.createRadialGradient(r, r, r * 0.35, r, r, r * 0.99); f.addColorStop(0, '#000'); f.addColorStop(0.7, 'rgba(0,0,0,.85)'); f.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = f; m.fillRect(0, 0, r * 2, r * 2); }), q = pool.getContext('2d'); if (!q) return;
+    q.globalCompositeOperation = 'copy'; q.drawImage(mask, 0, 0); q.globalCompositeOperation = 'source-in'; q.drawImage(pic, r - x, r - y, w, h); g.globalAlpha = a; g.drawImage(pool, x - r, y - r); g.globalAlpha = 1; return;
+  }
   if (!beam) beam = document.createElement('canvas'); const n = Math.ceil(r * 2), c = beam; if (c.width < n || c.height < n) c.width = c.height = n; const q = c.getContext('2d'); if (!q) return; q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, c.width, c.height); q.drawImage(pic, r - x, r - y, w, h);
   q.globalCompositeOperation = 'destination-in'; const f = q.createRadialGradient(r, r, r * 0.35, r, r, r * 0.99); f.addColorStop(0, '#000'); f.addColorStop(0.7, 'rgba(0,0,0,.85)'); f.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = f; q.fillRect(0, 0, c.width, c.height); g.globalAlpha = a; g.drawImage(c, 0, 0, n, n, x - r, y - r, n, n); g.globalAlpha = 1;
 }
 /** a red or white edge to the picture */
-export const edge = (c: string) => make('e' + c, 480, 270, g => { const q = g.createRadialGradient(240, 135, 110, 240, 135, 290); q.addColorStop(0, c + '00'); q.addColorStop(1, c); g.fillStyle = q; g.fillRect(0, 0, 480, 270); });
+export const edge = (c: string) => make('e' + c + light.scale, light.on ? dots(1920) : 480, light.on ? dots(948) : 270, g => { g.scale(g.canvas.width / 480, g.canvas.height / 270); const q = g.createRadialGradient(240, 135, 110, 240, 135, 290); q.addColorStop(0, c + '00'); q.addColorStop(1, c); g.fillStyle = q; g.fillRect(0, 0, 480, 270); });
 /** a hunters' van from above and a little behind, lamp on the roof */
 export const van = (c: string) => make('v' + c, 120, 90, g => { E(g, 60, 74, 48, 10, 'rgba(4,8,20,.5)'); P(g, 'M14 68 V34 Q14 22 28 22 H74 L96 40 H104 Q110 42 110 50 V68Z', L(g, 0, 20, 0, 70, shade(c, 0.25), c, shade(c, -0.45))); P(g, 'M72 28 L90 42 H72Z', '#12203c'); box(g, 24, 30, 38, 14, '#12203c'); E(g, 34, 70, 11, 11, '#10141e'); E(g, 88, 70, 11, 11, '#10141e'); E(g, 34, 70, 4, 4, '#aab6cc'); E(g, 88, 70, 4, 4, '#aab6cc'); box(g, 40, 14, 20, 9, '#ff4a3a'); });
 /** a bag of money */
