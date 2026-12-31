@@ -1,7 +1,7 @@
 # Arcade Cabinet
 
 A room of machines in the style of the great 80s arcade games, for 1 to 8. Page `/arcade/`, on `src/party/`. Every machine plays like a classic, but the names, characters, pictures,
-levels and tunes are this project's own. Ten are planned; the ones without rules yet stand under dust sheets.
+levels and tunes are this project's own. Twenty are planned; the ones without rules yet stand under dust sheets.
 
 **An evening.** Pick one machine or, once there are several, Arcade night. Places on each machine are worth tickets (10, 7, 5, 4, 3, 2, 1, 1), so machines that score in thousands count no more than others.
 Each machine's best score is kept on the device that hosts. Three speeds.
@@ -18,6 +18,9 @@ gets 300 more and the owner comes back with two. Every third swarm is a parade t
 **Lighthouse Lark.** Puffins climb six sloping floors to light the lamp while a gull rolls barrels down them. Clearing a barrel is worth 100, a new floor 50, the lamp 800; a bump drops you two floors. A boathook smashes barrels
 for eight seconds. The ladders come from the seed.
 
+**Pearl Diver.** Submarines through sea caves that drift by on one shared screen. They shoot by themselves; Charge held and let go sends a wave. A clam gives a pearl, which shoots, stops bubbles, and can be sent ahead and called
+back; a second makes it bigger. Twice a go the old anglerfish blocks the way: only its lure and its open mouth can be hurt. The rock comes from the seed and the distance.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -30,7 +33,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/`, `swarm/`, `lark/` | the other machines, the same three |
+| `prickle/`, `swarm/`, `lark/`, `pearl/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
