@@ -1,5 +1,7 @@
 {
   "order": 130,
+  "group": "quiz",
+  "badges": ["xmas"],
   "name": "Gingerbread Getaway",
   "icon": "🍪",
   "sub": "Quiz your way home before the chaser gets you",

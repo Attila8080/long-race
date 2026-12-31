@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'http';
 import { readFileSync, existsSync, statSync } from 'fs';
 import { extname, join } from 'path';
+import { readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
 import { press, leave, chosen } from './panels.mjs';
 
@@ -35,7 +36,7 @@ try {
   check(await pack(tv) === 'us', 'US pack picked in the quiz options');
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-quiz.png' });
   for (const dir of ['snakes/', 'race/', '']) {
-    await leave(tv, 'switchask'); await tv.click(`[data-a=switch][data-v="${dir}"]`);
+    await leave(tv, 'switchask'); await tv.click(`[data-a=switchgrp][data-v=${readGames().find(g => g.dir === dir).group}]`); await tv.click(`[data-a=switch][data-v="${dir}"]`);
     await tv.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 10000 }); await until(tv, () => code(tv), 20000);
     check(await pack(tv) === 'us', `still the US pack after moving to /${dir}`); check(await dad(tv) === false, 'and Dad still off');
     if (dir) { await tv.waitForTimeout(600); await tv.screenshot({ path: `test/shots/pack-tv-${dir.slice(0, -1)}.png` }); check(await chosen(tv, 'pack') === 1, 'and it shows as picked'); }
@@ -44,7 +45,7 @@ try {
   check(await pack(tv) === 'gl', 'Global pack picked in the quiz options');
   await tv.waitForTimeout(400); await tv.screenshot({ path: 'test/shots/pack-tv-global.png' });
   // 1000 to 1: follows the choice too, and its own Options can change it
-  await leave(tv, 'switchask'); await tv.click('[data-a=switch][data-v="1000/"]');
+  await leave(tv, 'switchask'); await tv.click('[data-a=switchgrp][data-v=puzzles]'); await tv.click('[data-a=switch][data-v="1000/"]');
   await tv.waitForURL(u => new URL(u).pathname === '/1000/', { timeout: 10000 }); await until(tv, () => code(tv), 20000);
   check(await pack(tv) === 'gl', 'still the Global pack after moving to /1000/');
   check(await chosen(tv, 'pack') === 2, 'and it shows as picked');

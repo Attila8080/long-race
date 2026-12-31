@@ -1,5 +1,7 @@
 {
   "order": 260,
+  "group": "arcade",
+  "badges": ["spooky"],
   "name": "Snow Mercy",
   "icon": "🎯",
   "sub": "Aim with your phone. Zombies, aliens, robots",

@@ -72,6 +72,9 @@ the door slams, then frighten whoever is still inside. Five rooms and a vault. M
 **Hide Till Dawn (hide and seek in a snowy town, its own page `/dawn/`):** 1 to 8 people. Pick your hiding place in secret on your phone and hold your thumb down to hold your breath when a hunter's
 torch stops on you. Whoever is found joins the hunt. More in `src/dawn/README.md`.
 
+**Knock It Off! (a platform brawl, its own page `/knock/`):** solo or teams, 2 to 8. Ornaments fight along the shelves at night: every hit adds wobble, and the more you wobble the further you fly.
+The phone is a gamepad. Eight fighters, four places. More in `src/knock/README.md`.
+
 **Settings are the same everywhere:** big even boxes, a word or two each, the chosen one green with a light outline. `src/panel.ts` and `panel.css` make the boxes,
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
@@ -79,7 +82,8 @@ free and only lists its own choices in `settings`; no panel may scroll on a TV. 
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. **No TV is needed:** when a phone hosts and no TV is watching, the TV's picture
 appears at the top of every phone (`src/party/board.ts`) and the hosting phone makes the sounds. A `TvGame` can say which part of the stage
-matters at each moment (`frame`); without that the whole stage is shown. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
+matters at each moment (`frame`); without that the whole stage is shown. For a game played in real time there is a gamepad
+for the phone (`src/party/pad.ts`), a small public snapshot for everyone when there is no TV (`GameRules.live`, `TvGame.live`), and `TvGame.rate` for more pictures a second. A new game brings `GameRules`, a `TvGame` and a `PhoneGame`
 (see `src/party/types.ts`), plus a `StartScene` for its start screen (`src/party/start.ts`) and a five-line `main.ts` like `src/mystery/main.ts`.
 
 **Getting in and staying in** works the same in every game. A phone that lost its place gets its seat back by typing the same name, and a
@@ -91,7 +95,10 @@ saved game, so a game must keep everything it knows about its players in its sta
 a second, glows painted once, and a softer picture if the TV still can't keep up. Phones alone keep the full version. Add `&light=0` to a TV's address to compare.
 Test: `npm run lighte2e`.
 
-**Adding a game** takes one folder and no shared file: `src/<game>/` with `game.json` (its place on the menu, name, icon and one line; the
+**The games menu** opens on groups (Arcade, Quiz, Board, Puzzles); picking one shows its games, which can wear any number of badges (Spooky, Xmas). Groups and badges are listed
+in `src/menu/groups.json`, and each game picks its own in its `game.json`. On a TV every group fits without scrolling, and Back on the remote returns to the groups.
+
+**Adding a game** takes one folder and no shared file: `src/<game>/` with `game.json` (its group, badges and place on the menu, name, icon and one line; the
 fields are at the top of `games.mjs`), an optional `tile.webp` for its menu picture, `main.ts` and `style.css`. The build makes its page, puts it on
 the Christmas Games menu and in Switch game, and `npm test` runs `test/<game>.ts`. `npm run gamee2e -- <game>` runs `test/<game>-e2e.mjs`.
 Keep notes about a game in `src/<game>/README.md`.

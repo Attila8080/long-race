@@ -1,5 +1,6 @@
 {
   "order": 20,
+  "group": "puzzles",
   "dir": "1000/",
   "id": "1000to1",
   "name": "1000 to 1",

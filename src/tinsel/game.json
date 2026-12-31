@@ -1,5 +1,7 @@
 {
   "order": 170,
+  "group": "board",
+  "badges": ["xmas"],
   "name": "Tinsel Town",
   "icon": "🏘️",
   "sub": "Buy, build and trade. Teams or solo",

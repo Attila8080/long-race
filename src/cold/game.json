@@ -1,5 +1,7 @@
 {
   "order": 220,
+  "group": "board",
+  "badges": ["spooky"],
   "name": "Cold Hearts",
   "icon": "🧊",
   "sub": "Some of you are cold-hearted. Find them",
