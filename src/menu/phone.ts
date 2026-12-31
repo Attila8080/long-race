@@ -3,6 +3,7 @@
 import { GAME_LIST, GROUPS, gamesIn } from './list';
 import { siteRoot } from '../tvlock';
 import { badges, esc, face, groupFace } from './face';
+import { kidsOn, setKids } from '../kids';
 import { lastGame } from '../handoff';
 
 export function phoneMenu(join: () => void, asTv: () => void) {
@@ -24,9 +25,12 @@ export function phoneMenu(join: () => void, asTv: () => void) {
     ${last ? `<a class="big" id="c-back" href="${siteRoot() + last.dir}?join=${last.code}${rq}">Back to the game<small>As ${esc(last.name)}, room ${last.code}</small></a>` : ''}
     <button class="big${last ? ' alt' : ''}" id="c-join">Join a game<small>Type the 4-letter code on the TV or the host's phone</small></button>
     <button class="big alt toggle" id="c-tv">Use this screen as the TV</button>
+    <button class="big alt toggle" id="c-kids"></button>
     <p class="hubhead">No TV? Host a game on this phone</p>
     <div class="gstrips">${GROUPS.map(g => `<a class="gstrip" href="${address(g.id)}" data-g="${g.id}">${groupFace(g)}</a>`).join('')}</div>
     <p class="foot">Tip: if someone shows you a QR code, scan it with your camera to jump straight in.</p></div>`);
+  const kids = document.getElementById('c-kids')!, word = () => { kids.innerHTML = `Kids playing: ${kidsOn() ? 'On' : 'Off'}<small>Gentle and easy choices when this phone hosts</small>`; kids.setAttribute('aria-pressed', String(kidsOn())); };
+  word(); kids.onclick = () => { setKids(!kidsOn()); word(); };
   document.getElementById('c-join')!.onclick = leave(join);
   document.getElementById('c-tv')!.onclick = leave(asTv);
   Array.from(document.querySelectorAll<HTMLElement>('.gstrip')).forEach(t => { t.onclick = e => { e.preventDefault(); was = scrollY; history.pushState({ hub: 1 }, '', address(t.dataset.g || '')); turn(); }; });

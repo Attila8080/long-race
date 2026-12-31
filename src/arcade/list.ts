@@ -1,0 +1,18 @@
+// The ten machines, in the order they stand in the room. To swap one, change its line; to add its game, put its rules in games.ts and its pictures in shows.ts.
+// A machine without rules stands in the room under a dust sheet.
+export interface Info { id: string; name: string; icon: string; hue: string; /** a dozen words */ what: string; how: [string, string][] }
+export const LIST: Info[] = [
+  { id: 'crumbs', name: 'Crumbs!', icon: '🐭', hue: '#ffcf3f', what: 'Mice clear the kitchen floor. Mind the cats', how: [['Eat every crumb', 'The stick steers. Lean early and your mouse takes the next turning.'], ['Cheese makes you brave', 'For a few seconds the cats run from you. Catch them.'], ['Cats and mice swap', 'With four or more, everybody has one turn as a cat.']] },
+  { id: 'prickle', name: 'Prickle Dash', icon: '🦔', hue: '#58d66b', what: 'Hedgehogs over the road and the canal', how: [['Lean to hop', 'One lean is one hop. Hold it to keep hopping.'], ['Ride the boats', 'The road squashes and the water is wet. Start again if you slip.'], ['Get to a garden gate', 'Each gate takes one hedgehog. Curl up and a car rolls over you.']] },
+  { id: 'swarm', name: 'Night Swarm', icon: '🏮', hue: '#8f7bff', what: 'Lantern boats against swooping moths', how: [['Row and spark', 'Left and right to row. Hold the button to send sparks up.'], ['Mind the swoops', 'A moth on the wing is worth double, but keep out of its way.'], ['Win lanterns back', 'A queen can steal yours. Spark her and it shines twice as bright.']] },
+  { id: 'lark', name: 'Lighthouse Lark', icon: '🗼', hue: '#ff5d5d', what: 'Up the stairs past a cross walrus', how: [] },
+  { id: 'lettuce', name: 'Lettuce Alone', icon: '🥬', hue: '#9be04a', what: 'Gardeners against a giant caterpillar', how: [] },
+  { id: 'hop', name: 'Hop Till You Drop', icon: '🐸', hue: '#ff8f3a', what: 'Steal the blocks of a pyramid', how: [] },
+  { id: 'moles', name: 'Mole Patrol', icon: '🪨', hue: '#d08a52', what: 'Tunnels, beetles and boulders', how: [] },
+  { id: 'coast', name: 'Coast Road', icon: '🚗', hue: '#3fb8ff', what: 'A seaside drive against the clock', how: [] },
+  { id: 'sheep', name: 'Sheep Lift', icon: '🐑', hue: '#ff7ac8', what: 'Save the flock from the saucers', how: [] },
+  { id: 'cellar', name: 'Cellar Dwellers', icon: '🗝️', hue: '#45e0d0', what: 'One party of heroes, far too many monsters', how: [] },
+];
+export const info = (id: string) => LIST.find(m => m.id === id) || LIST[0];
+/** everybody's colour, by their place in the list */
+export const HUES = ['#ff5252', '#3f92ff', '#ffd23f', '#46d160', '#ff7ac8', '#ff9330', '#a873ff', '#3fe0dc'];

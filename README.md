@@ -79,6 +79,10 @@ The phone is a gamepad. Eight fighters, four places. More in `src/knock/README.m
 `src/tvui.ts` the TV's buttons and panels, `src/sheet.ts` the phone's, `src/soundprefs.ts` remembers sound, music and voices for every game at once. A party game gets all of it
 free and only lists its own choices in `settings`; no panel may scroll on a TV. Test: `npm run settingse2e`.
 
+**Kids playing** is one switch, on the games menu and in every set-up it changes. It is kept on the TV or hosting phone, and starts each lobby on that game's gentle and easy choices, which
+its `game.json` lists under `kids` (see `games.mjs`). Everyone who joins gets the easier questions where a game has them, and can turn that off. Any choice can still be changed after. Games that no
+choice makes right for children get a note on the menu instead. The code is `src/kids.ts`. Test: `npm run kidse2e`.
+
 **`src/party/` is the reusable part:** rooms, joining, reconnecting, saving, settings, computer seats, hosting from a phone,
 watching on a TV, and a separate private view for every phone. **No TV is needed:** when a phone hosts and no TV is watching, the TV's picture
 appears at the top of every phone (`src/party/board.ts`) and the hosting phone makes the sounds. A `TvGame` can say which part of the stage
