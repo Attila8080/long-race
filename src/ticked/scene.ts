@@ -36,7 +36,14 @@ function works(g: G2, red: boolean) {
   const r = dice(9); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,${red ? 170 : 235},${red ? 110 : 180},${0.1 + r() * 0.4})`; g.beginPath(); g.arc(r() * W, r() * H, 0.8 + r() * 2.2, 0, TAU); g.fill(); } // dust in the light
   g.fillStyle = L(g, 0, 700, 0, H, 'rgba(0,0,0,0)', 'rgba(0,0,0,.45)'); g.fillRect(0, 700, W, 380);
 }
-const room = (red: boolean) => { const w = dots(W), h = dots(H), id = red ? 'I1_ticked_red' : 'I1_ticked_room', im = shot(id); return keep([id, w, !!im].join(), w, h, g => { if (im) { g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); return; } g.scale(w / W, h / H); works(g, red); }); };
+const room = (red: boolean) => {
+  const w = dots(W), h = dots(H), id = red ? 'I1_ticked_red' : 'I1_ticked_room', im = shot(id); if (!red && im) shot('I1_ticked_red'); // the red one is fetched before it is needed
+  if (!im && shots.get(id)) return keep('wait' + red, 16, 9, g => { g.fillStyle = red ? '#4a0710' : '#0c4a4d'; g.fillRect(0, 0, 16, 9); }); // on its way: a plain colour, not the painted room for a moment
+  return keep([id, w].join(), w, h, g => {
+    if (!im) { g.scale(w / W, h / H); works(g, red); return; }
+    g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); g.fillStyle = red ? 'rgba(30,0,6,.18)' : 'rgba(3,30,38,.34)'; g.fillRect(0, 0, w, h); // a little darker, so words read on it
+  });
+};
 /** heat: 0 calm to 1 red */
 export function backdrop(g: G2, heat: number, beat: number) {
   if (heat < 1) g.drawImage(room(false), 0, 0, W, H); if (heat > 0) { g.globalAlpha = Math.min(1, heat); g.drawImage(room(true), 0, 0, W, H); g.globalAlpha = 1; if (beat > 0.02 && !low()) { g.fillStyle = `rgba(255,60,40,${(beat * 0.16).toFixed(3)})`; g.fillRect(0, 0, W, H); } }
