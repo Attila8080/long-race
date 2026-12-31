@@ -1,4 +1,4 @@
-// Cold Hearts' pictures. The castle, the hall, the yard, the hearts and Sir Antlers are pictures from art/ (the castle and the hall are Attila's, the rest are models: art.py); beds, snowmen and ice
+// Cold Hearts' pictures. The castle, the hall, the yard, the hearts and Sir Antlers are pictures from art/ (the hearts and the stag are models: art.py); beds, snowmen and ice
 // are painted here, each once and kept.
 import { path as P, oval as E, round as B, line as L, glow, shade, once, type G2 } from '../party/brush';
 import { act, badge, figure, CW, CH, type Mood } from '../party/cast';

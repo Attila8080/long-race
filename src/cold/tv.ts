@@ -32,7 +32,7 @@ export class ColdTv implements TvGame<View> {
     }
     if (k === 'lobby') { this.lobby(g, v, i); return; }
     const hall = k === 'talk' || k === 'vote' || k === 'votes' || k === 'tie' ? 0.18 : k === 'job' || k === 'share' ? 0.36 : 0, sleep = ['bed', 'night', 'whisper', 'dawn', 'say', 'told'].includes(k);
-    g.drawImage(backdrop(sleep ? 'S9_cold' : k === 'out' ? 'S9_cold_yard' : 'S9_cold_hall', sleep ? 0.62 : k === 'out' ? 0.12 : hall, k === 'fire' || k === 'fireshow' ? 1.25 : 1), 0, 0);
+    g.drawImage(backdrop(sleep ? 'S9_cold' : k === 'out' ? 'S9_cold_yard' : 'S9_cold_hall', sleep ? 0.62 : k === 'out' ? 0 : hall, k === 'fire' || k === 'fireshow' ? 1.25 : 1), 0, 0);
     switch (k) {
       case 'intro': this.hall(g, v, now, 'Cold Hearts', `${v.players.length} guests. ${v.colds} have a heart of ice.`); return;
       case 'heart': this.hall(g, v, now, 'Warm, or cold?', 'It is on your phone. Show nobody.', v.waiting ? `Waiting for ${v.waiting}` : ''); return;
@@ -140,7 +140,7 @@ export class ColdTv implements TvGame<View> {
   /** out into the yard, and the heart */
   out(g: G2, v: View, now: number, t: number, i: TvInfo) {
     const b = v.bans[v.bans.length - 1], p = this.p(v, b.who), at = T.out * 0.48, show = t > at, f = pop((t - at) / 450); this.at('heart', show, () => { if (b.heart === 'cold') revealCold(); else if (b.heart === 'warm') revealWarm(); else hush(); setTimeout(() => speak(v, true, !i.quiet), 700); this.saying = now + 5000; });
-    guest(g, { ...p, out: '' }, MID, 990 - 120 * (1 - ease(t / 1600)), 430 - 90 * (1 - ease(t / 1600)), now, show ? (b.heart === 'cold' ? 'happy' : 'sad') : 'think', 1); stag(g, 250, 330, 440, now, now < this.saying); tag(g, p.name, MID, 1036, 500, colour(p), '#fff', 44);
+    guest(g, { ...p, out: '' }, MID, 990 - 320 * (1 - ease(t / 2200)), 430 - 230 * (1 - ease(t / 2200)), now, show ? (b.heart === 'cold' ? 'happy' : 'sad') : 'think', 1); stag(g, 250, 330, 440, now, now < this.saying); tag(g, p.name, MID, 1036, 500, colour(p), '#fff', 44);
     if (!show) { card(g, 480, 60, 960, 130, 'rgba(17,23,62,.93)', 26, C.gold); g.textAlign = 'center'; g.fillStyle = C.gold; const m = `${p.name}, show us your heart`; fit(g, m, 900, 62, 34); g.fillText(m, MID, 146); this.caption(g, v, 1120, 214, 1100); return; }
     if (b.heart) { const s = 330 * f; const q = g.createRadialGradient(MID, 530, 20, MID, 530, 420); q.addColorStop(0, b.heart === 'cold' ? 'rgba(130,210,255,.75)' : 'rgba(255,150,70,.75)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(MID - 420, 110, 840, 840); heart(g, b.heart, MID, 520 + Math.sin(now / 280) * 5, s * 1.35); }
     card(g, 400, 40, 1120, 150, b.heart === 'cold' ? 'rgba(20,70,130,.95)' : b.heart ? 'rgba(130,35,30,.95)' : 'rgba(17,23,62,.95)', 26, b.heart === 'cold' ? C.ice : C.gold); g.textAlign = 'center'; g.fillStyle = '#fff'; const m = b.heart === 'cold' ? `${p.name} was cold!` : b.heart ? `${p.name} was warm` : `${p.name} is gone`; fit(g, m, 1040, 84, 40); g.fillText(m, MID, 142); this.caption(g, v, 1120, 206, 1100, true);
