@@ -15,7 +15,7 @@ export function readPad(a: any, buttons: number): PadMsg | null {
 /** how many presses there have been since */
 export const pressed = (now: number, was: number) => (now - was + 100) % 100;
 
-export interface PadOpts { buttons: PadButton[]; /** how many places the stick has each way: 1 is still or full, 2 adds half way. 4 unless told */ notches?: number; /** the ☰ button was pressed; without this there is none */ menu?: () => void }
+export interface PadOpts { buttons: PadButton[]; /** how many places the stick has each way: 1 is still or full, 2 adds half way. 4 unless told */ notches?: number; /** four ways only, like an old arcade stick: whichever way it leans most, all the way */ four?: boolean; /** the ☰ button was pressed; without this there is none */ menu?: () => void }
 
 const /** ms between places of the stick */ STICK = 80, /** and between any two messages */ LEAST = 34, R = 54;
 const CSS = `#pad{position:fixed;left:0;top:0;width:100%;height:100%;z-index:8;background:var(--bg,#111);display:none;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#pad.on{display:block}
@@ -33,10 +33,10 @@ export class Pad {
   private ring = document.createElement('div'); private knob = document.createElement('div'); private btns: HTMLElement[] = [];
   private s = { x: 0, y: 0, id: -1, x0: 0, y0: 0 }; private on = new Map<number, number>(); private keys: Record<string, boolean> = {};
   private n: number[]; private was = ''; private at = 0; private timer: any = null; private shown = false;
-  readonly buttons: PadButton[]; private step: number;
+  readonly buttons: PadButton[]; private step: number; private four: boolean;
   /** send: called with each change. into: an element of the game's own to live in, see-through, so that its picture shows behind; else it covers the page */
   constructor(o: PadOpts, private send: (m: PadMsg) => void, into?: HTMLElement) {
-    const buttons = (this.buttons = o.buttons), menu = o.menu; this.step = o.notches || 4;
+    const buttons = (this.buttons = o.buttons), menu = o.menu; this.step = o.notches || 4; this.four = !!o.four;
     this.n = buttons.map(() => 0); if (!document.getElementById('padcss')) { const c = document.createElement('style'); c.id = 'padcss'; c.textContent = CSS; document.head.appendChild(c); }
     const e = this.el, zone = document.createElement('div'), box = document.createElement('div'); e.id = 'pad'; this.view.className = 'pview'; zone.className = 'pzone'; box.className = 'pbtns'; this.ring.className = 'pring'; this.knob.className = 'pknob'; this.ring.appendChild(this.knob);
     [this.view, this.ring, zone, box].forEach(x => e.appendChild(x)); const at = SPOTS[buttons.length];
@@ -65,7 +65,9 @@ export class Pad {
   /** how it is held this very moment, before anything is sent */
   now(): PadMsg {
     const K = this.keys, q = (x: number) => Math.round(Math.max(-1, Math.min(1, x)) * this.step) / this.step || 0; let b = 0; this.on.forEach(i => { b |= 1 << i; }); 'zxcv'.split('').forEach((c, i) => { if (K[c] && i < this.n.length) b |= 1 << i; });
-    return { k: 'pad', x: q(this.s.x + (K.arrowright ? 1 : 0) - (K.arrowleft ? 1 : 0)), y: q(this.s.y + (K.arrowup ? 1 : 0) - (K.arrowdown ? 1 : 0)), b, n: this.n.slice() };
+    let x = q(this.s.x + (K.arrowright ? 1 : 0) - (K.arrowleft ? 1 : 0)), y = q(this.s.y + (K.arrowup ? 1 : 0) - (K.arrowdown ? 1 : 0));
+    if (this.four) { const X = this.s.x + x * 1e-3, Y = this.s.y + y * 1e-3, on = Math.max(Math.abs(X), Math.abs(Y)) > 0.35 || this.s.id < 0; const flat = Math.abs(X) >= Math.abs(Y); x = on && flat ? Math.sign(X) : 0; y = on && !flat ? Math.sign(Y) : 0; }
+    return { k: 'pad', x, y, b, n: this.n.slice() };
   }
   private change() {
     this.paint(); if (!this.shown) return; const m = this.now(), k = JSON.stringify(m); if (k === this.was) return;
