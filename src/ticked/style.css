@@ -41,3 +41,4 @@ body.party-phone::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0
 #hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
 @media (max-height:720px){.kq{font-size:19px;padding:9px 12px}.kan{min-height:88px;font-size:20px}.kans.two .kan{min-height:140px}.kclock span{font-size:32px;line-height:42px}.kpage>*{margin-bottom:9px}.kwind{height:290px}}
 @media (prefers-reduced-motion:reduce){.kpage.red::before{animation:none}}
+#pboard:not(.full){background:#072a33}

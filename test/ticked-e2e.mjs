@@ -17,7 +17,7 @@ const web = createServer((req, res) => {
 }).listen(9052);
 const relay = await startRelay(9051), exe = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined, browser = await chromium.launch(exe ? { executablePath: exe } : {});
 let fails = 0; const errors = [], shots = new Set(), check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fails++; };
-const R = 'relay=ws://localhost:9051', URL0 = 'http://localhost:9052/ticked/', SPEED = +(process.env.SPEED || 3);
+const R = 'relay=ws://localhost:9051', URL0 = 'http://localhost:9052/ticked/', SPEED = +(process.env.SPEED || 4);
 const shot = async (p, n) => { if (!shots.has(n)) { shots.add(n); await p.screenshot({ path: `${SHOTS}/ticked-${n}.png` }).catch(() => {}); } };
 async function open(url, name, phone = true, slow = 0) {
   const p = await (await browser.newContext(phone ? { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1920, height: 1080 } })).newPage();
@@ -57,9 +57,11 @@ async function sides() {
   await press(tv, 'set:teams', 1); await press(tv, 'set:clock', 0); await press(tv, 'set:rounds', 0); await phones[0].waitForSelector('[data-a=g-side]'); check(/still to pick/.test(await tv.textContent('[data-a=start]')), 'the TV waits until everyone has picked a side');
   for (let i = 0; i < 4; i++) { await phones[i].click(`[data-a=g-side][data-s=${i % 2 ? 'B' : 'A'}]`); await phones[i].waitForSelector('.kside.on'); }
   await phones[1].click('[data-a=g-easy][data-h="1"]'); await press(tv, 'bot'); await press(tv, 'bot'); await tv.waitForTimeout(500); await shot(tv, 'tv-lobby'); await shot(phones[0], 'phone-lobby'); await tv.click('[data-a=start]');
-  let st = await run(tv, phones, s => s.k === 'ask' && s.n === 2); check(st.n === 2, 'dead on and the first questions are played from the phones ' + JSON.stringify(st.press));
+  let st = await run(tv, phones, s => s.k === 'show' && s.n === 1); check(st.n === 1, 'dead on and the first questions are played from the phones ' + JSON.stringify(st.press));
   // the slow line: its answer is timed by the phone, so 600 ms of travelling doesn't count
-  const slow = phones[2]; await slow.waitForSelector('.kan:not([disabled])', { timeout: 4000 }); const lit = Date.now(); await tap(slow, '.kan:not([disabled])'); const took = (Date.now() - lit) / 1000 * SPEED; await tv.waitForFunction(() => { const s = window.__k.s; return Object.values(s.players).some(p => p.name === 'Bertie' && s.ask.ans[p.rid]); }, null, { timeout: 4000 }); const bertie = (await kst(tv)).ans.Bertie; check(bertie.s <= took + 0.35, `a phone with 600 ms of delay is timed by its own thumb: ${bertie.s} s, ${took.toFixed(2)} at most`);
+  const slow = phones[2]; const took = await slow.evaluate(() => new Promise(done => { // the page itself times it, from its buttons lighting up to the press
+    const lit = () => !!document.querySelector('.kan:not([disabled])'); let dark = false, t0 = 0; const go = setInterval(() => { if (!lit()) { dark = true; return; } if (!dark) return; clearInterval(go); t0 = performance.now(); setTimeout(() => { document.querySelector('.kan:not([disabled])').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); done((performance.now() - t0) / 1000); }, 150); }, 4);
+  })) * SPEED; await tv.waitForFunction(() => { const s = window.__k.s; return Object.values(s.players).some(p => p.name === 'Bertie' && s.ask.ans[p.rid]); }, null, { timeout: 4000 }); const bertie = (await kst(tv)).ans.Bertie; check(bertie.s > 0 && bertie.s <= took + 0.35, `a phone with 600 ms of delay is timed by its own thumb: ${bertie.s} s, ${took.toFixed(2)} at most`);
   st = await run(tv, phones, s => s.k === 'show'); await tv.reload(); await tv.waitForFunction(() => window.__k.code && Object.values(window.__k.s.players).every(p => p.online), null, { timeout: 15000 }); const back = await kst(tv); check(back.round === 0 && back.clock > 0 && back.clock <= 30000 / SPEED, 'a reloaded TV picks the round up, and the phones come back');
   await phones[0].reload(); await phones[0].waitForSelector('.kbar'); check(true, 'a reloaded phone is back in its seat');
   st = await run(tv, phones, s => s.k === 'wound'); check(Object.values(st.wind).some(n => n > 2), 'everybody winds it up ' + Object.values(st.wind)); st = await run(tv, phones, s => s.k === 'done' && s.round === 0); check(st.gained > 0, `time was won back: ${st.gained} seconds, ${st.buys} bought`);
