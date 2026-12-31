@@ -25,3 +25,5 @@ body.party-phone{background:#120a2a;font-size:18px}
 #hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.2vh;width:auto}
 #hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
 #start h1{font-size:3.5vw;line-height:1.3;max-width:32vw;text-shadow:0 .3vw 0 #ff4f9a,0 .5vw 1.6vw rgba(0,0,0,.7)}
+/* twenty machines to pick from: on a TV only their names, four across, so that nothing has to scroll */
+#hostui .pnl .bx[data-a="set:machine"]{flex:1 1 21%;min-height:6.8vh;font-size:1.25vw;padding:.4vh .2vw}#hostui .pnl .bx[data-a="set:machine"] small{display:none}#hostui .pnl .bx[data-a="set:machine"] b{white-space:normal}

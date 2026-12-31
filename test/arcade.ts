@@ -10,6 +10,7 @@ import { CX, VY, WINGS, onClock, type Sky } from '../src/arcade/wings/rules';
 import { BED, COLS as WIDTH, LETTUCE, UP, mid, open, part, post, split, type Plot } from '../src/arcade/lettuce/rules';
 import { HILLS, HOP, beside, count, next, nth, on, place as at, spot, total, type Mound } from '../src/arcade/hop/rules';
 import { COLS as ACROSS, MOLES, ROWS as DOWN, aim, dig, open as undug, post as sent, spot as stands, type Patch } from '../src/arcade/moles/rules';
+import { COAST, END, LONG, PLACE, STAGES, road, type Coast } from '../src/arcade/coast/rules';
 import { RULES as G, TICKETS, everyone, viewFor, type State } from '../src/arcade/engine';
 import { GAMES, READY } from '../src/arcade/games';
 import { LIST } from '../src/arcade/list';
@@ -119,6 +120,19 @@ const pad = (x: number, y: number) => ({ k: 'pad' as const, x, y, b: 0, n: [0] }
   { const w = bare(1), m = w.m[0]; row(w, 6, 5, 9); put(m, 7, 6); const f = foe(w, 1, 5, 6); f.fire = 0.72; run(w, 0.1); ok(m.out > 0, 'newts breathe fire'); w.f = []; run(w, 1.9); ok(!m.out && m.r === 0 && m.safe > 0, 'back at the top'); const g = foe(w, 0, 20, 10); w.dug[10 * ACROSS + 20] = 1; g.ghost = 9; g.gx = stands(g).x; g.gy = stands(g).y; m.safe = 99; run(w, 8); ok(Math.hypot(g.gx - stands(m).x, g.gy - stands(m).y) < 700, 'a beetle comes through the earth'); ok(DOWN === 13, 'thirteen down'); }
   { const w = bare(1); w.rest = 0; run(w, 2.6); ok(w.wave === 1 && w.f.length > 4 && w.m[0].r === 0, 'an empty patch is followed by another'); }
   const by = [0, 0, 0]; for (let s = 0; s < 14; s++) { const w = MOLES.make(crowd(6), { seed: s * 977, pace: 1 }) as Patch; run(w, 110, () => { for (let i = 0; i < 6; i++) MOLES.think(w, i, (i + s) % 3); }); ok(w.done, 'moles: comes to an end'); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`moles, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 28))}`); ok(by[2] > by[0], 'moles: better players do better');
+}
+
+// ---- Coast Road ----
+{ const run = (w: Coast, secs: number, each?: () => void) => { for (let i = 0; i < secs * 60 && !w.done; i++) { each?.(); COAST.step(w); } }, held = (x: number, b: number) => ({ k: 'pad' as const, x, y: 0, b, n: [] });
+  /** an empty, straight and flat road */
+  const bare = (n: number) => { const w = COAST.make(crowd(n), { seed: 7, pace: 1 }) as Coast; const R = road(w.seed); w.seed = 123456; const S = road(123456); S.bend = R.bend.map(() => 0); S.high = R.high.map(() => 0); run(w, 3.6); w.ahead = w.cones = 1e9; w.o = []; return w; };
+  for (let s = 0; s < 40; s++) { const R = road(s * 53), hi = Math.max(...R.high), lo = Math.min(...R.high); ok(R.bend.length > END + 150 && R.high.length === R.bend.length && R.bend.every(b => Math.abs(b) < 7) && hi < 9000 && lo > -9000, `road ${s}: long enough, no bend too sharp`); ok(R.bend.slice(0, 60).every(b => !b), 'and it starts straight'); }
+  { const w = bare(1), c = w.c[0]; ok(w.stage === 'go', 'three, two, one'); run(w, 3); ok(c.v > 0.95 && c.z > 100 && Math.abs(c.x) < 0.01, 'it goes by itself'); COAST.hear(w, 0, held(1, 0), [0, 0]); run(w, 0.3); ok(c.x > 0.3, 'and is steered'); COAST.hear(w, 0, held(0, 2), [0, 0]); run(w, 0.6); ok(c.v < 0.6, 'the brake'); COAST.hear(w, 0, held(0, 0), [1, 0]); run(w, 1); ok(c.v > 1.1 && c.fuel < 1, 'and the turbo'); COAST.hear(w, 0, held(0, 0), [1, 0]); ok(c.fuel >= 0, 'which runs out'); c.turbo = 0; c.x = 1.3; run(w, 1.5); ok(c.v < 0.6, 'grass is slow'); }
+  { const w = bare(1), c = w.c[0]; run(w, 2); w.o = [{ n: 1, k: 2, z: c.z + 6, x: c.x, v: 0.2 }]; run(w, 0.5); ok(c.spin > 0 && w.ouch[0] === 1, 'a tractor in the way'); run(w, 0.8); ok(w.ouch[0] === 1, 'and only the once'); run(w, 3); const p = w.pts[0], z = Math.floor(c.z / 10); w.o = [{ n: 2, k: 3, z: c.z + 5, x: c.x + 0.33, v: 0.5 }]; run(w, 0.6); ok(w.pts[0] === p + 50 + (Math.floor(c.z / 10) - z) * 5, 'a close pass pays 50, once'); const q = w.pts[0], z2 = Math.floor(c.z / 10); w.o = [{ n: 3, k: 9, z: c.z + 5, x: c.x, v: 0 }]; run(w, 0.4); ok(w.pts[0] === q + 50 + (Math.floor(c.z / 10) - z2) * 5 && !w.o.length, 'and so does an ice cream'); }
+  { const w = bare(3), [a, b, d] = w.c; a.z = 300; b.z = 296; d.z = 200; run(w, 0.05); ok(d.lift > 0 && !b.lift, 'whoever is left behind is flown up'); run(w, 1.2); ok(!d.lift && a.z - d.z < 12 && d.safe > 0, 'to the others'); }
+  { const w = bare(2), [a, b] = w.c; a.z = LONG - 1; b.z = LONG - 12; a.v = b.v = 1; const c0 = w.clock; run(w, 0.1); ok(w.order[0] === 0 && w.pts[0] >= PLACE[0] && w.clock > c0 + 15, 'the first through a gate brings more time'); run(w, 0.8); ok(w.order[1] === 1 && w.pts[1] >= PLACE[1] && w.pts[1] < PLACE[0], 'the next gets less'); w.leg = STAGES - 1; w.order = []; a.z = END - 1; b.z = END - 3; run(w, 0.4); ok(w.won, 'the end of the road'); run(w, 8); ok(w.done, 'and of the game'); }
+  { const w = bare(1); w.clock = 0.1; run(w, 4); ok(w.done && !w.won, 'or the clock runs out'); }
+  const by = [0, 0, 0]; let made = 0; for (let s = 0; s < 14; s++) { const w = COAST.make(crowd(6), { seed: s * 977, pace: 1 }) as Coast; run(w, 200, () => { for (let i = 0; i < 6; i++) COAST.think(w, i, (i + s) % 3); }); ok(w.done && w.t < 170, 'coast: comes to an end'); made += +w.won; w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`coast, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 28))}, ${made} of 14 got there`);
 }
 
 // ---- every machine ----
