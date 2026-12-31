@@ -16,7 +16,7 @@ A sideways scroller. Run and jump through knitted worlds, collect wool and get h
 - Messages to the relay with eight people playing, counted by `ONLY=eight,eight2 node test/woolly-e2e.mjs`: about 1,400 a minute with a TV, 2,100 without.
 
 ## Pictures and sound
-- Everything is painted in code (`art.ts`), once at the screen's size, then put down as it is. `art/S4_woolly.webp` and `tile.webp` were made from the same pictures.
+- The game is painted in code (`art.ts`), once at the screen's size, then put down as it is. The start picture and menu tile are Leonardo art, turned round to run to the right, with the moth moved clear of the title.
 - `compose.mjs` makes the four tunes.
 
 A world is drawn from left to right in `world.ts`. After changing one, run `npm run gametest -- woolly`: computer players of all three levels have to get home in every world.

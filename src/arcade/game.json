@@ -1,8 +1,18 @@
 {
   "order": 300,
+  "cup": [{"name": "Crumbs!", "set": {"machine": "crumbs", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Prickle Dash", "set": {"machine": "prickle", "rounds": 1}, "score": "pts", "mins": 3}, {"name": "Night Swarm", "set": {"machine": "swarm", "rounds": 1}, "score": "pts", "mins": 3}],
   "name": "Arcade Cabinet",
   "icon": "🕹️",
   "group": "arcade",
+  "tiles": [
+    { "id": "night", "name": "Arcade night", "icon": "🕹️", "sub": "A different machine every time", "set": { "machine": "night" } },
+    { "id": "crumbs", "name": "Crumbs!", "icon": "🐭", "sub": "Clear the kitchen floor. Mind the cats", "set": { "machine": "crumbs" } },
+    { "id": "prickle", "name": "Prickle Dash", "icon": "🦔", "sub": "Hedgehogs over the road and the canal", "set": { "machine": "prickle" } },
+    { "id": "swarm", "name": "Night Swarm", "icon": "🏮", "sub": "Lantern boats against swooping moths", "set": { "machine": "swarm" } },
+    { "id": "lark", "name": "Lighthouse Lark", "icon": "🗼", "sub": "Puffins climb while a gull rolls barrels", "set": { "machine": "lark" } },
+    { "id": "pearl", "name": "Pearl Diver", "icon": "🐚", "sub": "Submarines, sea caves and a giant anglerfish", "set": { "machine": "pearl" } },
+    { "id": "wings", "name": "Tin Wings", "icon": "🤖", "sub": "Clockwork birds that shoot both ways", "set": { "machine": "wings" } }
+  ],
   "sub": "A room of machines, like the 80s",
   "about": "Arcade Cabinet: a room of new games in the style of the great 80s arcade machines, for 1 to 8 players. The TV is the screen, your phone is the joystick.",
   "fonts": "Press+Start+2P"

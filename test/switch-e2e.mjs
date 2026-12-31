@@ -39,14 +39,29 @@ try {
   check(!!(await until(tv, async () => (await hook(tv))?.names.length === 2)), 'two phones in the quiz lobby');
 
   // the TV moves everyone along: quiz -> snakes -> race -> Mistletoe Manor -> 1000 to 1 -> quiz, same code all the way
+  const to = dir => `[data-a=switch][data-v${dir ? '^' : ''}="${dir}"]`; // a game with several tiles has the setting after its folder
   for (const { dir, id: game, group } of [...readGames().filter(g => g.dir), readGames().find(g => !g.dir)]) {
-    await leave(tv, 'switchask'); await tv.click(`[data-a=switchgrp][data-v=${group}]`); await tv.waitForSelector(`[data-a=switch][data-v="${dir}"]`);
-    await tv.click(`[data-a=switch][data-v="${dir}"]`);
+    await leave(tv, 'switchask'); await tv.click(`[data-a=switchgrp][data-v=${group}]`); await tv.waitForSelector(to(dir));
+    await tv.click(to(dir));
     await tv.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 10000 }).catch(() => {});
     const st = await until(tv, async () => { const h = await hook(tv); return h && h.game === game && h.names.length === 2 ? h : null; }, 20000);
     check(!!st && st.code === code && st.names.join() === 'Ann,Bob', `TV switched to ${game || 'quiz'}: same code, Ann and Bob came along ${JSON.stringify(st || await hook(tv))}`);
     for (const p of phones) { await p.waitForURL(u => new URL(u).pathname === '/' + dir, { timeout: 8000 }).catch(() => {}); check(new URL(p.url()).pathname === '/' + dir, `a phone followed to /${dir} (${p.url()})`); }
   }
+
+  // a game with several tiles opens with the picked one chosen, from another game, from one of its own tiles and from the menu
+  const machine = m => until(tv, () => tv.evaluate(x => { const k = window.__k; return !!(k && k.code && k.s.settings.machine === x && Object.values(k.s.players).filter(p => p.online).length === 2); }, m).catch(() => false), 20000);
+  const swap = async m => { await leave(tv, 'switchask'); await tv.click('[data-a=switchgrp][data-v=arcade]'); await tv.click(`[data-a=switch][data-v="arcade/?with=machine:${m}"]`); await tv.waitForTimeout(600); };
+  const same = async () => await tv.evaluate(() => window.__k.code) === code;
+  await swap('prickle'); check(!!(await machine('prickle')) && await same(), 'Switch game to one machine: it is chosen, and both phones came along');
+  await swap('swarm'); check(!!(await machine('swarm')) && await same(), 'and from there to another machine on the same page');
+  check(!!(await until(phones[0], () => phones[0].evaluate(() => /Night Swarm/.test(document.body.innerText)))), 'the phone names the new machine');
+  await tv.goto(`${BASE}?menu&group=arcade&${R}`); await tv.click('.tile[href*="machine:crumbs"]'); check(!!(await machine('crumbs')) && await same(), 'and by its tile on the menu');
+  await tv.reload(); check(!!(await machine('crumbs')), 'a reload in the lobby keeps it');
+  const begin = () => tv.evaluate(() => { const b = document.querySelector('[data-s=play]'); if (b) b.click(); document.querySelector('[data-a=start]').click(); });
+  await tv.evaluate(() => { window.__k.s.settings.machine = 'prickle'; window.__k.s.v++; }); await begin(); await tv.waitForFunction(() => window.__k.s.phase.k !== 'lobby'); await tv.waitForTimeout(1300);
+  await tv.reload(); check(!!(await machine('prickle')) && await tv.evaluate(() => window.__k.s.phase.k !== 'lobby'), 'a reload part way carries on, whatever the tile was');
+  await tv.goto(`${BASE}?menu&group=arcade&${R}`); await tv.click('.tile[href*="machine:swarm"]'); check(!!(await machine('swarm')) && await tv.evaluate(() => window.__k.s.phase.k === 'lobby'), 'another tile after leaving part way: a new lobby with the same people');
 
   // the TV goes by the main menu instead, and even straight to a game's address: nobody scans or types anything
   const all = readGames(); let n = 0;

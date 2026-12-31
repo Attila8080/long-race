@@ -15,6 +15,7 @@ import { seats, sit, setOnline, addBot, removeBot, cycleLevel, choose } from './
 import { Stage } from './stage';
 import { sound, unlock, blocked, bed, soundReport } from './audio';
 import { showStart } from './start';
+import { LegHost, readLeg, writeLeg } from './leg';
 
 export interface HostApi {
   readonly s: PartyState; readonly code: string; readonly netError: string; readonly resumed: boolean;
@@ -29,6 +30,12 @@ export const setupRows = (G: GameRules, s: PartyState, pre = ''): Row[] => [...G
 export function seated(G: GameRules, s: PartyState, me = '') {
   const all = seats(s); return { bots: all.filter(p => p.bot).map(p => ({ id: p.rid, name: p.name, level: G.levels[p.level] })), people: all.filter(p => !p.bot && p.rid !== me), full: all.length >= G.maxPlayers };
 }
+/** the setting in the address, if this game has it. anew: just picked, not the same page reloaded */
+function picked(G: GameRules) {
+  const q = new URLSearchParams(location.search), w = (q.get('with') || '').split(':'); if (w.length !== 2) return null;
+  const anew = !(history.state && history.state.picked); try { history.replaceState({ picked: 1 }, ''); } catch { /* */ }
+  const o = G.settings.filter(x => x.key === w[0])[0], i = o ? o.opts.map(x => String(x.v)).indexOf(w[1]) : -1; return i < 0 ? null : { key: w[0], v: w[1], i, anew };
+}
 export { joinLink };
 
 export function startHost(G: GameRules, tv: TvGame | null): HostApi {
@@ -40,6 +47,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   const peers = new Map<number, string>(), watchers = new Set<number>();
   let client: RelayClient | null = null, code = '', netError = '', resumed = false;
   const door = new Door((to, m) => client?.sendTo(to, m)); // latecomers
+  let leg: LegHost | null = null; // when this game is one of a tournament's
   const bouncer = new Bouncer(peers, () => (client ? (d: any) => client!.send(d) : null));
 
   // The game's clock stands still while the host can't hear the phones, so nobody's time runs out on them. Everything the game is told
@@ -61,7 +69,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
       switch (e.k) {
         case 'welcome': code = e.code; netError = ''; save(true); break;
         case 'gone': {
-          const p = peers.get(e.id); peers.delete(e.id); watchers.delete(e.id); door.leave(e.id); last.delete(e.id);
+          const p = peers.get(e.id); peers.delete(e.id); watchers.delete(e.id); door.leave(e.id); leg?.left(e.id); last.delete(e.id);
           if (p && ![...peers.values()].includes(p)) setOnline(s, p, false, clock()); break;
         }
         case 'down': netError = 'Reconnecting…'; break;
@@ -75,19 +83,22 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   function onMsg(from: number, m: ToHost) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'watch') { watchers.add(from); last.delete(from); return; }
-    if (m.t === 'hello' && typeof m.rid === 'string') { hello(from, m.rid.slice(0, 32), cleanName(String(m.name || ''))); return; }
+    if (m.t === 'hello' && typeof m.rid === 'string') { hello(from, m.rid.slice(0, 32), cleanName(String(m.name || '')), String(m.me || '').slice(0, 32)); return; }
+    if (leg && m.t === 'swap') { const n = leg.swap(from, m.rid, s, peers); if (n) { s = n; last.clear(); } return; }
+    if (leg && (m.t === 'warm' || m.t === 'cheer')) { leg.extra(from, m, s); return; }
     if (m.t === 'take') { const n = door.take(from, m.rid, s, peers); if (n) { s = n; last.delete(from); } else door.tell(s); return; }
     const p = peers.get(from);
     if (quitting(m, p ? s.players[p] : undefined, { live, headless, act: a => api.act(a), leave: () => { peers.delete(from); last.delete(from); gone(p!); } })) return;
     if (m.t === 'act' && p && s.players[p] && m.a && typeof m.a === 'object') G.act(s, p, m.a, clock());
   }
-  const live = () => s.phase.k !== 'lobby' && s.phase.k !== 'over';
+  const live = () => !!leg || s.phase.k !== 'lobby' && s.phase.k !== 'over';
   /** a player goes: out of the lobby altogether, or away from a game that goes on */
-  function gone(prid: string) { if (s.phase.k === 'lobby') { delete s.players[prid]; s.v++; } else setOnline(s, prid, false, clock()); }
-  function hello(from: number, prid: string, name: string) {
+  function gone(prid: string) { if (s.phase.k === 'lobby' && !leg) { delete s.players[prid]; s.v++; } else setOnline(s, prid, false, clock()); }
+  function hello(from: number, prid: string, name: string, me = '') {
     if (!prid || /^bot\d/.test(prid) || prid in Object.prototype) return;
     if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
     const mine = lostSeat(s, prid, name); if (mine) { s = rekey(s, mine, prid); s.v++; } // the same person on another browser or phone
+    if (leg) { if (mine) leg.moved(mine, prid); if (/^bot\d/.test(me)) me = ''; const n = leg.hello(from, prid, me, name, s); if (n === 'bench') { peers.delete(from); return; } if (n) s = n; }
     const r = sit(G, s, prid, name);
     if (r === 'in') { peers.set(from, prid); door.leave(from); last.delete(from); return; }
     if (r === 'started') door.add(from, prid, name, s); // a latecomer takes over a seat, or gets one when the next game's lobby opens
@@ -100,10 +111,10 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   function flush() {
     timer = null; sentAt = Date.now(); if (!client || !client.connected) return;
     const alone = headless && !watchers.size; // the phones then show the board themselves
-    const fx = away();
+    const fx = away(), cup = leg ? leg.line(s) : '';
     const put = (to: number, v: PartyView) => {
-      const { v: _n, ...rest } = v, k = alone + '|' + fx + JSON.stringify(rest); if (last.get(to) === k) return;
-      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: clock(), ...(held ? { held } : {}), ...(alone ? { alone } : {}), ...(headless ? { ph: true } : {}), ...(fx ? { fx } : {}) } as ToPhone);
+      const { v: _n, ...rest } = v, k = alone + '|' + fx + cup + JSON.stringify(rest); if (last.get(to) === k) return;
+      last.set(to, k); client!.sendTo(to, { t: 'state', s: v, now: clock(), ...(held ? { held } : {}), ...(alone ? { alone } : {}), ...(fx ? { fx } : {}), ...(cup ? { cup } : {}), ...(leg ? { leg: true } : {}), ...(headless ? { ph: true } : {}) } as ToPhone);
     };
     peers.forEach((p, id) => { if (s.players[p]) put(id, G.viewFor(s, p)); });
     if (watchers.size) { const v = G.viewFor(s, null); watchers.forEach(id => put(id, v)); }
@@ -133,14 +144,17 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     // at most once a second, but the latest change is always written, and at once if the page is closing
     if (!now && wait > 0 && s.phase.k !== 'over') { if (!saveLater) saveLater = setTimeout(() => save(true), wait); return; }
     clearTimeout(saveLater); saveLater = null; savedAt = t;
-    try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: t })); } catch { /* */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ s, code, at: t, ...(leg ? { leg: leg.leg.n } : {}) })); } catch { /* */ }
   }
   addEventListener('pagehide', () => { if (saveLater) save(true); });
-  function load(): { s: PartyState; code: string; at: number } | null {
+  function load(): { s: PartyState; code: string; at: number; leg?: number } | null {
     try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d && d.s && d.s.game === G.id && Date.now() - d.at < 4 * 3600e3 && d.s.phase.k !== 'lobby' && d.s.phase.k !== 'over') return d; } catch { /* */ }
     return null;
   }
-  function resume(d: { s: PartyState; code: string }) {
+  /** this game belongs to the tournament that sent everybody here */
+  function join(l: NonNullable<ReturnType<typeof readLeg>>) { return new LegHost(G, l, { headless, send: (to, m) => client?.sendTo(to, m), leave: () => api.act('switch', 'cup/') }); }
+  function resume(d: { s: PartyState; code: string; leg?: number }) {
+    const l = d.leg ? readLeg() : null; if (l && l.dir === G.dir && l.n === d.leg && l.st === 'on') leg = join(l);
     s = d.s; const now = clock(); seats(s).forEach(p => { if (!p.bot) { p.online = false; p.offAt = now + 15000; } }); // phones need a moment to come back
     G.wake(s, now); s.v++; kids(true); connect(d.code);
   }
@@ -148,6 +162,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   const api: HostApi = {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
     act(a, v = '') {
+      if (leg && (a === 'again' || a === 'end')) { leg.go(); return; }
       if (kidsPress(a, v)) s.v++;
       else if (a.slice(0, 4) === 'set:') choose(G, s, a.slice(4), +v);
       else switch (a) {
@@ -159,8 +174,12 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
         case 'kick': {
           const p = s.players[v]; if (!p || p.bot) break; bouncer.remove(v); gone(v); break;
         }
-        case 'menu': if (live()) { api.act('end'); clearTimeout(timer); flush(); } goToMenu(m => client?.send(m), headless); return; // the phones hear that it has ended
-        case 'switch': clearTimeout(saveLater); saveLater = null; try { localStorage.removeItem(SAVE); } catch { /* */ } handOff(m => client?.send(m), v, code, rid, headless, () => client?.close()); return;
+        case 'menu':
+          if (leg) { leg = null; writeLeg(null); try { localStorage.removeItem(headless ? 'cup.phonehost.v1' : 'cup.save.v1'); } catch { /* */ } api.act('end'); } // out of the whole tournament
+          if (live()) { api.act('end'); }
+          clearTimeout(timer); flush();
+          goToMenu(m => client?.send(m), headless); return; // the phones hear that it has ended
+        case 'switch': clearTimeout(saveLater); saveLater = null; if (G.next && G.next(s)) save(true); else { try { localStorage.removeItem(SAVE); } catch { /* */ } } if (leg && v !== 'cup/') writeLeg(null); handOff(m => client?.send(m), v, code, rid, headless, () => client?.close()); return;
       }
       after(true);
     },
@@ -174,7 +193,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     const rq = new URLSearchParams(location.search).get('relay');
     return new TvUi(el, {
       dir: G.dir, word: 'game', cls: 'party', start: 'Start the game', phoneFx: !!tv!.phoneFx, stat: true, blocked,
-      phase: () => s.phase.k, rows: () => setupRows(G, s), seats: () => seated(G, s), code: () => code, link: () => joinLink(code), why: () => G.canStart(s) || '',
+      phase: () => (leg && /^(lobby|over)$/.test(s.phase.k) ? 'cup' : s.phase.k), cup: () => !!leg, rows: () => setupRows(G, s), seats: () => seated(G, s), code: () => code, link: () => joinLink(code), why: () => G.canStart(s) || '',
       saved: () => (saved ? seats(saved.s).length + ' players.' : ''),
       act(a, v) {
         switch (a) {
@@ -204,7 +223,14 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   }
   kids(); // the lobby starts with them
   saved = load();
-  if (hand) { resumed = true; connect(hand.code); }
+  // a menu tile that stands for one choice (?with=machine:crumbs) opens with it made. Going back for a different one leaves the last game and keeps its players
+  const pick = picked(G); if (pick) {
+    if (pick.anew && saved && String(saved.s.settings[pick.key]) !== pick.v) { if (headless || Date.now() - saved.at < 180000) { const v = saved.s.v; saved.s = G.newGame(saved.s); saved.s.v = v + 1; choose(G, saved.s, pick.key, pick.i); } else saved = null; }
+    choose(G, s, pick.key, pick.i);
+  }
+  const sent = hand && !G.next ? readLeg() : null;
+  if (hand && G.next && saved) { resumed = true; resume({ s: saved.s, code: hand.code }); } // the tournament, back from one of its games
+  else if (hand) { resumed = true; if (sent && sent.dir === G.dir && sent.st === 'out' && Date.now() - sent.at < 180000) { leg = join(sent); s = leg.fill(); kids(true); } connect(hand.code); }
   else if (headless && saved) { resumed = true; resume(saved); }
   else if (saved && seed === null && Date.now() - saved.at < 180000) { resumed = true; resume(saved); } // the page fell over or was reloaded a moment ago: straight back in
   else if (saved && seed === null) { if (tvui) tvui.panel = 'resume'; }
@@ -212,7 +238,11 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   controls(true);
   // the start screen comes first, unless there is a game to carry on or people already on their way here
   if (tv && tv.start && ui && !hand && !(tvui && tvui.panel) && !resumed && seed === null) { unlock(); showStart(tv.start, G.title, G.tagline, ui, () => { unlock(); (ui!.querySelector('.start:not([disabled]),.bx') as HTMLElement | null)?.focus(); }); }
-  setInterval(() => { time(); G.advance(s, clock()); after(); }, 50);
+  let going = false;
+  setInterval(() => {
+    time(); G.advance(s, clock()); if (leg && leg.tick(s) === 'start') api.act('start'); after();
+    const to = !going && G.next ? G.next(s) : ''; if (to) { going = true; api.act('switch', to); }
+  }, 50);
   (window as any).__k = { get s() { return s; }, get code() { return code; }, now: clock }; // for automated tests
   return api;
 }

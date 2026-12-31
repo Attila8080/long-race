@@ -3,7 +3,7 @@
 // takes over the same room (same code, same host key), so phones land straight in the new game's lobby with
 // their names, without typing anything again.
 import { menuHref, siteRoot } from './tvlock';
-import { GAME_LIST, GROUPS, gamesIn } from './menu/list';
+import { GAME_LIST, GROUPS, gamesIn, withQ } from './menu/list';
 import { badges, esc, face } from './menu/face';
 import { RelayClient } from './net/relay';
 
@@ -50,9 +50,9 @@ export function dirOf(id: unknown) { const g = GAME_LIST.filter(x => x.id === id
 /** the message phones and watching TVs get */
 export type GotoMsg = { t: 'goto'; dir: string; code: string };
 
-/** the buttons for a group's other games (data-a="switch", data-v = the game's folder) */
+/** the buttons for a group's other games (data-a="switch", data-v = the game's folder, and a tile's setting). Tiles stay when their own game is on: they lead to its others */
 function otherGames(cur: string, group: string, cls: string, worn = false) {
-  return gamesIn(group).filter(g => g.dir !== cur).map(g => `<button class="${cls}" data-a="switch" data-v="${g.dir}">${face(g)}${worn ? badges(g) : ''}</button>`).join('');
+  return gamesIn(group).filter(g => g.dir !== cur || g.with).map(g => `<button class="${cls}" data-a="switch" data-v="${g.dir}${withQ(g, '?')}">${face(g)}${worn ? badges(g) : ''}</button>`).join('');
 }
 /** "Switch game" panel for a TV: everyone here comes too. One group at a time, so that it never scrolls; '' starts on this game's own group */
 export function switchPanelTv(cur: string, group = '') {
@@ -88,13 +88,14 @@ export function rememberName(name: string) { try { localStorage.setItem(NAME_KEY
 
 /** host: tell everyone to follow, then open the next game's page in the same room */
 export function handOff(send: (m: GotoMsg) => void, dir: string, code: string, rid: string, headless: boolean, close: () => void) {
+  const [to, pick] = dir.split('?'); dir = to; // a tile's setting comes after the folder
   if (!known(dir)) return;
   let name = ''; try { name = localStorage.getItem(NAME_KEY) || ''; } catch { /* */ }
   if (code) { try { send({ t: 'goto', dir, code }); } catch { /* */ } }
   // leave the room straight away, so phones arriving in the next game never hear this game's state
   setTimeout(close, 50);
   try { localStorage.setItem(KEY, JSON.stringify({ dir, code, rid, at: Date.now(), name } as Hand)); } catch { /* */ }
-  setTimeout(() => { location.href = siteRoot() + dir + (headless ? '?host' : '?tv') + relayQ('&'); }, 300);
+  setTimeout(() => { location.href = siteRoot() + dir + (headless ? '?host' : '?tv') + (pick ? '&' + pick : '') + relayQ('&'); }, 300);
 }
 
 /** the next game's host: the room it was handed, if the last page just handed one over to this game */

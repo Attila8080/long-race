@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
-import { GROUPS, readGames } from '../games.mjs';
+import { GROUPS, picksIn, readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
 import { press, leave, done, open } from './panels.mjs';
 
@@ -68,7 +68,7 @@ try {
   check((await now()).i === '0', 'the first group is highlighted for the remote');
   await fits('the groups fit');
   for (let i = 0; i < GROUPS.length; i++) {
-    const g = GROUPS[i], mine = games.filter(x => x.group === g.id);
+    const g = GROUPS[i], mine = picksIn(g.id);
     if (i) await tv.keyboard.press('ArrowDown');
     check((await now()).big === g.name, `down moves to ${g.name}, written large`);
     await tv.keyboard.press('Enter'); await tv.waitForSelector('#c-groups');
@@ -81,8 +81,8 @@ try {
     await tv.keyboard.press('Escape'); await tv.waitForSelector('.strip');
     check((await now()).i === String(i), 'Back on the remote returns to the same group');
   }
-  check(links.length === games.length && links.every(h => h.includes('?tv')), 'every game is in one group, and each opens as the TV');
-  await tv.keyboard.press('ArrowUp'); await tv.keyboard.press('ArrowUp'); check((await now()).big === GROUPS[1].name, 'up goes back up');
+  check(new Set(links).size === GROUPS.flatMap(g => picksIn(g.id)).length && games.every(g => links.some(h => h.includes(`/${g.dir}?tv`))) && links.every(h => h.includes('?tv')), 'every game is in one group, and each opens as the TV');
+  await tv.keyboard.press('ArrowUp'); await tv.keyboard.press('ArrowUp'); check((await now()).big === GROUPS[GROUPS.length - 3].name, 'up goes back up');
   await tv.keyboard.press('Enter'); await tv.waitForSelector('#c-groups'); await tv.keyboard.press('ArrowRight'); check((await now()).i === '1', 'arrow keys move between tiles');
   for (let i = 0; i < 4 && (await now()).cls === 'tile'; i++) await tv.keyboard.press('ArrowLeft');
   check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');
@@ -120,7 +120,7 @@ try {
   await hp.goto(`${BASE}?${R}`);
   await hp.screenshot({ path: SHOTS + '/menu-phone.png' });
   check(/Join a game/.test(await hp.textContent('.big')), 'a phone sees Join a game first');
-  await hp.click('.gstrip[data-g=board]'); check((await hp.$$('a.hosttile')).length === games.filter(g => g.group === 'board').length && !(await hp.isVisible('#c-join')), 'a group on the phone opens its games');
+  await hp.click('.gstrip[data-g=board]'); check((await hp.$$('a.hosttile')).length === picksIn('board').length && !(await hp.isVisible('#c-join')), 'a group on the phone opens its games');
   await hp.goBack(); check(await hp.isVisible('#c-join') && !(await hp.$('a.hosttile')), "and the phone's Back returns to the front page");
   await hp.click('.gstrip[data-g=quiz]'); await hp.click('a.hosttile >> nth=0'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hostcard');
   await open(hp, 'settings'); check(!!(await hp.$('[data-a=mainmenu]')), 'host phone setup has Main menu');

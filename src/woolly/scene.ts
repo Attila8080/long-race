@@ -1,4 +1,4 @@
-// The start screen. Its picture (art/S4_woolly.webp) was taken inside the game; without the file a plain one is painted.
+// The start screen. Its picture is art/S4_woolly.webp; without the file a plain one is painted.
 import { W, H, type G2 } from '../party/stage';
 import type { StartScene } from '../party/start';
 import { TUNES } from './sound';

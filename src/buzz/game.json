@@ -1,6 +1,7 @@
 {
   "order": 180,
-  "group": "arcade",
+  "cup": [{"set": {"course": "table", "far": "medium", "gifts": true}, "score": "pts", "mins": 2}],
+  "group": "action",
   "badges": ["xmas"],
   "name": "Buzz the Table",
   "icon": "🛸",

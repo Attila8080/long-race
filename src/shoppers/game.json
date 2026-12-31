@@ -1,5 +1,6 @@
 {
   "order": 110,
+  "cup": [{"set": {"teams": "solo", "rounds": 2, "time": 0.75}, "score": "pts", "mins": 5}],
   "group": "quiz",
   "badges": ["xmas"],
   "name": "Window Shoppers",

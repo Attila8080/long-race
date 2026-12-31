@@ -1,5 +1,6 @@
 {
   "order": 120,
+  "cup": [{"set": {"teams": "solo", "size": "short", "time": 30}, "score": "pts", "mins": 8, "min": 2}],
   "group": "puzzles",
   "badges": ["xmas"],
   "name": "Stocking Fillers",

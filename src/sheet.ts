@@ -16,6 +16,7 @@ export interface SheetGame {
   /** this phone has music of its own */ tunes?: boolean;
   /** how this phone leaves, if not simply by going */ menu?(): void;
   /** say something to the host */ tell(m: QuitMsg): void;
+  /** this is one game of a tournament, so ending it goes back there */ cup?(): boolean;
   /** does a TV run the game, and not a phone? */ onTv(): boolean;
   /** the phone that runs the game. act: set:key, bot, nobot, level, start, again, end, menu, kick, switch */
   host: null | { rows(pre: string): Row[]; seats(): Seats; act(a: string, v: string): void; /** more in the set-up */ extra?(): string };
@@ -63,6 +64,8 @@ export class PhoneSheet {
   private quit(live: boolean): string {
     const g = this.g, w = g.word, tv = g.onTv(), all = this.panel === 'end', stay: Bx = { a: 'panelno', text: live ? 'Keep playing' : 'Stay', cls: 'go' };
     const card = (title: string, text: string, ...l: Bx[]) => `<div class="bxcard center" data-panel="${this.panel}"><h2>${title}</h2><p>${text}</p>${bxs(1, [stay, ...l])}</div>`;
+    if (g.cup && g.cup() && (g.host || all)) return card('End it for everyone?', "If you end this game it won't count, and the tournament goes on with another.",
+      { a: g.host ? 'h:end' : 'quitall', text: 'End this game', small: 'Back to the tournament' }, ...(g.host ? [{ a: 'h:menu', text: 'End the tournament', small: 'To the main menu' }] : tv ? [{ a: 'quitall', v: 'menu', text: 'End the tournament', small: 'The TV goes to the main menu' }] : []));
     if (g.host) return live ? card(`End this ${w}?`, `It runs on this phone, so it ends for everyone and can't be picked up again.`, { a: 'h:end', text: 'End it', small: 'Back to the lobby' }, { a: 'h:menu', text: 'End it', small: 'To the main menu' })
       : card('Quit?', 'This phone runs the game, so it closes for everyone.', { a: 'h:menu', text: 'Main menu' });
     if (all) return live ? card(`End it for everyone?`, `This ${w} can't be picked up again.`, { a: 'quitall', text: 'End it for everyone', small: 'Back to the lobby' }, ...(tv ? [{ a: 'quitall', v: 'menu', text: 'End it for everyone', small: 'The TV goes to the main menu' }] : []))

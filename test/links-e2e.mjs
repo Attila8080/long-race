@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'http';
 import { readFileSync, existsSync, statSync } from 'fs';
 import { extname, join } from 'path';
-import { GROUPS, readGames } from '../games.mjs';
+import { GROUPS, picksIn, readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
 import { press } from './panels.mjs';
 
@@ -24,7 +24,7 @@ const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 let fails = 0, links = 0; const errors = [];
 const check = (ok, msg) => { if (!ok) { console.log('FAIL', msg); fails++; } };
 const R = 'relay=ws://localhost:8789', ORIGIN = 'http://localhost:8790', SITE = ORIGIN + BASE_PATH;
-const GAMES = readGames().map(g => g.dir), GROUPED = GROUPS.flatMap(x => readGames().filter(g => g.group === x.id)).map(g => g.dir);
+const GAMES = readGames().map(g => g.dir), GROUPED = GROUPS.flatMap(x => picksIn(x.id)).map(g => g.dir);
 const inside = u => { const x = new URL(u); return x.origin === ORIGIN && x.pathname.startsWith(BASE_PATH); };
 
 // every link and every button that names a place to go, resolved the way the browser would
@@ -50,7 +50,7 @@ try {
   let p = await visit(tv, `${SITE}?menu&${R}`, 'TV menu');
   const tiles = [];
   for (const g of GROUPS) { await p.goto(`${SITE}?menu&group=${g.id}&${R}`); await sweep(p, 'TV menu, ' + g.name); tiles.push(...await p.$$eval('.tile', as => as.map(a => a.href))); }
-  check(tiles.length === GAMES.length, 'TV menu shows every game');
+  check(tiles.length === GROUPED.length && GAMES.every(g => GROUPED.includes(g)), 'TV menu shows every game');
   GROUPED.forEach((g, i) => check(tiles[i] && new URL(tiles[i]).pathname === BASE_PATH + g, `tile ${i} opens ${BASE_PATH + g}, not ${tiles[i]}`));
   await press(p, 'lock'); await p.waitForTimeout(200); await sweep(p, 'TV menu (locked)');
   await press(p, 'lock'); await p.close();

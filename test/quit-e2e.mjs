@@ -8,7 +8,7 @@ import { extname, join } from 'path';
 import { readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
 
-const PORT = 8894, only = process.argv.slice(2), SHOTS = 'test/shots/quit'; mkdirSync(SHOTS, { recursive: true });
+const PORT = +(process.env.PORT || 8894), only = process.argv.slice(2), SHOTS = 'test/shots/quit'; mkdirSync(SHOTS, { recursive: true });
 const web = createServer((req, res) => {
   let p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname)); if (existsSync(p) && statSync(p).isDirectory()) p = join(p, 'index.html');
   if (!existsSync(p)) { res.writeHead(404); res.end(); return; }
@@ -79,8 +79,27 @@ async function game(g) {
   } catch (e) { check(false, e.message.split('\n').slice(0, 3).join(' ')); }
   for (const c of ctxs) await c.close().catch(() => {});
 }
+/** a tournament: ending one of its games goes back to it, and only ending the tournament leaves it */
+async function tournament() {
+  const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', 'tournament: ' + msg); if (!ok) fails++; return ok; }, ctxs = [], open = async (ctx, url) => { ctxs.push(ctx); const p = await ctx.newPage(); p.on('pageerror', e => errors.push('tournament: ' + e.message)); await p.goto(url); return p; };
+  const where = async p => { const h = await hook(p); return h && new URL(p.url()).pathname + h.k; }, all = async (l, sel) => { for (const p of l) await p.locator(sel).first().click({ timeout: 15000 }); };
+  /** vote for the brawler, say ready, and wait for it to start */
+  const leg = async (tv, l) => { await until(async () => (await hook(tv)).k === 'vote', 25000); await tv.evaluate(() => { const s = window.__k.s; s.offer = ['knock:0', 'moon:0', 'mercy:0']; s.votes = {}; s.v++; }); await tv.waitForTimeout(400); await all(l, '[data-a=g-vote][data-v="0"]'); await all(l, '[data-a=g-ready]'); return until(async () => (await where(tv)) === '/knock/fight', 40000); };
+  try {
+    const tv = await open(await browser.newContext({ viewport: { width: 1280, height: 720 } }), `${BASE}cup/?tv&${R}`), code = await until(async () => (await hook(tv))?.code), l = [];
+    for (const n of ['Ann', 'Bob']) { const p = await open(await phoneCtx(), `${BASE}cup/?join=${code}&${R}`); await p.fill('#name', n); await p.click('[data-a=join]'); l.push(p); } const [ann, bob] = l;
+    await until(async () => has(await hook(tv), 'Ann') && has(await hook(tv), 'Bob')); if (!check(await begin(tv) && await leg(tv, l), 'one of its games starts')) return;
+    await quit(bob); await bob.click('[data-a=mainmenu]'); await until(async () => menu(bob)); await bob.click('#c-back'); check(!!(await until(async () => has(await hook(tv), 'Bob'))), 'a player leaves and comes back');
+    await quit(ann); await ann.click('[data-a=endask]'); await ann.click('[data-a=quitall][data-v=""]'); check(!!(await until(async () => /^\/cup\/(vote|table|result|lost)/.test(await where(tv)))), 'a phone ends the game, and the tournament goes on');
+    await until(async () => (await ann.evaluate(() => location.pathname)) === '/cup/' && (await bob.evaluate(() => location.pathname)) === '/cup/' && has(await hook(tv), 'Bob'));
+    if (!check(await leg(tv, l), 'the next one starts')) return; await tv.click('[data-a=quit]'); await tv.screenshot({ path: SHOTS + '/leg-tv-ask.png' }); await tv.click('[data-panel=end] [data-a=menu]'); check(!!(await until(async () => menu(tv))), 'the TV ends the tournament');
+    await tv.goto(`${BASE}cup/?tv&${R}`); check(!!(await until(async () => (await hook(tv)).k === 'lobby')) && !(await tv.$('[data-panel=resume]')), 'and nothing of it is left');
+  } catch (e) { check(false, e.message.split('\n').slice(0, 3).join(' ')); }
+  for (const c of ctxs) await c.close().catch(() => {});
+}
 const queue = readGames().filter(g => !only.length || only.includes(g.folder));
-await Promise.all([0, 1, 2].map(async () => { while (queue.length) await game(queue.shift()); }));
+if (!only.length || only.includes('tournament')) queue.push(null);
+await Promise.all([0, 1, 2].map(async () => { while (queue.length) { const g = queue.shift(); await (g ? game(g) : tournament()); } }));
 if (errors.length) { fails++; console.log('FAIL page errors ' + errors.join(' | ')); }
 await browser.close(); web.close(); relay.close?.();
 console.log(fails ? fails + ' failures' : 'quitting ok'); process.exit(fails ? 1 : 0);
