@@ -8,6 +8,9 @@
 //     "sub": "Guess the word. Teams or solo",   one short line, 50 characters at most
 //     "about": "Mince Words: ...",       the page's description
 //     "fonts": "Lilita+One"              optional: a Google Fonts family for this page
+//     "cup": [{ "set": { "rounds": 1 }, "score": "pts", "mins": 3 }]   optional: how it is played as one game of a tournament (src/cup). A list, for
+//                                        a game with several in it. set: settings for a quick game, everyone for themselves; score: the number of each player
+//                                        that ranks them at the end; mins: about how long; min, max: players it suits (1 and 8); name: if not the game's own
 //   }
 // The folder's main.ts becomes the page /<folder>/, with src/party/start.css and the folder's style.css.
 // src/<folder>/tile.webp or tile.jpg (16:9, 640x360, under 80 KB) is its picture on the menu; without one the menu shows the icon.
@@ -34,6 +37,7 @@ export function readGames(root = 'src') {
     if (!g.group) { g.group = GROUPS[0].id; console.warn(`${file}: no "group", so it is in ${GROUPS[0].name}`); }
     if (!GROUPS.some(x => x.id === g.group)) bad(`"group" must be one of ${GROUPS.map(x => x.id).join(', ')}`);
     for (const b of g.badges) if (!BADGES.some(x => x.id === b)) bad(`there is no "${b}" badge; they are ${BADGES.map(x => x.id).join(', ')}`);
+    if (g.cup && !(Array.isArray(g.cup) && g.cup.every(c => c && typeof c.score === 'string' && typeof c.mins === 'number'))) bad('"cup" must be a list, each with a "score" and "mins"');
     const pic = ['webp', 'jpg'].map(x => `${root}/${folder}/tile.${x}`).find(existsSync);
     if (pic) { if (statSync(pic).size > 80 * 1024) bad('its tile picture is over 80 KB'); g.tile = pic; }
     g.big = arts.find(f => (g.art ? f.replace(/\.\w+$/, '') === g.art : new RegExp('^S\\d_' + folder + '\\.').test(f))) || '';
@@ -44,6 +48,6 @@ export function readGames(root = 'src') {
   return out.sort((a, b) => a.order - b.order || (a.folder < b.folder ? -1 : 1));
 }
 /** what the pages themselves know about the games (__GAMES__, read by src/menu/list.ts) */
-export function menuList(games = readGames()) {
-  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges }));
+export function menuList(games = readGames()) { // cup: only games that can be in a tournament have it
+  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges, ...(g.cup ? { cup: g.cup } : {}) }));
 }

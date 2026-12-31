@@ -1,5 +1,6 @@
 {
   "order": 100,
+  "cup": [{"set": {"teams": "solo", "length": 1, "time": 30}, "score": "pts", "mins": 10, "min": 2, "max": 4}],
   "group": "quiz",
   "badges": ["xmas"],
   "name": "Top of the Tree",

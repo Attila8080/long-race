@@ -1,5 +1,6 @@
 {
   "order": 90,
+  "cup": [{"set": {"teams": "solo", "lake": 5, "time": 60}, "score": "pts", "mins": 8, "min": 2, "max": 4}],
   "group": "quiz",
   "badges": ["xmas"],
   "name": "Thin Ice",
