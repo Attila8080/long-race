@@ -21,8 +21,8 @@ At dawn the TV draws everybody's route and tells them what they missed.
 **What is secret.** `viewFor` in `engine.ts` never sends where anybody is hiding, which way out is open, how much breath is left or who rang in a lie, and `test/dawn.ts` checks. A phone
 that is hiding never buzzes or makes a sound. The computer players use only the clues on the TV and their own seat.
 
-**Pictures.** The start screen (`S1_dawn`), the snow under the town (`S1_dawn_map`), the hotel and the church (`S1_dawn_hotel`, `S1_dawn_church`) are Attila's, from Leonardo. Everything else is
-painted in code (`scene.ts`), and a picture put in `art/` as `S1_dawn_<place>` takes over that room (the ids are in `town.ts`). Buildings, roads and hiding places are drawn on top.
+**Pictures.** The start screen (`S1_dawn`), the snow under the town (`S1_dawn_map`), the six indoor rooms (`S1_dawn_hotel`, `_church`, `_school`,
+`_cinema`, `_hospital`, `_toys`) are Attila's, from Leonardo. Everything else is painted in code (`scene.ts`), and a picture put in `art/` as `S1_dawn_<place>` takes over that place (the ids are in `town.ts`). Buildings, roads and hiding places are drawn on top.
 
 | File | What |
 |---|---|
