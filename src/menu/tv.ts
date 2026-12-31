@@ -1,7 +1,7 @@
 // The TV's top menu. First the groups (Arcade, Quiz and so on), then the picked group's games as picture tiles, always sized so that they all fit
 // on the screen with no scrolling. On the left, a large picture of whatever is picked, with its name and one line. Pressing OK on a game makes this
 // screen that game's TV. A group has its own address (?menu&group=quiz), so Back on the remote goes back to the groups.
-import { GAME_LIST, GROUPS, gamesIn, type Group, type MenuGame } from './list';
+import { GROUPS, gamesIn, howMany, withQ, type Group, type MenuGame } from './list';
 import { tvLocked, setTvLock, gameHref, siteRoot } from '../tvlock';
 import { badges, esc, face, groupFace } from './face';
 import { RelayClient, relayUrl } from '../net/relay';
@@ -44,7 +44,7 @@ export function tvMenu() {
     if (i === at && !first) return;
     const p = group ? null : GROUPS[i], g = p ? gamesIn(p.id).filter(x => x.dir === p.show[0] + '/' || x.id === p.show[0])[0] || gamesIn(p.id)[0] : games[i]; if (!g) return; at = i;
     $('.hubname').innerHTML = `<h2>${esc((p || g).name)}</h2><p>${esc((p || g).sub)}</p>`;
-    $('.hubcount').textContent = p ? `${GAME_LIST.length} games` : `${group!.name}, ${i + 1} of ${games.length}`;
+    $('.hubcount').textContent = p ? `${howMany()} games` : `${group!.name}, ${i + 1} of ${games.length}`;
     for (const s of ['.hubback', '.hubpic']) {
       const el = $(s), pic = document.createElement('i'), url = s === '.hubpic' ? g.big || g.pic : g.pic;
       if (url && s === '.hubback') soften(pic, siteRoot() + url); else if (url) pic.style.backgroundImage = `url('${siteRoot() + url}')`; else pic.textContent = g.icon;
@@ -56,7 +56,7 @@ export function tvMenu() {
     document.body.innerHTML = `<div class="hubback"></div><div class="hubpic"></div><div class="hubwrap">
       <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a ${group ? 'game' : 'group'}. Everyone plays on their phones. <span class="hubcount"></span></p>
         <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><button id="c-set" data-a="settings">⚙ Settings</button><button id="c-kids" aria-pressed="${kidsOn()}">${kidsWord()}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
-      <div class="tiles">${group ? games.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}${badges(g)}</a>`).join('')
+      <div class="tiles">${group ? games.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true) + withQ(g, '&')}" data-i="${i}">${face(g)}${badges(g)}</a>`).join('')
         : GROUPS.map((g, i) => `<a class="tile strip" href="${address(g)}" data-i="${i}">${groupFace(g)}</a>`).join('')}</div></div><div id="hostui"></div>`;
     if (group) { $('.hubfoot').insertAdjacentHTML('afterbegin', '<button id="c-groups">‹ All groups</button>'); $('#c-groups').onclick = back; }
     else Array.from(document.querySelectorAll<HTMLElement>('.strip')).forEach((t, i) => { t.onclick = e => { e.preventDefault(); history.pushState({ hub: 1 }, '', address(GROUPS[i])); turn(); }; });

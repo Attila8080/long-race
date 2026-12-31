@@ -28,6 +28,12 @@ export const setupRows = (G: GameRules, s: PartyState, pre = ''): Row[] => [...G
 export function seated(G: GameRules, s: PartyState, me = '') {
   const all = seats(s); return { bots: all.filter(p => p.bot).map(p => ({ id: p.rid, name: p.name, level: G.levels[p.level] })), people: all.filter(p => !p.bot && p.rid !== me), full: all.length >= G.maxPlayers };
 }
+/** the setting in the address, if this game has it. anew: just picked, not the same page reloaded */
+function picked(G: GameRules) {
+  const q = new URLSearchParams(location.search), w = (q.get('with') || '').split(':'); if (w.length !== 2) return null;
+  const anew = !(history.state && history.state.picked); try { history.replaceState({ picked: 1 }, ''); } catch { /* */ }
+  const o = G.settings.filter(x => x.key === w[0])[0], i = o ? o.opts.map(x => String(x.v)).indexOf(w[1]) : -1; return i < 0 ? null : { key: w[0], v: w[1], i, anew };
+}
 export { joinLink };
 
 export function startHost(G: GameRules, tv: TvGame | null): HostApi {
@@ -200,6 +206,11 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   }
   kids(); // the lobby starts with them
   saved = load();
+  // a menu tile that stands for one choice (?with=machine:crumbs) opens with it made. Going back for a different one leaves the last game and keeps its players
+  const pick = picked(G); if (pick) {
+    if (pick.anew && saved && String(saved.s.settings[pick.key]) !== pick.v) { if (headless || Date.now() - saved.at < 180000) { const v = saved.s.v; saved.s = G.newGame(saved.s); saved.s.v = v + 1; choose(G, saved.s, pick.key, pick.i); } else saved = null; }
+    choose(G, s, pick.key, pick.i);
+  }
   if (hand) { resumed = true; connect(hand.code); }
   else if (headless && saved) { resumed = true; resume(saved); }
   else if (saved && seed === null && Date.now() - saved.at < 180000) { resumed = true; resume(saved); } // the page fell over or was reloaded a moment ago: straight back in

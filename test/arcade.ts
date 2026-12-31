@@ -1,4 +1,6 @@
 // The arcade: mazes, mice and cats; nights of machines played by computers; tickets and high scores; and what the host refuses to believe.
+import { existsSync } from 'fs';
+import CARD from '../src/arcade/game.json';
 import { COLS, CRUMBS, DIRS, ROWS, deal, isLeft, maze, thin, type Kitchen } from '../src/arcade/crumbs/rules';
 import { GATES, PRICKLE, isRoad, isWater, lanes, under, type Street } from '../src/arcade/prickle/rules';
 import { BOAT, SWARM, along, place, type Lake } from '../src/arcade/swarm/rules';
@@ -60,5 +62,6 @@ for (const [people, bots, rounds] of [[1, 0, 1], [2, 1, 3], [0, 8, 3]]) { const 
   G.act(s, 'p0', M, now); ok(w.m[0].want === 0, 'the stick is heard'); for (const bad of [{ ...M, x: 9 }, { ...M, n: [] }, { ...M, id: 'other', y: 1, x: 0 }, { k: 'pad' }, { ...M, x: 'a' }]) G.act(s, 'p0', { ...bad }, now); G.act(s, 'nobody', M, now); G.act(s, '__proto__', M, now); ok(w.m[0].want === 0, 'nonsense is not'); G.act(s, 'p0', { ...M, x: 0, n: [1] }, now); ok(w.m[0].dash > 0, 'a tap counts though it was never seen held');
   const v = s.v; for (let i = 0; i < 40; i++) { now += 50; G.advance(s, now); } ok(s.v === v, 'phones are left in peace while the game runs'); const t = s.w!.t; G.advance(s, now + 60000); ok(s.w!.t - t < 0.6, 'after a long gap it just carries on'); const r = rekey(s, 'p0', 'zz') as State; ok(r.w!.who.some(q => q.rid === 'zz') && !JSON.stringify(r).includes('"p0"'), 'a seat can change hands');
   setOnline(s, 'p0', false, now); setOnline(s, 'p1', false, now); play(s, now, x => x.phase.k === 'result'); ok(s.tops.crumbs.pts > 5 && everyone(s).some(p => p.best), 'a high score goes on the machine'); ok((G.newGame(s) as State).tops.crumbs.pts === s.tops.crumbs.pts, 'and stays there'); }
+{ const t = CARD.tiles.map(x => x.set.machine); ok(READY.every(m => t.includes(m.id) && existsSync(`src/arcade/tiles/${m.id}.webp`)) && t.every(m => m === 'night' || GAMES[m]), `every machine that is ready has its tile on the menu (game.json, tiles/): ${t}`); }
 ok(LIST.length === 10 && READY.length === Object.keys(GAMES).length, 'ten machines in the room'); ok(G.canStart(table(0, 0)), 'nobody is not enough');
 console.log(fails ? `${fails} FAILED` : 'arcade ok'); process.exit(fails ? 1 : 0);

@@ -1,7 +1,7 @@
 // The list of games. Adding a game to the site means adding one file, src/<folder>/game.json, and touching no shared file:
 //   {
 //     "order": 80,                       where it sits on the menu (tens, so there is room between)
-//     "group": "puzzles",                which group it sits in: arcade, quiz, board or puzzles (src/menu/groups.json lists them)
+//     "group": "puzzles",                which group it sits in: action, arcade, quiz, board or puzzles (src/menu/groups.json lists them)
 //     "badges": ["xmas"],                optional: any number of labels for its picture, from the same file. Adding a line there makes a new badge
 //     "name": "Mince Words",             on the menu, in Switch game and in the browser tab
 //     "icon": "🥧",                      one emoji
@@ -11,6 +11,9 @@
 //     "kids": { "set": { "time": 60 }, "each": "help", "note": "Too scary" }   optional: what "Kids playing" does here (src/kids.ts).
 //                                        set: the choices it starts with; each: the player's own flag for easier questions;
 //                                        note: shown on the menu when no choice makes it right for children, 16 characters at most
+//     "tiles": [{ "id": "crumbs", "name": "Crumbs!", "icon": "🐭", "sub": "Clear the floor", "set": { "machine": "crumbs" } }]
+//                                        optional: several tiles in place of one, all opening this page with that one setting already chosen.
+//                                        Each has its own picture, src/<folder>/tiles/<id>.webp
 //   }
 // The folder's main.ts becomes the page /<folder>/, with src/party/start.css and the folder's style.css.
 // src/<folder>/tile.webp or tile.jpg (16:9, 640x360, under 80 KB) is its picture on the menu; without one the menu shows the icon.
@@ -41,6 +44,15 @@ export function readGames(root = 'src') {
     if (g.kids?.note?.length > 16) bad('the "kids" note is over 16 characters');
     const pic = ['webp', 'jpg'].map(x => `${root}/${folder}/tile.${x}`).find(existsSync);
     if (pic) { if (statSync(pic).size > 80 * 1024) bad('its tile picture is over 80 KB'); g.tile = pic; }
+    for (const t of g.tiles || []) {
+      const why = x => bad(`tile "${t.id || t.name}": ${x}`);
+      if (!/^[a-z0-9]+$/.test(t.id || '')) why('"id" must be small letters and numbers');
+      for (const k of ['name', 'icon', 'sub']) if (typeof t[k] !== 'string' || !t[k]) why(`"${k}" is missing`);
+      if (t.sub.length > 50) why(`"sub" is ${t.sub.length} characters; 50 at most`);
+      if (Object.keys(t.set || {}).length !== 1) why('"set" must choose one setting');
+      const f = `${root}/${folder}/tiles/${t.id}.webp`; if (existsSync(f)) { if (statSync(f).size > 80 * 1024) why('its picture is over 80 KB'); t.tile = f; }
+    }
+    if (g.tiles && !g.party) bad('"tiles" only works for games on src/party/');
     g.big = arts.find(f => (g.art ? f.replace(/\.\w+$/, '') === g.art : new RegExp('^S\\d_' + folder + '\\.').test(f))) || '';
     if (g.art && !g.big) bad(`art/${g.art} is not there`);
     for (const o of out) if (o.dir === g.dir || o.id === g.id) bad(`same address or id as ${o.folder}`);
@@ -50,5 +62,7 @@ export function readGames(root = 'src') {
 }
 /** what the pages themselves know about the games (__GAMES__, read by src/menu/list.ts) */
 export function menuList(games = readGames()) {
-  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges, ...(g.kids ? { kids: g.kids } : {}) }));
+  return games.map(g => ({ ...(g.tiles ? { tiles: g.tiles.map(t => ({ id: t.id, name: t.name, icon: t.icon, sub: t.sub, pic: t.tile ? `tiles/${g.folder}-${t.id}.webp` : '', with: Object.entries(t.set)[0].join(':') })) } : {}), dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges, ...(g.kids ? { kids: g.kids } : {}) }));
 }
+/** everything that can be picked in a group, in order: a game with "tiles" counts once for each. For tests */
+export const picksIn = (group, games = readGames()) => games.filter(g => g.group === group).flatMap(g => (g.tiles ? g.tiles.map(t => ({ ...g, ...t })) : [g]));

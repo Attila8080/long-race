@@ -99,8 +99,9 @@ saved game, so a game must keep everything it knows about its players in its sta
 a second, glows painted once, and a softer picture if the TV still can't keep up. Phones alone keep the full version. Add `&light=0` to a TV's address to compare.
 Test: `npm run lighte2e`.
 
-**The games menu** opens on groups (Arcade, Quiz, Board, Puzzles); picking one shows its games, which can wear any number of badges (Spooky, Xmas). Groups and badges are listed
-in `src/menu/groups.json`, and each game picks its own in its `game.json`. On a TV every group fits without scrolling, and Back on the remote returns to the groups.
+**The games menu** opens on groups (Action, Arcade, Quiz, Board, Puzzles); picking one shows its games, which can wear any number of badges (Spooky, Xmas). Groups and badges are listed
+in `src/menu/groups.json`, and each game picks its own in its `game.json`. On a TV every group fits without scrolling, and Back on the remote returns to the groups. A game can have several tiles, each opening its page
+with one setting already chosen (`tiles` in its `game.json`): that is how every machine in the Arcade Cabinet is in Arcade by itself.
 
 **Adding a game** takes one folder and no shared file: `src/<game>/` with `game.json` (its group, badges and place on the menu, name, icon and one line; the
 fields are at the top of `games.mjs`), an optional `tile.webp` for its menu picture, `main.ts` and `style.css`. The build makes its page, puts it on

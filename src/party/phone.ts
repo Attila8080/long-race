@@ -86,7 +86,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
     if (!v) return { key: 'connecting' + error, body: `<div class="watch"><div class="tv">📺</div><p>${error ? esc(error) : 'Finding the game…'}</p></div>` };
     if (v.phase.k === 'lobby') {
       const why = host ? G.canStart(host.s) : '';
-      return { key: 'lobby' + v.v + (host ? host.code + why : ''), body: `${P.lobby(v, ctx)}
+      return { key: 'lobby' + v.v + JSON.stringify(v.settings) + /* a new host starts counting v again */ (host ? host.code + why : ''), body: `${P.lobby(v, ctx)}
         ${host ? sheet.hostCard() + `<button class="big stick" data-a="h:start" ${why ? 'disabled' : ''}>${why || 'Start the game'}</button>` : `<p class="hint center">The game starts from the TV or the hosting phone.</p><p class="foot"><button data-a="rename">Playing as ${esc(name)}. Change name</button></p>`}` };
     }
     const sc = P.screen(v, ctx);
