@@ -114,6 +114,8 @@ export const room = (i: number, w: number, h: number) => { w = Math.round(w); h 
   }
   p.spots.forEach((s, k) => { const z = size(w, h, k), x = AT[k][0] * w, b = AT[k][1] * h + z / 2; E(g, x, b - z * 0.03, z * 0.5, z * 0.06, 'rgba(6,12,30,.45)'); g.drawImage(thing(s.look), x - z / 2, b - z * 0.97, z, z); });
 }); };
+/** fetch a room's picture before anybody goes in */
+export const early = (i: number) => { if (i >= 0) file('S1_dawn_' + PLACES[i].id); };
 /** how big a hiding place is drawn */
 export const size = (w: number, h: number, k: number) => Math.min(w * 0.44, h * 0.44) * (k < 2 ? 0.92 : 1.08);
 /** rooms take a lot of memory: keep only the ones in use */

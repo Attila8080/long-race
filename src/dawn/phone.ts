@@ -8,7 +8,7 @@ import { AIR, AWARDS, GASP, LEVELS, REST, type View } from './engine';
 import { AT, FAR, NEXT, PLACES, ROADS, SPOTS, SQUARE, clock, lights, reach } from './town';
 import { clueText } from './info';
 import { handle } from './sound';
-import { BH, BW, COL, SCENE, bag, building, edge, room, size, thing, torch, van } from './scene';
+import { BH, BW, COL, SCENE, bag, building, early, edge, room, size, thing, torch, van } from './scene';
 
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`;
 const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x), INK = '#060b18';
@@ -32,6 +32,7 @@ export class DawnPhone implements PhoneGame<View> {
       this.at = at; this.pick = y.pick; this.hide = y.hide; this.mode = y.role === 1 || y.pick < 0 ? 'map' : y.hide < 0 ? 'room' : 'done'; this.down = false; this.x = 0.5; this.y = 0.55; this.air = y.air; this.gasp = 0; this.said = ''; this.opening = -1; this.ops = 0; scrollTo(0, 0);
       if (v.phase.k === 'search') this.missed = false; else if (was && was.phase.k === 'search') c.render();
     }
+    if (y.role === 1) early(v.phase.k === 'go' ? y.at : y.pick);
     if (v.phase.k === 'choose' && y.pick >= 0 && this.pick < 0) { this.pick = y.pick; this.hide = y.hide; } if (v.phase.k !== 'search' || !v.night) return;
     if (y.role === 0) { this.air += clamp(y.air - this.air, -0.06, 0.06); if (y.gasp && !this.gasp) this.gasp = this.t() + GASP * 0.8; if (v.night.torch.some(x => v.night!.at[x[0]] === y.at)) this.missed = true; } else { const n = v.night.opens.filter(o => o.by === y.me); if (n.length > this.ops) { this.ops = n.length; this.opening = -1; const o = n[n.length - 1]; try { navigator.vibrate?.(o.found.length ? [80, 40, 200] : 40); } catch { /* */ } } }
     // being found can't wait for a finger to lift
@@ -127,14 +128,14 @@ export class DawnPhone implements PhoneGame<View> {
 
   // ---------- hunting: a torch and a door ----------
   private torch(cv: HTMLCanvasElement, open: HTMLButtonElement) {
-    const w = cv.parentElement!.clientWidth - 28, h = clamp(innerHeight - 214, 280, 620), g = this.fit(cv, w, h), D = Math.min(2, devicePixelRatio || 1), y0 = this.v!.you!, p = y0.at, me = y0.me, lit = room(p, w * D, h * D), R = Math.min(w * 0.31, h * 0.25);
+    const w = cv.parentElement!.clientWidth - 28, h = clamp(innerHeight - 214, 280, 620), g = this.fit(cv, w, h), D = Math.min(2, devicePixelRatio || 1), y0 = this.v!.you!, p = y0.at, me = y0.me, R = Math.min(w * 0.31, h * 0.25);
     const put = (e: PointerEvent) => { const b = cv.getBoundingClientRect(); this.x = clamp((e.clientX - b.left) / w); this.y = clamp((e.clientY - b.top - 34) / h); }; let finger = -1; cv.onpointerdown = e => { e.preventDefault(); if (finger >= 0) return; finger = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch { /* */ } put(e); }; cv.onpointermove = e => { if (e.pointerId === finger) put(e); }; cv.onpointerup = cv.onpointercancel = e => { if (e.pointerId === finger) finger = -1; }; cv.oncontextmenu = e => e.preventDefault();
     const over = () => { for (let k = 0; k < SPOTS; k++) if (lights(this.x, this.y, k) && !this.v!.night!.opens.some(o => o.p === p && o.k === k)) return k; return -1; }, pull = (e?: Event) => { if (e) e.preventDefault(); const k = over(); if (k < 0 || this.opening >= 0 || this.v!.you!.doors < 1) return; this.opening = k; this.openAt = performance.now(); this.x = AT[k][0]; this.y = AT[k][1]; handle(); this.send({ k: 'open', s: k, x: this.x, y: this.y }); }; open.onpointerdown = pull; open.onclick = pull;
     cv.onkeydown = e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (k) { this.x = clamp(this.x + k[0] * 0.05); this.y = clamp(this.y + k[1] * 0.05); e.preventDefault(); } else if (e.key === 'Enter') pull(e); };
     let text = ''; this.loop(cv, now => {
       const v = this.v!, q = v.night!, y = v.you!; if (v.phase.k !== 'search' || y.role !== 1) return; const t = this.t(), k = over(); if (this.opening >= 0 && now - this.openAt > 3500) this.opening = -1; // a message that went astray: try again
       const s = this.x.toFixed(2) + this.y.toFixed(2); if (s !== this.said && now - this.told > 110 && this.opening < 0) { this.said = s; this.told = now; this.send({ k: 'torch', x: +this.x.toFixed(3), y: +this.y.toFixed(3) }); }
-      g.fillStyle = '#04070f'; g.fillRect(0, 0, w, h); g.globalAlpha = 0.13; g.drawImage(lit, 0, 0, w, h); g.globalAlpha = 1; q.torch.forEach(([i, x, yy]) => { if (i !== me && q.at[i] === p) { torch(g, lit, w, h, x * w, yy * h, R, 0.8); badge(g, v.players[i].icon, COL[i], clamp(x * w + R * 0.8, 20, w - 20), clamp(yy * h + R * 0.8, 24, h - 20), 15); } }); if (y.doors > 0) torch(g, lit, w, h, this.x * w, this.y * h, R);
+      const lit = room(p, w * D, h * D); g.fillStyle = '#04070f'; g.fillRect(0, 0, w, h); g.globalAlpha = 0.13; g.drawImage(lit, 0, 0, w, h); g.globalAlpha = 1; q.torch.forEach(([i, x, yy]) => { if (i !== me && q.at[i] === p) { torch(g, lit, w, h, x * w, yy * h, R, 0.8); badge(g, v.players[i].icon, COL[i], clamp(x * w + R * 0.8, 20, w - 20), clamp(yy * h + R * 0.8, 24, h - 20), 15); } }); if (y.doors > 0) torch(g, lit, w, h, this.x * w, this.y * h, R);
       q.bags.filter(b => b.p === p).forEach(b => { const z = size(w, h, b.k), x = AT[b.k][0] * w + z * 0.32, yy = AT[b.k][1] * h + z * 0.24; g.drawImage(bag(), x - 17, yy - 20, 34, 38); g.font = '800 14px Nunito,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#4a2606'; g.fillText(String(b.val), x, yy + 11); });
       if (k >= 0 || this.opening >= 0) { const n = this.opening >= 0 ? this.opening : k, z = size(w, h, n) * 0.56 + (this.opening >= 0 ? Math.sin(now / 30) * 3 : 0); g.strokeStyle = this.opening >= 0 ? '#ff6a5a' : '#ffd76a'; g.lineWidth = 4; g.beginPath(); g.arc(AT[n][0] * w, AT[n][1] * h, z, 0, 7); g.stroke(); }
       q.opens.filter(o => o.p === p).forEach(o => { const x = AT[o.k][0] * w, yy = AT[o.k][1] * h, z = size(w, h, o.k); if (o.found.length) o.found.forEach((j, n) => body(g, v.players[j].icon, COL[j], 'sad', x + n * 30, yy + z * 0.6, z * 1.2, now, j)); else { g.fillStyle = 'rgba(2,4,12,.72)'; g.beginPath(); g.arc(x, yy, z * 0.44, 0, 7); g.fill(); } this.word(g, o.found.length ? 'Found!' : 'Empty', x, o.found.length ? Math.max(48, yy - z * 0.68) : yy + 6, 22, o.found.length ? '#ffd76a' : '#a9bfe6', 200); });
