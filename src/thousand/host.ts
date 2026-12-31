@@ -8,6 +8,7 @@ import { Renderer } from './render';
 import { Board, Entry } from './board';
 import { unlock, blocked, sfx } from './audio';
 import { joinLink, row, bxs, type Row, type Seats } from '../panel';
+import { followKids, kidsPress, kidsRow } from '../kids';
 import { TvUi } from '../tvui';
 import { menuHref } from '../tvlock';
 import { tilesFor } from './check';
@@ -40,6 +41,7 @@ export function setupRows(s: State, pre = ''): Row[] {
     row('timing', 'Time to answer', st.timing, TIMINGS.map((t, i) => ({ name: t.name, v: i })), pre),
     row('last', 'Time in the last ten', st.last || 60, LAST_TEN.map(v => ({ name: v + 's', v })), pre),
     row('skill', 'Computer players are', st.skill, SKILLS.map((k, i) => ({ name: k.name, v: i })), pre),
+    ...kidsRow('1000to1', pre),
   ];
 }
 export function seated(s: State, me = ''): Seats {
@@ -170,7 +172,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const msg: ToPhone = { t: 'state', s: forPhones(s), now: Date.now(), hof: { group: board.group, top: board.top(10) }, tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
+  const kids = followKids({ id: '1000to1', lobby: () => s.phase.k === 'lobby', get: k => (s.settings as any)[k], put: (k, v) => setSetting(s, k as 'timing', v as number), usual: k => (newGame().settings as any)[k] });
   function after() {
+    kids();
     if (door.size) { if (s.phase.k === 'lobby') door.empty().forEach(([id, p]) => onMsg(id, { t: 'hello', rid: p.rid, name: p.name })); else door.tell(s); }
     if (s.v === lastSent || timer) return;
     timer = setTimeout(() => { timer = null; lastSent = s.v; sendState(); save(); controls(); api.onChange(); }, 50);
@@ -207,7 +211,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       switch (a) {
         case 'menu': location.href = menuHref(); return;
         case 'watch': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
-        case 'resume': if (saved) { s = saved.s; s.v += 1000; connect(saved.code); } return;
+        case 'resume': if (saved) { s = saved.s; s.v += 1000; kids(true); connect(saved.code); } return;
         case 'fresh': try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); return;
         case 'group': tvui!.panel = 'group'; return;
         case 'grpok': board.setGroup((document.getElementById('grp') as HTMLInputElement).value); tvui!.panel = 'setup'; return;
@@ -231,7 +235,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; }, get group() { return board.group; },
     /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
     act(a, v = '') {
-      if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
+      if (kidsPress(a, v)) s.v++;
+      else if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
       else switch (a) {
         case 'bot': addBot(s); break;
         case 'nobot': removeBot(s); break;
@@ -248,14 +253,15 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   };
 
   // ---------- start up ----------
+  kids(); // the lobby starts with them
   saved = loadSaved();
   const seed = new URLSearchParams(location.search).get('bots');
   const speed = +(new URLSearchParams(location.search).get('speed') || 1); // for automated tests: shorter pauses
   if (speed > 1) for (const k of Object.keys(T) as (keyof typeof T)[]) T[k] = Math.round(T[k] / speed);
   if (seed) for (let i = 0; i < Math.max(1, Math.min(MAX_PLAYERS, +seed || 2)); i++) addBot(s);
   if (hand) { resumed = true; connect(hand.code); controls(true); }
-  else if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; connect(saved.code); } else connect(); } // a phone host carries straight on
-  else if (saved && !seed && justNow(saved)) { s = saved.s; s.v += 1000; connect(saved.code); controls(true); } // the TV's page reloaded
+  else if (headless) { if (saved) { resumed = true; s = saved.s; s.v += 1000; kids(true); connect(saved.code); } else connect(); } // a phone host carries straight on
+  else if (saved && !seed && justNow(saved)) { s = saved.s; s.v += 1000; kids(true); connect(saved.code); controls(true); } // the TV's page reloaded
   else if (saved && !seed) { tvui!.panel = 'resume'; controls(true); } else { connect(); controls(true); }
   let tickAt = Date.now(), beatAt = 0;
   setInterval(() => {

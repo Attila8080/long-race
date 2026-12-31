@@ -6,9 +6,12 @@ import { esc, face } from './face';
 import { RelayClient, relayUrl } from '../net/relay';
 import { homeRoom } from '../handoff';
 import { menuMusic } from './music';
+import { kidsOn, setKids } from '../kids';
 import { redraw, tvSetting, tvSettings } from '../panel';
 
 function rq(sep: string) { const r = new URLSearchParams(location.search).get('relay'); return r ? sep + 'relay=' + encodeURIComponent(r) : ''; }
+
+const kidsWord = () => '🧒 Kids playing: ' + (kidsOn() ? 'On' : 'Off');
 
 export function tvMenu() {
   history.replaceState(null, '', '?menu' + rq('&'));
@@ -38,7 +41,7 @@ export function tvMenu() {
   const draw = (focus: string) => {
     document.body.innerHTML = `<div class="hubback"></div><div class="hubpic"></div><div class="hubwrap">
       <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a game. Everyone plays on their phones. <span class="hubcount"></span></p>
-        <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><button id="c-set" data-a="settings">⚙ Settings</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
+        <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><button id="c-set" data-a="settings">⚙ Settings</button><button id="c-kids" aria-pressed="${kidsOn()}">${kidsWord()}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
       <div class="tiles">${GAME_LIST.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true)}" data-i="${i}">${face(g)}</a>`).join('')}</div></div><div id="hostui"></div>`;
     // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from any column
     $('.tiles').addEventListener('keydown', e => {
@@ -53,6 +56,7 @@ export function tvMenu() {
       { a: 'watch', text: "Show a phone's game", small: 'With its room code' }] }));
     const close = () => { ui.innerHTML = ''; $('#c-set').focus(); };
     $('#c-set').onclick = paint;
+    $('#c-kids').onclick = () => { setKids(!kidsOn()); const b = $('#c-kids'); b.textContent = kidsWord(); b.setAttribute('aria-pressed', String(kidsOn())); };
     ui.onclick = e => {
       const b = (e.target as HTMLElement).closest('button') as HTMLElement | null, a = b && b.dataset.a; if (!b || !a) return;
       if (a === 'panelno') { close(); return; }

@@ -9,6 +9,7 @@ import { LENGTHS, TIMES, LEVELS, SKILLS, THEME_CHOICES, type ThemeChoice } from 
 import { Renderer } from './render';
 import { unlock, blocked } from './tv-audio';
 import { joinLink, row, ON_OFF, type Row, type Seats } from '../panel';
+import { followKids, kidsPress, kidsRow } from '../kids';
 import { TvUi } from '../tvui';
 import { menuHref } from '../tvlock';
 import { takeHandoff, handOff } from '../handoff';
@@ -36,6 +37,7 @@ export function setupRows(s: State, pre = ''): Row[] {
     row('theme', 'Theme', st.theme, THEME_CHOICES.map(t => ({ name: t.name, v: t.v })), pre),
     row('minis', 'Challenges', st.minis, ON_OFF, pre),
     row('dad', "Dad's commentary", st.dad !== false, ON_OFF, pre),
+    ...kidsRow('race', pre),
   ];
 }
 export function seated(s: State, me = ''): Seats {
@@ -141,7 +143,9 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     const msg: ToPhone = { t: 'state', s: forPhones(s), now: clock.now(), tv: !headless || watchers.size > 0 };
     if (to !== undefined) client.sendTo(to, msg); else client.send(msg);
   }
+  const kids = followKids({ id: 'race', lobby: () => s.phase.k === 'lobby', get: k => (s.settings as any)[k], put: (k, v) => setSetting(s, k as 'time', v as number), usual: k => (newGame().settings as any)[k] });
   function after() {
+    kids();
     if (door.size) { if (s.phase.k === 'lobby') door.empty().forEach(([id, p]) => onMsg(id, { t: 'hello', rid: p.rid, name: p.name })); else door.tell(s); }
     if (s.v === lastSent || timer) return;
     timer = setTimeout(() => { timer = null; lastSent = s.v; sendState(); save(); controls(); api.onChange(); }, 40);
@@ -176,7 +180,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
       switch (a) {
         case 'menu': location.href = menuHref(); return;
         case 'watch': { const rq = new URLSearchParams(location.search).get('relay'); location.href = location.pathname + '?watch' + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
-        case 'resume': if (saved) { s = wake(saved); connect(saved.code); } return;
+        case 'resume': if (saved) { s = wake(saved); kids(true); connect(saved.code); } return;
         case 'fresh': try { localStorage.removeItem(SAVE); } catch { /* */ } connect(); return;
       }
       api.act(a, v);
@@ -197,7 +201,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
     get s() { return s; }, get code() { return code; }, get netError() { return netError; }, get resumed() { return resumed; },
     /** set:key with a place in that row, bot, nobot, level, start, again, end, kick, switch */
     act(a, v = '') {
-      if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
+      if (kidsPress(a, v)) s.v++;
+      else if (a.slice(0, 4) === 'set:') { const r = setupRows(s).filter(x => x.key === a.slice(4))[0], x = r && r.vals[+v]; if (x !== undefined && s.phase.k === 'lobby') choose(a.slice(4), x); }
       else switch (a) {
         case 'bot': addBot(s); break;
         case 'nobot': removeBot(s); break;
@@ -214,6 +219,7 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   };
 
   // ---------- start up ----------
+  kids(); // the lobby starts with them
   saved = loadSaved();
   const q = new URLSearchParams(location.search), seed = q.get('bots');
   const speed = +(q.get('speed') || 1); // for automated tests: shorter pauses
@@ -221,8 +227,8 @@ export function startHost(opts: { headless?: boolean } = {}): HostApi {
   if (q.get('theme') === 'world' || q.get('theme') === 'xmas') setSetting(s, 'theme', q.get('theme') as ThemeChoice);
   if (seed) for (let i = 0; i < Math.max(1, Math.min(8, +seed || 2)); i++) addBot(s);
   if (hand) { resumed = true; connect(hand.code); controls(true); }
-  else if (headless) { if (saved) { resumed = true; s = wake(saved); connect(saved.code); } else connect(); }
-  else if (saved && !seed && justNow(saved)) { s = wake(saved); connect(saved.code); controls(true); } // the TV's page reloaded
+  else if (headless) { if (saved) { resumed = true; s = wake(saved); kids(true); connect(saved.code); } else connect(); }
+  else if (saved && !seed && justNow(saved)) { s = wake(saved); kids(true); connect(saved.code); controls(true); } // the TV's page reloaded
   else if (saved && !seed) { tvui!.panel = 'resume'; controls(true); } else { connect(); controls(true); }
   setInterval(() => { clock.tick(); if (advance(s, clock.now())) after(); }, 50);
   r?.start();

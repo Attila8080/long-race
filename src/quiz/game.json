@@ -4,5 +4,6 @@
   "id": "quiz",
   "name": "Xmas Quiz",
   "icon": "🦌",
-  "sub": "Race the reindeer to the North Pole"
+  "sub": "Race the reindeer to the North Pole",
+  "kids": {"set": {"level": 0, "ramp": false, "dad": false}}
 }
