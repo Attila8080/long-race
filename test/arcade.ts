@@ -15,6 +15,7 @@ import { SHEEP, WIDE as AROUND, ground, way, wrap, type Valley } from '../src/ar
 import { CELLAR, CELL as FLAG, COLS as FLAGS, FULL, ROWS as FROWS, cell, cellar, mid as flag, steps, type Cellar } from '../src/arcade/cellar/rules';
 import { CELL as TILE, COLS as PCOLS, FROTH, POP, WIDE as PWIDE, pool, type Pool } from '../src/arcade/froth/rules';
 import { EVENTS, HURDLES, PIES, PLACE as PRIZE, SPORTS, pies, worth, type Sports } from '../src/arcade/sports/rules';
+import { BEAT, DUEL, GOOSE, HATCH, LEDGES, WIDE as GWIDE, way as short, type Joust } from '../src/arcade/goose/rules';
 import { RULES as G, TICKETS, everyone, viewFor, type State } from '../src/arcade/engine';
 import { GAMES, READY } from '../src/arcade/games';
 import { LIST } from '../src/arcade/list';
@@ -190,6 +191,22 @@ const pad = (x: number, y: number) => ({ k: 'pad' as const, x, y, b: 0, n: [0] }
   { const w = at(2, 3), l = [runner(w, 0, 0.24), runner(w, 1, 0.24)]; run(w, 9, () => { l.forEach(f => f()); w.e.forEach((a, i) => { if (a.st === 0 && a.x > 455) tap(w, i, 0); else if (a.st === 3 && a.t > (i ? 0.54 : 0.27)) tap(w, i, 0); }); }); ok(w.e[0].best > 70 && w.e[1].best < w.e[0].best / 2, 'halfway up throws furthest: ' + w.e.map(a => a.best)); }
   { const w = at(3, 4), p = pies(w.seed, 1); ok(p.length === PIES && p.every((q, i) => !i || q.t - p[i - 1].t > 0.4), 'pies with time between them'); let k = 0; run(w, 40, () => { if (k < PIES && w.since >= p[k].t) { tap(w, 0, p[k].side < 0 ? 1 : 2); tap(w, 1, p[k].side < 0 ? 2 : 1); k++; } }); ok(w.e[0].best === PIES * 56 && w.e[1].best === 0 && w.ouch[2] === PIES, 'the right side catches, the wrong side and no side do not'); ok(w.part === 'tally' || w.done, 'the pies run out'); }
   const by = [0, 0, 0]; for (let s = 0; s < 10; s++) { const w = SPORTS.make(crowd(6), { seed: s * 977, pace: 1 }) as Sports; run(w, 200, () => { for (let i = 0; i < 6; i++) SPORTS.think(w, i, (i + s) % 3); }); ok(w.done && w.t < 150, 'sports: comes to an end'); w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`sports, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 20))}`); ok(by[2] > by[1] && by[1] > by[0], 'practice pays');
+}
+
+// ---- Wild Goose Joust ----
+{ const run = (w: Joust, secs: number, each?: () => void) => { for (let i = 0; i < secs * 60 && !w.done; i++) { each?.(); GOOSE.step(w); } }, held = (x: number, b = 0) => ({ k: 'pad' as const, x, y: 0, b, n: [] });
+  const crow = (w: Joust, x: number, y: number, k = 0) => { const f = { n: w.made++, k, x, y, vx: 0, vy: 0, dx: 1, face: 1, on: false, next: 9, beat: 9, think: 9, goal: 9999, born: 0 }; w.f.push(f); return f; };
+  /** nobody about but one crow that never comes */
+  const bare = (n: number) => { const w = GOOSE.make(crowd(n), { seed: 5, pace: 1 }) as Joust; run(w, 3.5); w.f = []; crow(w, 100, 300).born = 1e9; w.r.forEach(r => { r.safe = 0; }); return w; };
+  ok(short(20, GWIDE - 20) === -40 && short(GWIDE - 20, 20) === 40, 'the short way round');
+  { const w = bare(1), r = w.r[0]; const x = r.x; GOOSE.hear(w, 0, held(1), [0]); run(w, 0.5); ok(r.x > x + 60 && r.on, 'waddling'); GOOSE.hear(w, 0, held(0, 1), [1]); run(w, 0.8); ok(r.y < 640, 'holding climbs ' + r.y); GOOSE.hear(w, 0, held(0), [0]); run(w, 4); ok(r.on, 'and letting go lands'); r.x = 5; r.y = 700; r.vx = -400; r.on = false; run(w, 0.1); ok(r.x > GWIDE - 60, 'out at the left, in at the right'); }
+  { const w = bare(1), r = w.r[0]; r.x = LEDGES[3][0] + 200; r.y = 700; r.on = false; GOOSE.hear(w, 0, held(0, 1), [1]); let top = 999; run(w, 2, () => { top = Math.min(top, r.y); }); ok(top > 500 + 34, 'no way up through a ledge'); }
+  { const w = bare(1), r = w.r[0]; crow(w, 900, 420, 1); Object.assign(r, { x: 880, y: 400, vy: 0, on: false }); run(w, 0.03); ok(w.pts[0] === BEAT[1] && w.eggs.length === 1 && w.f.length === 1 && r.out === 0, 'higher wins, and there is an egg'); const e = w.eggs[0]; run(w, 0.3); Object.assign(r, { x: e.x, y: e.y + 20 }); run(w, 0.03); ok(w.pts[0] === BEAT[1] + 750 && !w.eggs.length, 'caught before it lands: ' + w.pts[0]); }
+  { const w = bare(1), r = w.r[0]; crow(w, 900, 370); Object.assign(r, { x: 880, y: 400, vy: 0, on: false }); run(w, 0.03); ok(r.out > 0 && w.pts[0] === 0, 'lower loses'); run(w, 2); ok(r.out === 0 && r.safe > 0, 'and comes back'); }
+  { const w = bare(1), r = w.r[0]; crow(w, 900, 401); Object.assign(r, { x: 880, y: 400, vy: 0, vx: 200, on: false }); run(w, 0.03); ok(r.out === 0 && w.f.length === 2 && r.vx < 0, 'level is a bump'); }
+  { const w = bare(2); Object.assign(w.r[0], { x: 880, y: 380, vy: 0, on: false }); Object.assign(w.r[1], { x: 890, y: 410, vy: 0, on: false }); run(w, 0.03); ok(w.pts[0] === DUEL && w.r[1].out > 0, 'players joust too'); }
+  { const w = bare(1); w.eggs.push({ n: 50, x: 800, y: 236, vx: 0, vy: 0, k: 1, t: HATCH[1] - 0.05, on: true, fell: true, who: 0 }); run(w, 0.1); ok(!w.eggs.length && w.f.some(f => f.k === 1), 'left lying, it hatches into something worse'); w.f = []; run(w, 2.5); ok(w.lv === 2 && w.pts[0] === 250, 'the next wave'); w.lv = 3; const r = w.r[0]; Object.assign(r, { x: 200, y: 770, vy: 0, on: false, safe: 0 }); w.pike = { x: 900, t: 0 }; run(w, 1.2); ok(r.out > 0, 'no bridge: into the pond'); }
+  const by = [0, 0, 0]; let deep = 0; for (let s = 0; s < 14; s++) { const w = GOOSE.make(crowd(6), { seed: s * 977, pace: 1 }) as Joust; run(w, 125, () => { for (let i = 0; i < 6; i++) GOOSE.think(w, i, (i + s) % 3); }); ok(w.done, 'goose: comes to an end'); deep += w.lv; w.pts.forEach((p, i) => { by[(i + s) % 3] += p; }); } console.log(`goose, six together: beginners, regulars, champions ${by.map(x => Math.round(x / 28))}, wave ${(deep / 14).toFixed(1)}`); ok(by[2] > by[0], 'practice pays');
 }
 
 // ---- every machine ----

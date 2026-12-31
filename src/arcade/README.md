@@ -39,6 +39,8 @@ back; a second makes it bigger. Twice a go the old anglerfish blocks the way: on
 
 **Daft Sports Day.** Five events (`EVENTS`), every lane at once. Speed comes from the time between a left and a right tap (`stride`), smoothed, with up to 16% more for an even beat; about four taps a second is full speed, and more than seven is slower again. Results are worth up to about 1,000 (`worth`), and places pay 500 down to 40. Its pad is `taps: true`: no stick, a thumb button on each side, and only presses are sent, which halves the messages: eight people running at once send about 2,300 a minute with a TV and 2,600 without, and next to nothing between events.
 
+**Wild Goose Joust.** The sky goes round at the sides (`way` is the short way between two places). When two meet, more than 7 pixels higher wins (16 between players, who may unseat each other for 300); closer than that is a bump. A beaten crow leaves an egg worth 250 to 1,000, and 500 more in the air; after ten seconds it hatches a kind worse. Holding Flap beats the wings about five times a second, so nobody has to send a message for each beat. From the third wave the two bridges are gone and a pike watches the open water.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -51,7 +53,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/`, `coast/`, `sheep/`, `cellar/`, `froth/`, `sports/` | the other machines, the same three |
+| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/`, `coast/`, `sheep/`, `cellar/`, `froth/`, `sports/`, `goose/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. For its place on the menu, one entry under `tiles` in `game.json` and a picture, `tiles/<id>.webp` (640x360, no lettering). Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.

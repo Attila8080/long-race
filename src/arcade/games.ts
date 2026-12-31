@@ -14,6 +14,7 @@ import { SHEEP } from './sheep/rules';
 import { CELLAR } from './cellar/rules';
 import { FROTH } from './froth/rules';
 import { SPORTS } from './sports/rules';
+import { GOOSE } from './goose/rules';
 import { SWARM } from './swarm/rules';
-export const GAMES: Record<string, Rules> = { crumbs: CRUMBS, prickle: PRICKLE, swarm: SWARM, lark: LARK, pearl: PEARL, wings: WINGS, lettuce: LETTUCE, hop: HOP, moles: MOLES, coast: COAST, sheep: SHEEP, cellar: CELLAR, froth: FROTH, sports: SPORTS };
+export const GAMES: Record<string, Rules> = { crumbs: CRUMBS, prickle: PRICKLE, swarm: SWARM, lark: LARK, pearl: PEARL, wings: WINGS, lettuce: LETTUCE, hop: HOP, moles: MOLES, coast: COAST, sheep: SHEEP, cellar: CELLAR, froth: FROTH, sports: SPORTS, goose: GOOSE };
 export const READY = LIST.filter(m => GAMES[m.id]);

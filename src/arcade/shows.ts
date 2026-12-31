@@ -14,4 +14,5 @@ import { sheepShow } from './sheep/show';
 import { cellarShow } from './cellar/show';
 import { frothShow } from './froth/show';
 import { sportsShow } from './sports/show';
-export const SHOWS: Record<string, Show> = { crumbs: crumbsShow, prickle: prickleShow, swarm: swarmShow, lark: larkShow, pearl: pearlShow, wings: wingsShow, lettuce: lettuceShow, hop: hopShow, moles: molesShow, coast: coastShow, sheep: sheepShow, cellar: cellarShow, froth: frothShow, sports: sportsShow };
+import { gooseShow } from './goose/show';
+export const SHOWS: Record<string, Show> = { crumbs: crumbsShow, prickle: prickleShow, swarm: swarmShow, lark: larkShow, pearl: pearlShow, wings: wingsShow, lettuce: lettuceShow, hop: hopShow, moles: molesShow, coast: coastShow, sheep: sheepShow, cellar: cellarShow, froth: frothShow, sports: sportsShow, goose: gooseShow };
