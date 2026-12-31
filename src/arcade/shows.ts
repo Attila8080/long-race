@@ -6,4 +6,5 @@ import { swarmShow } from './swarm/show';
 import { larkShow } from './lark/show';
 import { pearlShow } from './pearl/show';
 import { wingsShow } from './wings/show';
-export const SHOWS: Record<string, Show> = { crumbs: crumbsShow, prickle: prickleShow, swarm: swarmShow, lark: larkShow, pearl: pearlShow, wings: wingsShow };
+import { lettuceShow } from './lettuce/show';
+export const SHOWS: Record<string, Show> = { crumbs: crumbsShow, prickle: prickleShow, swarm: swarmShow, lark: larkShow, pearl: pearlShow, wings: wingsShow, lettuce: lettuceShow };

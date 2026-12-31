@@ -23,6 +23,8 @@ back; a second makes it bigger. Twice a go the old anglerfish blocks the way: on
 
 **Tin Wings.** Clockwork birds over a city of clocks, with one button to shoot left and one to shoot right. Parcels hold toys (fan, lightning, chicks); Swap changes between them, and a knock costs the one in use. A gold key joins two birds into one big one for twelve seconds, steered by both. The cuckoo clock comes twice and can only be hurt through its cuckoo, which pops out on one side at a time.
 
+**Lettuce Alone.** Gardeners with pea shooters under a bed of lettuces. The caterpillar crosses, turns down at every lettuce and splits where it is hit; the part that was hit becomes a lettuce. A slug sours the lettuces it crosses, and a caterpillar that touches one dives. Ladybirds plant more, grasshoppers eat them. When no caterpillar is left a golden butterfly crosses, and whoever hits it shoots three peas at once for twelve seconds.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -35,7 +37,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/` | the other machines, the same three |
+| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. For its place on the menu, one entry under `tiles` in `game.json` and a picture, `tiles/<id>.webp` (640x360, no lettering). Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.
