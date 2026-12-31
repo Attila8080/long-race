@@ -54,6 +54,9 @@ Panda puts on a panda suit. More in `src/moon/README.md`.
 night a Cold Heart creeps out and freezes somebody, and whoever shared their room knows the bed was empty; then the round table votes one guest out into the snow. The frozen
 become snowmen who still listen and vote. Works from 2 people, with computers in the other chairs, up to 10 with none. More in `src/cold/README.md`.
 
+**Fool's Gold (share it or snatch it, its own page `/gold/`):** everybody hangs two baubles and may lie about one. Two people open theirs, talk, and secretly share or snatch the pot while
+the rest bet on them and whisper. Snatchers get coal. Works from 1 person with computers, or 2 without. More in `src/gold/README.md`.
+
 **Last One Out (greed and fear in a dark house, its own page `/lastout/`):** solo or teams, 1 to 8 people. Each phone is a torch and the TV shows the room. Fill your pockets, get out before
 the door slams, then frighten whoever is still inside. Five rooms and a vault. More in `src/lastout/README.md`.
 
