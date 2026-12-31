@@ -1,5 +1,7 @@
 {
   "order": 270,
+  "group": "arcade",
+  "badges": ["xmas"],
   "name": "Bauble Beats",
   "icon": "🪩",
   "sub": "Make sounds, build beats, win the crowd",

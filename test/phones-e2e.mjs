@@ -47,7 +47,7 @@ async function game(g) {
     for (const [p, who] of [[host, 'the hosting phone'], [two, 'the other phone']]) {
       // 1000 to 1 has a little theatre of its own on the phones, in the middle of the page
       if (g === 'thousand') check(await until(async () => !!await p.$('.minihouse'), 10000) && await until(async () => !!(await board(p)).foot, 5000), 'the little theatre is on ' + who);
-      else check(await until(async () => { if (await p.evaluate(() => { const c = document.querySelector('#pad.on.alone .kview'); if (!c || c.width < 380) return false; const d = c.getContext('2d').getImageData(0, c.height >> 1, c.width, 1).data, n = new Set(); for (let i = 0; i < d.length; i += 40) n.add(d[i] + ',' + d[i + 1]); return n.size > 12; })) return true; /* a real-time game has the board behind its gamepad */ const b = await board(p); return b.up && b.ink > 12 && b.w > 380 && b.h < 760 * 0.47; }, 30000), 'the live board is at the top of ' + who);
+      else check(await until(async () => { if (await p.evaluate(() => { const c = document.querySelector('#pad.on.alone .kview'); if (!c || c.width < 380) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = new Set(); for (let i = 0; i < d.length; i += 4 * 997) n.add(d[i] + ',' + d[i + 1]); return n.size > 12; })) return true; /* a real-time game has the board behind its gamepad */ const b = await board(p); return b.up && b.ink > 12 && b.w > 380 && b.h < 760 * 0.47; }, 30000), 'the live board is at the top of ' + who);
     }
     await host.screenshot({ path: `${SHOTS}/phones-${g}.png` });
     check((await board(host)).foot.includes('on'), 'the hosting phone makes the sounds'); check((await board(two)).foot.includes('off'), 'the other phone is quiet');
@@ -65,6 +65,7 @@ async function game(g) {
     check(await until(gone, 5000), 'the board leaves the phones when a TV is watching'); await host.waitForTimeout(700); check(await gone(), 'and stays away');
     await tv.context().close(); check(await until(async () => (await board(host)).foot && (await board(two)).foot, 20000), 'it is back when the TV has gone');
     // play on. The phones press whatever they are offered
+    if (g === 'woolly') await host.evaluate(() => { window.__k.s.end = 1; }); // a world outlasts this test too: time's up
     const seen = new Set(), t0 = Date.now(); let wrong = '', ups = 0;
     while (Date.now() - t0 < 20000 && await phase() !== 'over') {
       seen.add(await phase());

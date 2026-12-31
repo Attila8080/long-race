@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
-import { readGames } from '../games.mjs';
+import { GROUPS, readGames } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
 import { press, leave, done, open } from './panels.mjs';
 
@@ -56,27 +56,40 @@ try {
   await leave(tv, 'menu');
   await tv.waitForSelector('.tile', { timeout: 10000 });
   await tv.screenshot({ path: SHOTS + '/menu-locked.png' });
-  const links = await tv.$$eval('.tile', as => as.map(a => a.getAttribute('href')));
-  check(links.length === readGames().length && links.every(h => h.includes('?tv')), 'TV menu: a tile for every game, each opens as the TV ' + links.join(' '));
-const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), sel);
-  check(await inView('.hubleft h1,.hubname,.hubfoot,.tile:focus'), 'the title, the picked game and the buttons fit on the screen');
-  const wide = tv.viewportSize();
-  for (const [width, height] of [[1280, 720], [1920, 1080], [1280, 620], [960, 540]]) {
+  // the groups come first, and each one's games fit on the screen, with no scrolling, however many there are
+  const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), sel);
+  const now = () => tv.evaluate(() => { const t = document.activeElement; return { cls: t.className, i: t.getAttribute('data-i'), id: t.id, name: t.querySelector('b') ? t.querySelector('b').firstChild.textContent : '', big: document.querySelector('.hubname h2').textContent }; });
+  const wide = tv.viewportSize(), games = readGames(), links = [];
+  const fits = async what => { for (const [width, height] of [[1280, 720], [1920, 1080], [1280, 620], [960, 540]]) {
     await tv.setViewportSize({ width, height }); await tv.waitForTimeout(250);
-    check(await inView('.tile') && await tv.evaluate(() => { const b = document.querySelector('.tiles'); return b.scrollHeight <= b.clientHeight + 1; }), `every game fits with no scrolling at ${width} by ${height}`);
+    check(await inView('.tile,.hubleft h1,.hubname,.hubfoot') && await tv.evaluate(() => { const b = document.querySelector('.tiles'); return b.scrollHeight <= b.clientHeight + 1; }), `${what} with no scrolling at ${width} by ${height}`);
+  } await tv.setViewportSize(wide); };
+  check((await tv.$$eval('.strip b', l => l.map(b => b.firstChild.textContent))).join() === GROUPS.map(g => g.name).join(), 'TV menu: the groups come first');
+  check((await now()).i === '0', 'the first group is highlighted for the remote');
+  await fits('the groups fit');
+  for (let i = 0; i < GROUPS.length; i++) {
+    const g = GROUPS[i], mine = games.filter(x => x.group === g.id);
+    if (i) await tv.keyboard.press('ArrowDown');
+    check((await now()).big === g.name, `down moves to ${g.name}, written large`);
+    await tv.keyboard.press('Enter'); await tv.waitForSelector('#c-groups');
+    links.push(...await tv.$$eval('.tile', as => as.map(a => a.getAttribute('href'))));
+    check((await tv.$$eval('.tile b', l => l.map(b => b.textContent))).join() === mine.map(x => x.name).join(), `OK opens ${g.name}: ${mine.length} games`);
+    check((await tv.$$eval('.tile', l => l.map(t => t.querySelectorAll('.badge').length))).join() === mine.map(x => x.badges.length).join(), 'each wears its badges');
+    await fits(g.name + ' fits');
+    for (let k = 0; k < mine.length; k++) await tv.keyboard.press('ArrowDown');
+    const last = await now(); check(+last.i >= mine.length - 4 && last.name === last.big, 'pressing down reaches the last row, with its name written large: ' + last.name);
+    await tv.keyboard.press('Escape'); await tv.waitForSelector('.strip');
+    check((await now()).i === String(i), 'Back on the remote returns to the same group');
   }
-  await tv.setViewportSize(wide);
-  check(await tv.evaluate(() => document.activeElement && document.activeElement.classList.contains('tile')), 'first tile is highlighted for the remote');
-  await tv.keyboard.press('ArrowRight');
-  check(await tv.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-i') === '1'), 'arrow keys move between tiles');
-  for (let i = 0; i < readGames().length; i++) await tv.keyboard.press('ArrowDown');
-  await tv.waitForTimeout(900);
-  const last = await tv.evaluate(() => { const t = document.activeElement; const all = [...document.querySelectorAll('.tile')]; return { row: Math.abs(t.getBoundingClientRect().top - all[all.length - 1].getBoundingClientRect().top) < 20, name: t.querySelector('b').textContent, big: document.querySelector('.hubname h2').textContent }; });
-  check(last.row && await inView('.tile:focus') && last.name === last.big, 'pressing down reaches the last row, with its name written large: ' + last.name);
-  for (let i = 0; i < 4 && await tv.evaluate(() => document.activeElement.className === 'tile'); i++) await tv.keyboard.press('ArrowLeft');
+  check(links.length === games.length && links.every(h => h.includes('?tv')), 'every game is in one group, and each opens as the TV');
+  await tv.keyboard.press('ArrowUp'); await tv.keyboard.press('ArrowUp'); check((await now()).big === GROUPS[1].name, 'up goes back up');
+  await tv.keyboard.press('Enter'); await tv.waitForSelector('#c-groups'); await tv.keyboard.press('ArrowRight'); check((await now()).i === '1', 'arrow keys move between tiles');
+  for (let i = 0; i < 4 && (await now()).cls === 'tile'; i++) await tv.keyboard.press('ArrowLeft');
   check(await tv.evaluate(() => !!document.activeElement.closest('.hubfoot')), 'left goes from the tiles to the buttons');
-  for (let i = 0; i < 3 && await tv.evaluate(() => document.activeElement.className !== 'tile'); i++) await tv.keyboard.press('ArrowRight'); // along the buttons first
-  check(await tv.evaluate(() => document.activeElement.className === 'tile'), 'and right goes back to the tiles');
+  await tv.focus('#c-groups'); await tv.keyboard.press('Enter'); await tv.waitForSelector('.strip'); check(true, 'and the All groups button goes back too');
+  await tv.goBack().catch(() => {}); await tv.goto(`${BASE}?menu&group=quiz&${R}`); await tv.waitForSelector('#c-groups');
+  await tv.keyboard.press('Escape'); await tv.waitForSelector('.strip'); check(!/group=/.test(tv.url()), 'Back works from an address that opened straight on a group');
+  await tv.click('.strip[href*="group=quiz"]'); await tv.waitForSelector('#c-groups');
   await ph.waitForFunction(() => /choosing the next game/.test(document.body.innerText), null, { timeout: 10000 });
   check(true, 'the phone is told the TV is choosing the next game');
   // pick Xmas Quiz: straight back to its TV setup
@@ -85,7 +98,7 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   check(true, 'Xmas Quiz opens on the locked TV, ready to set up');
   // the plain address on a TV or laptop shows the three games
   await tv.goto(`${BASE}?${R}`); await tv.waitForSelector('.tile');
-  check((await tv.$$('.tile')).length === readGames().length, 'plain address on a TV: the games menu');
+  check((await tv.$$('.strip')).length === GROUPS.length, 'plain address on a TV: the games menu');
   // unlock from the menu
   await tv.goto(`${BASE}?menu&${R}`); await press(tv, 'lock');
   check(await tv.evaluate(() => localStorage.getItem('xmas.tvlock') === null), 'TV unlocked from the menu');
@@ -107,14 +120,16 @@ const inView = sel => tv.evaluate(q => [...document.querySelectorAll(q)].every(e
   await hp.goto(`${BASE}?${R}`);
   await hp.screenshot({ path: SHOTS + '/menu-phone.png' });
   check(/Join a game/.test(await hp.textContent('.big')), 'a phone sees Join a game first');
-  await hp.click('a.hosttile >> nth=0'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hostcard');
+  await hp.click('.gstrip[data-g=board]'); check((await hp.$$('a.hosttile')).length === games.filter(g => g.group === 'board').length && !(await hp.isVisible('#c-join')), 'a group on the phone opens its games');
+  await hp.goBack(); check(await hp.isVisible('#c-join') && !(await hp.$('a.hosttile')), "and the phone's Back returns to the front page");
+  await hp.click('.gstrip[data-g=quiz]'); await hp.click('a.hosttile >> nth=0'); await hp.fill('#name', 'Dad'); await hp.click('[data-a=join]'); await hp.waitForSelector('.hostcard');
   await open(hp, 'settings'); check(!!(await hp.$('[data-a=mainmenu]')), 'host phone setup has Main menu');
   await done(hp); await press(hp, 'h:bot');
   await hp.waitForTimeout(400); await hp.click('[data-a=start]');
   await hp.waitForFunction(() => window.__lr.s.phase.k !== 'lobby', null, { timeout: 15000 }); await hp.waitForTimeout(500); await leave(hp, 'endask'); await hp.click('[data-a="h:end"]');
   await hp.waitForSelector('.hostcard', { timeout: 8000 });
   check(await hp.evaluate(() => window.__lr.s.phase.k === 'lobby'), 'host phone can end a race part way, after asking');
-  await leave(hp, 'mainmenu'); await hp.waitForSelector('a.hosttile', { timeout: 10000 });
+  await leave(hp, 'mainmenu'); await hp.waitForSelector('.gstrip', { timeout: 10000 });
   check(true, 'host phone goes to the main menu');
   check(!errors.length, 'no page errors ' + errors.join(' | '));
 } catch (e) { fails++; console.log('FAIL', e.message); }

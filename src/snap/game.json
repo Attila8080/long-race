@@ -1,5 +1,7 @@
 {
   "order": 80,
+  "group": "quiz",
+  "badges": ["xmas"],
   "name": "Snap Crackers",
   "icon": "📸",
   "sub": "Name the pictures, pull the cracker. Teams or solo",

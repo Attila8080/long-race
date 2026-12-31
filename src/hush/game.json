@@ -1,5 +1,7 @@
 {
   "order": 190,
+  "group": "arcade",
+  "badges": ["xmas"],
   "name": "Ho Ho Hush!",
   "icon": "🤫",
   "sub": "One team, one sleigh, and nobody must wake",

@@ -1,0 +1,12 @@
+{
+  "groups": [
+    { "id": "arcade", "name": "Arcade", "sub": "Aim, race, bowl, hide and tap along", "show": ["buzz", "wrap", "pudding"] },
+    { "id": "quiz", "name": "Quiz", "sub": "Know it, guess it, or bluff it", "show": ["quiz", "champions", "snap"] },
+    { "id": "board", "name": "Board", "sub": "Take turns, trade, plot and accuse", "show": ["mystery", "snakes", "tinsel"] },
+    { "id": "puzzles", "name": "Puzzles", "sub": "Find the word, the phrase or the number", "show": ["robin", "mince", "1000to1"] }
+  ],
+  "badges": [
+    { "id": "spooky", "name": "Spooky", "icon": "👻" },
+    { "id": "xmas", "name": "Xmas", "icon": "🎄" }
+  ]
+}
