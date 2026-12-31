@@ -2,6 +2,7 @@
 // things that live there. A picture in art/ takes a painted one's place by name: S1_lastout (the start screen), S1_lastout_hall, _cellar, _nursery,
 // _pantry, _lift, _gallery and _vault. Everything is painted once and kept.
 import { W, H, type G2 } from '../party/stage';
+import { dots, light } from '../party/light';
 import { ART, sceneUrl, type StartScene } from '../party/start';
 import { path as P, oval as E, round as B, line as L, glow, once, shade } from '../party/brush';
 import { TUNES } from './sound';
@@ -129,21 +130,31 @@ export const SCENE: StartScene = {
 };
 export type Place = Room | 'hall' | 'vault';
 const kept = new Map<string, HTMLCanvasElement>(), photos = new Map<Place, HTMLImageElement>();
-/** a room at 1280 x 720. dark: how much of the light is gone, from 0 to 1 */
-export function place(k: Place, dark = 0): HTMLCanvasElement {
-  const key = k + '/' + dark; let c = kept.get(key); if (c) return c; if (kept.size > 8) kept.clear(); c = document.createElement('canvas'); c.width = 1280; c.height = 720; kept.set(key, c); const g = c.getContext('2d')!, art = 'S1_lastout_' + k, dim = () => { if (dark) { g.fillStyle = `rgba(6,5,14,${dark})`; g.fillRect(0, 0, 1280, 720); } };
-  let im = photos.get(k); if (!im && ART.some(a => a.split('.')[0] === art)) { im = new Image(); im.src = sceneUrl({ ...SCENE, art }); photos.set(k, im); } const put = () => { g.drawImage(im!, 0, 0, 1280, 720); dim(); }; if (im && im.complete && im.naturalWidth) { put(); return c; }
-  g.save(); g.scale(1280 / W, 720 / H); PAINT[k](g); g.restore(); dim(); if (im) im.addEventListener('load', put); return c;
+/** a room, 1280 x 720 on a phone and as big as the picture on a TV. dark: how much of the light is gone, from 0 to 1. red: how strongly its edges glow. Only the few in use are kept */
+export function place(k: Place, dark = 0, red = 0): HTMLCanvasElement {
+  const w = light.on ? dots(W) : 1280, h = Math.round(w * 0.5625), key = [k, dark, red, w].join('/'); let c = kept.get(key); if (c) return c; if (kept.size > 2) kept.delete(kept.keys().next().value!); c = document.createElement('canvas'); c.width = w; c.height = h; kept.set(key, c); const g = c.getContext('2d')!, art = 'S1_lastout_' + k, dim = () => { if (dark) { g.fillStyle = `rgba(6,5,14,${dark})`; g.fillRect(0, 0, w, h); } if (red) { g.globalAlpha = red; g.drawImage(edge('#a00818'), 0, 0, w, h); g.globalAlpha = 1; } };
+  let im = photos.get(k); if (!im && ART.some(a => a.split('.')[0] === art)) { im = new Image(); im.src = sceneUrl({ ...SCENE, art }); photos.set(k, im); } const put = () => { g.drawImage(im!, 0, 0, w, h); dim(); }; if (im && im.complete && im.naturalWidth) { put(); return c; }
+  g.save(); g.scale(w / W, h / H); PAINT[k](g); g.restore(); dim(); if (im) im.addEventListener('load', put); return c;
 }
-const MASK = 300; let work: HTMLCanvasElement | null = null;
-const mask = () => make('mask', MASK, MASK, g => { const q = g.createRadialGradient(MASK / 2, MASK / 2, 10, MASK / 2, MASK / 2, MASK / 2); q.addColorStop(0, '#000'); q.addColorStop(0.55, 'rgba(0,0,0,.92)'); q.addColorStop(0.8, 'rgba(0,0,0,.4)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, MASK, MASK); });
-const warm = () => make('warm', MASK, MASK, g => { const q = g.createRadialGradient(MASK / 2, MASK / 2, 4, MASK / 2, MASK / 2, MASK / 2); q.addColorStop(0, 'rgba(255,236,180,.34)'); q.addColorStop(0.5, 'rgba(255,210,130,.13)'); q.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = q; g.fillRect(0, 0, MASK, MASK); });
-/** a pool of torchlight, r wide each way, showing whatever inside() draws. inside draws in the stage's own coordinates */
-export function torch(g: G2, x: number, y: number, r: number, inside: (g: G2) => void, a = 1) {
-  if (r < 2) return; if (!work) { work = document.createElement('canvas'); work.width = work.height = MASK; } const w = work.getContext('2d')!, k = MASK / (r * 2); w.setTransform(1, 0, 0, 1, 0, 0); w.globalCompositeOperation = 'source-over'; w.globalAlpha = 1; w.clearRect(0, 0, MASK, MASK); w.setTransform(k, 0, 0, k, -(x - r) * k, -(y - r) * k); inside(w); w.setTransform(1, 0, 0, 1, 0, 0); w.globalAlpha = 1; w.globalCompositeOperation = 'destination-in'; w.drawImage(mask(), 0, 0);
-  const was = g.globalAlpha; g.globalAlpha = was * a; g.drawImage(work, x - r, y - r, r * 2, r * 2); g.drawImage(warm(), x - r, y - r, r * 2, r * 2); g.globalAlpha = was;
+/** the longest a torch's light reaches */
+const REACH = 176, MASK = REACH * 2; let work: HTMLCanvasElement | null = null;
+/** what a torch lights, going dark towards the edge */
+const mask = (r: number) => make('mask' + r, MASK, MASK, g => { const q = g.createRadialGradient(REACH, REACH, r * 0.07, REACH, REACH, r); q.addColorStop(0, '#000'); q.addColorStop(0.55, 'rgba(0,0,0,.92)'); q.addColorStop(0.8, 'rgba(0,0,0,.4)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, MASK, MASK); });
+const warm = (r: number) => make('warm' + r, MASK, MASK, g => { const q = g.createRadialGradient(REACH, REACH, r * 0.03, REACH, REACH, r); q.addColorStop(0, 'rgba(255,236,180,.34)'); q.addColorStop(0.5, 'rgba(255,210,130,.13)'); q.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = q; g.fillRect(0, 0, MASK, MASK); });
+/** a pool of torchlight, r wide each way (REACH at most), showing the room and whatever inside() draws in it, in the stage's own coordinates. It is put together
+ *  on one small canvas, dot for dot, and put down once */
+export function torch(g: G2, room: HTMLCanvasElement, x: number, y: number, r: number, inside: (g: G2) => void, a = 1) {
+  if (r < 2) return; if (!work) { work = document.createElement('canvas'); work.width = work.height = MASK; } const w = work.getContext('2d')!, l = Math.round(x) - REACH, t = Math.round(y) - REACH, k = room.width / W; w.setTransform(1, 0, 0, 1, 0, 0); w.globalCompositeOperation = 'source-over'; w.globalAlpha = 1; w.clearRect(0, 0, MASK, MASK);
+  // only the piece of the room that is lit, and none of what is off the edge of it
+  const x0 = Math.max(0, l), y0 = Math.max(0, t), x1 = Math.min(W, l + MASK), y1 = Math.min(H, t + MASK); if (x1 <= x0 || y1 <= y0) return; w.drawImage(room, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, x0 - l, y0 - t, x1 - x0, y1 - y0);
+  w.setTransform(1, 0, 0, 1, -l, -t); inside(w); w.setTransform(1, 0, 0, 1, 0, 0); w.globalAlpha = 1; w.globalCompositeOperation = 'destination-in'; const s = Math.min(REACH, Math.round(r / 2) * 2); w.drawImage(mask(s), 0, 0); w.globalCompositeOperation = 'source-over'; w.drawImage(warm(s), 0, 0);
+  const was = g.globalAlpha; g.globalAlpha = was * a; g.drawImage(work, l, t); g.globalAlpha = was;
 }
 /** fog, for breath and for the floor */
 export const fog = () => make('fog', 512, 256, g => { for (let i = 0; i < 26; i++) { const x = 60 + rnd(i, 1) * 392, y = 70 + rnd(i, 2) * 116, r = 40 + rnd(i, 3) * 50; g.fillStyle = glow(g, x, y, 2, r, 'rgba(200,210,226,.16)', 'rgba(200,210,226,0)'); g.fillRect(0, 0, 512, 256); } });
+/** the fog that drifts along the floor, already as big as it is drawn */
+export const mist = () => make('mist', 1300, 420, g => g.drawImage(fog(), 0, 0, 1300, 420));
 export const edge = (c: string) => make('edge' + c, 480, 270, g => { g.fillStyle = glow(g, 240, 135, 90, 290, c + '00', c); g.fillRect(0, 0, 480, 270); });
+/** the same at the size it is drawn, for an edge that stays up a while */
+export const edgeAt = (c: string, w: number, h: number) => make(['edge', c, w, h].join(), w, h, g => g.drawImage(edge(c), 0, 0, w, h));
 export { eyes };
