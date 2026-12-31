@@ -1,5 +1,7 @@
 {
   "order": 10,
+  "group": "quiz",
+  "badges": ["xmas"],
   "dir": "",
   "id": "quiz",
   "name": "Xmas Quiz",

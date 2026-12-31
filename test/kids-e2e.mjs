@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'http';
 import { readFileSync, existsSync, statSync, mkdirSync } from 'fs';
 import { extname, join } from 'path';
-import { readGames } from '../games.mjs';
+import { readGames, GROUPS } from '../games.mjs';
 import { startRelay } from './.relay.mjs';
 import { press } from './panels.mjs';
 const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
@@ -29,10 +29,21 @@ try {
   const notes = p => p.$$eval('.gnote', l => l.filter(x => x.offsetWidth).length), fits = () => menu.evaluate(() => { const b = document.querySelector('.hubfoot').getBoundingClientRect(); return b.bottom <= innerHeight && b.right <= document.querySelector('.tiles').getBoundingClientRect().left + 1; });
   check(await notes(menu) === 0 && /Off/.test(await menu.textContent('#c-kids')), 'off to begin with, and nothing is marked');
   await menu.focus('#c-kids'); await menu.keyboard.press('Enter');
-  check(/On/.test(await menu.textContent('#c-kids')) && await notes(menu) === noted, `one press marks ${noted} games`);
-  check(await menu.evaluate(() => document.activeElement.id) === 'c-kids', 'the remote stays on the switch');
-  for (const [width, height] of [[1280, 720], [1920, 1080], [960, 540], [1280, 620]]) { await menu.setViewportSize({ width, height }); await menu.waitForTimeout(80); check(await fits(), `the buttons fit at ${width} by ${height}`); check(await menu.$$eval('.tile .gnote', l => l.every(n => n.offsetLeft >= 0 && n.offsetHeight < parseFloat(getComputedStyle(n).fontSize) * 2)), 'and each note is on one line inside its tile'); }
-  await menu.setViewportSize({ width: 1280, height: 720 }); await menu.waitForTimeout(700); await menu.screenshot({ path: SHOTS + '/kids-menu.png' }); await menu.close();
+  check(/On/.test(await menu.textContent('#c-kids')) && await menu.evaluate(() => document.activeElement.id) === 'c-kids', 'one press switches it on, and the remote stays on the switch');
+  let seen = 0;
+  for (const group of ['', ...GROUPS.map(g => g.id)]) {
+    if (group) { await menu.goto(`${BASE}?menu&group=${group}&${R}`); await menu.waitForSelector('#c-groups'); seen += await notes(menu); } const bad = [];
+    for (const [width, height] of [[1280, 720], [1920, 1080], [960, 540], [1280, 620]]) {
+      await menu.setViewportSize({ width, height }); await menu.waitForTimeout(80); if (!await fits()) bad.push(`buttons at ${width} by ${height}`);
+      const r = await menu.evaluate(() => [...document.querySelectorAll('.tile .gnote')].filter(n => { // one line, inside its tile, and clear of the name and the badges
+        const a = n.getBoundingClientRect(), hits = e => { const b = e.getBoundingClientRect(); return b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; };
+        return n.offsetLeft < 0 || n.offsetHeight >= parseFloat(getComputedStyle(n).fontSize) * 2 || [...n.parentElement.querySelectorAll('.badge')].some(hits); }).map(n => n.parentElement.querySelector('b').textContent));
+      if (r.length) bad.push(`notes on ${r} at ${width} by ${height}`);
+    }
+    await menu.setViewportSize({ width: 1280, height: 720 }); await menu.waitForTimeout(500); await menu.screenshot({ path: `${SHOTS}/kids-menu${group && '-' + group}.png` });
+    check(!bad.length, `${group || 'the groups'}: the buttons and notes fit ${bad.join(' | ')}`);
+  }
+  check(seen === noted, `${noted} games are marked, in their groups: ${seen}`); await menu.close();
 
   // ---- every game's TV ----
   const queue = games.slice();
@@ -66,7 +77,9 @@ try {
 
   // ---- a phone that hosts ----
   const pc = await browser.newContext(PHONE), ph = await page(pc, `${BASE}?${R}`, "phone menu"); await ph.waitForSelector('#c-kids'); await ph.click('#c-kids');
-  check(await notes(ph) === noted, 'the phone menu marks the same games'); await ph.waitForTimeout(300); await ph.screenshot({ path: SHOTS + '/kids-phone.png', fullPage: true });
+  await ph.waitForTimeout(300); await ph.screenshot({ path: SHOTS + '/kids-phone.png', fullPage: true });
+  let marked = 0; for (const g of GROUPS) { await ph.click(`.gstrip[data-g=${g.id}]`); await ph.waitForSelector('#group .gcard'); marked += await notes(ph); if (g.id === 'board') await ph.screenshot({ path: SHOTS + '/kids-phone-board.png' }); await ph.click('#c-groups'); await ph.waitForSelector('#group', { state: 'detached' }); }
+  check(marked === noted, `the phone menu marks the same games: ${marked}`);
   await ph.goto(`${BASE}mince/?host&${R}`); await ph.fill('#name', 'Bea'); await ph.click('[data-a=join]'); await ph.waitForSelector('.hostcard'); await ph.waitForTimeout(300);
   check(await ph.evaluate(() => { const s = window.__k.s; return s.settings.time === 45 && Object.values(s.players)[0].help; }), 'a game hosted on that phone starts gentle');
   await press(ph, 'h:set:kids', 1); await ph.waitForTimeout(200); check(await ph.evaluate(() => { const s = window.__k.s; return s.settings.time === 30 && !Object.values(s.players)[0].help; }), 'and can be put back from there');

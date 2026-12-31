@@ -10,7 +10,7 @@ function front(): ParentNode & { querySelector: Document['querySelector'] } {
   return p.length ? p[p.length - 1] : document;
 }
 /** Back on Samsung, LG and Android TVs, and Escape or Backspace on a keyboard */
-const isBack = (e: KeyboardEvent) => e.keyCode === 10009 || e.keyCode === 461 || /^(Escape|Esc|GoBack|BrowserBack|XF86Back|Backspace)$/.test(e.key);
+export const isBack = (e: KeyboardEvent) => e.keyCode === 10009 || e.keyCode === 461 || /^(Escape|Esc|GoBack|BrowserBack|XF86Back|Backspace)$/.test(e.key);
 
 function focusables(): HTMLElement[] {
   return Array.prototype.slice.call(front().querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select, [tabindex]:not([tabindex="-1"])'))
@@ -50,7 +50,7 @@ export function installRemote() {
     const others = all.filter(el => el !== cur);
     const j = nearest(cur!.getBoundingClientRect(), dir[0], dir[1], others.map(el => ({ r: el.getBoundingClientRect() })));
     if (j >= 0) {
-      if (others[j].className === 'tile') others[j].focus({ preventScroll: true }); // the TV menu scrolls its own tiles, smoothly
+      if (others[j].className === 'tile') others[j].focus({ preventScroll: true }); // the TV menu never scrolls
       else { others[j].focus(); others[j].scrollIntoView && others[j].scrollIntoView({ block: 'nearest' }); }
     }
   });

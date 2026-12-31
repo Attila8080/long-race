@@ -26,7 +26,8 @@ export function startWatch(G: GameRules, tv: TvGame, codeFromUrl: string) {
         case 'error': netError = e.msg; if (/No room|closed|not valid|full|Removed/.test(e.msg)) { c.close(); client = null; v = null; form(); } break;
         case 'msg':
           if (follow(e.d, 'watch')) return;
-          if (e.d && e.d.t === 'state' && e.d.s) {
+          if (e.d && e.d.t === 'live') { if (v) tv.live?.(e.d.d, e.d.now); }
+          else if (e.d && e.d.t === 'state' && e.d.s) {
             if (e.d.s.game !== G.id) { netError = 'That code is for a different game.'; c.close(); client = null; form(); return; }
             v = e.d.s; offset = e.d.now - Date.now(); netError = '';
           }

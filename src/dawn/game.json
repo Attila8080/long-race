@@ -1,5 +1,7 @@
 {
   "order": 240,
+  "group": "arcade",
+  "badges": ["spooky"],
   "name": "Hide Till Dawn",
   "icon": "🔦",
   "sub": "Hide in the snowy town. Hold your breath",

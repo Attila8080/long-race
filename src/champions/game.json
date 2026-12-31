@@ -1,5 +1,7 @@
 {
   "order": 60,
+  "group": "quiz",
+  "badges": ["xmas"],
   "name": "Champions",
   "icon": "🏆",
   "sub": "Team quiz. Vote, bet, buzz, steal",

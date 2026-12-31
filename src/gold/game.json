@@ -1,5 +1,6 @@
 {
   "order": 250,
+  "group": "board",
   "name": "Fool's Gold",
   "icon": "🪙",
   "sub": "Share the gold, or snatch it all",

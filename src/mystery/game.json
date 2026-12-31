@@ -1,5 +1,7 @@
 {
   "order": 50,
+  "group": "board",
+  "badges": ["spooky", "xmas"],
   "name": "Mistletoe Manor",
   "icon": "🔍",
   "sub": "Who did it, with what, and where?",

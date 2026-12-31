@@ -1,5 +1,7 @@
 {
   "order": 180,
+  "group": "arcade",
+  "badges": ["xmas"],
   "name": "Buzz the Table",
   "icon": "🛸",
   "sub": "Race tiny drones round giant relatives",

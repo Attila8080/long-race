@@ -1,5 +1,7 @@
 {
   "order": 140,
+  "group": "quiz",
+  "badges": ["xmas"],
   "name": "Paper Chain",
   "icon": "✂️",
   "sub": "Bank it before it breaks. Solo or teams",

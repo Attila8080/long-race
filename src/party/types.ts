@@ -50,6 +50,11 @@ export interface GameRules<S extends PartyState = any, V extends PartyView = any
   wake(s: S, now: number): void;
   /** what one player may see; null = the TV, which everyone sees */
   viewFor(s: S, rid: string | null): V;
+  /** for a game played in real time: what everyone may see just now, small and public (nothing secret, ever). When a phone hosts, it is sent to all the
+   *  phones and any watching TV at once, liveRate times a second (10 unless told), and arrives at TvGame.live. Null when there is nothing going on */
+  live?(s: S, now: number): unknown;
+  /** the relay counts messages by the day, so ask for no more than the game needs; never over 15 */
+  liveRate?: number;
   /** ?speed= for automated tests */
   speedUp(by: number): void;
 }
@@ -71,6 +76,10 @@ export interface TvGame<V extends PartyView = any> {
   /** with no TV, phones show this picture themselves (board.ts). The part of the stage to show at the top of rid's phone just now,
    *  or null when that player's own screen needs all the room. Without this, the whole stage */
   frame?(v: V, me: Watcher): Rect | null;
+  /** a snapshot from GameRules.live has arrived. at: the host's time when it was made */
+  live?(d: any, at: number): void;
+  /** pictures a second this game needs just now, on a TV set to the low picture too. Only for something fast: they cost a TV a lot */
+  rate?(): number;
   /** its effects still make sense from several phones at once (nothing spoken), so the TV may hand them over */
   phoneFx?: boolean;
   /** stop sounds that are not party/audio.ts's */
@@ -100,4 +109,4 @@ export interface PhoneGame<V extends PartyView = any> {
 
 /** messages, the same shape as the site's other games so a code typed into the wrong game is recognised */
 export type ToHost = { t: 'hello'; rid: string; name: string } | { t: 'act'; a: any } | { t: 'watch' } | { /** from the door of a game that has started (seat.ts) */ t: 'take'; rid: string };
-export type ToPhone = { t: 'state'; s: PartyView; now: number; /** how long the host's clock has stood still while it couldn't hear the phones */ held?: number; /** a phone is hosting and no TV is watching */ alone?: boolean; /** the TV leaves the effects to the phones */ fx?: boolean } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };
+export type ToPhone = { t: 'state'; s: PartyView; now: number; /** how long the host's clock has stood still while it couldn't hear the phones */ held?: number; /** a phone is hosting and no TV is watching */ alone?: boolean; /** the TV leaves the effects to the phones */ fx?: boolean } | { t: 'live'; d: any; now: number; held?: number } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };

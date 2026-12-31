@@ -1,5 +1,6 @@
 {
   "order": 30,
+  "group": "board",
   "name": "Dad's Snakes & Ladders",
   "icon": "🐍",
   "sub": "Phones are the dice. First to 100 wins",

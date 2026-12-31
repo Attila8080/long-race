@@ -1,5 +1,7 @@
 {
   "order": 90,
+  "group": "quiz",
+  "badges": ["xmas"],
   "name": "Thin Ice",
   "icon": "🧊",
   "sub": "Cross the lake. True floes hold, lies crack",

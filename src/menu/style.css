@@ -14,38 +14,58 @@ body.hub{--u:1vw;margin:0;min-height:100vh;background:#0B1430;color:#F4F1EA;font
 .hubback i{position:absolute;left:-5%;top:-5%;width:110%;height:110%;font-size:0;background-size:cover;background-position:center;background-color:#16264a;animation:hubin .6s ease-out both}
 .hubback canvas{display:block;width:100%;height:100%}
 .hubback:after{content:'';background:rgba(8,13,32,.72)}
-.hubpic{position:fixed;left:0;top:0;width:58%;height:100%;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 72%,transparent);mask-image:linear-gradient(90deg,#000 72%,transparent)}
+.hubpic{position:fixed;left:0;top:0;width:46%;height:100%;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 72%,transparent);mask-image:linear-gradient(90deg,#000 72%,transparent)}
 .hubpic i{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font:normal calc(var(--u)*20)/1 sans-serif;background-size:cover;background-position:70% 50%;background-color:#16264a;animation:hubin .6s ease-out both}
 .hubpic:after{content:'';position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(180deg,rgba(6,10,26,.72) 0%,rgba(6,10,26,.1) 26%,rgba(6,10,26,0) 42%,rgba(6,10,26,.82) 74%,rgba(6,10,26,.96) 100%)}
 @keyframes hubin{from{opacity:0}to{opacity:1}}
 .hubwrap{position:relative;height:100vh}
-.hubleft{position:absolute;box-sizing:border-box;left:0;top:0;width:43%;height:100%;padding:calc(var(--u)*3) 0 calc(var(--u)*2.4) calc(var(--u)*3.4);display:flex;flex-direction:column;align-items:flex-start}
+.hubleft{position:absolute;box-sizing:border-box;left:0;top:0;width:36%;height:100%;padding:calc(var(--u)*3) 0 calc(var(--u)*2.4) calc(var(--u)*3.4);display:flex;flex-direction:column;align-items:flex-start}
 .hubleft h1{margin:0 0 auto;font:700 calc(var(--u)*3)/1 Fredoka,Nunito,sans-serif;color:#F2B441;text-shadow:0 calc(var(--u)*.2) calc(var(--u)*1) #000}
 .hubname h2{margin:0;font:700 calc(var(--u)*5)/1 Fredoka,Nunito,sans-serif;text-shadow:0 calc(var(--u)*.3) calc(var(--u)*1.6) #000}
 .hubname p{margin:calc(var(--u)*1) 0 0;font-size:calc(var(--u)*2.1);line-height:1.25;text-shadow:0 0 calc(var(--u)*.8) #000}
-.hubsub{margin:calc(var(--u)*1.4) 0 calc(var(--u)*1.6);font-size:calc(var(--u)*1.45);color:#d3dae9}.hubcount{color:#F2B441;margin-left:.5em;white-space:nowrap}
+.hubsub{margin:calc(var(--u)*1.4) 0 calc(var(--u)*1.6);font-size:calc(var(--u)*1.45);color:#d3dae9}.hubcount{display:block;margin:.3em 0 0;color:#F2B441;white-space:nowrap}
 .hubfoot{display:flex;flex-wrap:wrap}
 .hubfoot a,.hubfoot button{margin:0 calc(var(--u)*.7) calc(var(--u)*.7) 0;font:600 calc(var(--u)*1.3) Nunito,sans-serif;color:#F4F1EA;background:rgba(14,26,51,.8);border:calc(var(--u)*.15) solid rgba(244,241,234,.35);border-radius:calc(var(--u)*.9);padding:calc(var(--u)*.55) calc(var(--u)*1);text-decoration:none;cursor:pointer;outline:none}
 .hubfoot a:focus,.hubfoot a:hover,.hubfoot button:focus,.hubfoot button:hover{border-color:#F2B441;color:#F2B441}
-.tiles{position:absolute;right:0;top:0;width:56%;height:100%;box-sizing:border-box;padding:calc(var(--u)*1.6) calc(var(--u)*1.6) 0 calc(var(--u)*1);display:flex;flex-wrap:wrap;align-content:flex-start}
+.tiles{position:absolute;right:0;top:0;width:63%;height:100%;box-sizing:border-box;padding:calc(var(--u)*1.6) calc(var(--u)*1.6) calc(var(--u)*1.6) calc(var(--u)*1);display:flex;flex-wrap:wrap;align-content:center}
 .tile{position:relative;display:block;flex:none;box-sizing:border-box;width:calc(var(--tw) - var(--u)*1);height:calc(var(--th) - var(--u)*1);margin:calc(var(--u)*.5);border-radius:calc(var(--u)*1.1);overflow:hidden;border:calc(var(--u)*.3) solid rgba(244,241,234,.28);background:#16264a;color:#F4F1EA;text-decoration:none;box-shadow:0 calc(var(--u)*.6) calc(var(--u)*1.6) rgba(0,0,0,.5);transition:transform .16s,border-color .16s;outline:none}
 .tile .gpic{position:absolute;left:0;top:0;width:100%;height:100%;transition:transform .5s ease-out}
 .tile .gpic.none{box-sizing:border-box;padding-bottom:12%;font-size:calc(var(--u)*4)}
 .tile b{position:absolute;left:0;right:0;bottom:0;padding:calc(var(--u)*2.6) calc(var(--u)*.8) calc(var(--u)*.55);font:600 calc(var(--u)*1.8)/1.05 Fredoka,Nunito,sans-serif;text-shadow:0 calc(var(--u)*.1) calc(var(--u)*.6) #000;background:linear-gradient(180deg,rgba(6,10,24,0),rgba(6,10,24,.88) 78%)}
-/* four columns or more: the tiles take more of the screen, and their names are a little smaller, so that the pictures still show */
-.many .hubpic{width:46%}.many .hubleft{width:36%}.many .tiles{width:63%}.many .hubcount{display:block;margin:.3em 0 0}
-.many .tile b{padding:calc(var(--u)*1.8) calc(var(--u)*.7) calc(var(--u)*.45);font-size:calc(var(--u)*1.62)}
+/* one or two across: room for a bigger name */
+.few .tile b{padding:calc(var(--u)*3) calc(var(--u)*1.1) calc(var(--u)*.8);font-size:calc(var(--u)*2.3)}
+/* badges: as many as a game has, down the left of its picture */
+.badges{position:absolute;z-index:1;left:calc(var(--u,1vw)*.5);top:calc(var(--u,1vw)*.5);display:flex;flex-direction:column;align-items:flex-start}
+.badge{margin:0 0 calc(var(--u,1vw)*.3);padding:calc(var(--u,1vw)*.2) calc(var(--u,1vw)*.6);border-radius:calc(var(--u,1vw)*.6);font:700 calc(var(--u,1vw)*1.1)/1.25 Nunito,sans-serif;white-space:nowrap;color:#fff;background:#39456b}
+.badge.spooky{background:#5B2A86}.badge.xmas{background:#B3262E}
+.few .badge{font-size:calc(var(--u,1vw)*1.4)}
+.tile .badges{right:0;flex-direction:row;flex-wrap:wrap}.tile .badge{margin-right:calc(var(--u,1vw)*.3)}
+/* under a "Kids playing" note, when a game has one (src/kids.ts) */
+.kids .tile .gnote~.badges{top:calc(var(--u,1vw)*2.4)}.kids .gcard .gnote~.badges{top:36px}
+/* a group: slices of its games' pictures side by side, with its name over them. Only this uses .strip on the TV, and .gstrip on a phone */
+.slices{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;overflow:hidden}
+.slice{position:relative;flex:1;margin:0 -1px;overflow:hidden;transform:skewX(-9deg);border-left:3px solid rgba(244,241,234,.55)}
+.slice:first-child{margin-left:-6%;border-left:0}.slice:last-child{margin-right:-6%}
+.slice i{position:absolute;left:-16%;top:0;width:132%;height:100%;background-size:cover;background-position:center;transform:skewX(9deg)}
+.few .strip b,.gstrip b{box-sizing:border-box;position:absolute;left:0;top:0;bottom:0;width:60%;right:auto;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,rgba(6,10,24,.86),rgba(6,10,24,.6) 50%,rgba(6,10,24,0))}
+.few .strip b{padding:0 0 0 calc(var(--u)*2.2);font-size:calc(var(--u)*4)}
+.strip small,.gstrip small{display:block;padding-top:.35em;font:600 .42em/1.2 Nunito,sans-serif;color:#dfe5f1}
 .tile:hover,.tile:focus{transform:scale(1.045);z-index:2;border-color:#F2B441;box-shadow:0 0 calc(var(--u)*2.4) rgba(242,180,65,.7)}
 .tile:hover .gpic,.tile:focus .gpic{transform:scale(1.07)}
 .tile:focus b,.tile:hover b{color:#F2B441}
+.strip:hover,.strip:focus{transform:scale(1.02)}
 body.hub.kbnav .tile:focus{outline:none}
-@media (max-aspect-ratio:1/1){body.hub{overflow:auto}.many .hubpic,.many .hubleft,.many .tiles{width:100%}.hubpic{position:absolute;width:100%;height:62vw;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}.hubwrap{height:auto}.hubleft{position:relative;width:100%;height:auto;min-height:62vw}.hubleft h1{font-size:6vw}.hubname h2{font-size:8vw}.hubname p,.hubsub{font-size:3.4vw}.hubfoot a,.hubfoot button{font-size:2.6vw}.tiles{position:relative;width:100%;height:auto;overflow:visible}.tile{height:18vw}.tile b,.many .tile b{font-size:2.8vw}}
+@media (max-aspect-ratio:1/1){body.hub{overflow:auto}.hubpic{position:absolute;width:100%;height:62vw;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}.hubwrap{height:auto}.hubleft{position:relative;width:100%;height:auto;min-height:62vw}.hubleft h1{font-size:6vw}.hubname h2{font-size:8vw}.hubname p,.hubsub{font-size:3.4vw}.hubfoot a,.hubfoot button{font-size:2.6vw}.tiles{position:relative;width:100%;height:auto;overflow:visible}.tile{height:18vw}.tile b{font-size:2.8vw}}
 @media (prefers-reduced-motion:reduce){.tile,.tile .gpic{transition:none}.hubback i,.hubpic i{animation:none}}
-/* Switch game on a TV */
-#resume.switchpanel{width:84vw;box-sizing:border-box;padding:1.6vw 2vw}
+/* Switch game on a TV: a tab for each group, and its games. Room for 24 in one group */
+#resume.switchpanel{width:84vw;box-sizing:border-box;padding:1.3vw 2vw}
+#resume.switchpanel p{margin:.5vw 0 .8vw}
+.gtabs{display:flex;justify-content:center;margin:0 0 .8vw}
+.gtab{flex:1;max-width:18.6vw;margin:0 .4vw;padding:.7vw 0;border-radius:.9vw;border:.25vw solid rgba(244,241,234,.28);background:rgba(14,26,51,.8);color:#F4F1EA;font:600 1.6vw/1.1 Fredoka,Nunito,sans-serif;outline:none}
+.gtab.on{background:#F2B441;color:#1b1430}.gtab:focus,.gtab:hover{border-color:#fff}
 #resume.switchpanel h2{margin:0}
 #resume .gpicks{display:flex;flex-wrap:wrap;justify-content:center;margin:0 0 1vw}
-.gpick{display:flex;align-items:center;box-sizing:border-box;width:18.6vw;height:5.4vw;margin:.4vw;padding:0 .8vw 0 0;border-radius:.9vw;overflow:hidden;text-align:left;border:.25vw solid rgba(244,241,234,.28);background:#16264a;color:#F4F1EA;font:600 1.55vw/1.1 Fredoka,Nunito,sans-serif;outline:none}
+.gpick{display:flex;align-items:center;box-sizing:border-box;width:18.6vw;height:4.9vw;margin:.35vw .4vw;padding:0 .8vw 0 0;border-radius:.9vw;overflow:hidden;text-align:left;border:.25vw solid rgba(244,241,234,.28);background:#16264a;color:#F4F1EA;font:600 1.55vw/1.1 Fredoka,Nunito,sans-serif;outline:none}
 .gpick .gpic{flex:none;width:7vw;height:100%;margin-right:.8vw}.gpick .none{font-size:2.6vw}
 .gpick b{font-weight:600}
 .gpick:focus,.gpick:hover{border-color:#F2B441;color:#F2B441;background:#22386a}
@@ -63,3 +83,9 @@ body.hub.kbnav .tile:focus{outline:none}
 .gcard small{padding-top:4px;font:600 13.5px/1.25 Nunito,sans-serif;color:#dfe5f1}
 .switchcard .gcard{height:112px;padding:30px 9px 8px}.switchcard .gcard .none{font-size:40px;padding-bottom:30px}.switchcard .gcard b{font-size:17px}
 .switchcard .gcards{margin-bottom:10px}
+.gcard .badges{left:8px;top:8px}.gcard .badge{margin:0 0 4px;padding:3px 9px;border-radius:9px;font-size:14px;line-height:1.3}
+.ghead{margin:14px 0 4px;font:600 20px Fredoka,Nunito,sans-serif}
+.gstrip{position:relative;display:block;height:104px;margin:10px 0;border-radius:18px;overflow:hidden;background:#1C2A4A;border:2px solid rgba(244,241,234,.28);color:#F4F1EA;text-decoration:none;box-shadow:0 5px 14px rgba(0,0,0,.45)}
+.gstrip:active{border-color:#F2B441;transform:scale(.98)}
+.gstrip b{width:64%;padding-left:18px;font:600 30px/1.05 Fredoka,Nunito,sans-serif;text-shadow:0 1px 6px #000}.gstrip small{padding-top:4px;font-size:15px}
+#group{max-width:520px;margin:0 auto;padding:calc(12px + var(--sat)) calc(14px + var(--sar)) calc(18px + var(--sab)) calc(14px + var(--sal))}

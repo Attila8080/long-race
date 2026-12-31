@@ -1,5 +1,7 @@
 {
   "order": 230,
+  "group": "arcade",
+  "badges": ["spooky"],
   "name": "Last One Out",
   "icon": "🚪",
   "sub": "Grab what you dare. Get out before the door slams",

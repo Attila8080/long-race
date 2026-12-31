@@ -1,5 +1,7 @@
 {
   "order": 120,
+  "group": "puzzles",
+  "badges": ["xmas"],
   "name": "Stocking Fillers",
   "icon": "🧦",
   "sub": "Fill in the blank. The dafter the better",

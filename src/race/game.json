@@ -1,5 +1,7 @@
 {
   "order": 40,
+  "group": "board",
+  "badges": ["xmas"],
   "name": "The Long Race",
   "icon": "🛷",
   "sub": "Teams race around the world to deliver presents",

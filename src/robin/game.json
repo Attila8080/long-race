@@ -1,5 +1,7 @@
 {
   "order": 150,
+  "group": "puzzles",
+  "badges": ["xmas"],
   "name": "Round Robin",
   "icon": "🐦",
   "sub": "Spin the wreath, spell it out. Teams or solo",
