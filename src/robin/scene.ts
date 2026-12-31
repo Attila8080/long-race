@@ -1,5 +1,6 @@
 // Round Robin's pictures: the snowy garden, the wreath to spin, the robin, the cat, and a bird for each player.
 // The garden, the foliage and the robin are cut from Attila's Leonardo picture (art/F1 to F3); the rest is painted here.
+import { put } from '../party/light';
 import type { G2 } from '../party/stage';
 import { path as P, oval as E, round as B, line as L, glow, shade, once } from '../party/brush';
 import { sceneUrl, type StartScene } from '../party/start';
@@ -102,10 +103,10 @@ export function wheelPic(round: number): HTMLCanvasElement {
 }
 /** the wreath with the robin on top. x, y, R: its middle and size; look tips the robin's head */
 export function wreath(g: G2, x: number, y: number, R: number, angle: number, round: number, hop = 0) {
-  g.save(); g.translate(x, y); g.save(); g.rotate(angle * RAD); g.drawImage(wheelPic(round), -R, -R, R * 2, R * 2); g.restore();
+  g.save(); g.translate(x, y); g.save(); g.rotate(angle * RAD); put(g, wheelPic(round), -R, -R, R * 2, R * 2); g.restore();
   // the pointer hangs from the robin's perch
   const k = R / 330; g.save(); g.scale(k, k); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 10; g.shadowOffsetY = 4; P(g, 'M-19 -330 H19 L0 -243Z', L(g, -19, 0, 19, 0, '#ffe08a', '#d9932a'), '#7a4a12', 4); g.restore();
-  const b = pic('F3_robinbird'); if (b) { const w = 190 * k, h = (w * b.naturalHeight) / b.naturalWidth; g.save(); g.translate(0, -R + 20 * k - hop * 26 * k); g.rotate(Math.sin(hop * 9) * 0.05); g.drawImage(b, -w * 0.7, -h, w, h); g.restore(); }
+  const b = pic('F3_robinbird'); if (b) { const w = 190 * k, h = (w * b.naturalHeight) / b.naturalWidth; g.save(); g.translate(0, -R + 20 * k - hop * 26 * k); g.rotate(Math.sin(hop * 9) * 0.05); put(g, b, -w * 0.7, -h, w, h); g.restore(); }
   g.restore();
 }
 

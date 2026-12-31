@@ -26,7 +26,7 @@ export const ready = () => ['S9_cold_hall', 'S9_cold', FIRE, HEART.warm, HEART.c
 /** a scene behind everything, darkened by dark (0 to 1) so that words can be read on it. near: how much closer to stand, looking at the middle of the top */
 export function backdrop(id: string, dark: number, near = 1): HTMLCanvasElement {
   // each is as big as the screen, so only the three in use are kept
-  const i = pic(id), w = dots(1920), key = ['back', id, dark, near, i ? 1 : 0, w].join(), had = backs.get(key); if (had) return had; if (backs.size > 2) backs.delete(backs.keys().next().value!);
+  const i = pic(id), w = dots(1920), key = ['back', id, dark, near, i ? 1 : 0, w].join(), had = backs.get(key); if (had) return had; if (backs.size > 2) { const k0 = backs.keys().next().value!; backs.get(k0)!.width = 0; backs.delete(k0); }
   return once(backs, key, w, w * 0.5625, g => {
     g.scale(w / 1920, w / 1920); g.fillStyle = L(g, 0, 0, 0, 1080, '#0a0e2c', '#26306a'); g.fillRect(0, 0, 1920, 1080); if (i) g.drawImage(i, 960 - 960 * near, 0, 1920 * near, 1080 * near); if (dark) { g.fillStyle = `rgba(9,12,38,${dark})`; g.fillRect(0, 0, 1920, 1080); }
   });

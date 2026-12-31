@@ -1,6 +1,7 @@
 // Pudding Bowl's pictures. The start screen (S8_pudding) and the market behind the lane (S8_pudding_lane) are Attila's, from Leonardo; without the
 // files plain ones are painted. The pudding, the sprout and the nutcrackers are made here, each picture once, and kept.
 import { W, H, type G2 } from '../party/stage';
+import { dots, light } from '../party/light';
 import { sceneUrl, type StartScene } from '../party/start';
 import { path as P, oval as E, round as B, line as L, once, shade } from '../party/brush';
 import { TUNES } from './sound';
@@ -76,9 +77,9 @@ export const SCENE: StartScene = {
   art: 'S8_pudding', paint, music: TUNES.theme, snow: true,
   how: [['Put it down and point it', 'On your phone, slide the pudding across the lane and drag the target to aim.'], ['Give it some spin', 'Spin bends it left or right. Curl it in from the side and more nutcrackers go down.'], ['Time your power', 'Hold the button and let go as the meter climbs. Go past the red line and the pudding slips and jumps.'], ['Play dirty', 'While you wait, lay a secret trick on a rival: a gust, black ice, or a sprout instead of a pudding.']],
 };
-const ready = new Map<string, HTMLCanvasElement>();
+const ready = new Map<string, HTMLCanvasElement>(), photos = new Map<string, HTMLImageElement>();
 /** a picture dim enough to write on */
 export function backdrop(name: '' | '_lane', dim: number): HTMLCanvasElement {
-  const k = name + dim; let c = ready.get(k); if (c) return c; c = document.createElement('canvas'); c.width = 1280; c.height = 720; ready.set(k, c); const g = c.getContext('2d')!; g.fillStyle = '#0a2233'; g.fillRect(0, 0, 1280, 720);
-  const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, 1280, 720); g.fillStyle = `rgba(6,18,32,${dim})`; g.fillRect(0, 0, 1280, 720); }; im.src = sceneUrl({ ...SCENE, art: SCENE.art + name }); return c;
+  const k = name + dim; let c = ready.get(k); if (c) return c; if (light.on && ready.size > 1) { const k0 = ready.keys().next().value!; ready.get(k0)!.width = 0; ready.delete(k0); } c = document.createElement('canvas'); const w = light.on ? dots(W) : 1280, h = light.on ? dots(H) : 720; c.width = w; c.height = h; ready.set(k, c); const g = c.getContext('2d')!; g.fillStyle = '#0a2233'; g.fillRect(0, 0, w, h); (c as any).late = true;
+  const old = photos.get(name), im = old || new Image(), on = () => { im.removeEventListener('load', on); g.drawImage(im, 0, 0, w, h); g.fillStyle = `rgba(6,18,32,${dim})`; g.fillRect(0, 0, w, h); (c as any).late = false; }; if (old && old.complete && old.naturalWidth) on(); else { im.addEventListener('load', on); if (!old) { photos.set(name, im); im.src = sceneUrl({ ...SCENE, art: SCENE.art + name }); } } return c;
 }

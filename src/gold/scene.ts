@@ -19,7 +19,7 @@ export const ready = () => ['S2_gold', 'S2_gold_table', 'B1_gold_bauble', 'B1_go
 /** pictures as big as the screen, or nearly: only the few in use are kept */
 const big = new Map<string, HTMLCanvasElement>();
 /** paint something w by h of the stage, at the TV's own size, once. x, y: where on the stage its corner is */
-function sheet(key: string, x: number, y: number, w: number, h: number, paint: (g: G2) => void) { const k = dots(1920) / 1920, id = key + ',' + k; if (!big.has(id) && big.size > 4) big.delete(big.keys().next().value!); return once(big, id, w * k, h * k, g => { g.scale(k, k); g.translate(-x, -y); paint(g); }); }
+function sheet(key: string, x: number, y: number, w: number, h: number, paint: (g: G2) => void) { const k = dots(1920) / 1920, id = key + ',' + k; if (!big.has(id) && big.size > 3) { const k0 = big.keys().next().value!; big.get(k0)!.width = 0; big.delete(k0); } return once(big, id, w * k, h * k, g => { g.scale(k, k); g.translate(-x, -y); paint(g); }); }
 function paintRoom(g: G2, dark: number, id: string) { const i = pic(id); g.fillStyle = L(g, 0, 0, 0, 1080, '#0c0a1c', '#3a0d20'); g.fillRect(0, 0, 1920, 1080); if (i) g.drawImage(i, 0, 0, 1920, 1080); if (dark) { g.fillStyle = `rgba(8,4,16,${dark})`; g.fillRect(0, 0, 1920, 1080); } }
 /** a light that stays where it is: x, y, how far it reaches, and how strong */
 export type Lamp = [number, number, number, number];

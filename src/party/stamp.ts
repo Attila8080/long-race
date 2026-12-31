@@ -1,5 +1,6 @@
 // The grade, slammed down like the last frame of a manga fight: fat slanted letters, speed lines, a flash and a gleam. The TV and the phones use the same.
 // Light for a TV: the lettering and the lines are each painted once, and a frame only turns, stretches and fades them.
+import { put } from './light';
 type G2 = CanvasRenderingContext2D;
 export const LETTERS = "Bangers,'Lilita One',Sniglet,sans-serif";
 /** top of the letter, bottom, the light around it */
@@ -29,14 +30,14 @@ export function stamp(g: G2, s: string, x: number, y: number, size: number, t: n
   if (!s || t < 0) return; fetchLetters(); const land = 0.16, k = Math.min(1, t / land), z = (size / 170) * (t < land ? 3.2 - 2.2 * k * k : 1 + 0.12 * Math.exp(-(t - land) * 9) * Math.cos((t - land) * 34)), top = 'SAB'.includes(s[0]), best = s[0] === 'S', q = size / 170;
   g.save(); g.translate(x, y);
   if (t >= land && part !== 'letter') {
-    const u = t - land, beat = 0.75 + Math.sin(t * 3.4 + i) * 0.25, h = size * (best ? 2.5 : 1.9); g.globalAlpha = (best ? 0.6 : top ? 0.42 : 0.22) * beat; g.drawImage(halo(s), -h / 2, -h / 2, h, h);
-    if (top) { g.save(); g.rotate(t * (best ? 0.5 : 0.22) + i); const r = 440 * q * (best ? 0.98 : 0.8) * Math.min(1, 0.5 + u * 4); g.globalAlpha = best ? 0.95 : s[0] === 'A' ? 0.6 : 0.32; g.drawImage(lines(s), -r / 2, -r / 2, r, r); g.restore(); }
+    const u = t - land, beat = 0.75 + Math.sin(t * 3.4 + i) * 0.25, h = size * (best ? 2.5 : 1.9); g.globalAlpha = (best ? 0.6 : top ? 0.42 : 0.22) * beat; put(g, halo(s), -h / 2, -h / 2, h, h);
+    if (top) { g.save(); g.rotate(t * (best ? 0.5 : 0.22) + i); const r = 440 * q * (best ? 0.98 : 0.8) * Math.min(1, 0.5 + u * 4); g.globalAlpha = best ? 0.95 : s[0] === 'A' ? 0.6 : 0.32; put(g, lines(s), -r / 2, -r / 2, r, r); g.restore(); }
     if (u < 0.35) { const f = size * (1 + u * 9); g.globalAlpha = 1 - u / 0.35; g.drawImage(halo(s), -f / 2, -f / 2, f, f); } // the flash as it lands
   }
   if (part === 'light') { g.restore(); return; }
   g.globalAlpha = k; const c = letter(s), w = W * z, hh = H * z, m = ((t + i * 0.35) % 2.6) / 0.55;
   // a gleam runs across it now and then
-  if (t > 0.5 && m < 1) { if (!work) work = sheet(W, H); const p = work.getContext('2d')!; p.globalCompositeOperation = 'source-over'; p.clearRect(0, 0, W, H); p.drawImage(c, 0, 0); p.globalCompositeOperation = 'source-atop'; p.fillStyle = 'rgba(255,255,255,.85)'; const a = -90 + m * (W + 180); p.beginPath(); p.moveTo(a, 0); p.lineTo(a + 46, 0); p.lineTo(a - 34, H); p.lineTo(a - 80, H); p.fill(); g.drawImage(work, -w / 2, -hh / 2, w, hh); } else g.drawImage(c, -w / 2, -hh / 2, w, hh);
+  if (t > 0.5 && m < 1) { if (!work) work = sheet(W, H); const p = work.getContext('2d')!; p.globalCompositeOperation = 'source-over'; p.clearRect(0, 0, W, H); p.drawImage(c, 0, 0); p.globalCompositeOperation = 'source-atop'; p.fillStyle = 'rgba(255,255,255,.85)'; const a = -90 + m * (W + 180); p.beginPath(); p.moveTo(a, 0); p.lineTo(a + 46, 0); p.lineTo(a - 34, H); p.lineTo(a - 80, H); p.fill(); g.drawImage(work, -w / 2, -hh / 2, w, hh); } else put(g, c, -w / 2, -hh / 2, w, hh);
   // and an S throws off stars
   if (best && t > land) { g.fillStyle = '#fff'; for (let j = 0; j < 5; j++) { const u = (t * 0.7 + j / 5) % 1, a = j * 2.4 + i, d = size * (0.45 + u * 0.55), r = size * 0.1 * Math.sin(u * Math.PI); g.globalAlpha = 1; const X = Math.cos(a) * d, Y = Math.sin(a) * d * 0.8; g.beginPath(); g.moveTo(X, Y - r); g.lineTo(X + r * 0.2, Y - r * 0.2); g.lineTo(X + r, Y); g.lineTo(X + r * 0.2, Y + r * 0.2); g.lineTo(X, Y + r); g.lineTo(X - r * 0.2, Y + r * 0.2); g.lineTo(X - r, Y); g.lineTo(X - r * 0.2, Y - r * 0.2); g.fill(); } }
   g.restore();

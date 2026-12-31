@@ -1,6 +1,7 @@
 // The players' characters: twelve animals in Christmas jumpers of their side's colour, in the order of every game's ICONS, painted in code.
 // Each has four moods, blinks, and waves its arms when happy. Every picture is painted once and kept, so drawing one is cheap.
 import { path as P, oval as E, round as B, line as L, glow, shade, once, type G2 } from './brush';
+import { light, put } from './light';
 export type Mood = 'idle' | 'happy' | 'sad' | 'think';
 export const CAST = ['Fox', 'Bear', 'Penguin', 'Owl', 'Frog', 'Lion', 'Panda', 'Unicorn', 'Octopus', 'Tiger', 'Koala', 'Dinosaur'];
 /** a figure is painted on a box this big; its feet are out of sight below */
@@ -126,8 +127,10 @@ function santaHat(g: G2, i: number) {
 const store = new Map<string, HTMLCanvasElement>();
 /** one figure, painted at this scale and kept */
 export function figure(icon: number, c: string, mood: Mood, o: { hat?: boolean; blink?: boolean; wave?: boolean; scale?: number } = {}) {
-  const k = o.scale || 1; if (store.size > 160) store.clear();
-  return once(store, [icon, c, mood, o.hat ? 1 : 0, o.blink ? 1 : 0, o.wave ? 1 : 0, k].join(), CW * k, CH * k, g => {
+  const k = o.scale || 1; const id = [icon, c, mood, o.hat ? 1 : 0, o.blink ? 1 : 0, o.wave ? 1 : 0, k].join(), had = store.get(id);
+  // the ones not seen for longest make room, so that they are never all painted again at once
+  if (had) { store.delete(id); store.set(id, had); return had; } while (store.size > (light.on ? 90 : 160)) store.delete(store.keys().next().value!);
+  return once(store, id, CW * k, CH * k, g => {
     g.scale(k, k); g.translate(0, UP); jumper(g, c, icon, mood, !!o.wave); g.save(); if (mood === 'sad') g.translate(0, 9); else if (mood === 'think') { g.translate(X, 190); g.rotate(0.06); g.translate(-X, -190); }
     head(g, icon, mood); features(g, icon, mood, !!o.blink); extras(g, icon); if (o.hat) santaHat(g, icon); g.restore(); if (mood === 'think') thinker(g, c, icon);
   });
@@ -135,8 +138,8 @@ export function figure(icon: number, c: string, mood: Mood, o: { hat?: boolean; 
 /** a living figure on the TV, standing with the bottom of its picture at y. seed keeps two of them from moving in step */
 export function act(g: G2, icon: number, c: string, mood: Mood, x: number, y: number, h: number, now: number, seed: number, hat = false) {
   const q = now / 1000 + seed * 1.7, happy = mood === 'happy', hop = happy ? Math.abs(Math.sin(q * 5.2)) * 0.07 : 0, blink = !happy && q % 3.7 < 0.13, w = (h * CW) / CH;
-  const c0 = figure(icon, c, mood, { hat, blink, wave: happy && Math.floor(q * 5.2) % 2 === 0, scale: h > 360 ? 2 : h > 170 ? 1.2 : 0.7 });
-  g.save(); g.translate(x, y - hop * h); g.rotate(happy ? Math.sin(q * 5.2) * 0.035 : Math.sin(q * 1.3) * 0.012); g.scale(1, 1 + (happy ? 0 : Math.sin(q * 2.1) * 0.008)); g.drawImage(c0, -w / 2, -h, w, h); g.restore();
+  const c0 = figure(icon, c, mood, { hat, blink, wave: happy && Math.floor(q * 5.2) % 2 === 0, scale: h > (light.on ? 440 : 360) ? 2 : h > 170 ? 1.2 : 0.7 });
+  g.save(); g.translate(x, y - hop * h); g.rotate(happy ? Math.sin(q * 5.2) * 0.035 : Math.sin(q * 1.3) * 0.012); g.scale(1, 1 + (happy ? 0 : Math.sin(q * 2.1) * 0.008)); put(g, c0, -w / 2, -h, w, h); g.restore();
 }
 /** just the face, in a ring of the player's colour: 130 wide by 160 tall for a ring of 100, whose middle is 98 down to leave room for a hat */
 export function face(icon: number, c: string, px: number, hat = false) {
@@ -147,7 +150,7 @@ export function face(icon: number, c: string, px: number, hat = false) {
   });
 }
 /** a player's badge on the TV: their face in a ring of radius r, middle at x, y */
-export function badge(g: G2, icon: number, c: string, x: number, y: number, r: number, hat = false) { if (r < 3) return; const k = r * 1.3; g.drawImage(face(icon, c, r * 2, hat), x - k, y - r * 1.96, k * 2, r * 3.2); }
+export function badge(g: G2, icon: number, c: string, x: number, y: number, r: number, hat = false) { if (r < 3) return; const k = r * 1.3; put(g, face(icon, c, r * 2, hat), x - k, y - r * 1.96, k * 2, r * 3.2); }
 /** a face without the empty space above it, square */
 function trim(f: HTMLCanvasElement) { const c = document.createElement('canvas'); c.width = c.height = f.width; c.getContext('2d')!.drawImage(f, 0, f.width - f.height); return c; }
 const urls = new Map<string, string>();
