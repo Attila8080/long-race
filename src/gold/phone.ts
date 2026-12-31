@@ -4,6 +4,7 @@ import { esc } from '../party/host';
 import { faceImg } from '../party/cast';
 import { AWARDS, CALL, LEVELS, WORTH, type Move, type View } from './engine';
 import { SAY } from './lines';
+import { LEAD, NAME, lasts, opens } from './race';
 import { COL, SCENE, urlOf, type Thing } from './scene';
 
 const btn = (a: string, text: string, cls = 'big', data = '') => `<button class="${cls}" data-a="g-${a}" ${data}>${text}</button>`;
@@ -12,25 +13,52 @@ const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch {
 
 export class GoldPhone implements PhoneGame<View> {
   start = SCENE; private tell = -1; private at = -1; private beat = 0;
-  rules = `<p><b>Two baubles.</b> Everybody sees one. Only you see the other. Say what it holds, truly or not. Coal halves the pot.</p><p><b>Share or snatch.</b> Two people open their baubles, talk, and choose in secret. Both share: half each. One snatches: they take it all. Both snatch: nobody gets a thing.</p><p><b>Snatchers get coal.</b> It hangs on their next pot, where everybody can see it.</p><p><b>Not at the table?</b> Call what each of them will do, for ${CALL} a time, and whisper to one of them if you like.</p><p><b>The last bauble</b> is for everybody at once. One snatcher takes it all. Two or more get nothing.</p>`;
+  /** the test: what has been tapped, when it opened on this screen, and what it shows just now */
+  private run: number[] = []; private sent = false; private from = 0; private step = ''; private alarms: number[] = [];
+  rules = `<p><b>Two baubles.</b> Everybody sees one. Only you see the other. Say what it holds, truly or not. Coal halves the pot.</p><p><b>Win the pick.</b> A quick test comes before each pot, and the quickest right answer picks a partner. Nobody picks twice in a row. If you can’t win the pick, or there are only two of you, the quickest gets ${CALL} gold.</p><p><b>Share or snatch.</b> Two people open their baubles, talk, and choose in secret. Both share: half each. One snatches: they take it all. Both snatch: nobody gets a thing.</p><p><b>Snatchers get coal.</b> It hangs on their next pot, where everybody can see it.</p><p><b>Not at the table?</b> Call what each of them will do, for ${CALL} a time, and whisper to one of them if you like.</p><p><b>The last bauble</b> is for everybody at once. One snatcher takes it all. Two or more get nothing.</p>`;
   private send(v: View, c: PhoneCtx, a: object) { c.send({ ...a, at: 'at' in v.phase ? v.phase.at : 0 }); }
 
   lobby(v: View, c: PhoneCtx) {
     const i = v.players.findIndex(p => p.rid === c.rid), me = v.players[i]; if (!me) return ''; const n = 4 - v.players.length;
     return `<div class="card ime"><button class="ibadge" data-a="g-icon" aria-label="Change your character">${faceImg(me.icon, COL[i], true)}</button><div><b>${esc(me.name)}</b><small>Tap the picture to change it</small></div></div><div class="card"><label class="fld">At the table</label><div class="dtown">${v.players.map((p, k) => `<span style="--c:${COL[k]}">${faceImg(p.icon, COL[k])} ${esc(p.name)}${p.bot ? ` <small>${LEVELS[p.level].toLowerCase()}</small>` : ''}</span>`).join('')}</div>${n > 0 && v.settings.fill ? `<p class="sub">Computers will fill ${n} more ${n === 1 ? 'chair' : 'chairs'}.</p>` : ''}</div>`;
   }
-  busy(v: View) { const y = v.you, r = v.round, k = v.phase.k; if (!y || !r) return false; const two = y.me === r.chair || y.me === r.mate; return (k === 'claim' && y.claim === -1) || (k === 'pick' && y.me === r.chair) || (k === 'choose' && two) || (k === 'talk' && !two && (!y.call[0] || !y.call[1])) || k === 'lastchoose'; }
+  busy(v: View) { if (v.phase.k === 'race') return !!v.you && !v.race!.done[v.you.me]; const y = v.you, r = v.round, k = v.phase.k; if (!y || !r) return false; const two = y.me === r.chair || y.me === r.mate; return (k === 'claim' && y.claim === -1) || (k === 'pick' && y.me === r.chair) || (k === 'choose' && two) || (k === 'talk' && !two && (!y.call[0] || !y.call[1])) || k === 'lastchoose'; }
   changed(v: View, was: View | null, c: PhoneCtx) {
-    const y = v.you, r = v.round, at = 'at' in v.phase ? v.phase.at : 0; if (!y || !r) return; if (at !== this.at) { this.at = at; this.tell = -1; const k = v.phase.k; if (y && ((k === 'pick' && y.me === r.chair) || k === 'claim' || k === 'choose' && (y.me === r.chair || y.me === r.mate) || k === 'lastchoose' || (k === 'open' && y.me === r.mate))) buzz(k === 'choose' || k === 'lastchoose' ? [60, 90, 60] : 40); scrollTo(0, 0); }
+    const y = v.you, r = v.round, at = 'at' in v.phase ? v.phase.at : 0; if (y && at !== this.at && v.phase.k === 'race') { this.at = at; this.arm(v, c, at); buzz([40, 60, 40]); scrollTo(0, 0); } if (!y || !r) return; if (at !== this.at) { this.at = at; this.tell = -1; const k = v.phase.k; if (y && ((k === 'pick' && y.me === r.chair) || k === 'claim' || k === 'choose' && (y.me === r.chair || y.me === r.mate) || k === 'lastchoose' || (k === 'open' && y.me === r.mate))) buzz(k === 'choose' || k === 'lastchoose' ? [60, 90, 60] : 40); scrollTo(0, 0); }
     const z = was && was.you; if (z && y.heard.length > z.heard.length) buzz([20, 40, 20]); if (z && y.seen && !z.seen) { buzz([90, 60, 90, 60, 160]); c.render(); }
   }
 
+  /** wake up exactly when the test opens or changes, not at the next look round */
+  private arm(v: View, c: PhoneCtx, at: number) { this.run = []; this.sent = false; this.from = 0; this.step = ''; this.alarms.forEach(clearTimeout); const t = v.race!.test; this.alarms = [LEAD, LEAD + opens(t), ...t.coal.reduce((l: number[], x) => l.concat(LEAD + x[0], LEAD + x[1]), [])].map(s => window.setTimeout(() => c.render(), Math.max(0, at + s * v.sec - c.now()) + 4)); }
+  /** what the test shows at this moment. coal, wait and gold are for the grab, look for the memory */
+  private stage(v: View, c: PhoneCtx): string { const t = v.race!.test, s = (c.now() - (v.phase as { at: number }).at) / v.sec - LEAD; if (s < 0) return 'ready'; if (t.kind === 'grab') return s >= t.gold ? 'gold' : t.coal.some(x => s >= x[0] && s < x[1]) ? 'coal' : 'wait'; return s < t.hold ? 'look' : 'go'; }
+  private test(v: View, c: PhoneCtx): { step: string; body: string } {
+    const x = v.race!, t = x.test, me = v.you!.me, step = this.stage(v, c), [name, how] = NAME[t.kind], prize = x.free[me] ? 'The quickest picks a partner' : v.players.length === 2 ? `The quickest gets ${x.prize} gold` : `You can\u2019t pick this time. Be quickest for ${x.prize} gold`;
+    if (step !== this.step) { this.step = step; if ((step === 'go' || step === 'gold') && !this.from) this.from = performance.now(); if (step === 'gold') buzz(40); }
+    if (x.done[me] || this.sent) return { step: 'done', body: '<div class="prompt huge">Done!</div><p class="sub mid lg">Let\u2019s see who was quickest.</p>' };
+    const end = (v.phase as { at: number }).at + (LEAD + lasts(t)) * v.sec, head = (s: string) => `<div class="dhead"><b>${s}</b>${step === 'go' ? `<i class="timer in" data-until="${end}" data-fmt="{s}s"></i>` : ''}</div>`, cell = (s: string) => (s === '?' || /^[0-9A-Z]*$/.test(s) ? `<i class="gdot">${s}</i>` : img(s as Thing));
+    if (step === 'ready') return { step, body: `<div class="prompt huge">${name}</div><p class="sub mid lg">${how}</p><div class="gwhis gprize">${prize}</div>` };
+    const grid = (cls: string, on: boolean, hide = false) => `<div class="ggrid ${t.opts.length === 4 ? 'two' : cls}">${t.opts.map((o, i) => (t.kind === 'sort' && this.run.includes(i) ? '<span></span>' : `<button ${on ? `data-a="g-run" data-n="${i}"` : 'disabled'} aria-label="${hide ? 'Place ' + (i + 1) : o || 'Bauble'}">${cell(hide ? '?' : o)}</button>`)).join('')}</div>`;
+    switch (t.kind) {
+      case 'grab': return { step, body: `${head(name)}<button class="ggrab ${step}" data-a="g-run" data-n="${step === 'gold' ? 1 : 0}">${step === 'wait' ? '<b>Wait…</b>' : `${img(step === 'gold' ? 'bauble' : 'coal')}<b>${step === 'gold' ? 'Tap!' : 'Not coal'}</b>`}</button>` };
+      case 'where': return { step, body: step === 'look' ? `${head('Remember these')}${grid('three', false)}` : `${head(`Where was the ${t.q}?`)}${grid('three', true, true)}` };
+      case 'find': return { step, body: `${head(name)}${grid('four', true)}` };
+      case 'sort': return { step, body: `${head(name)}${grid('three', true)}<p class="sub mid">${t.opts.length - this.run.length} to go</p>` };
+      default: return { step, body: `${head(name)}<div class="gask">${t.q}${t.kind === 'sum' ? ' = ?' : ''}</div><div class="gopts">${t.opts.map((o, i) => `<button data-a="g-run" data-n="${i}">${o}</button>`).join('')}</div>` };
+    }
+  }
+
   screen(v: View, c: PhoneCtx) {
-    const y = v.you, r = v.round, k = v.phase.k; if (!y || (!r && k !== 'intro')) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
+    const y = v.you, r = v.round, k = v.phase.k; if (!y || (!r && !v.race && k !== 'intro')) return { key: 'none', body: '<div class="watch"><p>Finding your seat…</p></div>' };
     const me = v.players[y.me], at = 'at' in v.phase ? v.phase.at : 0, nm = (i: number) => esc(v.players[i].name), ready = v.ready.includes(y.me), humans = v.players.filter(p => !p.bot && p.online).length, wait = Math.max(0, humans - v.ready.length), left = `<i class="timer in" data-until="${v.until}" data-fmt="{s}s"></i>`;
     const top = `<div class="dtop">${faceImg(me.icon, COL[y.me])}<b>${esc(me.name)}</b><span>${me.pts}</span></div>`, wrap = (s: string) => top + (c.alone ? `<div class="dtight">${s}</div>` : s), head = (s: string, bad = false, clock = true) => `<div class="dhead"><b${bad ? ' class="bad"' : ''}>${s}</b>${clock ? left : ''}</div>`, go = (t: string) => (ready ? `<button class="big alt" disabled>${wait ? `Waiting for ${wait} more` : 'Here we go'}</button>` : btn('ready', t)), look = (s: string) => `<p class="sub mid lg">${s}</p>`;
     const key = [k, at, ready, v.ready.length, humans, y.claim, y.move, y.call.join(), y.tip ? 1 : 0, y.heard.join(), y.saw, y.seen, y.peek, y.said, this.tell, r ? r.in.join() : ''].join('|'), out = (s: string, more = '') => ({ key: key + more, body: wrap(s) });
     if (k === 'intro') return out(`<div class="prompt huge">Share, or snatch?</div>${([['bauble', 'You have two baubles. Lie about the hidden one if you like'], ['heart', 'Both share: half each'], ['claw', 'One snatches: they take it all'], ['coal', 'Snatchers bring coal next time']] as [Thing, string][]).map(([t, s]) => `<div class="dhow">${img(t)}<span>${s}</span></div>`).join('')}${go('Ready')}`);
+    if (k === 'race') { const q = this.test(v, c); return out(q.body, '|' + q.step + this.run.length); }
+    if (k === 'raced') {
+      const x = v.race!, ms = x.ms[y.me], took = ms > 0 ? `${(ms / 1000).toFixed(2)} seconds` : ms < 0 ? 'Not this time' : 'Too slow', gold = x.best === y.me && !x.free[y.me], duo = v.players.length === 2, pick = x.won === y.me && !duo;
+      return out(`<div class="prompt huge${pick || gold ? ' good' : ''}">${pick ? 'You pick!' : gold ? `+${x.prize} gold` : duo ? (x.best < 0 ? 'Nobody got it' : `${nm(x.best)} was quickest`) : `${nm(x.won)} picks`}</div><div class="dbig award">${took}${pick && x.lucky ? '<small>Nobody got it, and you have picked least</small>' : gold && !duo ? `<small>Quickest of all. ${nm(x.won)} picks</small>` : ''}</div>`);
+    }
     const two = r!.chair === y.me || r!.mate === y.me, o = r!.chair === y.me ? r!.mate : r!.chair, rec = (i: number) => { const p = v.players[i]; return `<span class="grec">${img('heart')}${p.shared}${img('claw')}${p.snatched}${p.lies ? `<em>Lies ${p.lies}</em>` : ''}</span>`; };
     const mine = r!.open.length ? `<div class="gmine">${ball(r!.open[y.me], 'Everybody sees')}${ball(y.hid, me.coal ? 'Everybody sees' : 'Only you see')}</div>` : '', moves = (big: boolean) => `<div class="gtwo">${(['share', 'snatch'] as Move[]).map(m => btn('move', `${img(m === 'share' ? 'heart' : 'claw')}${m === 'share' ? 'Share' : 'Snatch'}`, `gmove ${m}${y.move === m ? ' on' : ''}${big ? ' tall' : ''}`, `data-m="${m}" aria-pressed="${y.move === m}"`)).join('')}</div>`;
     const talk = (last: boolean) => `<div class="gsay">${(Object.keys(SAY) as (keyof typeof SAY)[]).map(s => btn('say', SAY[s][1], y.said === s ? 'on' : '', `data-s="${s}"`)).join('')}</div><p class="sub mid">${last ? 'Say it out loud too' : 'These go up on the screen. Say it out loud too'}</p>`;
@@ -65,7 +93,11 @@ export class GoldPhone implements PhoneGame<View> {
   }
   press(a: string, b: HTMLElement, v: View, c: PhoneCtx) {
     const n = Number(b.dataset.n), m = b.dataset.m; switch (a) {
-      case 'g-icon': c.send({ k: 'icon' }); break; case 'g-ready': this.send(v, c, { k: 'ready' }); break; case 'g-claim': this.send(v, c, { k: 'claim', n }); break; case 'g-pick': this.send(v, c, { k: 'pick', p: n }); break; case 'g-say': this.send(v, c, { k: 'say', s: b.dataset.s }); break;
+      case 'g-icon': c.send({ k: 'icon' }); break; case 'g-ready': this.send(v, c, { k: 'ready' }); break; case 'g-claim': this.send(v, c, { k: 'claim', n }); break; case 'g-run': {
+        if (this.sent || !v.race) break; const t = v.race.test, gap = this.from ? performance.now() - this.from : 0, go = (l: number[]) => { this.sent = true; buzz(30); this.send(v, c, { k: 'race', a: l, ms: gap }); };
+        if (t.kind !== 'sort') { go([n]); return true; } this.run.push(n); const left = t.opts.map(Number).filter((_, i) => !this.run.includes(i)), wrong = left.some(x => x < Number(t.opts[n])); if (wrong || !left.length) go(this.run); else buzz(15); return true;
+      }
+      case 'g-pick': this.send(v, c, { k: 'pick', p: n }); break; case 'g-say': this.send(v, c, { k: 'say', s: b.dataset.s }); break;
       case 'g-call': this.send(v, c, { k: 'call', w: Number(b.dataset.w), m }); break; case 'g-tell': this.tell = n; return true; case 'g-tip': this.send(v, c, { k: 'tip', to: this.tell, m }); this.tell = -1; break; case 'g-move': buzz(30); this.send(v, c, { k: 'move', m }); break; case 'g-peek': this.send(v, c, { k: 'peek' }); break;
     } return false;
   }
