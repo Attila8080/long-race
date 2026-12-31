@@ -1,0 +1,55 @@
+// Bauble Beats end to end: the real /beats/ page in headless Chromium, on the local relay. A TV and three phones play a whole game in teams, recording a sound through a
+// pretend microphone and switching lights on by touch; a second TV plays at full speed, to see that the beat keeps time with the game; and a phone hosts with no TV.
+// Run: npm run gamee2e -- beats   (ONLY=team, real, alone or eight for a part of it; screenshots: test/shots/bb-*.png)
+import { chromium } from 'playwright-core';
+import { createServer } from 'http';
+import { readFileSync, existsSync, mkdirSync } from 'fs';
+import { extname, join } from 'path';
+import { build } from 'esbuild';
+import { startRelay } from './.relay.mjs';
+import { press } from './panels.mjs';
+
+const SHOTS = 'test/shots'; mkdirSync(SHOTS, { recursive: true });
+await build({ entryPoints: ['src/beats/engine.ts'], bundle: true, format: 'iife', globalName: 'BE', outfile: 'test/.beats.mjs', logLevel: 'warning' }); const KNOW = readFileSync('test/.beats.mjs', 'utf8').replace(/^\s*("use strict";)?\s*var BE =/, 'window.BE =');
+const web = createServer((req, res) => { const p = join('dist', decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!existsSync(p)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': { '.html': 'text/html', '.m4a': 'audio/mp4', '.jpg': 'image/jpeg', '.webp': 'image/webp' }[extname(p)] || 'application/octet-stream' }); res.end(readFileSync(p)); }).listen(8768);
+const relay = await startRelay(8767), exe = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined;
+const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+let fails = 0; const errors = [], shots = new Set(), check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fails++; }, R = 'relay=ws://localhost:8767', URL0 = 'http://localhost:8768/beats/';
+const shot = async (p, n) => { if (!shots.has(n)) { shots.add(n); await p.screenshot({ path: `${SHOTS}/bb-${n}.png` }).catch(() => {}); } };
+async function open(url, name, phone = true, mic = true) {
+  const ctx = await browser.newContext({ ...(phone ? { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1920, height: 1080 } }), permissions: mic ? ['microphone'] : [] }), p = await ctx.newPage(); p.on('pageerror', e => errors.push(name + ': ' + (e.stack || e.message).slice(0, 500))); if (!mic) await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error('no')); }); await p.goto(url); return p;
+}
+/** somebody who plays: does what the phone shows, by pressing what is on it */
+const player = async (p, o) => { await p.evaluate(KNOW); await p.evaluate(o => {
+  const fire = (el, type) => { const b = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 })); }, click = s => { const e = document.querySelector(s); if (e && !e.disabled) { e.click(); return true; } return false; }; let done = {}; window.__lights = 0;
+  setInterval(() => {
+    const B = window.__b, v = B && B.v; if (!v || !v.you) return; const ph = v.phase, id = ph.k + ph.at, me = v.players.find(q => q.rid === v.you.rid); if (Date.now() - (done.t || 0) < 140) return; const want = q => { const have = B.pat(); for (let r = 0; r < 4; r++) for (let s = 0; s < 16; s++) if (((have[r] ^ q[r]) >> s) & 1) { const e = document.querySelector(`.bl[data-r="${r}"][data-s="${s}"]`); if (e) { fire(e, 'pointerdown'); fire(e, 'pointerup'); window.__lights++; done.t = Date.now() - 90; return false; } } return true; };
+    if (ph.k === 'lab' && !me.done && !document.querySelector('.wait,.now')) { const e = document.querySelector('.err'); if (o.mic && !done.rec) { done.rec = 1; click('[data-a=g-rec]'); } else if (o.mic && !e && !document.querySelector('[data-a=g-keep]')) return; else if ((e || !o.mic) && !document.querySelector('[data-a=g-keep]')) click(`[data-a=g-toy][data-i="${o.toy || 1}"]`); else if (!done.tw) { done.tw = 1; click(`[data-a=g-twist][data-t=${o.twist || 'plain'}]`); done.t = Date.now() + 700; } else click('[data-a=g-keep]'); }
+    if ((ph.k === 'parade' || ph.k === 'vote') && !v.you.fave) click('[data-a=g-fave]'); if (ph.k === 'ear' && !me.done && want(o.good ? v.hidden : [257, 16, 0, 0])) click('[data-a=g-done]');
+    if (ph.k === 'make' && !me.done) { if (!done['b' + id]) { done['b' + id] = 1; click('[data-a=g-back][data-i="2"]'); } else if (want(o.good ? [1025, 4112, 0x5555, 1 << 14].map(r => (v.half ? r & 0x5555 : r)) : [1, 256, 0, 0])) { if (!done['p' + id]) { done['p' + id] = 1; done.t = Date.now() + 2500; click('[data-a=g-play]'); } else click('[data-a=g-done]'); } }
+    if (ph.k === 'show' && !v.you.mine && !v.you.rated) click('[data-a=g-rate][data-n="3"]'); if (ph.k === 'band') { const w = v.wishes[v.wish], a = o.good && w && BE.answer(v.you.pat, w, v.half); want(a || (B.pat().some(r => r) ? B.pat() : [257, 16, 0, 64])); }
+  }, 30);
+}, o); };
+const kst = p => p.evaluate(() => { const s = window.__k.s, ph = s.phase; return { k: ph.k, i: ph.i, t: ph.at ? window.__k.now() - ph.at : 0, round: s.round, wish: s.wish, ps: Object.values(s.players).map(p => ({ name: p.name, bot: p.bot, score: p.score, snd: p.snd, hits: p.hits, marks: p.marks, notes: p.notes, beat: p.beat })) }; });
+async function watch(host, tag, tv, phones, limit = 700000) { const t0 = Date.now(); let st; while (Date.now() - t0 < limit) { st = await kst(host); if (st.k === 'lab') for (const [i, p] of phones.entries()) if (!shots.has(`${tag.n}-twist-phone${i}`) && await p.$('[data-a=g-keep]')) await shot(p, `${tag.n}-twist-phone${i}`); if (st.k === tag.stop) return st; const late = { intro: 2500, lab: 1500, parade: 3300, ear: 6000, shown: 3000, band: 9000, vote: 1500, make: 6000, show: 4000, marks: 6500, over: 9000 }[st.k] / tag.speed; if (st.t > late && (st.k !== 'band' || st.wish !== 0)) { const n = `${tag.n}-${st.round}-${st.k}${st.k === 'band' ? (st.wish > 2 ? 'b' : '') : ''}`; await Promise.all([tv ? shot(tv, n + '-tv') : 0, ...phones.map((p, i) => shot(p, `${n}-phone${i || ''}`))]); if (st.k === 'over') return st; } await host.waitForTimeout(70); } return st; }
+const seat = async (code, n, mic) => { const p = await open(`${URL0}?join=${code}&${R}`, n, true, mic); await p.fill('#name', n); await p.click('[data-a=join]'); await p.waitForSelector('[data-a=g-icon]'); return p; };
+async function tele(speed) { const tv = await open(`${URL0}?tv&speed=${speed}&${R}`, 'tv', false); await tv.waitForFunction(() => window.__k && window.__k.code, null, { timeout: 8000 }); await shot(tv, 'start'); if (await tv.$('[data-s=play]')) await tv.click('[data-s=play]'); return tv; }
+const got = (st, n) => st.ps.find(p => p.name === n);
+
+async function team() {
+  const tv = await tele(2.5), code = await tv.evaluate(() => window.__k.code), ps = [await seat(code, 'Ace'), await seat(code, 'Bea', false), await seat(code, 'Christopher')]; await press(tv, 'set:teams', 1); await press(tv, 'set:rounds', 2); await press(tv, 'bot'); for (const [i, p] of ps.entries()) await p.click(`[data-a=g-side][data-s=${i % 2 ? 'B' : 'A'}]`); await tv.waitForTimeout(700); await shot(tv, 'team-lobby-tv'); await shot(ps[0], 'team-lobby-phone');
+  await player(ps[0], { good: true, mic: true, twist: 'robot' }); await player(ps[1], { good: false, mic: true, toy: 4 }); await player(ps[2], { good: true, mic: false, toy: 1, twist: 'cave' }); await tv.click('[data-a=start]'); const st = await watch(tv, { n: 'team', speed: 2.5 }, tv, ps);
+  check(st.k === 'over', 'a whole game of six rounds in teams'); check(got(st, 'Ace').snd.id && got(st, 'Christopher').snd.id, 'a recording and a twisted toy reached the TV'); check(!got(st, 'Bea').snd.id, 'a phone whose microphone is refused picks a toy'); check(got(st, 'Ace').marks[1] === 100, 'the hidden beat can be found by touch'); check(got(st, 'Ace').score > got(st, 'Bea').score, `playing well pays (${st.ps.map(p => p.name + ' ' + p.score).join(', ')})`); check(await tv.evaluate(() => { let t = ''; for (let i = 0; i < localStorage.length; i++) t += localStorage.getItem(localStorage.key(i)); return t.length < 60000 && !/"clip"/.test(t); }), 'nothing recorded is kept on the TV');
+}
+async function real() {
+  const tv = await tele(1), code = await tv.evaluate(() => window.__k.code), p = await seat(code, 'Ace'); await press(tv, 'set:hard', 0); await press(tv, 'set:rounds', 0); await press(tv, 'bot'); await press(tv, 'bot'); await player(p, { good: true, mic: true, twist: 'stutter' }); await tv.click('[data-a=start]');
+  await tv.evaluate(() => { window.__off = []; setInterval(() => { const m = window.__mix, k = window.__k.s.phase.k; if ((k === 'band' || k === 'show') && m.at > 0) window.__off.push(Math.round(Math.abs(m.off))); }, 200); }); const st = await watch(tv, { n: 'real', speed: 1 }, tv, [p]), o = await tv.evaluate(() => [window.__off, window.__mix.played]); check(st.k === 'over' && parseInt(got(st, 'Ace').notes[1]) >= 5, `Easy at full speed: ${got(st, 'Ace').notes[1]} answered in time`); check(o[0].length > 100 && o[0].filter(x => x > 40).length < o[0].length * 0.05 && o[1] > 500, `the beat keeps time (${o[1]} sounds, at most ${Math.max(...o[0])} ms out)`);
+}
+async function alone() {
+  const p = await open(`${URL0}?host&speed=2.5&${R}`, 'host'); await p.fill('#name', 'Host'); await p.click('[data-a=join]'); await p.waitForSelector('[data-a="h:start"]'); const code = await p.evaluate(() => window.__k.code), q = await seat(code, 'Guest'); await player(p, { good: true, mic: true }); await player(q, { good: true, mic: false, toy: 6 }); await p.waitForTimeout(500); await p.click('[data-a="h:start"]'); const st = await watch(p, { n: 'alone', speed: 2.5 }, null, [p, q]); check(st.k === 'over' && got(st, 'Guest').score > 100, `two phones and no TV (${st.ps.map(x => x.name + ' ' + x.score).join(', ')})`);
+}
+async function eight() {
+  const tv = await tele(2.5), code = await tv.evaluate(() => window.__k.code), p = await seat(code, 'Maximilian'); await press(tv, 'set:rounds', 0); for (let i = 0; i < 7; i++) await press(tv, 'bot'); await shot(tv, 'eight-lobby-tv'); await player(p, { good: true, mic: false }); await tv.click('[data-a=start]'); const st = await watch(tv, { n: 'eight', speed: 2.5, stop: 'make' }, tv, [p]); check(st.k === 'make' && st.ps.length === 8, 'a band of eight');
+}
+const jobs = { team, real, alone, eight }, only = process.env.ONLY; await Promise.all(Object.keys(jobs).filter(k => !only || only === k).map(k => jobs[k]().catch(e => { console.log('FAIL', k, e.stack); fails++; })));
+for (const e of new Set(errors)) { console.log('page error:', e); fails++; } await browser.close(); relay.close?.(); web.close(); console.log(fails ? fails + ' FAILED' : 'all good'); process.exit(fails ? 1 : 0);

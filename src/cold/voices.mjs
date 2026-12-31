@@ -3,7 +3,7 @@
 // unless named. The lines and nothing else are sent.
 import { build } from 'esbuild';
 import { spawnSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..'), MODEL = process.env.TTS_MODEL || 'gemini-3.1-flash-tts-preview';
@@ -27,4 +27,7 @@ async function one(l) {
   } bad++;
 }
 await Promise.all([0, 1].map(async () => { while (todo.length) await one(todo.shift()); }));
+// the screens wait for him to finish, so they need to know how long each recording is
+const long = f => Math.round(1000 * +String(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(ROOT, 'audio', f)]).stdout));
+writeFileSync(join(ROOT, 'src/cold/said.ts'), "// How long each of Sir Antlers' recordings lasts, in thousandths of a second. Written by voices.mjs, so that the screens can wait for him\nexport const SAID: Record<string, number> = {\n" + readdirSync(join(ROOT, 'audio')).filter(f => f.startsWith('C4_cold_')).sort().map(f => `  ${f.slice(8, -4)}: ${long(f)},\n`).join('') + '};\n');
 if (bad) { console.log(bad + ' not made'); process.exit(1); }
