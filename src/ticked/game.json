@@ -1,0 +1,11 @@
+{
+  "order": 410,
+  "group": "quiz",
+  "name": "Ticked Off!",
+  "icon": "⏱️",
+  "sub": "Beat the giant stopwatch. Quick answers pay more",
+  "about": "Ticked Off!: a quiz against one giant stopwatch, for up to 8 players, solo or in teams. The quicker you answer the more you score, and in the last ten seconds you can win, wind or buy more time.",
+  "fonts": "Bungee",
+  "kids": { "set": { "hard": "easy", "clock": 60 }, "each": "easy" },
+  "cup": [{ "set": { "teams": "solo", "rounds": 2, "clock": 30, "hard": "mix" }, "score": "pts", "mins": 5 }]
+}

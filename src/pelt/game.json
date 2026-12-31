@@ -1,0 +1,10 @@
+{
+  "order": 400,
+  "group": "arcade",
+  "name": "Full Pelt!",
+  "icon": "🌰",
+  "sub": "Loops, springs and rolling at top speed",
+  "about": "Full Pelt!: a very fast run and roll race through loops, springs and cannons, for up to 8 players. Your phone is the gamepad, and everybody has their own window on the TV.",
+  "fonts": "Lilita+One",
+  "kids": { "set": { "gusts": false }, "each": "help" }
+}

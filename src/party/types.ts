@@ -9,6 +9,7 @@
 
 import type { StartScene } from './start';
 import type { OpenSeat } from '../seat';
+import type { BenchView } from './leg';
 
 export interface Seat { rid: string; name: string; bot: boolean; level: number; online: boolean; joined: number; offAt: number }
 export type SettingValue = string | number | boolean;
@@ -55,6 +56,10 @@ export interface GameRules<S extends PartyState = any, V extends PartyView = any
   live?(s: S, now: number): unknown;
   /** the relay counts messages by the day, so ask for no more than the game needs; never over 15 */
   liveRate?: number;
+  /** people may sit down while it is on, not only in the lobby (the tournament) */
+  open?: boolean;
+  /** the game to open next, all by itself, with this one kept for when everybody comes back; '' for now (the tournament) */
+  next?(s: S): string;
   /** ?speed= for automated tests */
   speedUp(by: number): void;
 }
@@ -108,5 +113,5 @@ export interface PhoneGame<V extends PartyView = any> {
 }
 
 /** messages, the same shape as the site's other games so a code typed into the wrong game is recognised */
-export type ToHost = { t: 'hello'; rid: string; name: string } | { t: 'act'; a: any } | { t: 'watch' } | { /** from the door of a game that has started (seat.ts) */ t: 'take'; rid: string };
-export type ToPhone = { t: 'state'; s: PartyView; now: number; /** how long the host's clock has stood still while it couldn't hear the phones */ held?: number; /** a phone is hosting and no TV is watching */ alone?: boolean; /** the TV leaves the effects to the phones */ fx?: boolean } | { t: 'live'; d: any; now: number; held?: number } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };
+export type ToHost = { t: 'hello'; rid: string; name: string; /** this phone's key in tournaments */ me?: string } | { t: 'act'; a: any } | { t: 'watch' } | { /** from the door of a game that has started (seat.ts) */ t: 'take'; rid: string } | { /** from the bench of a tournament game (leg.ts) */ t: 'swap' | 'warm' | 'cheer'; rid?: string; n?: number; e?: string };
+export type ToPhone = { t: 'state'; s: PartyView; now: number; /** how long the host's clock has stood still while it couldn't hear the phones */ held?: number; /** a phone is hosting and no TV is watching */ alone?: boolean; /** the TV leaves the effects to the phones */ fx?: boolean; /** this is one game of a tournament: what to say about it */ cup?: string } | { t: 'bench'; d: BenchView } | { t: 'live'; d: any; now: number; held?: number } | { t: 'full' } | { t: 'wait'; seats?: OpenSeat[] };

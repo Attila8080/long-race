@@ -1,5 +1,6 @@
 {
   "order": 210,
+  "cup": [{"set": {"teams": "solo", "climbs": 1, "time": 0.7}, "score": "pts", "mins": 6}],
   "group": "quiz",
   "name": "Over the Moon",
   "icon": "🌝",

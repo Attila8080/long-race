@@ -8,6 +8,9 @@
 //     "sub": "Guess the word. Teams or solo",   one short line, 50 characters at most
 //     "about": "Mince Words: ...",       the page's description
 //     "fonts": "Lilita+One"              optional: a Google Fonts family for this page
+//     "cup": [{ "set": { "rounds": 1 }, "score": "pts", "mins": 3 }]   optional: how it is played as one game of a tournament (src/cup). A list, for
+//                                        a game with several in it. set: settings for a quick game, everyone for themselves; score: the number of each player
+//                                        that ranks them at the end; mins: about how long; min, max: players it suits (1 and 8); name: if not the game's own
 //     "kids": { "set": { "time": 60 }, "each": "help", "note": "Too scary" }   optional: what "Kids playing" does here (src/kids.ts).
 //                                        set: the choices it starts with; each: the player's own flag for easier questions;
 //                                        note: shown on the menu when no choice makes it right for children, 16 characters at most
@@ -37,6 +40,7 @@ export function readGames(root = 'src') {
     if (!g.group) { g.group = GROUPS[0].id; console.warn(`${file}: no "group", so it is in ${GROUPS[0].name}`); }
     if (!GROUPS.some(x => x.id === g.group)) bad(`"group" must be one of ${GROUPS.map(x => x.id).join(', ')}`);
     for (const b of g.badges) if (!BADGES.some(x => x.id === b)) bad(`there is no "${b}" badge; they are ${BADGES.map(x => x.id).join(', ')}`);
+    if (g.cup && !(Array.isArray(g.cup) && g.cup.every(c => c && typeof c.score === 'string' && typeof c.mins === 'number'))) bad('"cup" must be a list, each with a "score" and "mins"');
     if (g.kids && (typeof g.kids !== 'object' || Object.keys(g.kids).some(k => !['set', 'each', 'note'].includes(k)))) bad('"kids" can hold "set", "each" and "note"');
     if (g.kids?.note?.length > 16) bad('the "kids" note is over 16 characters');
     const pic = ['webp', 'jpg'].map(x => `${root}/${folder}/tile.${x}`).find(existsSync);
@@ -49,6 +53,6 @@ export function readGames(root = 'src') {
   return out.sort((a, b) => a.order - b.order || (a.folder < b.folder ? -1 : 1));
 }
 /** what the pages themselves know about the games (__GAMES__, read by src/menu/list.ts) */
-export function menuList(games = readGames()) {
-  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges, ...(g.kids ? { kids: g.kids } : {}) }));
+export function menuList(games = readGames()) { // cup: only games that can be in a tournament have it
+  return games.map(g => ({ dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges, ...(g.kids ? { kids: g.kids } : {}), ...(g.cup ? { cup: g.cup } : {}) }));
 }

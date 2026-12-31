@@ -1,5 +1,6 @@
 {
   "order": 260,
+  "cup": [{"name": "Snow Mercy: Zombies", "set": {"play": "solo", "ammo": "endless", "tour": "zombies"}, "score": "pts", "mins": 2}, {"name": "Snow Mercy: Aliens", "set": {"play": "solo", "ammo": "endless", "tour": "aliens"}, "score": "pts", "mins": 2}],
   "group": "arcade",
   "badges": ["spooky"],
   "name": "Snow Mercy",

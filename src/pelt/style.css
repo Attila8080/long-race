@@ -1,0 +1,37 @@
+/* Full Pelt!: night-time plum, acorn gold. */
+:root{--disp:'Lilita One',Impact,sans-serif;--bg:#2a1a44;--panel:#4a3170;--gold:#ffd24f;--snow:#fff8ee;--dim:#c9bfe2;--line:rgba(255,201,51,.26);--ink:#1a1230;--mint:#7de0a0;--bad:#ff7f73}
+body.party-phone{background:#2a1a44;font-size:18px}
+.ptitle{font:400 38px/1.05 'Lilita One',Impact,sans-serif!important;color:var(--snow)!important}
+.party-phone .card{background:#382459;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a5760f;font:800 23px Nunito,sans-serif;border-radius:14px;padding:18px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #0b0718}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--mint);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#0b0718}
+.party-phone .prompt{font:400 22px/1.2 'Lilita One',Impact,sans-serif;overflow-wrap:break-word}
+.party-phone .prompt.huge{font-size:30px;margin-top:6px}
+.party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--snow)}.party-phone .timer{font:800 20px Nunito,sans-serif;margin:0;text-align:center}.party-phone .timer.low{color:var(--bad)}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
+.iwho{display:flex;flex-wrap:wrap;margin-bottom:6px}.iwho.mid{justify-content:center}.iwho em{color:var(--dim);font-style:normal}
+.iwho span{background:var(--c);color:var(--ink);border-radius:999px;padding:5px 14px 5px 9px;font-weight:800;margin:0 8px 8px 0}
+.ibar{display:flex;align-items:center;background:var(--c);color:var(--ink);border-radius:14px;padding:6px 14px 6px 10px}
+.ibar i{font-style:normal;font-size:28px;line-height:1;margin-right:10px}.ibar div{flex:1;min-width:0}.ibar b{display:block;font-weight:800;font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibar small{display:block;font-weight:800;font-size:14px;line-height:1.2}.ibar span{text-align:right;flex:none;margin-left:10px}.ibar span b{font-size:22px}
+/* the order */
+.btab div{display:flex;align-items:center;background:#382459;border-left:8px solid var(--c);border-radius:12px;padding:9px 12px;margin-bottom:7px;font-size:19px}.btab i{font:400 20px 'Lilita One',Impact,sans-serif;font-style:normal;width:34px;color:var(--gold)}.btab b{flex:1;margin-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btab span{font-weight:800;color:var(--dim)}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:5.5vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#start h1{font-size:5.1vw;max-width:30vw;text-shadow:0 .35vw 0 #5a1440,0 .5vw 1.6vw rgba(0,0,0,.7)}
+#start .sshade{background:linear-gradient(90deg,rgba(16,10,34,.7) 0%,rgba(16,10,34,.4) 28%,rgba(16,10,34,0) 50%)}
+#start .stag{font-size:1.45vw}
+#start h1{font-size:6.4vw;max-width:34vw}
+/* the gamepad, and with no TV the game above it (or under it, sideways) */
+#pelt{position:fixed;left:0;top:0;width:100%;height:100%;z-index:8;background:#2a1a44;display:none;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}#pelt.on{display:block}
+#pelt canvas{position:absolute;left:0;top:0;display:none}#pelt.alone canvas{display:block}#pelt.alone .wtop{display:none}
+#pelt .wtop{position:absolute;left:0;top:calc(24px + var(--sat));width:100%;text-align:center;color:var(--snow);font-size:18px;padding:0 24px;box-sizing:border-box}#pelt .wtop img{width:104px;height:104px;display:block;margin:0 auto 4px}#pelt .wtop b{display:block;font:400 28px 'Lilita One',sans-serif}#pelt .wtop .wpts{font-weight:800;color:var(--gold);font-size:22px}#pelt .wtop p{margin:8px auto 0;max-width:340px;font-weight:700}
+@media (orientation:landscape) and (max-height:500px){#pelt .wtop{top:8px;padding:0 200px}#pelt .wtop img{width:64px;height:64px}}
+.pwho{display:flex;align-items:center;text-align:center}.pwho div{flex:1;min-width:0}.pwho img{width:116px;height:116px;display:block;margin:0 auto 4px}.pwho b{display:block;font-size:21px;line-height:1.15;color:var(--c)}.pwho small{display:block;color:var(--dim);font-size:16px;min-height:2.5em}
+.arr{width:56px;height:76px;flex:none;border-radius:14px;background:var(--panel);color:var(--snow);font:800 38px/1 Nunito,sans-serif;border:2px solid var(--line)}
+.iwho span{display:flex;align-items:center;padding:4px 14px 4px 5px}.iwho img{width:30px;height:30px;margin-right:7px}.ibar i img{width:44px;height:44px;display:block}.btab img{width:36px;height:36px}
