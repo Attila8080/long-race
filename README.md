@@ -57,6 +57,9 @@ become snowmen who still listen and vote. Works from 2 people, with computers in
 **Fool's Gold (share it or snatch it, its own page `/gold/`):** everybody hangs two baubles and may lie about one. Two people open theirs, talk, and secretly share or snatch the pot while
 the rest bet on them and whisper. Snatchers get coal. Works from 1 person with computers, or 2 without. More in `src/gold/README.md`.
 
+**Snow Mercy (target shooting, its own page `/mercy/`):** the range is on the TV and each phone is a snowball blaster. Six worlds (fairground, zombies, aliens, the Wild North, pirates, robots),
+endless, reloading or counted snowballs, solo, in teams or all together. Works from 1 person. More in `src/mercy/README.md`.
+
 **Last One Out (greed and fear in a dark house, its own page `/lastout/`):** solo or teams, 1 to 8 people. Each phone is a torch and the TV shows the room. Fill your pockets, get out before
 the door slams, then frighten whoever is still inside. Five rooms and a vault. More in `src/lastout/README.md`.
 
