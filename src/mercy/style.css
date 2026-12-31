@@ -1,0 +1,40 @@
+/* Snow Mercy: a cold blue night, fairground gold and snow. */
+:root{--disp:'Bangers',Impact,sans-serif;--bg:#10173c;--panel:#26336e;--gold:#ffd24a;--snow:#f7faff;--dim:#b9c6e6;--line:rgba(255,210,74,.28);--ink:#0e1230;--mint:#7df0a0;--bad:#ff7f73}
+body.party-phone{background:#10173c;font-size:18px}
+.ptitle{font:400 52px/1 'Bangers',Impact,sans-serif!important;letter-spacing:.02em;color:var(--snow)!important}
+.party-phone .card{background:#1a2452;border-color:var(--line)}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a5760f;font:800 23px Nunito,sans-serif;border-radius:14px;padding:18px 14px}
+.party-phone .big.alt{background:var(--panel);color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #080c22}
+.party-phone .big small{font-size:15px;opacity:.9}
+.party-phone .inp{background:var(--snow);color:var(--ink);border:3px solid var(--mint);font-weight:800;font-size:24px;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#080c22}
+.party-phone .prompt{font:400 28px/1.15 'Bangers',Impact,sans-serif;letter-spacing:.02em;overflow-wrap:break-word}
+.party-phone .prompt.huge{font-size:42px;margin-top:6px}
+.party-phone .sub{margin:0}.party-phone .sub.lg{font-size:19px;color:var(--snow)}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--mint)}.center{text-align:center}
+.ime{display:flex;align-items:center}.ime b{display:block;font-size:26px;font-weight:800;line-height:1.1}.ime small{color:var(--dim)}.ime>div{flex:1;min-width:0}
+.ibadge{width:88px;height:88px;border-radius:50%;background:none;line-height:1;margin-right:14px;flex:none;padding:0}
+.iside{flex:none;background:var(--c);color:var(--ink);font:800 17px Nunito,sans-serif;border-radius:12px;padding:10px 14px}.iside small{color:var(--ink);display:block;font-size:13px}
+.iwho{display:flex;flex-wrap:wrap}.iwho span{background:var(--c);color:var(--ink);border-radius:999px;padding:5px 14px 5px 9px;font-weight:800;margin:0 8px 8px 0}
+/* choosing a blaster */
+.guns{display:flex;flex-wrap:wrap;margin:0 -4px}.guns button{box-sizing:border-box;width:calc(50% - 8px);margin:4px;padding:8px 8px 10px;border-radius:14px;background:#10173c;color:var(--snow);border:3px solid transparent;text-align:center;font:800 19px/1.15 Nunito,sans-serif}
+.guns button img{display:block;height:84px;margin:0 auto 4px;pointer-events:none}.guns button small{display:block;font:600 13.5px/1.25 Nunito,sans-serif;color:var(--dim);margin-top:3px}.guns button.on{border-color:var(--mint);background:#1d3a4a}
+.ibar{display:flex;align-items:center;background:var(--c);color:var(--ink);border-radius:14px;padding:6px 14px 6px 10px}
+.ibar i{font-style:normal;font-size:28px;line-height:1;margin-right:10px}.ibar div{flex:1;min-width:0}.ibar b{display:block;font-weight:800;font-size:19px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibar small{display:block;font-weight:800;font-size:14px;line-height:1.2}.ibar span{text-align:right;flex:none;margin-left:10px}.ibar span b{font-size:22px}
+.btab div{display:flex;align-items:center;background:#1a2452;border-left:8px solid var(--c);border-radius:12px;padding:8px 12px;margin-bottom:6px;font-size:18px}.btab i{font-style:normal;font-weight:800;width:1.4em;color:var(--dim)}.btab b{flex:1;margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btab span{font-weight:800;color:var(--gold)}
+.stats{display:flex;margin:0 -4px}.stats div{flex:1;margin:0 4px;background:#1a2452;border-radius:12px;padding:10px 4px;text-align:center}.stats b{display:block;font:400 30px/1 'Bangers',Impact,sans-serif;color:var(--gold)}.stats small{color:var(--dim);font-size:13px}
+/* the blaster: over everything while there is shooting to do. Nothing in it scrolls or selects */
+#gun{position:fixed;left:0;top:0;width:100%;height:100%;z-index:8;background:#10173c;visibility:hidden;touch-action:none;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#gun.on{visibility:visible}
+#gun canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+#gun button{position:absolute;touch-action:none;font:800 17px/1.15 Nunito,sans-serif;color:var(--snow);background:rgba(20,28,70,.8);border:2px solid rgba(247,250,255,.45);border-radius:18px;padding:0;-webkit-tap-highlight-color:transparent}#gun button[hidden]{display:none}#gun button:active{background:rgba(70,90,170,.9)}
+#gun .gmenu{right:calc(12px + var(--sar));top:calc(10px + var(--sat));width:46px;height:46px;border-radius:50%;font-size:20px}
+#gun .gfire{right:calc(14px + var(--sar));bottom:calc(16px + var(--sab));width:54%;height:112px;border-radius:30px;background:#e8323f;border-color:#fff;font:400 44px/1 'Bangers',Impact,sans-serif;letter-spacing:.04em;box-shadow:0 7px 0 #8a1420}#gun .gfire:active{background:#ff5a5f;box-shadow:0 2px 0 #8a1420;transform:translateY(5px)}
+#gun .gload{left:calc(14px + var(--sal));bottom:calc(72px + var(--sab));width:36%;height:56px}#gun .gaim{left:calc(14px + var(--sal));bottom:calc(16px + var(--sab));width:36%;height:48px;font-size:15px}
+#gun.alone .gfire,#gun.alone .gload,#gun.alone .gaim{display:none}#gun.alone .gmenu{left:auto;top:auto;right:calc(6px + var(--sar));bottom:calc(6px + var(--sab));width:40px;height:40px}
+@media (orientation:landscape){#gun .gfire{width:26%;height:44%}#gun .gload{width:16%;bottom:calc(76px + var(--sab))}#gun .gaim{width:16%}}
+/* the TV lobby's buttons sit in the right-hand panel */
+#hostui .lobbyctl.party{left:81%;bottom:5.4vh;flex-direction:column;flex-wrap:nowrap;gap:.9vh;width:33vw;max-width:33vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.6vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#start h1{font-size:8.4vw;letter-spacing:.02em;text-shadow:0 .35vw 0 #1a3a8a,0 .5vw 1.6vw rgba(0,0,0,.7)}

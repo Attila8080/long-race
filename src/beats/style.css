@@ -1,0 +1,45 @@
+/* Bauble Beats: a dark blue night, gold words, and lights big enough for a thumb. */
+:root{--disp:'Lilita One','Fredoka',Impact,sans-serif;--bg:#141a4a;--panel:#232c6e;--gold:#ffc93c;--snow:#f4f8ff;--dim:#b9c4f0;--line:rgba(160,185,255,.4);--ink:#1a1440}
+body.party-phone{background:#141a4a;font-size:18px}
+.ptitle{font:400 44px/1.05 var(--disp)!important;color:var(--gold)!important}
+.party-phone .card{background:#232c6e;border:0;border-radius:18px}
+.party-phone .big{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #a87a12;font:800 22px Nunito,sans-serif;border-radius:16px;padding:15px 12px}
+.party-phone .big.alt{background:#2c3786;color:var(--snow);border:2px solid var(--line);box-shadow:0 5px 0 #0c1033}
+.party-phone .big.on{background:var(--gold);color:var(--ink);border-color:#fff}
+.party-phone .inp{background:#f4f8ff;color:var(--ink);border:4px solid var(--gold);font-weight:800;-webkit-user-select:text;user-select:text}
+.party-phone .codebox i{background:#0c1033}
+.party-phone .prompt{font:400 23px/1.25 var(--disp);overflow-wrap:break-word}.party-phone .prompt.huge{font-size:34px;line-height:1.12;margin:6px 0}
+.party-phone .sub{margin:0;text-align:center}.party-phone .sub.lg{font-size:20px;color:var(--snow)}
+.rules p{margin:.5em 0;color:var(--dim)}.rules b{color:var(--gold)}
+.center{text-align:center}
+.bme{display:flex;align-items:center}.bme button{background:none;padding:0;margin-right:14px;flex:none}.bme img{height:120px;display:block}.bme b{display:block;font:400 27px var(--disp)}.bme small{color:var(--dim)}
+.bsides{display:flex;margin:0 -5px}.bside{flex:1;margin:0 5px;border-radius:16px;padding:18px 6px;color:#fff;font:400 24px var(--disp);border:4px solid transparent;opacity:.75}.bside.s0{background:#e8424a}.bside.s1{background:#1f8fe0}.bside.on{border-color:#fff;opacity:1}
+.bwho{display:flex;flex-wrap:wrap;margin-bottom:6px}.bwho span{background:#141a4a;border-radius:99px;padding:6px 13px 6px 7px;margin:0 7px 7px 0;font-weight:800}.bwho em{color:var(--dim)}
+.bbar{display:flex;align-items:center;background:#232c6e;border-left:9px solid var(--c);border-radius:14px;padding:8px 12px;font-size:20px}.bbar>.pface{width:44px;height:44px;margin:0 10px 0 0;flex:none}.bbar div{flex:1;min-width:0}.bbar b{display:block;line-height:1.15;overflow-wrap:break-word}.bbar small{color:var(--dim);font-size:15px}.bbar span{text-align:right;margin-left:10px}.bbar span b{font:400 27px/1.1 var(--disp);color:var(--gold)}
+.btop{display:flex;justify-content:space-between;align-items:center;min-height:38px}.btop b{font:400 26px var(--disp);color:var(--gold)}.btop span{font:400 26px var(--disp);background:#0c1033;border-radius:99px;min-width:58px;text-align:center;padding:3px 10px}.btop span.low{background:#c32746}
+/* the lights */
+.bgrid{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0 -6px}
+.bhalf{background:#0c1033;border-radius:14px;padding:3px 5px 5px;margin-bottom:7px}.brow{display:flex;align-items:stretch}.brow em{flex:0 0 46px;font:800 13px/1.05 Nunito,sans-serif;color:var(--c);display:flex;align-items:center;overflow:hidden}
+.bnum i{flex:1;text-align:center;font:800 12px/15px Nunito,sans-serif;color:#8896d8}
+.bl{flex:1;height:39px;position:relative;border-radius:9px}.bl:before{content:'';position:absolute;left:3px;right:3px;top:3px;bottom:3px;border-radius:9px;background:#2a3478;border:2px solid #3d4a9c;box-sizing:border-box}
+.bl.b1:before{background:#38449a}.bl.on:before{background:var(--c);border-color:#fff;box-shadow:0 0 10px var(--c)}.bl.now{background:rgba(255,255,255,.3)}
+.bgrid.wide .bl{height:43px}.bgrid.tall .bl{height:48px}
+.bclue{display:flex;flex-wrap:wrap;justify-content:center}.bclue span{color:var(--c);font:800 17px Nunito,sans-serif;margin:0 8px}.bclue b{margin-left:6px;color:var(--snow)}.bclue b.full{color:#3ddc84}.bclue b.over{color:#ff8a8f}
+.bwish{background:#2c3786;border:3px solid transparent;border-radius:16px;min-height:62px;padding:7px 10px;display:flex;align-items:center;justify-content:center;text-align:center;font:400 22px/1.15 var(--disp);box-sizing:border-box}.bwish.want{border-color:var(--gold)}.bwish.last{background:#a3203a;border-color:#fff}.bwish.good{background:#18703f;border-color:#3ddc84}.bwish i{font-style:normal}
+.party-phone .hint{min-height:20px}
+.bchip{background:#2c3786;color:var(--snow);border:2px solid var(--line);border-radius:13px;padding:7px 3px;font:800 16px Nunito,sans-serif;text-align:center;min-height:46px;min-width:0}.bchip small{display:block;font-size:13px;color:var(--dim)}.bchip.on{background:var(--gold);color:var(--ink);border-color:#fff}.bchip.on small{color:var(--ink)}
+.bbacks,.bseg{display:flex;margin:0 -3px}.bbacks .bchip,.bseg .bchip{flex:1;margin:0 3px}.bseg .bchip{font-size:15px;padding:7px 0}.bseg:not(.three) .bchip{font-size:14px}.bseg.three{flex-wrap:wrap}.bseg.three .bchip{flex:1 0 30%;margin-bottom:6px}
+.btoys{display:flex;flex-wrap:wrap;margin:0 -3px}.btoys .bchip{flex:1 0 17%;margin:0 3px 6px;font-size:22px;padding:5px 2px}
+.bduo{display:flex;margin:0 -5px}.bduo .big{flex:1;margin:0 5px}.party-phone .big.kept{background:#3ddc84;box-shadow:0 5px 0 #18703f}
+.party-phone .brec{background:#ff5a5f;color:#fff;box-shadow:0 5px 0 #9c2030}.party-phone .brec.now{background:#fff;color:#c32746}.party-phone .brec small{color:inherit;opacity:.9}#bloud{display:block;height:9px;width:12%;background:#c32746;border-radius:9px;margin:6px auto 0}
+.bpick .big{width:100%;margin-bottom:10px;padding:11px}.bpick .big small{display:inline;margin-left:10px}
+.brate{display:flex;margin:0 -5px}.brate .big{flex:1;margin:0 5px;font-size:40px;padding:14px 4px}.brate .big small{font-size:19px;color:inherit}
+.bbig{text-align:center;font:400 62px/1.05 var(--disp);color:var(--gold)}.bbig small{display:block;font:800 20px Nunito,sans-serif;color:var(--snow)}
+.bgrade{text-align:center}.bgrade small{color:var(--dim);font-weight:800}.bgrade canvas{display:block;margin:0 auto}
+/* the TV */
+#hostui .lobbyctl.party{left:81.6%;bottom:6vh;flex-direction:column;flex-wrap:nowrap;gap:.8vh;width:31.6vw;max-width:31.6vw}
+#hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.4vh;width:auto}
+#hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
+#hostui .tvbtn.go,#hostui .lobbyctl.party .tvbtn.on{background:var(--gold);color:var(--ink)}
+#start .sshade{background:linear-gradient(90deg,rgba(12,16,51,.8) 0%,rgba(12,16,51,.5) 28%,rgba(12,16,51,0) 50%)}
+#start h1{font-size:7vw;max-width:36vw}
