@@ -11,6 +11,7 @@ import { HOP } from './hop/rules';
 import { MOLES } from './moles/rules';
 import { COAST } from './coast/rules';
 import { SHEEP } from './sheep/rules';
+import { CELLAR } from './cellar/rules';
 import { SWARM } from './swarm/rules';
-export const GAMES: Record<string, Rules> = { crumbs: CRUMBS, prickle: PRICKLE, swarm: SWARM, lark: LARK, pearl: PEARL, wings: WINGS, lettuce: LETTUCE, hop: HOP, moles: MOLES, coast: COAST, sheep: SHEEP };
+export const GAMES: Record<string, Rules> = { crumbs: CRUMBS, prickle: PRICKLE, swarm: SWARM, lark: LARK, pearl: PEARL, wings: WINGS, lettuce: LETTUCE, hop: HOP, moles: MOLES, coast: COAST, sheep: SHEEP, cellar: CELLAR };
 export const READY = LIST.filter(m => GAMES[m.id]);
