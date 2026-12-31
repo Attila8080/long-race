@@ -1,0 +1,29 @@
+// Records Tock's lines from lines.ts with Google's text-to-speech, and levels them: node src/ticked/voices.mjs [what_number ...]
+// Writes audio/I9_tock_intro_1.m4a and so on (needs ffmpeg, and a key in GEMINI_API_KEY unless the network adds one). Lines already there are
+// skipped unless named. The lines and nothing else are sent.
+import { build } from 'esbuild';
+import { spawnSync, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..'), MODEL = process.env.TTS_MODEL || 'gemini-3.1-flash-tts-preview';
+const js = (await build({ entryPoints: [join(ROOT, 'src/ticked/lines.ts')], bundle: true, write: false, format: 'esm' })).outputFiles[0].text;
+const { LINES, clipOf } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+const VOICE = process.env.VOICE || 'Algenib', HOW = 'a pompous, impatient, very theatrical talking stopwatch with a crisp English accent, speaking fast and with great energy, like a quiz show host who is secretly having the time of his life';
+const only = process.argv.slice(2);
+const todo = Object.entries(LINES).flatMap(([k, a]) => a.map((t, i) => ({ t, f: clipOf(k, i) }))).filter(l => (only.length ? only.some(o => l.f.endsWith('_' + o)) : !existsSync(join(ROOT, 'audio', l.f + '.m4a'))));
+const post = body => new Promise(ok => { const p = spawn('curl', ['-s', '-m', '60', '-H', 'content-type: application/json', '-H', 'x-goog-api-key: ' + (process.env.GEMINI_API_KEY || 'none'), '-d', '@-', `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`]); let o = ''; p.stdout.on('data', d => { o += d; }); p.on('close', () => { try { ok(JSON.parse(o)); } catch { ok({}); } }); p.stdin.end(JSON.stringify(body)); });
+let bad = 0;
+async function one(l) {
+  for (let n = 0; n < 3; n++) {
+    const j = await post({ contents: [{ parts: [{ text: `Read this aloud as ${HOW}: ${l.t}` }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } } });
+    const p = j.candidates?.[0]?.content?.parts?.find(x => x.inlineData);
+    if (p) {
+      const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', '-', '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-16:TP=-1.5,aresample=32000', '-c:a', 'aac', '-b:a', '56k', '-movflags', '+faststart', join(ROOT, 'audio', l.f + '.m4a')], { input: Buffer.from(p.inlineData.data, 'base64') });
+      if (!r.status) { console.log(l.f); return; } console.log(String(r.stderr));
+    } else if (n === 2) console.log(l.f, JSON.stringify(j).slice(0, 300));
+    await new Promise(r => setTimeout(r, 4000 * (n + 1)));
+  } bad++;
+}
+await Promise.all([0, 1].map(async () => { while (todo.length) await one(todo.shift()); }));
+if (bad) { console.log(bad + ' not made'); process.exit(1); }
