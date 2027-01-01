@@ -1,0 +1,45 @@
+// The hill of toy blocks, the marbles with their faces on, and what lives on the hill, painted in code. Each picture is painted once and kept.
+import type { G2 } from '../../party/stage';
+import { dots, light } from '../../party/light';
+import { path as P, oval, round as R, line as L, glow, shade, once } from '../../party/brush';
+import { HUES } from '../list';
+import { hillOf, type Hill } from './rules';
+export const OX = 102, OY = 172, WIDE = 1716, TALL = 884, HW = 42, HH = 21, HZ = 22;
+const INK = '#2a1e3c', store = new Map<string, HTMLCanvasElement>(), rnd = (i: number, k = 0) => Math.abs((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1);
+const E = (g: G2, x: number, y: number, a: number, b: number, f: string | CanvasGradient, s = '', lw = 0) => { if (s) oval(g, x, y, a + lw / 2, b + lw / 2, s); oval(g, x, y, a - lw / 2, b - lw / 2, f); };
+const sprite = (k: string, w: number, h: number, paint: (g: G2) => void) => { const z = light.on ? Math.max(1, light.scale * 1.15) : 2; return once(store, k + z, w * z, h * z, g => { g.scale(z, z); g.translate(w / 2, h / 2); paint(g); }); };
+export const pic = (g: G2, c: HTMLCanvasElement, x: number, y: number, w: number, h = w) => g.drawImage(c, x - w / 2, y - h / 2, w, h);
+/** a place on the hill to a place in the field */
+export const put = (h: Hill, x: number, y: number, z: number): [number, number] => [WIDE / 2 + (h.mirror ? 21 : -21) + (x - y) * HW, 132 + (x + y) * HH - z * HZ];
+const TOPS = [['#ffd9e6', '#ffc0d6', '#e07aa6'], ['#d4f4e4', '#b4e6d2', '#4fae96'], ['#e6dcff', '#d0c0fb', '#8a6ad0']], LEGS = ['#ff9fc0', '#ffb98a', '#ffd873', '#a8dd8a', '#8ad4e8', '#b0a8f4', '#f0a0dc'], SKY = [['#3a2a78', '#7a4aa8', '#ff9ab0'], ['#1c3a7a', '#3a7ab8', '#a8e8e0'], ['#2a1658', '#5a2a8a', '#e87ab8']];
+const poly = (g: G2, p: [number, number][], f: string | CanvasGradient, s = '', w = 0) => { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = f; g.fill(); if (s) { g.strokeStyle = s; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); } };
+/** many ovals as one shape, so that they don't show through each other */
+const many = (g: G2, l: number[][], f: string) => { g.fillStyle = f; g.beginPath(); for (const [x, y, a, b] of l) { g.moveTo(x + a, y); g.ellipse(x, y, a, b, 0, 0, 7); } g.fill(); };
+/** the sky and the whole hill */
+export function hillPic(seed: number, n: number, pace: number) {
+  const z = dots(WIDE) / WIDE; return once(store, `hill${seed}.${n}.${pace}.${z}`, WIDE * z, TALL * z, g => {
+    g.scale(z, z); const h = hillOf(seed, n, pace), [a, b, c] = SKY[(n - 1) % 3], [t1, t2, ink] = TOPS[(n - 1) % 3]; g.fillStyle = L(g, 0, 0, 0, TALL, a, b, c); g.fillRect(0, 0, WIDE, TALL); for (let i = 0; i < 90; i++) oval(g, rnd(i, 1) * WIDE, rnd(i, 2) * 560, 1 + rnd(i, 3) * 2.4, 1 + rnd(i, 3) * 2.4, `rgba(255,255,255,${0.25 + rnd(i, 4) * 0.5})`);
+    for (let i = 0; i < 9; i++) { const x = rnd(i, n + 7) * WIDE, y = 610 + rnd(i, n + 9) * 270; many(g, [[-60, 10, 34], [-14, -8, 48], [40, 0, 40], [84, 14, 26]].map(([m, q, r]) => [x + m, y + q, r * 1.4, r]), 'rgba(255,255,255,.17)'); }
+    const at = (x: number, y: number, k: number) => put(h, x, y, k), all = [...h.cells].map(([k, v]) => { const [x, y] = k.split(',').map(Number); return { x, y, c: v, k }; }).sort((p, q) => p.x + p.y - q.x - q.y); many(g, all.map(({ x, y, c: v }) => { const [X, Y] = at(x + 0.5, y + 0.5, v.z - 3.4); return [X, Y + 8, 52, 25]; }), 'rgba(16,4,40,.24)');
+    for (const { x, y, c: v, k } of all) {
+      const z0 = v.z, z1 = v.z + v.dx, z2 = v.z + v.dx + v.dy, z3 = v.z + v.dy, A = at(x, y, z0), B = at(x + 1, y, z1), C = at(x + 1, y + 1, z2), D = at(x, y + 1, z3), T = 1.25, side = LEGS[v.leg % LEGS.length], open = (i: number) => { const [p, q] = [[1, 0], [0, 1], [-1, 0], [0, -1]][i], o = h.cells.get(`${x + p},${y + q}`); return !o || (i === 0 ? o.z < z1 - 0.3 : o.z < z3 - 0.3); }, slope = v.dx || v.dy;
+      if (open(1)) poly(g, [D, C, at(x + 1, y + 1, z2 - T), at(x, y + 1, z3 - T)], shade(side, -0.08), INK, 2.4); if (open(0)) poly(g, [B, C, at(x + 1, y + 1, z2 - T), at(x + 1, y, z1 - T)], shade(side, -0.3), INK, 2.4);
+      const top = v.glue ? '#c98a3a' : (x + y) & 1 ? t1 : t2; poly(g, [A, B, C, D], slope ? shade(top, h.mirror === !!v.dx ? -0.1 : 0.06) : top, v.glue ? '#a86a24' : shade(t2, -0.12), 1.6);
+      if (v.glue) { const [X, Y] = at(x + 0.5, y + 0.5, z0 + (v.dx + v.dy) / 2); E(g, X - 8, Y - 4, 11, 4, 'rgba(255,240,180,.6)'); E(g, X + 14, Y + 5, 5, 2.4, 'rgba(255,240,180,.5)'); } else if (slope && (x * 3 + y * 5) % 4 === 0) { const s = v.dx ? [v.dx < 0 ? 1 : -1, 0] : [0, v.dy < 0 ? 1 : -1], m = (p: number, q: number) => { const px = 0.5 + s[0] * p + s[1] * q, py = 0.5 + s[1] * p + s[0] * q; return at(x + px, y + py, z0 + v.dx * px + v.dy * py); }; const [e, f, o] = [m(-0.14, -0.24), m(0.16, 0), m(-0.14, 0.24)]; P(g, `M${e[0]} ${e[1]} L${f[0]} ${f[1]} L${o[0]} ${o[1]}`, '', ink, 5); }
+      /** the lip of a jump */
+      [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([p, q], i) => { if (!h.gaps.has(`${x + p},${y + q}`)) return; const e = [[B, C], [D, C], [A, D], [A, B]][i]; P(g, `M${e[0][0]} ${e[0][1]} L${e[1][0]} ${e[1][1]}`, '', INK, 9); P(g, `M${e[0][0]} ${e[0][1]} L${e[1][0]} ${e[1][1]}`, '', '#ffe14a', 5.5); });
+      const kerb = (i: number, p: [number, number], q: [number, number]) => { if (!h.kerbs.has(`${k},${i}`)) return; const u = 9; poly(g, [p, q, [q[0], q[1] - u], [p[0], p[1] - u]], i < 2 ? side : shade(side, 0.25), INK, 2.2); P(g, `M${p[0]} ${p[1] - u} L${q[0]} ${q[1] - u}`, '', '#fff', 3); }; kerb(2, A, D); kerb(3, A, B); kerb(1, D, C); kerb(0, B, C);
+    }
+    const w = h.way[h.way.length - 1], [X, Y] = at(w.x, w.y, w.z), [S, V] = at(h.start[0], h.start[1], h.way[0].z); g.globalAlpha = 0.55; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.ellipse(S, V, 96, 48, 0, 0, 7); g.stroke(); g.globalAlpha = 1; for (const [r, f] of [[78, '#ffe14a'], [62, '#ff7a5a'], [46, '#fff'], [32, INK]] as [number, string][]) E(g, X, Y, r, r / 2, f, INK, 3); for (const m of [-1, 1]) { P(g, `M${X + m * 84} ${Y} V${Y - 84}`, '', INK, 9); P(g, `M${X + m * 84} ${Y} V${Y - 84}`, '', '#fff', 4); for (let i = 0; i < 6; i++) { g.fillStyle = (i + (i >> 1)) % 2 ? '#fff' : INK; g.fillRect(X + m * 84 + (i % 2 ? (m > 0 ? 16 : -32) : m > 0 ? 3 : -19), Y - 84 + (i >> 1) * 11, 15, 11); } }
+  });
+}
+/** a glass marble with a twist of colour in it, 48 across */
+const glass = (g: G2, hue: string, r = 21) => { E(g, 0, 0, r, r, glow(g, -6, -8, 2, r * 1.5, shade(hue, 0.55), hue, shade(hue, -0.4)), INK, 3); g.save(); g.beginPath(); g.arc(0, 0, r - 2, 0, 7); g.clip(); P(g, `M${-r} 6 Q-6 -12 0 2 T${r} -5 L${r} 3 Q8 16 0 10 T${-r} 14Z`, 'rgba(255,255,255,.55)'); P(g, `M${-r} -8 Q-4 -20 4 -10 T${r} -14`, '', shade(hue, -0.25), 4); g.restore(); };
+export const ballPic = (i: number) => sprite('b' + i, 48, 48, g => glass(g, HUES[i]));
+export const eyesPic = (k: number) => sprite('e' + k, 40, 30, g => { for (const x of [-7.5, 7.5]) { E(g, x, 0, 7, 8.6, '#fff', INK, 2.4); if (k === 1) P(g, `M${x - 4} -4 L${x + 4} 4 M${x + 4} -4 L${x - 4} 4`, '', INK, 2.8); else { E(g, x + 1.5, 1, 3.2, 4.4, INK); E(g, x + 0.4, -1, 1.2, 1.4, '#fff'); } } if (k === 2) P(g, 'M-15 -11 L-2 -6 M15 -11 L2 -6', '', INK, 4); });
+export const shinePic = () => sprite('shine', 48, 48, g => { E(g, -8, -11, 6, 4, 'rgba(255,255,255,.9)'); E(g, 10, 12, 4, 2.4, 'rgba(255,255,255,.4)'); });
+export const beadPic = (k: number) => sprite('d' + k, 30, 30, g => { E(g, 0, 0, 11, 11, glow(g, -3, -4, 1, 16, '#fff', ['#ffd23f', '#5fe0ff', '#8cff7a'][k], shade(['#ffd23f', '#5fe0ff', '#8cff7a'][k], -0.35)), INK, 2.6); E(g, -4, -4, 3, 2.4, '#fff'); });
+export const foePic = () => sprite('foe', 60, 60, g => { E(g, 0, 0, 26, 26, glow(g, -8, -10, 2, 40, '#8a86a8', '#3a3450', '#17102a'), INK, 3.4); P(g, 'M-18 10 Q0 24 18 10', '', '#5a5478', 4); E(g, -10, -14, 7, 4, 'rgba(255,255,255,.75)'); });
+export const grubPic = (k: number) => sprite('g' + k, 60, 60, g => { if (k) { for (const x of [-7, 7]) P(g, `M${x} 14 v7`, '', INK, 5); E(g, 0, 0, 17, 16, glow(g, -5, -6, 2, 26, '#d6ff8a', '#7ccf4a', '#4a9a34'), INK, 3); E(g, 0, 2, 5, 6, '#ffe14a'); return; } P(g, 'M-9 -16 Q-14 -28 -18 -26 M9 -16 Q14 -28 18 -26', '', INK, 4); E(g, -18, -26, 3.6, 3.6, '#ff7ab0', INK, 2); E(g, 18, -26, 3.6, 3.6, '#ff7ab0', INK, 2); E(g, 0, 0, 21, 20, glow(g, -6, -8, 2, 32, '#e6ffa0', '#8cdc54', '#4a9a34'), INK, 3.2); for (const x of [-8, 8]) { E(g, x, -5, 6, 7.4, '#fff', INK, 2.4); E(g, x * 0.9, -3.6, 2.8, 3.8, INK); } P(g, 'M-11 6 Q0 20 11 6Z', '#a8304a', INK, 2.6); P(g, 'M-6 7 h4 v4 h-4Z M2 7 h4 v4 h-4Z', '#fff'); });
+/** a marble's picture for a phone: glass, eyes and shine */
+export const facePic = (i: number) => sprite('f' + i, 130, 130, g => { g.scale(2.5, 2.5); glass(g, HUES[i]); for (const x of [-7.5, 7.5]) { E(g, x, -2, 7, 8.6, '#fff', INK, 2.4); E(g, x + 1.5, -1, 3.2, 4.4, INK); E(g, x + 0.4, -3, 1.2, 1.4, '#fff'); } P(g, 'M-6 10 Q0 15 6 10', '', INK, 2.6); E(g, -10, -14, 5, 3, 'rgba(255,255,255,.9)'); });

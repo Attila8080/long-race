@@ -37,6 +37,20 @@ back; a second makes it bigger. Twice a go the old anglerfish blocks the way: on
 
 **Froth and Bother.** A pool is rows of ice three squares apart, the same left and right, made from the seed and its number (`pool`); ice can be jumped up through, and whoever falls out at the bottom comes in at the top. A bubble flies, then floats up and gathers near the top. A pest caught in one gets out again, crosser, unless somebody pops it. Popping takes everything within 74 of each other along: 250, 500, 1,000 and so on up to 4,000 (`POP`), with 100 for whoever caught it. Each pop throws up a treat. Holding Jump while landing on an empty bubble bounces.
 
+**Daft Sports Day.** Five events (`EVENTS`), every lane at once. Speed comes from the time between a left and a right tap (`stride`), smoothed, with up to 16% more for an even beat; about four taps a second is full speed, and more than seven is slower again. Results are worth up to about 1,000 (`worth`), and places pay 500 down to 40. Its pad is `taps: true`: no stick, a thumb button on each side, and only presses are sent, which halves the messages: eight people running at once send about 2,300 a minute with a TV and 2,600 without, and next to nothing between events.
+
+**Wild Goose Joust.** The sky goes round at the sides (`way` is the short way between two places). When two meet, more than 7 pixels higher wins (16 between players, who may unseat each other for 300); closer than that is a bump. A beaten crow leaves an egg worth 250 to 1,000, and 500 more in the air; after ten seconds it hatches a kind worse. Holding Flap beats the wings about five times a second, so nobody has to send a message for each beat. From the third wave the two bridges are gone and a pike watches the open water.
+
+**Big Stompers.** A building (`House`) is rows of four blocks, four bits a row. `punch` takes the block the giant is on, or the next one the way it leans. With 60% gone (`FALLS`) the building shakes for 1.1 seconds and falls; everybody who worked on it gets 25 a block, whoever did most 300 more. A giant out of strength is tiny for 2.6 seconds and then big again. The show paints each building on its own canvas and only again when a block goes.
+
+**Milk Round.** The street goes by at one pace (`speed`), a little quicker each of the three days, and riders move about on the screen, so nobody is left behind. `house` works out each house from the seed: two in three want milk. A bottle always comes down `LEAD` ahead of where it was thrown, which is where the arrow on the pavement is: 250 on the step, 350 in the middle of it, 100 for the window of a grey house. A step takes one bottle for every two players.
+
+**Lost Your Marbles.** A hill is built out of legs, strips of square cells that may slope (`PLANS`), seen cornerwise: `put` in the look turns a place on the hill into one on the screen. Half of the hills come out the other way round. Flat cells have a kerb; with the pace on gentle they all do. Getting home is 500 and ten more for every second under thirty, and it starts again from the top, so nobody waits. Falling puts you back at the last corner. `way` is where the corners are, which is what the computer players steer by.
+
+**Wall to Wall.** A ball belongs to whoever touched it last. Everybody has one ball that comes back to them when it is dropped (`home`), and the extra ones from a treat are gone for good. `wall` is rows of numbers, which is also what goes to the phones; the walls themselves are half drawings in `PLANS`, mirrored, and the more dogs there are, the more rows and the more stone. A ball may never fly nearly flat, or it would not come down.
+
+**Cloudburst.** Umbrellas take a moment to get there (`FLY`), so aim ahead. A drop that bursts makes a splash that bursts others, all counted to the first umbrella (`root`): 25 more for each. At the end of a storm every house still dry pays everybody, so nobody gains from letting one get wet. There is more rain the more frogs there are (`crew`). A storm with every house wet ends there and then.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
@@ -49,7 +63,7 @@ messages a minute with a TV and 1,390 with phones only.
 | `engine.ts` | lobby, tour, tickets, high scores, views |
 | `room.ts`, `ui.ts`, `tv.ts`, `phone.ts`, `feed.ts`, `sound.ts` | everything round the machines |
 | `crumbs/` | Crumbs!: `rules.ts`, `look.ts`, `show.ts` |
-| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/`, `coast/`, `sheep/`, `cellar/`, `froth/` | the other machines, the same three |
+| `prickle/`, `swarm/`, `lark/`, `pearl/`, `wings/`, `lettuce/`, `hop/`, `moles/`, `coast/`, `sheep/`, `cellar/`, `froth/`, `sports/`, `goose/`, `stomp/`, `milk/`, `marbles/`, `bricks/`, `burst/` | the other machines, the same three |
 | `compose.mjs` | writes the music |
 
 **To add a machine:** write its `Rules` and `Show` in a folder of its own, add a line each to `games.ts` and `shows.ts`, and its three `how` lines to `list.ts`. For its place on the menu, one entry under `tiles` in `game.json` and a picture, `tiles/<id>.webp` (640x360, no lettering). Its tune goes in `compose.mjs` and the words for a phone in `DO` in `phone.ts`. The lobby, settings, dust sheet and tests follow by themselves; for pictures of it, `ONLY=others MACHINE=<id> npm run gamee2e -- arcade`.

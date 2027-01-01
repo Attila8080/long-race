@@ -1,0 +1,46 @@
+// The garden, the wall, the sausage dogs and the cat, painted in code. Each picture is painted once and kept.
+import type { G2 } from '../../party/stage';
+import { dots, light } from '../../party/light';
+import { path as P, oval, round as R, line as L, glow, shade, once } from '../../party/brush';
+import { HUES } from '../list';
+import { BH, BW, TALL, WIDE } from './rules';
+export const OX = 102, OY = 172;
+const INK = '#2a1e3c', store = new Map<string, HTMLCanvasElement>(), rnd = (i: number, k = 0) => Math.abs((Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1);
+const E = (g: G2, x: number, y: number, a: number, b: number, f: string | CanvasGradient, s = '', lw = 0) => { if (s) oval(g, x, y, a + lw / 2, b + lw / 2, s); oval(g, x, y, a - lw / 2, b - lw / 2, f); };
+const sprite = (k: string, w: number, h: number, paint: (g: G2) => void) => { const z = light.on ? Math.max(1, light.scale * 1.15) : 2; return once(store, k + z, w * z, h * z, g => { g.scale(z, z); g.translate(w / 2, h / 2); paint(g); }); };
+export const pic = (g: G2, c: HTMLCanvasElement, x: number, y: number, w: number, h = w, flip = false) => { if (flip) { g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(c, -w / 2, -h / 2, w, h); g.restore(); } else g.drawImage(c, x - w / 2, y - h / 2, w, h); };
+/** a sausage dog looking right, its back along -17, half its length h. step: 0 or 1 */
+export function dog(g: G2, hue: string, h = 88, step = 0) {
+  const coat = '#b8703a', dark = '#8a4c22', leg = (x: number, k: number) => { P(g, `M${x} 10 l${k ? 5 : -4} 20`, '', INK, 13); P(g, `M${x} 10 l${k ? 5 : -4} 20`, '', dark, 7.500); E(g, x + (k ? 8 : -1), 31, 8, 4.6, '#e8b888', INK, 2.4); }; leg(-h + 26, step); leg(-h + 44, 1 - step); leg(h - 50, 1 - step); leg(h - 32, step);
+  P(g, `M${-h + 12} -6 Q${-h - 8} -10 ${-h - 4} -30`, '', INK, 11); P(g, `M${-h + 12} -6 Q${-h - 8} -10 ${-h - 4} -30`, '', coat, 6); P(g, `M${-h + 8} -2 Q${-h + 8} -17 ${-h + 26} -17 H${h - 30} Q${h - 14} -17 ${h - 14} 0 Q${h - 14} 17 ${h - 32} 17 H${-h + 24} Q${-h + 8} 16 ${-h + 8} -2Z`, L(g, 0, -17, 0, 17, '#d08a4c', coat, dark), INK, 3.4);
+  const a = -h + 34, b = h - 48; P(g, `M${a} -19 H${b} V18 H${a}Z`, L(g, 0, -19, 0, 18, shade(hue, 0.3), hue, shade(hue, -0.3)), INK, 3.2); for (let x = a + 14; x < b - 4; x += 17) P(g, `M${x} -16 V15`, '', 'rgba(255,255,255,.38)', 5); P(g, `M${a} -19 V18 M${b} -19 V18`, '', shade(hue, 0.5), 5); P(g, `M${a - 3} -19 V18 M${a + 3} -19 V18 M${b - 3} -19 V18 M${b + 3} -19 V18`, '', INK, 1.6);
+  const x = h - 22; P(g, `M${x - 14} -14 Q${x - 12} -36 ${x + 6} -35 Q${x + 18} -34 ${x + 20} -23 L${x + 36} -19 Q${x + 42} -14 ${x + 37} -7 Q${x + 18} 2 ${x} 0 Q${x - 14} -2 ${x - 14} -14Z`, L(g, 0, -36, 0, 0, '#d9955a', coat), INK, 3.2); P(g, `M${x + 1} -31 Q${x - 18} -32 ${x - 17} -6 Q${x - 6} 2 ${x + 1} -10 Q${x + 5} -22 ${x + 1} -31Z`, dark, INK, 2.8); E(g, x + 12, -24, 4.8, 5.6, '#fff', INK, 2.2); E(g, x + 13.6, -23, 2.2, 3, INK); E(g, x + 38, -16, 4.6, 4, INK); P(g, `M${x + 20} -7 Q${x + 28} -4 ${x + 33} -9`, '', INK, 2.4);
+}
+export const dogPic = (i: number, h: number, step: number) => sprite(`d${i}.${h}.${step}`, h * 2 + 60, 100, g => { g.translate(-2, 4); dog(g, HUES[i], h, step); });
+const ROWS = ['#e0604a', '#e8804a', '#f0a84a', '#8cc05a', '#4ab0a8', '#5a90dc', '#9a78dc', '#dc6aa8'];
+/** a brick. k: 1 plain, 2 stone, 3 cracked stone, 4 with a bone in it */
+export const brickPic = (k: number, row: number, alt: number) => sprite(`b${k}.${row}.${alt}`, BW, BH, g => {
+  const w = BW / 2 - 1.5, h = BH / 2 - 1.5, c = k === 2 || k === 3 ? ['#b08a92', '#b4988c', '#b4a68c', '#9aac8e', '#8aaaae', '#8c9cba', '#a294ba', '#b28fa8'][row % 8] : shade(ROWS[row % 8], alt ? -0.07 : 0.05); P(g, `M${-w} ${-h} H${w} V${h} H${-w}Z`, L(g, 0, -h, 0, h, shade(c, 0.22), c, shade(c, -0.16)), INK, 2.8); P(g, `M${-w + 5} ${-h + 5} H${w - 5}`, '', 'rgba(255,255,255,.5)', 3); for (let i = 0; i < 4; i++) E(g, -w + 10 + rnd(i, k + alt * 3) * (w * 2 - 20), -h + 12 + rnd(i, k + 9) * 14, 2.4, 1.6, 'rgba(40,10,40,.22)');
+  if (k === 2) for (const [x, y] of [[-w + 8, -h + 8], [w - 8, -h + 8], [-w + 8, h - 8], [w - 8, h - 8]]) E(g, x, y, 3, 3, '#e4e4f4', INK, 1.6); if (k === 3) P(g, `M-14 ${-h} L-6 -4 L-16 4 L-4 ${h} M-6 -4 L12 2 L20 -8 M12 2 L16 ${h}`, '', INK, 2.8); if (k === 4) { P(g, 'M-12 0 H12', '', INK, 13); for (const [x, y] of [[-13, -4], [-13, 4], [13, -4], [13, 4]]) E(g, x, y, 6.6, 6, '#fff6e0', INK, 2.6); P(g, 'M-12 0 H12', '', '#fff6e0', 7.6); }
+});
+export const ballPic = (who: number, big: boolean) => sprite(`o${who}.${big}`, big ? 50 : 32, big ? 50 : 32, g => { const c = HUES[who] || '#fff'; if (big) { E(g, 0, 0, 22, 22, glow(g, -6, -8, 2, 34, shade(c, 0.45), c, shade(c, -0.5)), INK, 3.2); for (const [x, y] of [[4, -8], [11, -3], [4, 1]]) E(g, x, y, 3, 3.4, INK); E(g, -9, -10, 5, 3.4, 'rgba(255,255,255,.8)'); return; } E(g, 0, 0, 14, 14, glow(g, -4, -5, 1, 20, '#fff', shade(c, 0.3), c), INK, 3); P(g, 'M-10 -7 Q-2 0 -9 8 M10 -7 Q2 0 9 8', '', '#fff', 2.6); });
+export const treatPic = (k: number) => sprite('t' + k, 60, 44, g => {
+  P(g, 'M-16 -16 H16 Q27 -16 27 0 Q27 16 16 16 H-16 Q-27 16 -27 0 Q-27 -16 -16 -16Z', L(g, 0, -16, 0, 16, ...[['#ffb08a', '#e0563a'], ['#a8e08a', '#4aa04a'], ['#ffe08a', '#e0a02a'], ['#c0a8ff', '#6a4ad0']][k]), INK, 3.2); P(g, 'M-15 -10 H15', '', 'rgba(255,255,255,.6)', 3.4);
+  if (k === 0) { P(g, 'M-12 3 H12', '', '#fff', 5); P(g, 'M-12 -5 L-21 3 L-12 11Z M12 -5 L21 3 L12 11Z', '#fff', INK, 1.6); } else if (k === 1) for (const [x, y] of [[-10, 5], [10, 5], [0, -4]]) E(g, x, y, 6.6, 6.6, '#fff', INK, 2.2); else if (k === 2) { P(g, 'M-9 2 H9', '', INK, 11); for (const [x, y] of [[-10, -2], [-10, 6], [10, -2], [10, 6]]) E(g, x, y, 5.4, 5, '#fff', INK, 2); P(g, 'M-9 2 H9', '', '#fff', 6); } else { E(g, 0, 2, 11, 11, '#2f2a48', INK, 2); for (const [x, y] of [[2, -3], [6, 1], [1, 3]]) E(g, x, y, 1.9, 1.9, '#fff'); }
+});
+export const woofPic = () => sprite('woof', 24, 44, g => { P(g, 'M0 -9 V9', '', INK, 12); for (const [x, y] of [[-4, -11], [4, -11], [-4, 11], [4, 11]]) E(g, x, y, 6, 5.6, '#fff6e0', INK, 2.4); P(g, 'M0 -9 V9', '', '#fff6e0', 7); });
+export const catPic = (step: number) => sprite('cat' + step, 130, 90, g => {
+  const c = '#5a4a7a'; P(g, 'M-34 4 Q-58 -4 -50 -34', '', INK, 13); P(g, 'M-34 4 Q-58 -4 -50 -34', '', c, 7.6); for (const [x, k] of [[-26, step], [-16, 1 - step], [16, step], [26, 1 - step]]) { P(g, `M${x} 14 l${k ? 6 : -5} 20`, '', INK, 12); P(g, `M${x} 14 l${k ? 6 : -5} 20`, '', c, 6.6); } P(g, 'M-38 6 Q-38 -12 -8 -8 Q20 -14 32 0 Q36 20 14 20 H-22 Q-38 20 -38 6Z', L(g, 0, -12, 0, 20, '#7a68a0', c), INK, 3.2);
+  P(g, 'M18 -20 L16 -38 L30 -31 H40 L52 -38 L51 -18 Q50 0 34 0 Q18 0 18 -20Z', L(g, 0, -38, 0, 0, '#8876b0', c), INK, 3.2); for (const x of [29, 42]) { E(g, x, -18, 5, 5.6, '#ffe45a', INK, 2.2); E(g, x + 1, -18, 1.6, 4, INK); } P(g, 'M33 -10 h5 l-2.500 3Z', '#ff9ab8', INK, 1.6); P(g, 'M30 -5 Q35 -1 41 -5', '', INK, 2.2); P(g, 'M8 -10 L22 2', '', '#ff5a7a', 5.4);
+});
+const SKY = [['#8ad8ff', '#e8faff', '#7cc46a'], ['#ffb48a', '#fff0c8', '#8ab85a'], ['#5a6ad8', '#c8b8ff', '#5aa88a'], ['#2a2a6a', '#8a6ac8', '#4a8a6a']];
+/** the garden behind the wall and the lawn before it */
+export function gardenPic(lv: number) {
+  const z = dots(WIDE) / WIDE, n = (lv - 1) % 4; return once(store, `garden${n}.${z}`, WIDE * z, TALL * z, g => {
+    g.scale(z, z); const [a, b, c] = SKY[n]; g.fillStyle = L(g, 0, 0, 0, 620, a, b); g.fillRect(0, 0, WIDE, TALL); R(g, [1420, 300, 1180, 420][n], 250, 60, 60, n === 3 ? '#fff4c8' : '#ffe07a'); if (n > 1) for (let i = 0; i < 60; i++) E(g, rnd(i, 1) * WIDE, rnd(i, 2) * 420, 2.4, 2.4, 'rgba(255,255,255,.7)'); for (const [x, y, s] of [[300, 330, 1.2], [860, 210, 0.9], [1330, 400, 1.3]]) for (const [m, q, r] of [[-46, 8, 24], [-10, -8, 34], [30, -2, 30], [60, 10, 20]]) E(g, x + m * s, y + q * s, r * 1.3 * s, r * s, n > 1 ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.8)');
+    P(g, 'M0 560 Q240 440 520 530 T1100 500 T1716 520 V760 H0Z', shade(c, 0.22)); for (let i = 0; i < 7; i++) { const x = 90 + i * 262 + rnd(i, n) * 90, y = 600 + rnd(i, 4) * 30; P(g, `M${x - 11} ${y + 80} L${x - 7} ${y - 10} H${x + 7} L${x + 11} ${y + 80}Z`, '#8a5a3a', INK, 3); for (const [m, q, r] of [[-34, -14, 38], [32, -20, 40], [0, -52, 44]]) R(g, x + m, y + q, r, r, shade(c, -0.05)); for (const [m, q] of [[-28, -20], [22, -40], [2, -10], [38, -8]]) R(g, x + m, y + q, 7, 7, i % 2 ? '#ff6a5a' : '#ffd23f'); }
+    P(g, 'M0 676 Q430 640 860 668 T1716 660 V884 H0Z', L(g, 0, 650, 0, TALL, shade(c, 0.1), shade(c, -0.18)), INK, 3.4); for (let i = 0; i < 90; i++) { const x = rnd(i, 5) * WIDE, y = 700 + rnd(i, 6) * 170; P(g, `M${x - 7} ${y} l3 -10 l4 10 l4 -13 l3 13`, '', shade(c, i % 2 ? 0.25 : -0.3), 2.6); } for (let i = 0; i < 22; i++) { const x = rnd(i, 7) * WIDE, y = 690 + rnd(i, 8) * 170, f = ['#fff', '#ffd23f', '#ff9ac0'][i % 3]; for (let k = 0; k < 5; k++) E(g, x + Math.cos(k * 1.257) * 5, y + Math.sin(k * 1.257) * 4.4, 3.6, 3.2, f); E(g, x, y, 2.8, 2.6, '#e8902a'); }
+    P(g, `M0 112 Q${WIDE / 2} 124 ${WIDE} 112`, '', INK, 8); P(g, `M0 112 Q${WIDE / 2} 124 ${WIDE} 112`, '', '#fff2d8', 4);
+  });
+}
+export const facePic = (i: number) => sprite('f' + i, 150, 150, g => { g.scale(1.12, 1.12); g.translate(-4, 10); dog(g, HUES[i], 50, 0); });
