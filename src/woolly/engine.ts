@@ -198,7 +198,7 @@ export const RULES: GameRules<State, View> = {
     { key: 'tour', label: 'Worlds', opts: [{ name: 'Two', small: 'About 4 minutes', v: 'short' }, { name: 'Four', small: 'About 8 minutes', v: 'medium' }, { name: 'All six', small: 'About 12 minutes', v: 'long' }] },
     { key: 'ease', label: 'How hard', opts: [{ name: 'Gentle', small: 'Beasts only bump you', v: 'gentle' }, { name: 'Normal', small: 'Mind the moths', v: 'normal' }] },
   ],
-  newGame, seated, start, act, advance, viewFor, canStart,
+  solo: { set: { mode: 'solo', tour: 'short' } }, newGame, seated, start, act, advance, viewFor, canStart,
   pad: s => (s.phase.k !== 'play' && s.phase.k !== 'intro' ? null : { key: 'world' + s.stop, buttons: BUTTONS, notches: 2, soon: s.phase.k === 'intro' }),
   padPick: (s, _rid, b) => (s.phase.k !== 'lobby' ? null : b === 'x' ? (sides(s) ? { k: 'team' } : null) : { k: 'icon' }),
   padWords: s => (s.phase.k !== 'lobby' ? [] : [['LB RB', 'Jumper'], ...(sides(s) ? [['X', 'Swap sides'] as [string, string]] : [])]),

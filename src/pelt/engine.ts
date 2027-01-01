@@ -133,7 +133,7 @@ export const RULES: GameRules<State, View> = {
     { key: 'from', label: 'Start at', opts: [{ name: 'Downs', small: 'Hills and loops', v: 0 }, { name: 'Pier', small: 'Cannons', v: 1 }, { name: 'Pass', small: 'Ice', v: 2 }, { name: 'Factory', small: 'The Baroness', v: 3 }] },
     { key: 'gusts', label: 'Gusts of wind', opts: [{ name: 'On', small: 'Slow down the leader', v: true }, { name: 'Off', v: false }] },
   ],
-  newGame, seated, start, act, advance, viewFor, canStart,
+  solo: { set: { mode: 'solo', tour: 1 }, bots: 3 }, newGame, seated, start, act, advance, viewFor, canStart,
   pad: s => (s.phase.k !== 'run' && s.phase.k !== 'intro' ? null : { key: 'zone' + s.stop, buttons: BUTTONS, notches: 1, soon: s.phase.k === 'intro' }),
   padPick: (s, rid, b) => (b === 'x' ? (sides(s) && s.phase.k === 'lobby' ? { k: 'side', to: 1 - s.players[rid].side } : null) : { k: 'who', d: b === 'left' ? -1 : 1 }),
   padWords: s => [['LB RB', 'Runner'], ...(sides(s) && s.phase.k === 'lobby' ? [['X', 'Swap sides'] as [string, string]] : [])],

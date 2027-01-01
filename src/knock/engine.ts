@@ -114,7 +114,7 @@ export const RULES: GameRules<State, View> = {
     { key: 'arena', label: 'Where', opts: [{ name: 'Tour', small: 'Somewhere new each time', v: 'tour' }, ...ARENAS.map(a => ({ name: { mantel: 'Shelf', train: 'Train', tree: 'Tree', scales: 'Scales' }[a.id] || a.name, small: a.what, v: a.id }))] },
     { key: 'items', label: 'Presents', opts: [{ name: 'On', small: 'Pies, canes, crackers', v: true }, { name: 'Off', v: false }] },
   ],
-  newGame, seated, start, act, advance, viewFor, canStart,
+  solo: { set: { sides: 'solo', rounds: 1 }, bots: 3 }, newGame, seated, start, act, advance, viewFor, canStart,
   pad: s => (!s.w || (s.phase.k !== 'fight' && s.phase.k !== 'intro') ? null : { key: 'fight' + s.round, buttons: BUTTONS, soon: s.phase.k === 'intro' }),
   padPick: (s, rid, b) => (b === 'x' ? (teams(s) ? { k: 'side', to: 1 - s.players[rid].side } : null) : { k: 'who', d: b === 'left' ? -1 : 1 }),
   padWords: s => [['LB RB', 'Ornament'], ...(teams(s) && s.phase.k === 'lobby' ? [['X', 'Swap sides'] as [string, string]] : [])],

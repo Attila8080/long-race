@@ -25,7 +25,10 @@ function soften(el: HTMLElement, url: string) {
 
 export function tvMenu() {
   const asked = () => { const id = new URLSearchParams(location.search).get('group'); return GROUPS.filter(g => g.id === id)[0] || null; };
-  const address = (g: Group | null) => '?menu' + (g ? '&group=' + g.id : '') + rq('&');
+  /** tiles start at once, for one person (?solo in src/party/main.ts) */
+  let solo = new URLSearchParams(location.search).has('solo');
+  const address = (g: Group | null) => '?menu' + (g ? '&group=' + g.id : '') + (g && solo ? '&solo' : '') + rq('&'), soloWord = () => '▶ Play solo: ' + (solo ? 'On' : 'Off');
+  const open = (g: MenuGame) => gameHref(g.dir, true) + withQ(g, '&') + (solo && g.solo ? '&solo' : ''), say = () => (!group ? 'Pick a group. Everyone plays on their phones.' : solo && games.some(g => g.solo) ? 'Pick a game. It starts as soon as you join.' : 'Pick a game. Everyone plays on their phones.');
   let group = asked(), games: MenuGame[] = [], cols = 1;
   history.replaceState(history.state, '', address(group));
   document.body.className = 'hub';
@@ -54,11 +57,12 @@ export function tvMenu() {
   const draw = (focus: string) => {
     games = group ? gamesIn(group.id) : []; fit();
     document.body.innerHTML = `<div class="hubback"></div><div class="hubpic"></div><div class="hubwrap">
-      <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub">Pick a ${group ? 'game' : 'group'}. Everyone plays on their phones. <span class="hubcount"></span></p>
+      <div class="hubleft"><h1>Christmas Games</h1><div class="hubname"></div><p class="hubsub"><span class="hubsay">${say()}</span> <span class="hubcount"></span></p>
         <p class="hubsub hubhere">${esc(here)}</p><div class="hubfoot"><button id="c-set" data-a="settings">⚙ Settings</button><button id="c-kids" aria-pressed="${kidsOn()}">${kidsWord()}</button><a href="?play${rq('&')}">Play on this device instead</a></div></div>
-      <div class="tiles">${group ? games.map((g, i) => `<a class="tile" href="${gameHref(g.dir, true) + withQ(g, '&')}" data-i="${i}">${face(g)}${badges(g)}</a>`).join('')
+      <div class="tiles">${group ? games.map((g, i) => `<a class="tile" href="${open(g)}" data-i="${i}">${face(g)}${badges(g)}</a>`).join('')
         : GROUPS.map((g, i) => `<a class="tile strip" href="${address(g)}" data-i="${i}">${groupFace(g)}</a>`).join('')}</div></div><div id="hostui"></div>`;
-    if (group) { $('.hubfoot').insertAdjacentHTML('afterbegin', '<button id="c-groups">‹ All groups</button>'); $('#c-groups').onclick = back; }
+    if (group) { $('.hubfoot').insertAdjacentHTML('afterbegin', '<button id="c-groups">‹ All groups</button>'); $('#c-groups').onclick = back;
+      if (games.some(g => g.solo)) { $('#c-groups').insertAdjacentHTML('afterend', `<button id="c-solo" aria-pressed="${solo}">${soloWord()}</button>`); $('#c-solo').onclick = () => { solo = !solo; history.replaceState(history.state, '', address(group)); const b = $('#c-solo'); b.textContent = soloWord(); b.setAttribute('aria-pressed', String(solo)); $('.hubsay').textContent = say(); Array.from(document.querySelectorAll<HTMLElement>('.tile')).forEach((t, i) => t.setAttribute('href', open(games[i]))); }; } }
     else Array.from(document.querySelectorAll<HTMLElement>('.strip')).forEach((t, i) => { t.onclick = e => { e.preventDefault(); history.pushState({ hub: 1 }, '', address(GROUPS[i])); turn(); }; });
     // up and down stay in the tiles (left goes to the buttons), and a short last row can be reached from any column
     $('.tiles').addEventListener('keydown', e => {

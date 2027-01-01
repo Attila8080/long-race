@@ -1,6 +1,6 @@
 // The games on the menu, in order. Nothing to edit here: the build fills it in from each game's own src/<game>/game.json (see games.mjs).
 import type { KidSpec } from '../kids';
-export interface MenuGame { dir: string; id: string; name: string; icon: string; sub: string; pic: string; big: string; group: string; badges: string[]; kids?: KidSpec; /** how it is played in a tournament, see games.mjs */ cup?: CupPlay[];
+export interface MenuGame { dir: string; id: string; name: string; icon: string; sub: string; pic: string; big: string; group: string; badges: string[]; /** it can be started for one person at once, with no lobby */ solo?: boolean; kids?: KidSpec; /** how it is played in a tournament, see games.mjs */ cup?: CupPlay[];
   /** several tiles in place of one, all opening the same page */ tiles?: { id: string; name: string; icon: string; sub: string; pic: string; with: string }[];
   /** this tile's setting, chosen when it opens: 'machine:crumbs' */ with?: string }
 export interface CupPlay { name?: string; set?: Record<string, string | number | boolean>; score: string; mins: number; min?: number; max?: number }

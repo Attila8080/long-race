@@ -29,11 +29,17 @@ export class ArcadeTv implements TvGame<View> {
   private room(g: G2) { const w = dots(W); if (!this.back || this.back.width !== w) { const c = this.back = document.createElement('canvas'); c.width = w; c.height = Math.round(w * 9 / 16); const q = c.getContext('2d')!; q.scale(w / W, w / W); room(q); q.fillStyle = 'rgba(11,6,38,.45)'; q.fillRect(0, 0, W, H); } g.drawImage(this.back, 0, 0, W, H); }
 
   draw(g: G2, v: View, i: TvInfo) {
-    const ph = v.phase, id = ph.k + ('at' in ph ? ph.at : ''); if (id !== this.at) { this.at = id; this.n = 9; this.tix = 0; this.last = null; if (ph.k === 'lobby') forget(); if (ph.k === 'intro') coin(); if (ph.k === 'over') won(true); if (ph.k === 'result') { won(false); if (v.players.some(p => p.best)) record(); } }
+    const ph = v.phase, id = ph.k + ('at' in ph ? ph.at : ''); if (id !== this.at) { this.at = id; this.n = 9; this.tix = 0; this.last = null; if (ph.k === 'lobby') forget(); if (ph.k === 'intro') coin(); const solo = v.solo && v.players.length === 1; if (ph.k === 'over' && !solo) won(true); if (ph.k === 'result' || (ph.k === 'over' && solo)) { won(false); if (v.players.some(p => p.best)) record(); } }
     this.on = ph.k === 'play'; if (ph.k === 'lobby') { if (v.players.length > this.people) coin(); this.people = v.players.length; this.lobby(g, v, i); return; } this.people = v.players.length;
     if (ph.k === 'play') { const s = moment(v.machine, i.now) || this.last; this.last = s; if (!s) { this.room(g); return; } this.ear.listen(v.round + v.machine, v.machine, s); if (g.canvas.width < 80) return; // a phone that shows the game behind its buttons: only the sounds are wanted here
       this.room(g); const S = SHOWS[v.machine], name = (k: number) => { const p = v.players.find(q => q.i === k); return p ? p.name : ''; }, c = { me: -1, now: i.now, dt: i.dt, name }; S.draw(g, s, c); S.hud(g, s, c); return; }
-    this.room(g); if (ph.k === 'intro') this.intro(g, v, i.now); else this.table(g, v, i.now - ph.at);
+    this.room(g); if (ph.k === 'intro') this.intro(g, v, i.now); else if (ph.k === 'over' && v.solo && v.players.length === 1) this.score(g, v, i.now - ph.at); else this.table(g, v, i.now - ph.at);
+  }
+  /** somebody playing alone: their score, and the one to beat */
+  private score(g: G2, v: View, t: number) {
+    const p = v.players[0], m = info(v.machine), top = v.tops[v.machine], cw = 380, n = Math.round(p.pts * ease(t / 1200)); put(g, cabinet(m, cw), 130, 200, cw, cw * 1.7);
+    pix(g, p.best ? 'New high score!' : 'Game over', 1180, 190, 72, p.best ? C.pink : HUES[p.i], 'center', 1300); txt(g, m.name, 1180, 262, 42, C.dim, 'center'); box(g, 620, 320, 1120, 430, p.best ? C.pink : m.hue); txt(g, p.name, 1180, 410, 50, HUES[p.i], 'center', 1000); pix(g, num(n), 1180, 570, 120, C.snow, 'center', 1040);
+    if (!p.best) txt(g, `To beat: ${num(top.pts)}, ${top.name}`, 1180, 690, 44, C.gold, 'center', 1040); else txt(g, 'The best ever on this machine', 1180, 690, 44, C.gold, 'center', 1040);
   }
   private intro(g: G2, v: View, now: number) {
     const m = info(v.machine), left = v.until - now, t = now - (v.phase as { at: number }).at, n = Math.ceil(left / 1000); if (n <= 3 && n > 0 && n !== this.n) count(n); this.n = n;

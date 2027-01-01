@@ -20,10 +20,10 @@ export function quitting(m: { t?: unknown; menu?: unknown }, who: { name: string
   return true;
 }
 
-/** the host goes to the main menu. Phones still in the room hear of it, and can wait there for the next game */
-export function goToMenu(send: (m: any) => void, headless: boolean) {
+/** the host goes to the main menu, or to a page of it. Phones still in the room hear of it, and can wait there for the next game */
+export function goToMenu(send: (m: any) => void, headless: boolean, to = '') {
   if (headless) setTimeout(() => { try { send({ t: 'menu', phone: true }); } catch { /* the link is down */ } }, 200); // after the last of the game
-  setTimeout(() => { location.href = menuHref(); }, 400);
+  setTimeout(() => { location.href = menuHref() + to; }, 400);
 }
 
 /** a line on the TV for a few seconds: why the game has suddenly gone */

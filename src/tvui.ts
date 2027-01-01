@@ -10,6 +10,7 @@ export interface TvGameUi {
   /** its folder, such as 'snakes/' */ dir: string;
   /** what one is called: game, race, show */ word: string;
   /** this is one game of a tournament, so ending it goes back there */ cup?(): boolean;
+  /** somebody is playing alone */ solo?(): boolean;
   phase(): string; rows(): Row[]; seats(): Seats; code(): string; link(): string; blocked(): boolean;
   /** why it can't start yet, or '' */ why(): string;
   start: string; /** what follows a game, if not Play again */ again?: string;
@@ -34,13 +35,13 @@ export class TvUi {
     const k = JSON.stringify([ph, this.panel, this.row, this.kickAsk, g.code(), rows, st, why, own, g.saved()]); if (k === this.key && !force) return; this.key = k;
     const start = `<button class="tvbtn go start" data-a="start" ${why ? 'disabled' : ''}>${why || g.start}</button>`, n = st.bots.length;
     let h = '';
-    if (over) h = `<div class="lobbyctl ${g.cls} over"><button class="tvbtn go" data-a="again">${g.again || 'Play again'}</button><button class="tvbtn" data-a="menu">Main menu</button></div>`;
+    if (over) h = `<div class="lobbyctl ${g.cls} over"><button class="tvbtn go" data-a="again">${g.again || 'Play again'}</button><button class="tvbtn" data-a="menu">${g.solo && g.solo() ? 'Pick another game' : 'Main menu'}</button></div>`;
     else if (lobby) h = `<div class="lobbyctl ${g.cls}">${g.compact ? bxs(2, [{ a: 'setup', text: 'Game set-up', small: summary(rows.slice(0, 2)) }, { a: 'people', text: 'Players', small: n ? `${n} computer${n > 1 ? 's' : ''}` : 'Add computers' }]) : glance(rows, n)}${start}</div>`;
     h += corner(g.blocked(), live ? g.cornerCls || '' : '', live, !over);
     switch (this.panel) {
       case 'resume': h = ask('resume', `A ${g.word} is still going`, g.saved() + ' Carry on?', { a: 'fresh', text: 'New ' + g.word }, { a: 'resume', text: 'Carry on', cls: 'go' }, { a: 'menu', text: 'Main menu' }); break;
       case 'switch': h += switchPanelTv(g.dir, this.row); break;
-      case 'end': h += g.cup && g.cup() ? ask('end', 'End this game?', "It won't count, and the tournament goes on with another.", { a: 'panelno', text: 'Keep playing', cls: 'go' }, { a: 'end', text: 'End this game', small: 'Back to the tournament' }, { a: 'menu', text: 'End the tournament', small: 'To the main menu' }) : ask('end', `End this ${g.word}?`, `It ends for everyone, and this ${g.word} can't be picked up again.`, { a: 'panelno', text: 'Keep playing', cls: 'go' }, { a: 'end', text: 'End it', small: 'Back to the lobby' }, { a: 'menu', text: 'End it', small: 'To the main menu' }); break;
+      case 'end': h += g.cup && g.cup() ? ask('end', 'End this game?', "It won't count, and the tournament goes on with another.", { a: 'panelno', text: 'Keep playing', cls: 'go' }, { a: 'end', text: 'End this game', small: 'Back to the tournament' }, { a: 'menu', text: 'End the tournament', small: 'To the main menu' }) : g.solo && g.solo() ? ask('end', `Stop this ${g.word}?`, '', { a: 'panelno', text: 'Keep playing', cls: 'go' }, { a: 'end', text: 'Start again' }, { a: 'menu', text: 'Pick another game' }) : ask('end', `End this ${g.word}?`, `It ends for everyone, and this ${g.word} can't be picked up again.`, { a: 'panelno', text: 'Keep playing', cls: 'go' }, { a: 'end', text: 'End it', small: 'Back to the lobby' }, { a: 'menu', text: 'End it', small: 'To the main menu' }); break;
       case 'setup': h += panel('setup', 'Game set-up', setup(rows, this.row) + (g.extra ? g.extra() : '')); break;
       case 'people': h += panel('people', 'Players', players(st, this.kickAsk)); break;
       case 'settings': h += tvSettings({ code: g.code(), link: g.code() ? g.link() : '', voice: g.voice, phoneFx: g.phoneFx, stat: g.stat, acts: [

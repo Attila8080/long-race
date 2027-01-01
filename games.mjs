@@ -14,6 +14,7 @@
 //     "kids": { "set": { "time": 60 }, "each": "help", "note": "Too scary" }   optional: what "Kids playing" does here (src/kids.ts).
 //                                        set: the choices it starts with; each: the player's own flag for easier questions;
 //                                        note: shown on the menu when no choice makes it right for children, 16 characters at most
+//     "solo": true                      optional: the menu offers to start it at once for one person. Its rules then need "solo" too (src/party/types.ts)
 //     "tiles": [{ "id": "crumbs", "name": "Crumbs!", "icon": "🐭", "sub": "Clear the floor", "set": { "machine": "crumbs" } }]
 //                                        optional: several tiles in place of one, all opening this page with that one setting already chosen.
 //                                        Each has its own picture, src/<folder>/tiles/<id>.webp
@@ -66,7 +67,7 @@ export function readGames(root = 'src') {
 }
 /** what the pages themselves know about the games (__GAMES__, read by src/menu/list.ts) */
 export function menuList(games = readGames()) { // cup: only games that can be in a tournament have it
-  return games.map(g => ({ ...(g.tiles ? { tiles: g.tiles.map(t => ({ id: t.id, name: t.name, icon: t.icon, sub: t.sub, pic: t.tile ? `tiles/${g.folder}-${t.id}.webp` : '', with: Object.entries(t.set)[0].join(':') })) } : {}), dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges, ...(g.kids ? { kids: g.kids } : {}), ...(g.cup ? { cup: g.cup } : {}) }));
+  return games.map(g => ({ ...(g.tiles ? { tiles: g.tiles.map(t => ({ id: t.id, name: t.name, icon: t.icon, sub: t.sub, pic: t.tile ? `tiles/${g.folder}-${t.id}.webp` : '', with: Object.entries(t.set)[0].join(':') })) } : {}), dir: g.dir, id: g.id, name: g.name, icon: g.icon, sub: g.sub, pic: g.tile ? 'tiles/' + g.folder + g.tile.slice(g.tile.lastIndexOf('.')) : '', big: g.big ? 'art/' + g.big : '', group: g.group, badges: g.badges, ...(g.solo ? { solo: true } : {}), ...(g.kids ? { kids: g.kids } : {}), ...(g.cup ? { cup: g.cup } : {}) }));
 }
 /** everything that can be picked in a group, in order: a game with "tiles" counts once for each. For tests */
 export const picksIn = (group, games = readGames()) => games.filter(g => g.group === group).flatMap(g => (g.tiles ? g.tiles.map(t => ({ ...g, ...t })) : [g]));
