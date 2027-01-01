@@ -14,8 +14,8 @@ export function phoneMenu(join: () => void, asTv: () => void) {
   const turn = () => {
     const g = asked(), old = document.getElementById('group'); if (old) old.remove(); document.getElementById('app')!.style.display = g ? 'none' : '';
     if (!g) { scrollTo(0, was); return; }
-    document.body.insertAdjacentHTML('beforeend', `<div id="group"><button class="big alt" id="c-groups">‹ All groups</button><div class="title"><h1>${esc(g.name)}</h1><p>${esc(g.sub)}. Pick one to host on this phone</p></div>
-      <div class="gcards">${gamesIn(g.id).map(x => `<a class="gcard hosttile" href="${siteRoot() + x.dir}?host${withQ(x, '&')}${rq}">${face(x)}${badges(x)}<small>${esc(x.sub)}</small></a>`).join('')}</div></div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div id="group"><button class="big alt" id="c-groups">‹ All groups</button><div class="title"><h1>${esc(g.name)}</h1><p>${esc(g.sub)}. ${gamesIn(g.id).some(x => x.solo) ? 'Play solo starts at once. Tap a picture to host it for friends' : 'Pick one to host on this phone'}</p></div>
+      <div class="gcards">${gamesIn(g.id).map(x => { const a = `<a class="gcard hosttile" href="${siteRoot() + x.dir}?host${withQ(x, '&')}${rq}">${face(x)}${badges(x)}<small>${esc(x.sub)}</small></a>`; return x.solo ? `<div class="gwrap">${a}<a class="gsolo" href="${siteRoot() + x.dir}?host&solo${withQ(x, '&')}${rq}" aria-label="Play ${esc(x.name)} solo">▶ Play solo</a></div>` : a; }).join('')}</div></div>`);
     document.getElementById('c-groups')!.onclick = () => { if (history.state && history.state.hub) history.back(); else { history.replaceState(null, '', address('')); turn(); } };
     scrollTo(0, 0);
   };

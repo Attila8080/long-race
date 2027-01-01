@@ -1,6 +1,7 @@
 {
   "order": 400,
   "group": "action",
+  "solo": true,
   "name": "Full Pelt!",
   "icon": "🌰",
   "sub": "Loops, springs and rolling at top speed",

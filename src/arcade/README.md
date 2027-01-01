@@ -51,6 +51,8 @@ back; a second makes it bigger. Twice a go the old anglerfish blocks the way: on
 
 **Cloudburst.** Umbrellas take a moment to get there (`FLY`), so aim ahead. A drop that bursts makes a splash that bursts others, all counted to the first umbrella (`root`): 25 more for each. At the end of a storm every house still dry pays everybody, so nobody gains from letting one get wet. There is more rain the more frogs there are (`crew`). A storm with every house wet ends there and then.
 
+**Alone.** `?host&solo` or `?tv&solo` (src/party/host.ts, `solo` in the rules): one go of the picked machine, no lobby, a short explanation (shorter still the second time), then straight to the score, with no tickets. On a phone both ends of the link are inside the page (src/party/loop.ts), so nothing goes to the relay. Test: `npm run soloe2e`.
+
 **Who works out what.** The host alone runs the machine, sixty steps a second, and on a TV it is stepped each time the picture is drawn. Phones send only changes of the stick (`src/party/pad.ts`). With no TV the
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.

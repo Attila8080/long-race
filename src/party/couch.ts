@@ -24,11 +24,14 @@ export class Couch {
   constructor(private G: GameRules, private h: CouchHost) {
     this.el.id = 'couch'; this.el.hidden = true; document.body.appendChild(this.el); addTaker(p => this.take(p)); setInterval(() => this.tick(), 200);
   }
+  private last = { i: 0, at: 0 };
+  /** whoever just chose to play alone with a controller is the one who plays */
+  sitLast() { const { i, at } = this.last; if (Date.now() - at < 1000 && sit(this.G, this.h.get(), 'xbox' + i, this.nameFor(i)) === 'in') this.h.changed(); }
   /** how it is going, for Settings */
   report() { const l = pads(), s = this.h.get(); return !canRead() ? "This TV's browser can't read controllers" : !l.length ? 'No controller seen: pair one, then press its A button' : 'Controllers: ' + l.map(p => { const q = s.players['xbox' + p.i], on = p.held.map((h, k) => (h ? k : -1)).filter(k => k >= 0); return (q ? q.name : 'number ' + (p.i + 1)) + (on.length ? ` (button ${on.join(', ')})` : ''); }).join(', '); }
 
   private take(p: Xpad): boolean {
-    const G = this.G, h = this.h, s = h.get(), rid = 'xbox' + p.i, me = s.players[rid], ph = s.phase.k, cover = !!document.querySelector('#start,.pnl,#resume'); if (h.leg()) return false;
+    const G = this.G, h = this.h, s = h.get(), rid = 'xbox' + p.i, me = s.players[rid], ph = s.phase.k, cover = !!document.querySelector('#start,.pnl,#resume'); if (h.leg()) return false; if (p.hit[B.a]) this.last = { i: p.i, at: Date.now() };
     if (ph !== this.phase) { this.phase = ph; this.playAt = h.now(); pads().forEach(q => { q.moved = false; }); p.moved = false; }
     if (!cover && this.driver >= 0) this.driver = -1;
     if (me && !me.online) { setOnline(s, rid, true, h.now()); h.changed(); }

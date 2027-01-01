@@ -4,6 +4,7 @@
   "name": "Arcade Cabinet",
   "icon": "🕹️",
   "group": "arcade",
+  "solo": true,
   "tiles": [
     { "id": "night", "name": "Arcade night", "icon": "🕹️", "sub": "A different machine every time", "set": { "machine": "night" } },
     { "id": "crumbs", "name": "Crumbs!", "icon": "🐭", "sub": "Clear the kitchen floor. Mind the cats", "set": { "machine": "crumbs" } },

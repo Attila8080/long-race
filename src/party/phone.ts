@@ -8,6 +8,7 @@ import type { GameRules, PartyView, PhoneCtx, PhoneGame, ToHost, ToPhone, TvGame
 import { esc, joinLink, seated, setupRows, type HostApi } from './host';
 import { phoneHero } from './start';
 import { Board } from './board';
+import { phoneEnd } from './loop';
 import { board as where } from './where';
 import { unlock, tone } from './audio';
 import { PhoneSheet } from '../sheet';
@@ -25,7 +26,8 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   let joined = false, waiting = false, wantJoin = false, error = '', lastKey = '';
   let cup = '', sat: BenchView | null = null; // one game of a tournament: what to say about it, and what whoever sits out sees
   const bench = new Bench(m => client?.send(m)), me = myCupKey(newRid);
-  let phoneHost = false, leg = false, door: OpenSeat[] = []; // the seats a latecomer can have
+  const local = !!host && host.local, known = name; if (local && !name) name = 'Player 1'; // nobody to tell them apart from
+  let solo = local, phoneHost = false, leg = false, door: OpenSeat[] = []; // the seats a latecomer can have
   linkNote(status, () => client);
   const url = relayUrl(location.search);
   const send = (m: ToHost) => client?.send(m);
@@ -38,9 +40,9 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
   function clock(at: number, held = 0) { const d = at - Date.now(); if (held !== stood || (heard.length && Math.abs(d - offset) > 5000)) heard.length = 0; stood = held; heard.push(d); if (heard.length > 20) heard.shift(); offset = Math.max(...heard); }
   function leave(why: string) { if (/No room|not valid|closed|left the game/.test(why) && !host) { gameGone(code); codeFromUrl = code = ''; } error = codeWords(why); joined = waiting = false; v = null; board.show(null, false); client?.close(); client = null; render(true); }
   function join() {
-    if (!url) { error = 'This game has no server address yet.'; render(true); return; }
-    joinedAs(name, host ? '' : code); if (host) rememberName(name); keepAwake();
-    client?.close(); const c = new RelayClient(url); client = c;
+    if (!url && !local) { error = 'This game has no server address yet.'; render(true); return; }
+    if (known || !local) { joinedAs(name, host ? '' : code); if (host) rememberName(name); } keepAwake();
+    client?.close(); const c = local ? phoneEnd : new RelayClient(url); client = c;
     c.onEvent = e => {
       switch (e.k) {
         case 'welcome': case 'host': heard.length = 0; joined = true; error = ''; status.hidden = true; send({ t: 'hello', rid, name, me }); break;
@@ -56,7 +58,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
           else if (m.t === 'wait') { waiting = true; sat = null; door = m.seats || []; v = null; board.show(null, false); render(true); }
           else if (m.t === 'state' && m.s) {
             if (m.s.game !== G.id) { leave('That code is for a different game.'); break; }
-            const before = v; v = m.s; phoneHost = !!m.ph; leg = !!m.leg; clock(m.now, m.held); waiting = false; sat = null; cup = m.cup || ''; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
+            const before = v; v = m.s; phoneHost = !!m.ph; solo = !!m.solo; leg = !!m.leg; clock(m.now, m.held); waiting = false; sat = null; cup = m.cup || ''; board.show(v, !!m.alone, !!m.fx); where.name = m.alone ? 'the board' : 'the TV';
             if (board.on && (!before || before.phase.k !== v.phase.k)) scrollTo(0, 0); // the new screen starts under the picture
             if (v.phase.k !== 'lobby') P.changed(v, before, ctx);
             render();
@@ -66,7 +68,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
     };
     c.open({ code, name, rid });
     const rq = new URLSearchParams(location.search).get('relay');
-    history.replaceState(null, '', location.pathname + (host ? '?host' : '?join=' + code) + (rq ? '&relay=' + encodeURIComponent(rq) : ''));
+    if (!local) history.replaceState(null, '', location.pathname + (host ? '?host' : '?join=' + code) + (rq ? '&relay=' + encodeURIComponent(rq) : ''));
     render(true);
   }
   function say(t: string) { status.textContent = t; status.hidden = false; }
@@ -89,6 +91,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
     if (waiting && sat) return bench.screen(sat);
     if (waiting) return { key: 'waiting' + JSON.stringify(door), body: doorHtml(door) };
     if (!v) return { key: 'connecting' + error, body: `<div class="watch"><div class="tv">📺</div><p>${error ? esc(error) : 'Finding the game…'}</p></div>` };
+    if (local && v.phase.k === 'lobby') return { key: 'soon', body: '<div class="watch"><p>Here we go…</p></div>' };
     if (v.phase.k === 'lobby') {
       const why = host ? G.canStart(host.s) : '';
       return { key: 'lobby' + v.v + cup + JSON.stringify(v.settings) + /* a new host starts counting v again */ (host ? host.code + why : ''), body: `${cup ? `<p class="prompt center">${esc(cup)}</p>` : ''}${P.lobby(v, ctx)}
@@ -97,10 +100,11 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
     const sc = P.screen(v, ctx);
     if (v.phase.k !== 'over') return sc;
     if (cup) return { key: sc.key + cup, body: sc.body + `<p class="hint center">${esc(cup)}</p>` + (host ? '<button class="big" data-a="h:again">On to the table</button>' : '') };
+    if (solo) return { key: sc.key + 'solo', body: sc.body + `<button class="big" data-a="${host ? 'h:again' : 'again'}">Play again</button><button class="big alt" data-a="${host ? 'h:menu' : 'quitall'}" data-v="menu">Pick another game</button>${local ? '<button class="big alt" data-a="friends">Play it with friends<small>They join with a code</small></button>' : ''}` };
     return { key: sc.key, body: sc.body + (host ? '<button class="big" data-a="h:again">Play again</button>' : '<p class="hint center">The host picks what happens next.</p>') + (host ? '<button class="big alt" data-a="h:menu">Main menu</button>' : '') };
   }
   const sheet = new PhoneSheet({
-    dir: G.dir, word: 'game', board, phase: () => (joined && v ? (leg && /^(lobby|over)$/.test(v.phase.k) ? 'cup' : v.phase.k) : ''), cup: () => leg, code: () => code, link: () => joinLink(code), render: () => render(true), tell: send, onTv: () => !phoneHost,
+    dir: G.dir, word: 'game', board, phase: () => (joined && v ? (leg && /^(lobby|over)$/.test(v.phase.k) ? 'cup' : v.phase.k) : ''), cup: () => leg, solo: () => solo, code: () => code, link: () => joinLink(code), render: () => render(true), tell: send, onTv: () => !phoneHost,
     host: host ? { rows: pre => setupRows(G, host.s, pre), seats: () => seated(G, host.s, rid), act: (a, x) => { if (a === 'switch') rememberName(name); host.act(a, x); } } : null,
   });
   // redrawing takes the button away from under a finger, and the tap is lost: wait until it lifts
@@ -154,6 +158,8 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
         if (code.length !== CODE_LEN) { error = `The room code has ${CODE_LEN} letters`; codeFromUrl = ''; break; }
         join(); return;
       }
+      case 'again': send({ t: 'again' }); return;
+      case 'friends': { const q = new URLSearchParams(location.search), rq = q.get('relay'), w = q.get('with'); location.href = location.pathname + '?host' + (w ? '&with=' + encodeURIComponent(w) : '') + (rq ? '&relay=' + encodeURIComponent(rq) : ''); return; }
       case 'take': send({ t: 'take', rid: b.dataset.r || '' }); return;
       case 'rename': client?.close(); client = null; joined = false; v = null; board.show(null, false); codeFromUrl = code; break;
     }
@@ -166,6 +172,7 @@ export function startPhone(G: GameRules, P: PhoneGame, tv: TvGame, codeFromUrl: 
       if (wantJoin && host.code && !client) { wantJoin = false; code = host.code; join(); }
       else if (host.code && client && code !== host.code) { code = host.code; join(); } // the old room had gone, so the host opened a new one
     };
+    if (local) { join(); return; }
     if (name && host.resumed) { wantJoin = true; host.onChange(); }
     render(true);
   } else if (code.length === CODE_LEN && name) join(); else render(true);

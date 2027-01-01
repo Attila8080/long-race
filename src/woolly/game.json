@@ -2,6 +2,7 @@
   "order": 280,
   "cup": [{"set": {"mode": "solo", "tour": "short"}, "score": "pts", "mins": 4}],
   "group": "action",
+  "solo": true,
   "name": "Woolly Jumpers",
   "icon": "🧶",
   "sub": "Run and jump through six knitted worlds",

@@ -40,18 +40,18 @@ function fitHow(body: HTMLElement) {
 /** the start screen on show, if there is one */
 export let showing: StartScene | null = null;
 
-export function showStart(s: StartScene, title: string, tagline: string, before: HTMLElement, play: () => void) {
+export function showStart(s: StartScene, title: string, tagline: string, before: HTMLElement, play: () => void, solo?: () => void) {
   const el = document.createElement('div'); el.id = 'start';
   el.innerHTML = `<div class="spic" style="background-image:url('${sceneUrl(s)}')"></div><div class="sshade"></div><canvas class="ssnow"></canvas><div class="sbody"></div>`;
   before.style.display = 'none'; document.body.insertBefore(el, before);
   const body = el.querySelector('.sbody') as HTMLElement;
   const front = (focus = '[data-s=play]') => {
-    body.innerHTML = `<h1>${title}</h1><p class="stag">${tagline}</p><button data-s="play">Play</button><button class="alt" data-s="how">How to play</button><a class="alt" href="${menuHref()}">Main menu</a>`;
+    body.innerHTML = `<h1>${title}</h1><p class="stag">${tagline}</p><button data-s="play">Play</button>${solo ? '<button class="alt" data-s="solo">▶ Play solo</button>' : ''}<button class="alt" data-s="how">How to play</button><a class="alt" href="${menuHref()}">Main menu</a>`;
     (body.querySelector(focus) as HTMLElement).focus();
   };
   el.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button'); if (!b) return;
-    if (b.dataset.s === 'play') { on = false; showing = null; el.parentNode!.removeChild(el); before.style.display = ''; play(); }
+    if (b.dataset.s === 'play' || b.dataset.s === 'solo') { on = false; showing = null; el.parentNode!.removeChild(el); before.style.display = ''; play(); if (b.dataset.s === 'solo' && solo) solo(); }
     else if (b.dataset.s === 'back') front('[data-s=how]');
     else { body.innerHTML = `<h2>How to play</h2><ol>${s.how.map(h => `<li><b>${h[0]}</b>${h[1]}</li>`).join('')}</ol><button data-s="back">Back</button>`; (body.querySelector('button') as HTMLElement).focus(); fitHow(body); }
   });
