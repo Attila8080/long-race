@@ -16,6 +16,7 @@ import { Stage } from './stage';
 import { sound, unlock, blocked, bed, soundReport } from './audio';
 import { showStart } from './start';
 import { LegHost, readLeg, writeLeg } from './leg';
+import { Couch, isCouch, metName } from './couch';
 
 export interface HostApi {
   readonly s: PartyState; readonly code: string; readonly netError: string; readonly resumed: boolean;
@@ -55,7 +56,7 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   const QUIET = 5000; let held = 0, tickAt = Date.now(), askedAt = 0; // ms
   const clock = () => Date.now() - held;
   function time() {
-    const now = Date.now(), dt = now - tickAt; tickAt = now; if (!client || !seats(s).some(p => !p.bot)) return;
+    const now = Date.now(), dt = now - tickAt; tickAt = now; if (!client || !seats(s).some(p => !p.bot && !isCouch(p.rid))) return;
     const quiet = client.quietFor > QUIET; if (code && (quiet || !client.connected)) held += Math.max(0, dt);
     if (client.quietFor > QUIET / 2 && now - askedAt > 2000) { askedAt = now; if (quiet) client.wake(); else client.ask(); }
   }
@@ -95,12 +96,12 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
   /** a player goes: out of the lobby altogether, or away from a game that goes on */
   function gone(prid: string) { if (s.phase.k === 'lobby' && !leg) { delete s.players[prid]; s.v++; } else setOnline(s, prid, false, clock()); }
   function hello(from: number, prid: string, name: string, me = '') {
-    if (!prid || /^bot\d/.test(prid) || prid in Object.prototype) return;
+    if (!prid || /^bot\d/.test(prid) || isCouch(prid) || prid in Object.prototype) return;
     if (bouncer.isBanned(prid)) { bouncer.refuse(from); return; }
     const mine = lostSeat(s, prid, name); if (mine) { s = rekey(s, mine, prid); s.v++; } // the same person on another browser or phone
     if (leg) { if (mine) leg.moved(mine, prid); if (/^bot\d/.test(me)) me = ''; const n = leg.hello(from, prid, me, name, s); if (n === 'bench') { peers.delete(from); return; } if (n) s = n; }
     const r = sit(G, s, prid, name);
-    if (r === 'in') { peers.set(from, prid); door.leave(from); last.delete(from); return; }
+    if (r === 'in') { if (!headless) metName(name); peers.set(from, prid); door.leave(from); last.delete(from); return; }
     if (r === 'started') door.add(from, prid, name, s); // a latecomer takes over a seat, or gets one when the next game's lobby opens
     else client?.sendTo(from, { t: 'full' } as ToPhone);
   }
@@ -219,8 +220,10 @@ export function startHost(G: GameRules, tv: TvGame | null): HostApi {
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => unlock(), { passive: true });
     let view: PartyView = G.viewFor(s, null), at = '';
     const stage = new Stage(cv, tv, () => { const k = s.v + s.phase.k; if (k !== at) { at = k; view = G.viewFor(s, null); } return { v: view, info: { code, joinUrl: code ? joinLink(code) : '', now: clock(), fx: away() }, netError }; }); stage.start();
-    setInterval(() => { const el = document.getElementById('tvstat'); if (el) el.textContent = `Now: picture ${stage.report()}. Sound ${soundReport()}.`; }, 500);
+    setInterval(() => { const el = document.getElementById('tvstat'); if (el) el.textContent = `Now: picture ${stage.report()}. Sound ${soundReport()}.${couch ? ' ' + couch.report() + '.' : ''}`; }, 500);
   }
+  // Xbox controllers paired to this TV, each a player without a phone
+  const couch = tv && G.pad ? new Couch(G, { get: () => s, put: n => { s = n; last.clear(); }, now: clock, leg: () => !!leg, act: a => api.act(a), leave: gone, changed: () => after(true) }) : null;
   kids(); // the lobby starts with them
   saved = load();
   // a menu tile that stands for one choice (?with=machine:crumbs) opens with it made. Going back for a different one leaves the last game and keeps its players

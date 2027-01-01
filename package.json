@@ -30,6 +30,7 @@
     "kidse2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/kids-e2e.mjs",
     "joine2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/join-e2e.mjs",
     "quite2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/quit-e2e.mjs",
+    "xboxe2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/xbox-e2e.mjs",
     "switche2e": "node build.mjs && esbuild server/node-relay.ts --bundle --platform=node --format=esm --packages=external --outfile=test/.relay.mjs --log-level=warning && node --no-warnings test/switch-e2e.mjs",
     "snakestest": "node test/games.mjs snakes",
     "snakese2e": "node test/games.mjs --e2e snakes",

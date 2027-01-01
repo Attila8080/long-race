@@ -90,6 +90,7 @@ export const RULES: GameRules<State, View> = {
   ],
   newGame, seated: (s, rid) => { Object.assign(s.players[rid], FRESH); }, start, act, advance, viewFor,
   canStart: s => (everyone(s).length ? '' : 'Waiting for players'),
+  pad: s => { if (!s.w || (s.phase.k !== 'play' && s.phase.k !== 'intro')) return null; const w = s.w, R = GAMES[s.tour[s.round]], roles = w.who.map(q => R.role(w, q.i)), same = roles.every(r => r === roles[0]); return { key: R.id + s.round, buttons: R.buttons, four: R.four, ...(R.eight ? { notches: 1 } : {}), taps: R.taps, extra: { id: R.id }, soon: s.phase.k === 'intro', ...(same ? {} : { role: (rid: string) => { const q = w.who.find(x => x.rid === rid); return q ? R.role(w, q.i) : ''; } }) }; },
   live: (s, now) => { if (!s.w || (s.phase.k !== 'play' && s.phase.k !== 'intro')) return null; run(s, now); const id = s.tour[s.round]; return { id, s: GAMES[id].snap(s.w) }; }, liveRate: 8,
   wake: (s, now) => { if ('at' in s.phase) s.phase.at = now; s.ran = now; s.pads = {}; },
   speedUp: by => { (Object.keys(T) as (keyof typeof T)[]).forEach(k => { T[k] = Math.max(1, Math.round(T[k] / by)); }); },

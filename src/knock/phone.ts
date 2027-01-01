@@ -5,7 +5,7 @@ import { Pad } from '../party/pad';
 import { W, H } from '../party/stage';
 import { arena } from './arena';
 import { WHO } from './cast';
-import { SIDES, type PubPlayer, type View } from './engine';
+import { BUTTONS, SIDES, type PubPlayer, type View } from './engine';
 import { faceUrl } from './look';
 import { SCENE } from './scene';
 import { Painter, moment, heat } from './show';
@@ -28,7 +28,7 @@ export class KnockPhone implements PhoneGame<View> {
   busy(v: View) { return this.playing(v); }
   changed(v: View, _was: View | null, c: PhoneCtx) {
     this.v = v; this.c = c; const m = this.me(); if (!m) return; if (!this.playing(v)) this.menu = false;
-    if (!this.pad) { this.pad = new Pad({ buttons: [{ id: 'jump', label: 'Jump', colour: '#2f9e63', main: true }, { id: 'hit', label: 'Hit', colour: '#d9433d' }, { id: 'trick', label: 'Trick', colour: '#8a55d6' }, { id: 'guard', label: 'Guard', colour: '#2f86c9' }], menu: () => { this.menu = true; this.cover(); c.render(); } }, q => this.c!.send(q)); this.cv.className = 'kview'; this.pad.view.appendChild(this.cv); this.info.className = 'kinfo'; this.pad.view.appendChild(this.info); }
+    if (!this.pad) { this.pad = new Pad({ buttons: BUTTONS, menu: () => { this.menu = true; this.cover(); c.render(); } }, q => this.c!.send(q)); this.cv.className = 'kview'; this.pad.view.appendChild(this.cv); this.info.className = 'kinfo'; this.pad.view.appendChild(this.info); }
     if (v.phase.k === 'fight' && this.lives >= 0 && m.lives < this.lives) buzz([80, 60, 200]); this.lives = m.lives; this.cover(); this.loop();
   }
   cover() { if (this.pad) { this.pad.show(this.playing() && !this.menu); this.pad.el.classList.toggle('alone', !!this.c?.alone); } }

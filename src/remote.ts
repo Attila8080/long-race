@@ -1,6 +1,7 @@
 // TV remotes: the arrow keys move between the buttons and links on any screen, and OK (Enter) presses the one in focus.
 // Back closes an open panel.
 // Smart TV browsers (webOS, Tizen, Fire TV, Android TV) send arrow keys but don't all move focus themselves.
+import { startPads } from './xbox';
 const KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
 const CODES: Record<number, string> = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' };
 
@@ -32,6 +33,7 @@ export function nearest(from: DOMRect | ClientRect, dx: number, dy: number, all:
 }
 
 export function installRemote() {
+  startPads(); // Xbox controllers move between the buttons as well
   addEventListener('keydown', e => {
     if (isBack(e) && !e.defaultPrevented) {
       const at = e.target as HTMLElement | null, out = front(); if (out === document || (e.key === 'Backspace' && at && at.tagName === 'INPUT')) return;

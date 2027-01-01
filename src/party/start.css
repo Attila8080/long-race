@@ -31,3 +31,8 @@
 .wdots i{display:inline-block;width:16px;height:16px;margin:0 4px;border-radius:50%;background:rgba(255,255,255,.2)}.wdots .hit{background:#4fe08a}.wdots .miss{background:#ff5964}
 .cheers{display:flex;flex-wrap:wrap;justify-content:center}.cheers button{width:64px;height:58px;margin:5px;border-radius:14px;font-size:30px;background:rgba(255,255,255,.12)}
 .blive{display:flex;margin:0;padding:5px 0}.blive i{font-style:normal;width:28px;opacity:.7}.blive b{flex:1}.blive span{font-weight:800}
+/* Xbox controllers paired to the TV (couch.ts): in the lobby a box in the right-hand panel, in a game a strip along the bottom */
+#couch{position:fixed;z-index:5;left:3vw;bottom:1vh;max-width:84vw;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;padding:.6vh 1vw;border-radius:1vw;background:rgba(9,10,34,.9);color:#fff;font:800 1.5vw/1.3 Nunito,sans-serif;pointer-events:none}#couch[hidden]{display:none}
+#couch>*{margin:.3vh .7vw}#couch>span{display:inline-flex;align-items:center}#couch b{color:#ffcc3d}#couch em{font-style:normal;color:#ffcc3d}
+#couch i{display:inline-block;min-width:2.1vw;height:2.1vw;padding:0 .5vw;box-sizing:border-box;border-radius:1.05vw;margin-right:.5vw;background:#e9ecf5;color:#111;font:800 1.3vw/2.1vw Nunito,sans-serif;text-align:center}#couch .xa{background:#5fc24a}#couch .xb{background:#ff6a5c}#couch .xx{background:#5cacff}#couch .xy{background:#ffd23f}
+#couch.lob{left:65.2vw;top:31vh;bottom:auto;width:31.8vw;background:none;padding:0;font-size:1.35vw}#couch.lob b{flex:1 0 90%}

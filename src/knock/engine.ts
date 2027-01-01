@@ -2,7 +2,7 @@
 // The fight (world.ts) is worked out on the host alone. On a TV it is stepped each time the picture is drawn and each time a button arrives, so nothing waits for the clock.
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
 import { perHead } from '../party/fair';
-import { readPad } from '../party/pad';
+import { readPad, type PadButton } from '../party/pad';
 import { ARENAS } from './arena';
 import { WHO } from './cast';
 import { think, forget } from './brain';
@@ -20,6 +20,7 @@ export const SIDES = ['Tinsel', 'Holly'];
 const SECS = 150;
 const own = (o: object, k: unknown): k is string => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 export const everyone = (s: State) => Object.keys(s.players).map(k => s.players[k]).sort((a, b) => a.joined - b.joined);
+export const BUTTONS: PadButton[] = [{ id: 'jump', label: 'Jump', colour: '#2f9e63', main: true }, { id: 'hit', label: 'Hit', colour: '#d9433d' }, { id: 'trick', label: 'Trick', colour: '#8a55d6' }, { id: 'guard', label: 'Guard', colour: '#2f86c9' }];
 const teams = (s: { settings: Record<string, SettingValue> }) => s.settings.sides === 'teams';
 const shuffle = <X>(a: X[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function to(s: State, p: Phase) { s.phase = p; s.v++; }
@@ -114,6 +115,9 @@ export const RULES: GameRules<State, View> = {
     { key: 'items', label: 'Presents', opts: [{ name: 'On', small: 'Pies, canes, crackers', v: true }, { name: 'Off', v: false }] },
   ],
   newGame, seated, start, act, advance, viewFor, canStart,
+  pad: s => (!s.w || (s.phase.k !== 'fight' && s.phase.k !== 'intro') ? null : { key: 'fight' + s.round, buttons: BUTTONS, soon: s.phase.k === 'intro' }),
+  padPick: (s, rid, b) => (b === 'x' ? (teams(s) ? { k: 'side', to: 1 - s.players[rid].side } : null) : { k: 'who', d: b === 'left' ? -1 : 1 }),
+  padWords: s => [['LB RB', 'Ornament'], ...(teams(s) && s.phase.k === 'lobby' ? [['X', 'Swap sides'] as [string, string]] : [])],
   live: (s, now) => { if (!s.w || (s.phase.k !== 'fight' && s.phase.k !== 'intro')) return null; run(s, now); return pack(s.w); }, liveRate: 14,
   wake: (s, now) => { if ('at' in s.phase) s.phase.at = now; s.ran = now; ended = 0; if (s.w) s.w.f.forEach(letGo); },
   speedUp: by => { (Object.keys(T) as (keyof typeof T)[]).forEach(k => { T[k] = Math.max(1, Math.round(T[k] / by)); }); },

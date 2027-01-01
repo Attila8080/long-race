@@ -4,7 +4,7 @@
 // jumper is as it does so; the host plays on from there by the same rules, and so knows where everybody is without being told all the time.
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
 import { perHead } from '../party/fair';
-import { pressed, readPad, type PadMsg } from '../party/pad';
+import { pressed, readPad, type PadButton, type PadMsg } from '../party/pad';
 import { WORLDS, cell, idx, present, type Power, type World } from './world';
 import { ballAt, ballHits, body, live as fresh, step, type Body, type Input, type Live, type Other, type Out } from './sim';
 import { mind, think, type Mind } from './brain';
@@ -36,6 +36,7 @@ export const everyone = (s: State) => Object.keys(s.players).map(k => s.players[
 export const runners = (s: State) => s.order.map(r => s.players[r]).filter(p => !!p);
 export const tour = (s: { settings: Record<string, SettingValue> }) => TOURS[String(s.settings.tour)] || TOURS.medium;
 export const worldOf = (s: State): World => WORLDS[tour(s)[Math.min(s.stop, tour(s).length - 1)]];
+export const BUTTONS: PadButton[] = [{ id: 'jump', label: 'Jump', colour: '#e0443a', main: true }, { id: 'act', label: 'Twirl', colour: '#3f7fd0' }];
 const sides = (s: State) => SIDES[String(s.settings.mode)] || null;
 /** seconds on the world's clock: it starts when the intro is over */
 export const clockAt = (at: number, now: number) => ((now - at) * speed) / 1000;
@@ -197,7 +198,11 @@ export const RULES: GameRules<State, View> = {
     { key: 'tour', label: 'Worlds', opts: [{ name: 'Two', small: 'About 4 minutes', v: 'short' }, { name: 'Four', small: 'About 8 minutes', v: 'medium' }, { name: 'All six', small: 'About 12 minutes', v: 'long' }] },
     { key: 'ease', label: 'How hard', opts: [{ name: 'Gentle', small: 'Beasts only bump you', v: 'gentle' }, { name: 'Normal', small: 'Mind the moths', v: 'normal' }] },
   ],
-  newGame, seated, start, act, advance, viewFor, canStart, live: snap, liveRate: 8,
+  newGame, seated, start, act, advance, viewFor, canStart,
+  pad: s => (s.phase.k !== 'play' && s.phase.k !== 'intro' ? null : { key: 'world' + s.stop, buttons: BUTTONS, notches: 2, soon: s.phase.k === 'intro' }),
+  padPick: (s, _rid, b) => (s.phase.k !== 'lobby' ? null : b === 'x' ? (sides(s) ? { k: 'team' } : null) : { k: 'icon' }),
+  padWords: s => (s.phase.k !== 'lobby' ? [] : [['LB RB', 'Jumper'], ...(sides(s) ? [['X', 'Swap sides'] as [string, string]] : [])]),
+  live: snap, liveRate: 8,
   wake: (s, now) => { cur = s; const ph = s.phase; if (ph.k === 'play') { const at = now - s.done / speed; if (s.end) s.end += at - ph.at; ph.at = at; } else if ('at' in ph) ph.at = now; },
   speedUp: by => { speed = by; (Object.keys(T) as (keyof typeof T)[]).forEach(k => { T[k] = Math.max(1, Math.round(T[k] / by)); }); },
 };
