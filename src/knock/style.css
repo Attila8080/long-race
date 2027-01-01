@@ -25,3 +25,5 @@ body.party-phone{background:#25132e;font-size:18px}
 #hostui .lobbyctl.party.over{flex-direction:row;left:50%;bottom:1.2vh;width:auto}
 #hostui .tvbtn{font-family:Nunito,sans-serif;font-weight:800}
 #start h1{font-size:5.4vw;max-width:32vw;text-shadow:0 .35vw 0 #6d1f38,0 .5vw 1.6vw rgba(0,0,0,.7)}
+/* the button names go above the scores */
+#couch:not(.lob){bottom:16vh}

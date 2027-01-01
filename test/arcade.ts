@@ -27,6 +27,8 @@ import { LIST } from '../src/arcade/list';
 import { dice, type Rules, type Who } from '../src/arcade/machine';
 import { addBot, sit, setOnline } from '../src/party/seats';
 import { rekey } from '../src/seat';
+import { keysFor, shape } from '../src/party/pad';
+import { lean } from '../src/xbox';
 let fails = 0; const ok = (c: unknown, m: string) => { if (!c) { fails++; if (fails < 40) console.log('FAIL', m); } };
 const crowd = (n: number): Who[] => Array.from({ length: n }, (_, i) => ({ rid: 'p' + i, i }));
 
@@ -286,4 +288,7 @@ for (const [people, bots, rounds] of [[1, 0, 1], [2, 1, 3], [0, 8, 3]]) { const 
   const v = s.v; for (let i = 0; i < 40; i++) { now += 50; G.advance(s, now); } ok(s.v === v, 'phones are left in peace while the game runs'); const t = s.w!.t; G.advance(s, now + 60000); ok(s.w!.t - t < 0.6, 'after a long gap it just carries on'); const r = rekey(s, 'p0', 'zz') as State; ok(r.w!.who.some(q => q.rid === 'zz') && !JSON.stringify(r).includes('"p0"'), 'a seat can change hands');
   setOnline(s, 'p0', false, now); setOnline(s, 'p1', false, now); play(s, now, x => x.phase.k === 'result'); ok(s.tops.crumbs.pts > 5 && everyone(s).some(p => p.best), 'a high score goes on the machine'); ok((G.newGame(s) as State).tops.crumbs.pts === s.tops.crumbs.pts, 'and stays there'); }
 ok(LIST.length === 20 && new Set(LIST.map(m => m.id)).size === 20 && READY.length === Object.keys(GAMES).length, 'twenty machines in the room'); ok(G.canStart(table(0, 0)), 'nobody is not enough');
+// ---- Xbox controllers ----
+for (const m of READY) { const R = GAMES[m.id], k = keysFor(R.buttons, R.taps), all = k.reduce((a, b) => a.concat(b), []); ok(k.length === R.buttons.length && k.every(l => l.length > 0) && new Set(all).size === all.length, m.name + ': no controller button does two things'); }
+{ const none = Array(17).fill(false); ok(lean([0.15, -0.1], none).every(x => x === 0), 'a stick that hangs a little is at rest'); ok(lean([0, -1], none)[1] === 1, 'up is up'); ok(lean([1, 0], none.map((_, i) => i === 14))[0] === -1, 'the cross wins over the stick'); ok(shape(0.7, 0.72, 1, true).join() === '0,1' && shape(0.7, 0.72, 1, false).join() === '1,1' && shape(0.2, 0.1, 4, true).join() === '0,0', 'four ways, eight ways, and none'); }
 console.log(fails ? `${fails} FAILED` : 'arcade ok'); process.exit(fails ? 1 : 0);

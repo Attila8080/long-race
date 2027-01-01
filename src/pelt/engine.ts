@@ -3,7 +3,7 @@
 // the host where it has got to when its player presses something, or once a second. The host runs on from there by the same rules, and sends everybody's place round.
 import type { GameRules, PartyState, Seat, SettingValue } from '../party/types';
 import { perHead } from '../party/fair';
-import { pressed, readPad, type PadMsg } from '../party/pad';
+import { pressed, readPad, type PadButton, type PadMsg } from '../party/pad';
 import { mind, think, danger, type Mind } from './brain';
 import { WHO } from './cast';
 import { DT, fierce, points, runner, step, type Input, type News, type Runner, type World } from './sim';
@@ -26,6 +26,7 @@ const own = (o: object, k: unknown): k is string => typeof k === 'string' && Obj
 export const everyone = (s: State) => Object.keys(s.players).map(k => s.players[k]).sort((a, b) => a.joined - b.joined);
 export const stops = (s: { settings: Record<string, SettingValue> }) => { const a = +s.settings.from || 0; return Array.from({ length: +s.settings.tour || 2 }, (_, i) => (a + i) % 4); };
 export const zoneOf = (s: State): Zone => zones()[stops(s)[Math.min(s.stop, stops(s).length - 1)]];
+export const BUTTONS: PadButton[] = [{ id: 'jump', label: 'Jump', colour: '#e0443a', main: true }, { id: 'roll', label: 'Roll', colour: '#3f7fd0' }];
 const sides = (s: State) => SIDES[String(s.settings.mode)] || null;
 function to(s: State, p: Phase) { s.phase = p; s.v++; }
 const rest = (): Input => ({ x: 0, j: false, r: false, jn: 0, rn: 0 }), clean = () => ({ pts: 0, won: 0, got: 0, place: 0, time: 0, bells: 0, gold: 0, own: false, elf: false, heard: 0 });
@@ -132,7 +133,11 @@ export const RULES: GameRules<State, View> = {
     { key: 'from', label: 'Start at', opts: [{ name: 'Downs', small: 'Hills and loops', v: 0 }, { name: 'Pier', small: 'Cannons', v: 1 }, { name: 'Pass', small: 'Ice', v: 2 }, { name: 'Factory', small: 'The Baroness', v: 3 }] },
     { key: 'gusts', label: 'Gusts of wind', opts: [{ name: 'On', small: 'Slow down the leader', v: true }, { name: 'Off', v: false }] },
   ],
-  newGame, seated, start, act, advance, viewFor, canStart, live: snap, liveRate: 9,
+  newGame, seated, start, act, advance, viewFor, canStart,
+  pad: s => (s.phase.k !== 'run' && s.phase.k !== 'intro' ? null : { key: 'zone' + s.stop, buttons: BUTTONS, notches: 1, soon: s.phase.k === 'intro' }),
+  padPick: (s, rid, b) => (b === 'x' ? (sides(s) && s.phase.k === 'lobby' ? { k: 'side', to: 1 - s.players[rid].side } : null) : { k: 'who', d: b === 'left' ? -1 : 1 }),
+  padWords: s => [['LB RB', 'Runner'], ...(sides(s) && s.phase.k === 'lobby' ? [['X', 'Swap sides'] as [string, string]] : [])],
+  live: snap, liveRate: 9,
   wake: (s, now) => { cur = s; const p = s.phase; if (p.k === 'run') p.at = now - (s.n / 60 / speed) * 1000; else if ('at' in p) p.at = now; },
   speedUp: by => { speed = by; (Object.keys(T) as (keyof typeof T)[]).forEach(k => { T[k] = Math.max(1, Math.round(T[k] / by)); }); },
 };

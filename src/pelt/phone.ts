@@ -4,7 +4,7 @@ import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { Pad, pressed, type PadMsg } from '../party/pad';
 import { TRICKS, WHO } from './cast';
-import { NAMES, aid, pack, stepAt, unpack, zones, type Ev, type PubPlayer, type View } from './engine';
+import { BUTTONS, NAMES, aid, pack, stepAt, unpack, zones, type Ev, type PubPlayer, type View } from './engine';
 import { faceUrl } from './look';
 import { SCENE } from './scene';
 import { Eye, Feed, TEXT, hueOf, words } from './show';
@@ -53,7 +53,7 @@ export class PeltPhone implements PhoneGame<View> {
   // ---------- the gamepad ----------
   private build() {
     if (this.el) return; const e = document.createElement('div'); e.id = 'pelt'; e.innerHTML = '<div class="wtop"></div>'; document.body.appendChild(e); this.el = e; this.top = e.querySelector('.wtop')!;
-    this.pad = new Pad({ buttons: [{ id: 'jump', label: 'Jump', colour: '#e0443a', main: true }, { id: 'roll', label: 'Roll', colour: '#3f7fd0' }], notches: 1, menu: () => { this.menu = true; this.cover(); this.c!.render(); } }, m => this.moved(m), e); this.cv = document.createElement('canvas'); this.cv.className = 'kview'; this.pad.view.appendChild(this.cv);
+    this.pad = new Pad({ buttons: BUTTONS, notches: 1, menu: () => { this.menu = true; this.cover(); this.c!.render(); } }, m => this.moved(m), e); this.cv = document.createElement('canvas'); this.cv.className = 'kview'; this.pad.view.appendChild(this.cv);
   }
   cover() { if (!this.el) return; const on = this.playing() && !this.menu, al = !!this.c && this.c.alone; this.el.className = on ? 'on' + (al ? ' alone' : '') : ''; this.pad!.show(on); this.pad!.el.classList.toggle('alone', on && al); }
   private moved(m: PadMsg) { if (!this.c || !this.playing()) return; this.count(m); if (this.c.alone) this.tell(true); else this.c.send(m); }

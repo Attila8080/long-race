@@ -4,7 +4,7 @@ import type { PhoneCtx, PhoneGame } from '../party/types';
 import { esc } from '../party/host';
 import { faceImg, faceUrl } from '../party/cast';
 import { Pad, pressed, type PadMsg } from '../party/pad';
-import { clockAt, type PubPlayer, type View } from './engine';
+import { BUTTONS, clockAt, type PubPlayer, type View } from './engine';
 import { WORLDS, ROWS, present, type Power } from './world';
 import { RUN, body, step, type Body, type Input, type Other, type Out } from './sim';
 import { Bits, hueOf, paint, unpack, type Scene, type Told } from './show';
@@ -61,7 +61,7 @@ export class WoollyPhone implements PhoneGame<View> {
   // ---------- the gamepad ----------
   build() {
     if (this.el) return; const e = document.createElement('div'); e.id = 'wool'; e.innerHTML = '<div class="wtop"></div>'; document.body.appendChild(e); this.el = e; this.top = e.querySelector('.wtop')!;
-    this.pad = new Pad({ buttons: [{ id: 'jump', label: 'Jump', colour: '#e0443a', main: true }, { id: 'act', label: 'Twirl', colour: '#3f7fd0' }], notches: 2, menu: () => { this.menu = true; this.cover(); this.c!.render(); } }, m => this.moved(m), e);
+    this.pad = new Pad({ buttons: BUTTONS, notches: 2, menu: () => { this.menu = true; this.cover(); this.c!.render(); } }, m => this.moved(m), e);
     this.cv = document.createElement('canvas'); this.cv.className = 'kview'; this.pad.view.appendChild(this.cv);
   }
   cover() { const on = this.playing() && !this.menu; if (!this.el) return; this.el.className = on ? 'on' + (this.c && this.c.alone ? ' alone' : '') : ''; this.pad!.show(on); this.pad!.el.classList.toggle('alone', on && !!this.c && this.c.alone); }

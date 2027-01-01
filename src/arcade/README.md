@@ -55,6 +55,8 @@ back; a second makes it bigger. Twice a go the old anglerfish blocks the way: on
 hosting phone sends a snapshot eight times a second, and each phone draws its own part of the floor about a sixth of a second late. Counted in a browser with eight phones, each turning about twice a second: about 980
 messages a minute with a TV and 1,390 with phones only.
 
+**Xbox controllers.** Paired to the TV, each is a player with no phone and no delay (`src/party/couch.ts`); paired to a phone, it works that phone's gamepad. Both need only the machine's `buttons`: A is the first, X the second, a button whose id is `left` or `right` is on that side, and `xbox` on a button says otherwise (`keysFor` in `src/party/pad.ts`). A game outside the arcade joins in with `pad` in its rules, and `padPick` for choosing a character. Tournaments are for phones. Tests: `npm run xboxe2e`, with pretended controllers.
+
 | File | What |
 |---|---|
 | `list.ts` | the ten machines: names, colours, how to play |

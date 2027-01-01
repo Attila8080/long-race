@@ -2,7 +2,8 @@
 // It says as little as it can, because the relay counts messages and throws a phone out above 30 a second: a button at once, the stick only when it has moved
 // to another of its few places, and nothing at all while nothing changes. The link delivers in order and loses nothing, so nothing needs saying twice.
 // n counts how often each button has been pressed, so a tap too quick to be seen as held still arrives.
-export interface PadButton { id: string; label: string; colour: string; /** the biggest, under the thumb */ main?: boolean }
+import { B, addTaker, pads, type Xpad } from '../xbox';
+export interface PadButton { id: string; label: string; colour: string; /** the biggest, under the thumb */ main?: boolean; /** its buttons on an Xbox controller, by number (src/xbox.ts), the one to show first. Worked out from its place unless told */ xbox?: number[] }
 /** x: right is +1. y: up is +1. b: buttons held now, the first is bit 1, the next 2, 4 and 8. n: presses so far of each, from 0 to 99 and round again */
 export interface PadMsg { k: 'pad'; x: number; y: number; b: number; n: number[] }
 
@@ -15,6 +16,20 @@ export function readPad(a: any, buttons: number): PadMsg | null {
 /** how many presses there have been since */
 export const pressed = (now: number, was: number) => (now - was + 100) % 100;
 
+// ---------- the same buttons on an Xbox controller ----------
+/** which of a controller's buttons do what. Triggers and bumpers double for the main ones; a button that means left or right is on that side */
+export function keysFor(l: PadButton[], taps = false): number[][] {
+  const one = (b: PadButton, i: number): number[] => b.xbox || (b.id === 'left' ? [B.x, B.lb, B.lt, ...(taps ? [B.left] : [])] : b.id === 'right' ? [B.b, B.rb, B.rt, ...(taps ? [B.right] : [])] : taps ? [B.a, B.y]
+    : l.some(q => q.id === 'left') ? [B.a, B.y] : l.length === 1 ? [B.a, B.x, B.b, B.y, B.rt] : l.length === 2 ? [[B.a, B.rt], [B.x, B.b, B.lt]][i] : [[B.a], [B.x, B.rt], [B.b, B.y], [B.rb, B.lb, B.lt]][i]);
+  return l.map(one);
+}
+export const face = (k: number) => ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT'][k] || '';
+/** a lean as the game wants it: in so many places each way, or four ways only */
+export function shape(x: number, y: number, step: number, four: boolean): [number, number] {
+  if (four) { const on = Math.max(Math.abs(x), Math.abs(y)) > 0.35, flat = Math.abs(x) >= Math.abs(y); return [on && flat ? Math.sign(x) : 0, on && !flat ? Math.sign(y) : 0]; }
+  const q = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * step) / step || 0; return [q(x), q(y)];
+}
+
 export interface PadOpts { buttons: PadButton[]; /** how many places the stick has each way: 1 is still or full, 2 adds half way. 4 unless told */ notches?: number; /** four ways only, like an old arcade stick: whichever way it leans most, all the way */ four?: boolean; /** only presses matter, for games of quick taps: no stick, nothing is sent when a button is let go, and three buttons stand as go, left thumb, right thumb */ taps?: boolean; /** the ☰ button was pressed; without this there is none */ menu?: () => void }
 
 const /** ms between places of the stick */ STICK = 80, /** and between any two messages */ LEAST = 34, R = 54;
@@ -24,11 +39,13 @@ const CSS = `#pad{position:fixed;left:0;top:0;width:100%;height:100%;z-index:8;b
 #pad .pbtns{position:absolute;right:calc(10px + var(--sar,0px));bottom:calc(26px + var(--sab,0px));width:210px;height:232px;touch-action:none}
 #pad .pb{position:absolute;width:88px;height:88px;border-radius:50%;padding:0;color:#fff;font:800 17px/1.05 Nunito,sans-serif;background:var(--c);border:3px solid rgba(255,255,255,.55);box-shadow:0 5px 0 rgba(0,0,0,.38);touch-action:none;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none;display:flex;align-items:center;justify-content:center}#pad .pb.down{transform:translateY(4px) scale(.95);box-shadow:none;filter:brightness(1.3)}
 #pad .pmenu{position:absolute;right:calc(10px + var(--sar,0px));top:calc(10px + var(--sat,0px));width:46px;height:46px;border-radius:50%;padding:0;color:#fff;font:800 20px Nunito,sans-serif;background:rgba(10,8,24,.6);border:2px solid rgba(255,255,255,.4)}
+#pad.xb .pb::after{content:attr(data-x);position:absolute;right:-4px;top:-4px;min-width:26px;height:26px;padding:0 4px;box-sizing:border-box;border-radius:13px;background:#fff;color:#111;font:800 15px/26px Nunito,sans-serif;text-align:center;text-shadow:none}#pad.xb .pring{opacity:.5}
 @media (orientation:landscape){#pad .pview{height:100%}#pad .pbtns{bottom:calc(12px + var(--sab,0px))}#pad .pb{opacity:.86}}`;
 /** middles of the buttons in their box: two, three or four of them */
 const SPOTS: Record<number, [number, number][]> = { 1: [[130, 150]], 2: [[142, 100], [52, 160]], 3: [[142, 66], [52, 118], [142, 166]], 4: [[156, 116], [48, 116], [102, 46], [102, 186]] };
 
 export class Pad {
+  /** the controller paired to this phone, if there is one */ private gp: Xpad | null = null; private keysX: number[][];
   el = document.createElement('div'); view = document.createElement('div');
   private ring = document.createElement('div'); private knob = document.createElement('div'); private btns: HTMLElement[] = [];
   private s = { x: 0, y: 0, id: -1, x0: 0, y0: 0 }; private on = new Map<number, number>(); private keys: Record<string, boolean> = {};
@@ -37,7 +54,7 @@ export class Pad {
   /** send: called with each change. into: an element of the game's own to live in, see-through, so that its picture shows behind; else it covers the page */
   constructor(o: PadOpts, private send: (m: PadMsg) => void, into?: HTMLElement) {
     const buttons = (this.buttons = o.buttons), menu = o.menu; this.step = o.notches || 4; this.four = !!o.four; this.taps = !!o.taps;
-    this.n = buttons.map(() => 0); if (!document.getElementById('padcss')) { const c = document.createElement('style'); c.id = 'padcss'; c.textContent = CSS; document.head.appendChild(c); }
+    this.keysX = keysFor(buttons, this.taps); addTaker(p => this.take(p, menu), () => { if (this.gp && !pads().some(q => q.i === this.gp!.i)) { this.gp = null; this.el.classList.remove('xb'); this.change(); } }); this.n = buttons.map(() => 0); if (!document.getElementById('padcss')) { const c = document.createElement('style'); c.id = 'padcss'; c.textContent = CSS; document.head.appendChild(c); }
     const e = this.el, zone = document.createElement('div'), box = document.createElement('div'); e.id = 'pad'; this.view.className = 'pview'; zone.className = 'pzone'; box.className = 'pbtns'; this.ring.className = 'pring'; this.knob.className = 'pknob'; this.ring.appendChild(this.knob);
     [this.view, this.ring, zone, box].forEach(x => e.appendChild(x)); if (o.taps) { this.ring.style.display = zone.style.display = 'none'; box.style.width = 'auto'; box.style.left = 'calc(10px + var(--sal,0px))'; }
     this.spots = () => { if (!o.taps) return SPOTS[buttons.length]; const w = box.clientWidth || innerWidth - 20; return innerWidth > innerHeight ? [[w - 172, 90], [70, 150], [w - 66, 150]] : [[w / 2, 66], [66, 150], [w - 66, 150]]; }; const at = this.spots();
@@ -56,8 +73,16 @@ export class Pad {
     addEventListener('keydown', key(true)); addEventListener('keyup', key(false)); addEventListener('blur', () => this.let()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.let(); });
     addEventListener('resize', () => this.paint()); if (into) e.style.background = 'none'; (into || document.body).appendChild(e);
   }
+  /** a controller paired to this phone plays as well as the glass does, and can be swapped for it at any moment */
+  private take(p: Xpad, menu?: () => void) {
+    if (!this.shown) return false; if (this.gp && this.gp.i !== p.i && pads().some(q => q.i === this.gp!.i)) return true; // one controller to a phone
+    if (!this.gp) { this.btns.forEach((b, i) => { b.dataset.x = face(this.keysX[i][0]); }); this.el.classList.add('xb'); }
+    const was = this.gp, hit = p.hit.some(h => h); this.gp = p;
+    if (menu && p.hit[B.menu]) { menu(); return true; }
+    this.keysX.forEach((l, i) => { if (l.some(k => p.hit[k])) this.n[i] = (this.n[i] + 1) % 100; }); if (!was || hit || p.x !== was.x || p.y !== was.y || p.held.some((h, k) => h !== was.held[k])) this.change(); return true;
+  }
   /** everything goes back to rest */
-  private let() { this.s.id = -1; this.s.x = this.s.y = 0; this.on.clear(); this.keys = {}; this.change(); }
+  private let() { this.s.id = -1; this.s.x = this.s.y = 0; this.on.clear(); this.keys = {}; this.gp = null; this.change(); }
   show(on: boolean) { if (on === this.shown) return; if (!on) this.let(); this.shown = on; this.el.className = on ? 'on' : ''; if (on) this.paint(); if (on) { this.was = ''; this.change(); } }
   hide() { this.show(false); }
   get showing() { return this.shown; }
@@ -65,9 +90,9 @@ export class Pad {
   label(i: number, t: string) { if (this.btns[i].textContent !== t) this.btns[i].textContent = t; }
   /** how it is held this very moment, before anything is sent */
   now(): PadMsg {
-    const K = this.keys, q = (x: number) => Math.round(Math.max(-1, Math.min(1, x)) * this.step) / this.step || 0; let b = 0; this.on.forEach(i => { b |= 1 << i; }); 'zxcv'.split('').forEach((c, i) => { if (K[c] && i < this.n.length) b |= 1 << i; });
-    let x = q(this.s.x + (K.arrowright ? 1 : 0) - (K.arrowleft ? 1 : 0)), y = q(this.s.y + (K.arrowup ? 1 : 0) - (K.arrowdown ? 1 : 0));
-    if (this.four) { const X = this.s.x + x * 1e-3, Y = this.s.y + y * 1e-3, on = Math.max(Math.abs(X), Math.abs(Y)) > 0.35 || this.s.id < 0; const flat = Math.abs(X) >= Math.abs(Y); x = on && flat ? Math.sign(X) : 0; y = on && !flat ? Math.sign(Y) : 0; }
+    const K = this.keys; let b = 0; this.on.forEach(i => { b |= 1 << i; }); 'zxcv'.split('').forEach((c, i) => { if (K[c] && i < this.n.length) b |= 1 << i; });
+    const gp = this.gp; if (gp) this.keysX.forEach((l, i) => { if (l.some(k => gp.held[k])) b |= 1 << i; });
+    const [x, y] = shape(this.s.x + (K.arrowright ? 1 : 0) - (K.arrowleft ? 1 : 0) + (gp ? gp.x : 0), this.s.y + (K.arrowup ? 1 : 0) - (K.arrowdown ? 1 : 0) + (gp ? gp.y : 0), this.step, this.four);
     return { k: 'pad', x, y, b, n: this.n.slice() };
   }
   private change() {
@@ -78,7 +103,7 @@ export class Pad {
   }
   private lastPress = '';
   private paint() {
-    const s = this.s, h = innerHeight, w = innerWidth, x = s.id >= 0 ? s.x0 : Math.min(100, w * 0.24), y = s.id >= 0 ? s.y0 : h - 128; this.ring.style.left = x + 'px'; this.ring.style.top = y + 'px'; this.knob.style.transform = `translate(${s.x * R}px,${-s.y * R}px)`;
+    const s = this.s, kx = s.id < 0 && this.gp ? this.gp.x : s.x, ky = s.id < 0 && this.gp ? this.gp.y : s.y, h = innerHeight, w = innerWidth, x = s.id >= 0 ? s.x0 : Math.min(100, w * 0.24), y = s.id >= 0 ? s.y0 : h - 128; this.ring.style.left = x + 'px'; this.ring.style.top = y + 'px'; this.knob.style.transform = `translate(${kx * R}px,${-ky * R}px)`;
     const held = this.now().b, at = this.taps ? this.spots() : null; this.btns.forEach((b, i) => { b.classList.toggle('down', !!(held & (1 << i))); if (at) { const r = this.buttons[i].main ? 50 : 44; b.style.left = at[i][0] - r + 'px'; b.style.top = at[i][1] - r + 'px'; } });
   }
 }

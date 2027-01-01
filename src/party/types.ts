@@ -11,6 +11,7 @@ import type { StartScene } from './start';
 import type { OpenSeat } from '../seat';
 import type { QuitMsg } from '../quit';
 import type { BenchView } from './leg';
+import type { PadButton } from './pad';
 
 export interface Seat { rid: string; name: string; bot: boolean; level: number; online: boolean; joined: number; offAt: number }
 export type SettingValue = string | number | boolean;
@@ -26,6 +27,10 @@ export interface PartyView {
   players: { rid: string; name: string; bot: boolean; level: number; online: boolean }[];
 }
 export interface Setting { key: string; label: string; opts: { name: string; small?: string; v: SettingValue }[] }
+
+/** the gamepad a game wants just now, for controllers paired to the TV (couch.ts). key: changes whenever the counting of presses starts again, such as each round.
+ *  extra: what else its messages carry. soon: play hasn't begun, so the buttons are shown. role: what somebody is, if that differs from player to player */
+export interface PadNow { key: string; buttons: PadButton[]; notches?: number; four?: boolean; taps?: boolean; extra?: object; soon?: boolean; role?(rid: string): string }
 
 export interface GameRules<S extends PartyState = any, V extends PartyView = any> {
   id: string;                      // also the prefix for everything this game keeps on the device
@@ -52,6 +57,11 @@ export interface GameRules<S extends PartyState = any, V extends PartyView = any
   wake(s: S, now: number): void;
   /** what one player may see; null = the TV, which everyone sees */
   viewFor(s: S, rid: string | null): V;
+  /** for a game played on a gamepad: with this, Xbox controllers paired to the TV can play without a phone. Null when there is nothing to steer */
+  pad?(s: S): PadNow | null;
+  /** between games: the action for a controller's left bumper, right bumper or X button, such as another character. And the words for them */
+  padPick?(s: S, rid: string, b: string): any;
+  padWords?(s: S): [string, string][];
   /** for a game played in real time: what everyone may see just now, small and public (nothing secret, ever). When a phone hosts, it is sent to all the
    *  phones and any watching TV at once, liveRate times a second (10 unless told), and arrives at TvGame.live. Null when there is nothing going on */
   live?(s: S, now: number): unknown;
